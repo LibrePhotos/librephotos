@@ -4,12 +4,14 @@ Pygments==2.21.0
 prompt-toolkit==3.0.53
 pre-commit==4.7.0
 coverage==7.18.0
+# manage.py test --parallel sends a failing test's traceback back from its worker with it.
+tblib==3.2.2
 Faker==40.69.0
 setuptools==84.2.1
 # Indirect dependencies, pinned to releases without known vulnerabilities:
 # virtualenv and filelock through pre-commit, anyio and idna through watchfiles.
-virtualenv==21.17.4
-filelock==4.5.1
+virtualenv==21.17.5
+filelock==4.5.3
 anyio==4.16.0
 idna==3.22
 pyfakefs==6.3.2

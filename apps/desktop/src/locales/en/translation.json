@@ -29,6 +29,8 @@
     "fileDialogFailed": "Couldn't open the file dialog: {{error}}",
     "folderDialogFailed": "Couldn't open the folder dialog: {{error}}",
     "defaultAppsFailed": "Couldn't open the default apps settings: {{error}}",
+    "defaultViewerSet": "Pictures now open with LibrePhotos Viewer",
+    "defaultViewerFailed": "Couldn't make LibrePhotos Viewer the default: {{error}}",
     "cacheCleared": "Cleared the thumbnail cache ({{size}})",
     "cacheClearFailed": "Couldn't clear the thumbnail cache: {{error}}",
     "emptySub": "Fast, private, local. Your pictures stay on this computer.",
@@ -45,13 +47,25 @@
       "video": "This video can't be played yet",
       "format": "This format can't be shown yet",
       "converting": "LibrePhotos is converting this video. Try again in a moment."
-    }
+    },
+    "ffmpeg": {
+      "missing": "This video needs ffmpeg.",
+      "missingGeneric": "This video needs ffmpeg. Install it with your package manager.",
+      "incomplete": "The installed ffmpeg can't play this video. Install the full one:",
+      "incompleteGeneric": "The installed ffmpeg can't play this video. Install one with HEVC and H.264.",
+      "copy": "Copy command",
+      "copied": "Copied"
+    },
+    "exportCopy": "Export a copy",
+    "exported": "Saved {{name}} next to the original",
+    "exportFailed": "Couldn't export {{name}}: {{error}}"
   },
   "topmenu": {
     "library": "Library",
     "logout": "Log out"
   },
   "toasts": {
+    "locationremoved": "The photo is no longer on the map or in Places.",
     "deletephoto_one": "Moved {{count}} photo to the trash",
     "deletephoto_other": "Moved {{count}} photos to the trash",
     "undo": "Undo",
@@ -65,7 +79,16 @@
     "archivephoto_other": "{{count}} photos archived. They are off your timeline and Memories, and still in albums and search.",
     "setlocation_one": "Location set for {{count}} photo.",
     "setlocation_other": "Location set for {{count}} photos.",
-    "locationsavedwithoutplace": "Location saved. The place name could not be looked up."
+    "locationsavedwithoutplace": "Location saved. The place name could not be looked up.",
+    "createnewalbum_one": "Added {{count, number}} photo to the new album {{title}}",
+    "createnewalbum_other": "Added {{count, number}} photos to the new album {{title}}",
+    "deletealbum": "{{albumTitle}} deleted.",
+    "removefromalbum_one": "Removed {{count, number}} photo from {{title}}",
+    "removefromalbum_other": "Removed {{count, number}} photos from {{title}}",
+    "renamealbum": "{{albumTitle}} was successfully renamed to {{newAlbumTitle}}.",
+    "setcoverphoto": "Cover photo set",
+    "recoverphoto_one": "Restored {{count}} photo from the trash",
+    "recoverphoto_other": "Restored {{count}} photos from the trash"
   },
   "platform": {
     "trash": "Trash",
@@ -80,7 +103,8 @@
   },
   "showinfolder": {
     "windows": "Show in File Explorer",
-    "macos": "Show in Finder"
+    "macos": "Show in Finder",
+    "linux": "Show in folder"
   },
   "keys": {
     "viewer": "Viewer",
@@ -110,6 +134,8 @@
       "slideshow": "Slideshow",
       "stopslideshow": "Stop slideshow",
       "copy": "Copy to clipboard",
+      "livetext": "Select text in photo",
+      "livetextoff": "Stop selecting text",
       "exitfullscreen": "Exit fullscreen",
       "zoomout": "Zoom out",
       "zoomin": "Zoom in"
@@ -247,7 +273,9 @@
   "confirmDelete": {
     "serverTitle": "Move to the trash on LibrePhotos?",
     "title": "Move to {{trash}}?",
-    "dontAsk": "Don't ask again"
+    "dontAsk": "Don't ask again",
+    "permanentTitle": "Delete permanently?",
+    "noRecycleBin": "The app cannot confirm the {{trash}} takes this file (no {{trash}} on its drive, it is turned off, or the file is too big): it may be deleted permanently."
   },
   "cancel": "Cancel",
   "delete": "Delete",
@@ -310,11 +338,16 @@
     "recentlyadded": "Recently added",
     "memories": "Memories",
     "withouttimestamp": "Without timestamp",
+    "withoutlocation": "Without location",
     "people": "People",
     "places": "Places",
     "myalbums": "My albums",
     "albums": "Albums",
-    "cameras": "Cameras"
+    "cameras": "Cameras",
+    "hidden": "Hidden",
+    "archive": "Archive",
+    "screenshots": "Screenshots",
+    "documents": "Documents"
   },
   "moreactions": "More actions",
   "exifLabels": {
@@ -375,7 +408,9 @@
     "close": "Close info (I)",
     "detailsFailed": "Couldn't load the photo's details",
     "thingsFound": "Things LibrePhotos found",
-    "unknownPerson": "Unknown"
+    "unknownPerson": "Unknown",
+    "editedHere": "Edited on this computer",
+    "editedHint": "The original file is unchanged"
   },
   "albumsort": {
     "datetaken": "Date taken",
@@ -560,13 +595,14 @@
   },
   "editTarget": {
     "sidecar": "Next to the photo (XMP sidecar)",
+    "videoSidecar": "Next to the video (XMP sidecar)",
     "file": "Into the photo file",
     "app": "Only in this app"
   },
   "settingsPage": {
     "targetHelp": {
-      "sidecar": "A small .xmp file next to the picture holds the rating, caption, keywords and date. The picture itself is never changed. LibrePhotos, digiKam and darktable read the same file, and a Lightroom sidecar that is already there is updated.",
-      "file": "Written into the picture itself, without re-compressing it. Only JPEG files can be changed this way; for other formats saving is refused. A sidecar the picture already has is updated too, since apps read it first. A changed file counts as a new file for backups.",
+      "sidecar": "A small .xmp file next to the picture or video holds the rating, caption, keywords and date. The picture or video itself is never changed. LibrePhotos, digiKam and darktable read the same file, and a Lightroom sidecar that is already there is updated.",
+      "file": "Written into the picture itself, without re-compressing it. Only JPEG files can be changed this way; for other picture formats saving is refused. Videos are never changed: their edits go into a sidecar. A sidecar the picture already has is updated too, since apps read it first. A changed file counts as a new file for backups.",
       "app": "Kept only in this app's database. Files and other apps never see these changes."
     },
     "look": "Look",
@@ -650,7 +686,15 @@
     "south": "S",
     "east": "E",
     "west": "W",
-    "open": "Open in map"
+    "open": "Open in map",
+    "libraryLabel": "Map of your photos",
+    "searchArea": "Photos in this area",
+    "fitAll": "Show all photos",
+    "inArea": "In this area",
+    "spotFailed": "The photos could not be loaded",
+    "showInGrid": "Show in grid",
+    "tilesOff": "The map comes from openstreetmap.org, which then learns roughly where your photos were taken.",
+    "showTiles": "Show map tiles"
   },
   "modalalbum": {
     "items_one": "{{count}} item",
@@ -663,16 +707,34 @@
     "addFailed": "Couldn't add it to {{title}}: {{error}}",
     "searchOrName": "Search or name a new album",
     "newNamed": "New album \"{{title}}\"",
-    "noOthers": "No other albums yet."
+    "noOthers": "No other albums yet.",
+    "coverFailed": "Couldn't set the cover: {{error}}",
+    "coverGone": "That photo is no longer in the album",
+    "noneYet": "No albums yet. Type a title to make one.",
+    "removeFailed": "Couldn't remove it from {{title}}: {{error}}",
+    "removeFrom": "Remove from {{title}}",
+    "removedFrom": "Removed from {{title}}",
+    "where": "Album on",
+    "noneAdded": "Nothing was added to {{title}}: the photos are no longer in your library",
+    "notInLibrary": "it is no longer in your library",
+    "alreadyInNamed": "Already in {{title}}"
   },
   "selectionactions": {
+    "setlocation": "Set location…",
     "album": "Album",
     "norating": "No rating",
     "ratingstars_one": "{{count}} star",
     "ratingstars_other": "{{count}} stars",
     "setrating": "Set rating",
     "changedatetime": "Change date and time…",
-    "photoactions": "Photo actions"
+    "photoactions": "Photo actions",
+    "albumcover": "Set album cover",
+    "removephotos": "Remove photos",
+    "hide": "Hide",
+    "unhide": "Unhide",
+    "archive": "Archive",
+    "unarchive": "Unarchive",
+    "deleted": "Move to trash"
   },
   "photoofcount": "Photo {{index}} of {{count}}",
   "category": {
@@ -700,6 +762,28 @@
     "fileKeeps": "The location is saved on LibrePhotos only. The file on this computer keeps its own position."
   },
   "locationpicker": {
+    "bulk_all_located_one": "The photo already has a location. Saving replaces it.",
+    "bulk_all_located_other": "All {{count}} photos already have a location. Saving replaces them.",
+    "bulk_title_one": "Set location for {{count}} photo",
+    "bulk_title_other": "Set location for {{count}} photos",
+    "bulk_located_one": "{{count}} of the {{total}} photos already has a location.",
+    "bulk_located_other": "{{count}} of the {{total}} photos already have a location.",
+    "bulk_only_missing_one": "Only the {{count}} photo without a location",
+    "bulk_only_missing_other": "Only the {{count}} photos without a location",
+    "bulk_all_one": "All {{count}} photo, replacing its location",
+    "bulk_all_other": "All {{count}} photos, replacing their {{located}} locations",
+    "bulk_save_one": "Set location for {{count}} photo",
+    "bulk_save_other": "Set location for {{count}} photos",
+    "videos_beside_one": "The location of {{count, number}} video goes into an XMP sidecar next to it.",
+    "videos_beside_other": "The locations of {{count, number}} videos go into XMP sidecars next to them.",
+    "remove_location": "Remove location",
+    "remove_title": "Remove the location?",
+    "remove_message": "The photo leaves the map, its Places albums and location search. A rescan does not bring the location back.",
+    "remove_file": {
+      "none": "The file itself is not changed.",
+      "sidecar": "The location is also removed from the sidecar file. A location stored in the file itself stays there.",
+      "file": "The location is also removed from the photo file."
+    },
     "search_placeholder": "Search for a place or paste coordinates...",
     "use_coordinates": "Use coordinates {{lat}}, {{lon}}",
     "no_results": "No locations found",
@@ -719,11 +803,21 @@
       "favourites": "Mark photos as favourites and they'll appear here.",
       "videos": "Videos in the folders of your library appear here.",
       "recent": "Pictures the library finds in your folders appear here, the newest first.",
-      "memories": "Memories show photos taken around this date in earlier years. Your library has none from this month in past years, so check back next month or add a folder with older photos."
+      "memories": "Memories show photos taken around this date in earlier years. Your library has none from this month in past years, so check back next month or add a folder with older photos.",
+      "screenshots": "Screenshots in the folders of your library appear here.",
+      "documents": "Photos of receipts and other paper show up here by themselves, usually once two hints agree, such as a lot of text and a price with a total. Turn on text in pictures in Settings, and smart search too for letters and forms.",
+      "trash_one": "Photos you delete appear here. After {{count, number}} day they move to the {{trash}}.",
+      "trash_other": "Photos you delete appear here. After {{count, number}} days they move to the {{trash}}."
     }
   },
   "photos": {
-    "notimestamp": "Photos without timestamps"
+    "notimestamp": "Photos without timestamps",
+    "nolocation": "Photos without location",
+    "hidden": "Hidden photos",
+    "archived": "Archive",
+    "screenshots": "Screenshots",
+    "documents": "Documents",
+    "deleted": "Trash"
   },
   "emptystate": {
     "videos": {
@@ -735,6 +829,10 @@
     "notimestamp": {
       "title": "No photos without timestamps",
       "description": "Photos without date information will appear here."
+    },
+    "nolocation": {
+      "title": "No photos without location",
+      "description": "Photos without GPS coordinates will appear here."
     },
     "albumnotfound": {
       "title": "Album not found",
@@ -760,6 +858,23 @@
     "things": {
       "title": "No things detected",
       "description": "Objects and scenes are detected automatically during photo scanning."
+    },
+    "hidden": {
+      "title": "No hidden photos",
+      "description": "Photos you hide will appear here."
+    },
+    "archived": {
+      "title": "No archived photos",
+      "description": "Archive photos you have sorted to take them off your timeline. They stay in albums and search, and appear here."
+    },
+    "screenshots": {
+      "title": "No screenshots yet"
+    },
+    "documents": {
+      "title": "No documents yet"
+    },
+    "deleted": {
+      "title": "Trash is empty"
     }
   },
   "source": {
@@ -819,7 +934,6 @@
     "revealFailed": "Couldn't show the file: {{error}}",
     "lookingUp": "Looking up",
     "adding": "Adding",
-    "signInForAlbums": "Sign in to LibrePhotos to add photos to an album",
     "favourite": "Favourite",
     "unfavourite": "Unfavourite",
     "moveToTrash": "Move to {{trash}}",
@@ -837,7 +951,14 @@
     "partlyOnServer_one": "{{onServer, number}} of {{count, number}} photo is on LibrePhotos. Photos it doesn't have are left out.",
     "partlyOnServer_other": "{{onServer, number}} of {{count, number}} photos are on LibrePhotos. Photos it doesn't have are left out.",
     "adds_one": "Adds {{count, number}} photo.",
-    "adds_other": "Adds {{count, number}} photos."
+    "adds_other": "Adds {{count, number}} photos.",
+    "alreadyIn_one": "{{count, number}} already in it",
+    "alreadyIn_other": "{{count, number}} already in it",
+    "removing": "Removing",
+    "notInLibrary_one": "{{count, number}} no longer in the library",
+    "notInLibrary_other": "{{count, number}} no longer in the library",
+    "restoring": "Restoring",
+    "undoFailed": "Couldn't undo: {{error}}"
   },
   "services": {
     "stop": "Stop"
@@ -985,8 +1106,13 @@
     "manage": "Manage account in the web app"
   },
   "explore": {
+    "allPhotos": "All photos",
+    "countryCount_one": "{{count}} country",
+    "countryCount_other": "{{count}} countries",
+    "townCount_one": "{{count}} town",
+    "townCount_other": "{{count}} towns",
+    "connectOrPlaces": "Photos with a location in your folders show up here by country and town. Connect to LibrePhotos to explore people and things too.",
     "connectTitle": "Connect to LibrePhotos to explore",
-    "connect": "Explore shows the people, places and things your LibrePhotos server found in your photos.",
     "loading": "Loading people, places and things",
     "emptyTitle": "Nothing to explore yet",
     "empty": "Once LibrePhotos has found people, places and things in your photos, they show up here.",
@@ -1088,11 +1214,11 @@
   },
   "dateChange": {
     "change": "Change",
-    "nothingToShift": "None of the selected photos has a date, so there is nothing to shift. Set gives them one.",
-    "skipped_one": "{{count, number}} of the selected photos has no date and is left alone; use Set to give it one.",
-    "skipped_other": "{{count, number}} of the selected photos have no date and are left alone; use Set to give them one.",
-    "videosLeft_one": "{{count, number}} video is left alone: the app edits the details of pictures only.",
-    "videosLeft_other": "{{count, number}} videos are left alone: the app edits the details of pictures only.",
+    "nothingToShift": "None of the selected files has a date, so there is nothing to shift. Set gives them one.",
+    "skipped_one": "{{count, number}} of the selected files has no date and is left alone; use Set to give it one.",
+    "skipped_other": "{{count, number}} of the selected files have no date and are left alone; use Set to give them one.",
+    "videosBeside_one": "The date of {{count, number}} video goes into an XMP sidecar next to it.",
+    "videosBeside_other": "The dates of {{count, number}} videos go into XMP sidecars next to them.",
     "savedTo": "Saved {{target}}, as for one picture, and sent to LibrePhotos while you are signed in."
   },
   "errorstate": {
@@ -1124,11 +1250,16 @@
     "accountChanged": "the signed-in account changed while the edit was being sent",
     "notMedia": "{{path}} is not a picture or video",
     "changedElsewhere": "{{name}} changed in another app before its edit was sent, so the other app's version is kept",
-    "notSentServer": "Couldn't send the edit of {{name}} to LibrePhotos. It is saved in the photo; edit it again to send it",
-    "notSentLibrary": "Couldn't send the edit of {{name}} to the library. It is saved in the photo; edit it again to send it",
+    "notSentServer": "Couldn't send the edit of {{name}} to LibrePhotos. It is saved; edit it again to send it",
+    "notSentLibrary": "Couldn't send the edit of {{name}} to the library. It is saved; edit it again to send it",
     "retryingServer": "saved, but not yet sent to LibrePhotos ({{reason}}). The app tries again for about a quarter of an hour and tells you if it can't",
     "retryingLibrary": "saved, but not yet sent to the library ({{reason}}). The app tries again for about a quarter of an hour and tells you if it can't",
-    "dateOutOfRange": "the new date would be outside the years 1 to 9999"
+    "detailsUnread": "its details could not be read, so nothing was changed",
+    "onlyBeside": "saved in the XMP sidecar, but not in the file itself ({{reason}})",
+    "dateOutOfRange": "the new date would be outside the years 1 to 9999",
+    "flagNotApplied": "LibrePhotos found no photo to set {{field}} on",
+    "noEdit": "the photo has no edit",
+    "newerEdit": "the photo was edited at the same time. Try again"
   },
   "albumsPage": {
     "emptyUser": "Select photos in the web app, open the + menu and choose Album to create one.",
@@ -1149,12 +1280,33 @@
     "loading": "Loading {{title}}",
     "emptyAlbum": "Add photos to it in the web app: select them, open the + menu and choose Album.",
     "loadedOf": "{{loaded}} of {{total, number}}",
-    "events": "Events"
+    "events": "Events",
+    "deleteExplanation": "This album will be deleted. Its photos and videos stay in your library.",
+    "deleteFailed": "Couldn't delete the album: {{error}}",
+    "emptyLocal": "Select photos in your library and choose Add to album to create one.",
+    "emptyLocalAlbum": "Select photos anywhere in your library and choose Add to album to add them here.",
+    "localNotFound": "It may have been deleted.",
+    "onThisComputer": "My albums on this computer",
+    "eventsOnThisComputer": "Events on this computer",
+    "emptyLocalEvents": "Photos taken close together in time become events. They show up here once your folders have dated photos.",
+    "eventGone": "Event not found",
+    "eventGoneHint": "Its photos may now belong to another event.",
+    "eventEmpty": "No photos in this event",
+    "eventEmptyHint": "Its photos got another date or left the library."
   },
   "useralbum": {
     "empty": {
       "title": "This album is empty"
-    }
+    },
+    "albumActions": "Album actions",
+    "albumalreadyexists": "Album {{name}} already exists.",
+    "albumplaceholder": "Album title",
+    "create": "Create album",
+    "deletealbum": "Delete album",
+    "deletealbumtitle": "Delete {{title}}?",
+    "newalbum": "New album",
+    "newalbumtitle": "New album",
+    "renamealbum": "Rename album"
   },
   "searchFilters": {
     "folder": "Folder: {{value}}",
@@ -1201,9 +1353,394 @@
     "notConnected": "Not connected. Connect a LibrePhotos server to back up.",
     "lookingCount": "Looking for pictures… {{count, number}}",
     "readingOf": "Reading {{pending, number}} of {{count, number}}",
-    "quoted": "“{{query}}”"
+    "namingPlaces": "Naming places… {{count, number}}",
+    "placesFailed": "Place names could not be looked up",
+    "quoted": "“{{query}}”",
+    "groupingEvents": "Grouping events…"
   },
   "matchChips": {
     "label": "Matches"
+  },
+  "errornameblank": "Enter a name.",
+  "modalalbumcover": {
+    "title": "Choose album cover",
+    "menuitem": "Set as cover…",
+    "automatic": "Automatic",
+    "automatichint": "First photo",
+    "selectphoto": "Select a photo to use as the cover for {{album}}",
+    "loadmore_one": "Load {{count, number}} more photo",
+    "loadmore_other": "Load {{count, number}} more photos"
+  },
+  "rename": "Rename",
+  "trash": {
+    "restorePhoto": "Restore photo",
+    "emptyTrash": "Empty trash",
+    "emptying": "Emptying the trash",
+    "emptyConfirmTitle": "Empty the trash?"
+  },
+  "confirmdialog": {
+    "cannotbeundone": "This action cannot be undone."
+  },
+  "trashView": {
+    "retention_one": "Moved to the {{trash}} after {{count, number}} day",
+    "retention_other": "Moved to the {{trash}} after {{count, number}} days",
+    "recycleTitle_one": "Move {{count, number}} photo to the {{trash}}?",
+    "recycleTitle_other": "Move {{count, number}} photos to the {{trash}}?",
+    "recycleExplanation_one": "The photo leaves your library and its file moves to the {{trash}}, where you can still restore it.",
+    "recycleExplanation_other": "The {{count, number}} photos leave your library and their files move to the {{trash}}, where you can still restore them.",
+    "noRecycleBinTitle": "Some files may skip the {{trash}}",
+    "noRecycleBin_one": "For {{count, number}} file the app cannot confirm the {{trash}} takes it (no {{trash}} on its drive, it is turned off, or the file is too big): it may be deleted permanently.",
+    "noRecycleBin_other": "For {{count, number}} files the app cannot confirm the {{trash}} takes them (no {{trash}} on their drive, it is turned off, or the files are too big): they may be deleted permanently."
+  },
+  "duplicates": {
+    "title": "Duplicate photos",
+    "pending": "Pending review",
+    "dismissed": "Dismissed",
+    "noduplicates": "No duplicate groups found",
+    "reviewgroup": "Review duplicate group",
+    "loading": "Loading duplicates...",
+    "selectbest": "Select the photo you want to keep. Others will be moved to trash.",
+    "selected": "Keep this",
+    "select": "Select",
+    "notduplicates": "Not duplicates",
+    "keepandtrash": "Keep selected & trash others",
+    "subtitle": "Find and remove duplicate photos to save storage space",
+    "review": "Review duplicate",
+    "desc": {
+      "exact_copy": "These are exact copies of the same file (identical content).",
+      "visual_duplicate": "These photos look visually similar but may have different resolutions or quality."
+    },
+    "types": {
+      "exact_copy": "Exact copies",
+      "visual_duplicate": "Visual duplicates"
+    },
+    "potentialSavings": "Potential space savings",
+    "statusfilter": "Review status"
+  },
+  "organize": {
+    "fingerprinting": "Comparing pictures…",
+    "allReviewed": "You have looked at every group.",
+    "emptyDescription": "Copies and look-alikes in your folders show up here.",
+    "unknownSize": "Unknown size",
+    "trashed_one": "Moved {{count, number}} copy to the trash",
+    "trashed_other": "Moved {{count, number}} copies to the trash",
+    "stackOf_one": "Stack of {{count, number}} photo",
+    "stackOf_other": "Stack of {{count, number}} photos",
+    "hasRaw": "Also saved as RAW",
+    "keepChanged": "The photo to keep has changed or is gone. Nothing was moved.",
+    "skippedChanged_one": "Skipped {{count, number}} copy that changed since the comparison",
+    "skippedChanged_other": "Skipped {{count, number}} copies that changed since the comparison"
+  },
+  "autoalbum": {
+    "title": {
+      "weekend": "Weekend",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "earlyMorning": "{{weekday}} Early Morning",
+      "morning": "{{weekday}} Morning",
+      "afternoon": "{{weekday}} Afternoon",
+      "evening": "{{weekday}} Evening",
+      "withPeople": "{{when}} with {{people}}",
+      "inPlaces": "{{when}} in {{places}}",
+      "withPeopleInPlaces": "{{when}} with {{people}} in {{places}}",
+      "fallback": "Album from {{date}}"
+    }
+  },
+  "placealbum": {
+    "maploading": "Map loading...",
+    "placecount_one": "{{count}} place",
+    "placecount_other": "{{count}} places",
+    "photosOnMap_one": "{{count}} photo on the map",
+    "photosOnMap_other": "{{count}} photos on the map",
+    "placesInView_one": "{{count}} place in view",
+    "placesInView_other": "{{count}} places in view",
+    "photosHere_one": "{{count}} photo here",
+    "photosHere_other": "{{count}} photos here",
+    "openPhotos_one": "Open {{count}} photo",
+    "openPhotos_other": "Open {{count}} photos",
+    "openPhoto": "Open this photo"
+  },
+  "smartSearch": {
+    "title": "Smart search",
+    "description": "Find photos by what they show, like “dog on a beach”. Everything runs on this computer: no picture leaves it.",
+    "size": "Downloads {{size}} once, then works offline",
+    "unavailable": "Not available on this computer yet",
+    "downloading": "Downloading smart search",
+    "downloadedOf": "{{done}} of {{total}}",
+    "paused": "Paused at {{done}} of {{total}}",
+    "resume": "Resume",
+    "cancel": "Cancel",
+    "ready": "Ready",
+    "analyzing_one": "Looking at {{count, number}} photo…",
+    "analyzing_other": "Looking at {{count, number}} photos…",
+    "offTitle": "Turn off smart search?",
+    "offBody": "Delete the downloaded files ({{size}}) and what was found in your photos? Keep them to turn it on again without downloading.",
+    "keep": "Keep files",
+    "delete": "Delete files",
+    "thingsFound": "Things found on this computer"
+  },
+  "pictureText": {
+    "downloading": "Downloading text in pictures",
+    "title": "Text in pictures",
+    "description": "Find photos by the words in them, and copy text from a photo. The text is read and kept on this computer.",
+    "analyzing_one": "Reading text in {{count, number}} photo…",
+    "analyzing_other": "Reading text in {{count, number}} photos…",
+    "offTitle": "Turn off text in pictures?",
+    "offBody": "Delete the downloaded files ({{size}}) and the text found in your photos? Keep them to turn it on again without downloading."
+  },
+  "editor": {
+    "open": "Edit",
+    "unsupported": {
+      "long": "This computer can't run the photo editor: its graphics driver has no WebGL 2 with floating-point targets. Update the graphics driver and try again."
+    },
+    "renderFailed": "The preview could not be drawn. Close the editor and open it again.",
+    "contextLost": "The graphics card was reset. The preview comes back in a moment.",
+    "canvas": "Edited photo",
+    "panel": "Edit controls",
+    "loading": "Opening the editor",
+    "backToPhoto": "Back to the photo",
+    "close": "Close (Escape)",
+    "undo": "Undo ({{shortcut}})",
+    "redo": "Redo ({{shortcut}})",
+    "nothingToUndo": "Nothing to undo",
+    "nothingToRedo": "Nothing to redo",
+    "compare": "Hold to see the photo before its adjustments, with its crop and rotation (\\)",
+    "reset": "Reset all edits",
+    "nothingToReset": "Nothing to reset",
+    "more": "More actions",
+    "revert": "Revert to original...",
+    "save": "Save",
+    "nothingToSave": "No changes to save",
+    "saved": "Edit saved",
+    "saving": "Saving the edit…",
+    "reverting": "Reverting to the original…",
+    "reverted": "The photo shows its original again",
+    "mode": {
+      "label": "Editing mode",
+      "simple": "Simple",
+      "advanced": "Advanced"
+    },
+    "zoom": {
+      "percent": "{{percent}}%",
+      "fit": "Fit",
+      "actual": "100%"
+    },
+    "slider": {
+      "reset": "Reset {{control}}"
+    },
+    "section": {
+      "reset": "Reset {{section}}"
+    },
+    "unsaved": {
+      "title": "Save your changes?",
+      "message": "Your edits to this photo are not saved yet.",
+      "discard": "Discard",
+      "keep": "Keep editing"
+    },
+    "revertDialog": {
+      "title": "Revert to the original?",
+      "message": "This removes the edit and its history, and the photo shows its original again. The original file itself was never changed.",
+      "confirm": "Revert"
+    },
+    "editedElsewhere": {
+      "title": "Replace the edit saved elsewhere?",
+      "message": "This photo's edit changed after you opened the editor. Saving yours replaces that edit and its history.",
+      "confirm": "Replace with mine",
+      "keep": "Keep editing"
+    },
+    "simple": {
+      "adjust": "Adjust",
+      "filters": "Filters",
+      "crop": "Crop & rotate",
+      "brightness": "Brightness",
+      "contrast": "Contrast",
+      "highlights": "Highlights",
+      "shadows": "Shadows",
+      "saturation": "Saturation",
+      "warmth": "Warmth",
+      "tint": "Tint",
+      "sharpness": "Sharpness",
+      "vignette": "Vignette",
+      "resetAdjustments": "Reset adjustments"
+    },
+    "filters": {
+      "original": "Original",
+      "vivid": "Vivid",
+      "warm": "Warm",
+      "cool": "Cool",
+      "fade": "Fade",
+      "matte": "Matte",
+      "punch": "Punch",
+      "golden": "Golden",
+      "cinematic": "Cinematic",
+      "mono": "Mono",
+      "monoContrast": "Mono contrast",
+      "sepia": "Sepia",
+      "film": "Film",
+      "strength": "Strength"
+    },
+    "crop": {
+      "frame": "Crop frame. The arrow keys move it, with Shift in larger steps.",
+      "frameRole": "crop frame",
+      "aspect": "Aspect ratio",
+      "free": "Free",
+      "original": "Original",
+      "swap": "Swap orientation",
+      "swapUnavailable": "This aspect ratio has only one orientation",
+      "straighten": "Straighten",
+      "rotateFlip": "Rotate and flip",
+      "rotateLeft": "Rotate left",
+      "rotateRight": "Rotate right",
+      "flipHorizontal": "Flip horizontally",
+      "flipVertical": "Flip vertically",
+      "reset": "Reset crop and rotation"
+    },
+    "advanced": {
+      "light": "Light",
+      "color": "Color",
+      "effects": "Effects",
+      "detail": "Detail",
+      "crop": "Crop & rotate",
+      "presets": "Presets",
+      "toneCurve": "Tone curve",
+      "colorMixer": "Color mixer",
+      "bwMix": "B&W mix",
+      "colorGrading": "Color grading",
+      "history": "History"
+    },
+    "control": {
+      "exposure": "Exposure",
+      "contrast": "Contrast",
+      "highlights": "Highlights",
+      "shadows": "Shadows",
+      "whites": "Whites",
+      "blacks": "Blacks",
+      "temperature": "Temperature",
+      "tint": "Tint",
+      "vibrance": "Vibrance",
+      "saturation": "Saturation",
+      "texture": "Texture",
+      "clarity": "Clarity",
+      "dehaze": "Dehaze",
+      "vignette": "Vignette",
+      "midpoint": "Midpoint",
+      "feather": "Feather",
+      "roundness": "Roundness",
+      "grain": "Grain",
+      "grainSize": "Grain size",
+      "roughness": "Roughness",
+      "sharpening": "Sharpening",
+      "radius": "Radius",
+      "noiseReduction": "Noise reduction",
+      "colorNoise": "Color noise"
+    },
+    "histogram": {
+      "label": "Histogram",
+      "shadowsClipped": "Shadows clipped",
+      "highlightsClipped": "Highlights clipped"
+    },
+    "curve": {
+      "channel": "Curve channel",
+      "master": "All",
+      "red": "Red",
+      "green": "Green",
+      "blue": "Blue",
+      "box": "Tone curve ({{channel}}). Click the curve to add a point.",
+      "point": "Point {{index}} of {{count}} ({{channel}}). The arrow keys move it, Delete removes it.",
+      "pointValue": "Input {{input}} · Output {{output}}",
+      "hint": "Click the curve to add a point. Double-click a point or drag it out to remove it.",
+      "reset": "Reset curve ({{channel}})"
+    },
+    "color": {
+      "treatment": "Treatment",
+      "color": "Color",
+      "bw": "Black & white"
+    },
+    "band": {
+      "red": "Red",
+      "orange": "Orange",
+      "yellow": "Yellow",
+      "green": "Green",
+      "aqua": "Aqua",
+      "blue": "Blue",
+      "purple": "Purple",
+      "magenta": "Magenta"
+    },
+    "mixer": {
+      "bands": "Color bands",
+      "bandChanged": "{{band}} (changed)",
+      "hue": "Hue",
+      "saturation": "Saturation",
+      "luminance": "Luminance"
+    },
+    "grading": {
+      "shadows": "Shadows",
+      "midtones": "Midtones",
+      "highlights": "Highlights",
+      "global": "Global",
+      "readout": "{{hue}}° · {{sat}}",
+      "wheel": "{{wheel}} color wheel. The left and right arrow keys turn the hue, up and down change the amount.",
+      "valueText": "Hue {{hue}}°, amount {{sat}}",
+      "luminance": "Luminance",
+      "wheelLuminance": "{{wheel}} luminance",
+      "blending": "Blending",
+      "balance": "Balance"
+    },
+    "presets": {
+      "list": "Presets"
+    },
+    "copyPaste": {
+      "copy": "Copy settings",
+      "paste": "Paste settings",
+      "copied": "Settings copied. Open another photo and choose Paste settings.",
+      "nothing": "Nothing to paste yet: choose Copy settings on an edited photo first."
+    },
+    "history": {
+      "list": "Edit history",
+      "original": "Original",
+      "crop": "Crop",
+      "preset": "Filter: {{name}}",
+      "auto": "Auto",
+      "paste": "Paste settings",
+      "reset": "Reset",
+      "import": "Import",
+      "unknown": "Edit",
+      "rotate": "Rotate {{degrees}}°",
+      "aspect": "Aspect ratio {{ratio}}",
+      "curveMaster": "Tone curve",
+      "curveRed": "Tone curve: Red",
+      "curveGreen": "Tone curve: Green",
+      "curveBlue": "Tone curve: Blue",
+      "mixerHue": "{{band}} hue",
+      "mixerSaturation": "{{band}} saturation",
+      "mixerLuminance": "{{band}} luminance",
+      "bwMix": "B&W {{band}}",
+      "wheel": "{{wheel}} color",
+      "treatmentColor": "Back to color"
+    },
+    "auto": {
+      "label": "Auto",
+      "hint": "Set the light from this photo's histogram",
+      "notReady": "The photo is still loading",
+      "inCrop": "Not available while cropping: close the crop tool first"
+    },
+    "split": {
+      "toggle": "Before and after side by side (Y)",
+      "before": "Before",
+      "after": "After",
+      "divider": "Divider between before and after. The arrow keys move it.",
+      "inCrop": "Not available while cropping"
+    },
+    "panelToggle": {
+      "collapse": "Hide the controls",
+      "expand": "Show the controls"
+    },
+    "fileChanged": "The photo changed on disk while it was open here. Copy your settings, open the editor again and paste them. Crop and rotation are not copied.",
+    "saveFailed": "Couldn't save the edit: {{error}}",
+    "revertFailed": "Couldn't revert the edit: {{error}}",
+    "openFailed": "Couldn't open the photo for editing: {{error}}",
+    "staysHere": "This edit stays on this computer. LibrePhotos keeps showing its own version.",
+    "earlier": "There is an earlier edit of this photo.",
+    "useEarlier": "Use the earlier edit"
   }
 }

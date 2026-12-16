@@ -23,7 +23,7 @@ type Props = Readonly<{
   selectAllMode: boolean;
   albumLocked: boolean;
   onSetCover: () => void;
-  onShareAlbum: () => void;
+  onShareAlbum?: () => void;
   onRemoveFromAlbum: () => void;
   onRemoveFromPerson: () => void;
 }>;
@@ -61,9 +61,11 @@ export function AlbumSelectionActions(props: Props) {
 
       {kind === "useralbum" && (
         <>
-          <Menu.Item leftSection={<IconShare size={ICON_SIZE.menu} />} onClick={props.onShareAlbum}>
-            {t("selectionactions.sharing")}
-          </Menu.Item>
+          {props.onShareAlbum && (
+            <Menu.Item leftSection={<IconShare size={ICON_SIZE.menu} />} onClick={props.onShareAlbum}>
+              {t("selectionactions.sharing")}
+            </Menu.Item>
+          )}
 
           <RemoveFromAlbumMenuItem
             hasSelection={hasSelection}

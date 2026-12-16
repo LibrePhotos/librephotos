@@ -17,6 +17,7 @@ function HowToUpdateLabel({ installType }: Readonly<{ installType: string }>) {
   const { t } = useTranslation();
   if (installType === "windows") return t("updates.howtoupdatewindows");
   if (installType === "macos") return t("updates.howtoupdatemacos");
+  if (installType === "linux") return t("updates.howtoupdatelinux");
   return t("updates.howtoupdate");
 }
 

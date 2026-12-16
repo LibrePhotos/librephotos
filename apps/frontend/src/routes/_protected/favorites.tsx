@@ -5,26 +5,21 @@ import React, { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useDateAlbumDayPages, useFetchDateAlbumsQuery } from "../../api_client/albums/hooks";
 import { useListFailure } from "../../components/common/useListFailure";
-import { mediaTypeToBulkQuery, validateMediaSearch } from "../../components/photolist/mediaTypeFilter";
 import { PhotoListView } from "../../components/photolist/PhotoListView";
 import type { EmptyStateConfig } from "../../components/photolist/PhotoListView";
+import { validatePhotoSearch } from "../../components/photolist/photoSearch";
 import { useGroupedPhotos } from "../../components/photolist/useGroupedPhotos";
-import { useMediaTypeFilter } from "../../components/photolist/useMediaTypeFilter";
 
 export const Route = createFileRoute("/_protected/favorites")({
   component: FavoritePhotos,
-  // The same All / Photos / Videos / Screenshots filter as search and the
-  // albums, so e.g. favourite videos can be listed.
-  validateSearch: validateMediaSearch,
+  validateSearch: validatePhotoSearch,
 });
 
 function FavoritePhotos() {
   const { t } = useTranslation();
-  const mediaType = useMediaTypeFilter();
 
   const photosQuery = useFetchDateAlbumsQuery({
     photosetType: Photoset.FAVORITES,
-    mediaType,
   });
   const { data: photosGroupedByDate, isLoading } = photosQuery;
   const listFailure = useListFailure(photosQuery);
@@ -32,7 +27,7 @@ function FavoritePhotos() {
   const { groups, photosFlat } = useGroupedPhotos(photosGroupedByDate);
 
   // Pig reports the day groups on screen; their placeholders name the pages still to load.
-  const getAlbums = useDateAlbumDayPages({ photosetType: Photoset.FAVORITES, mediaType });
+  const getAlbums = useDateAlbumDayPages({ photosetType: Photoset.FAVORITES });
 
   const emptyStateConfig: EmptyStateConfig = useMemo(
     () => ({
@@ -51,11 +46,9 @@ function FavoritePhotos() {
       updateGroups={getAlbums}
       idx2hash={photosFlat}
       selectable
-      // The "nothing here yet" card would be wrong when only the filter is empty.
-      emptyStateConfig={mediaType === "all" ? emptyStateConfig : undefined}
+      emptyStateConfig={emptyStateConfig}
       error={listFailure}
-      mediaType={mediaType}
-      photosetQuery={{ favorite: true, ...mediaTypeToBulkQuery(mediaType) }}
+      photosetQuery={{ favorite: true }}
     />
   );
 }

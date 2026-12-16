@@ -17,6 +17,8 @@ from unittest.mock import MagicMock, patch
 from django.test import SimpleTestCase
 
 from api.tests.updates.release_fixtures import (
+    CHECKSUMS_NAME,
+    PROGRAM,
     ZIP_NAME,
     checksums_for,
     release_session,
@@ -36,7 +38,7 @@ def _zip_with(name, data=b"x"):
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_STORED) as archive:
         archive.writestr("librephotos/", b"")
-        archive.writestr("librephotos/librephotos.exe", b"MZ")
+        archive.writestr(f"librephotos/{PROGRAM}", b"MZ")
         archive.writestr(name, data)
     return buffer.getvalue()
 
@@ -74,7 +76,7 @@ class UnexpectedZipErrorTest(SimpleTestCase):
         program.mkdir()
         files = {
             ZIP_NAME: zip_bytes,
-            "SHA256SUMS": checksums_for({ZIP_NAME: zip_bytes}),
+            CHECKSUMS_NAME: checksums_for({ZIP_NAME: zip_bytes}),
         }
         session = release_session(VERSION, files)
         updater_ = Installer(
@@ -137,11 +139,11 @@ class LibraryInsideProgramFolderTest(SimpleTestCase):
     def release(self, name, version):
         folder = self.root / name
         folder.mkdir()
-        (folder / "librephotos.exe").write_bytes(b"MZ")
+        (folder / PROGRAM).write_bytes(b"MZ")
         (folder / "lib.dll").write_bytes(b"x")
         info = {
             "version": version,
-            "files": ["build_info.json", "lib.dll", "librephotos.exe"],
+            "files": ["build_info.json", "lib.dll", PROGRAM],
         }
         (folder / "build_info.json").write_text(json.dumps(info))
         return folder
@@ -167,7 +169,7 @@ class LibraryInsideProgramFolderTest(SimpleTestCase):
     def test_a_folder_without_the_list_of_its_files_is_never_deleted(self):
         current = self.root / "librephotos"
         current.mkdir()
-        (current / "librephotos.exe").write_bytes(b"MZ")
+        (current / PROGRAM).write_bytes(b"MZ")
         log = self.update_twice()
         self.assertTrue(
             any(p.name.startswith("librephotos-old.") for p in self.root.iterdir())
@@ -260,7 +262,7 @@ class CrossDriveTest(SimpleTestCase):
         root = Path(folder.name)
         old = root / "librephotos"
         old.mkdir()
-        (old / "librephotos.exe").write_bytes(b"MZ")
+        (old / PROGRAM).write_bytes(b"MZ")
         request = updater.FinishRequest(
             old_pid=1,
             old_dir=old,
@@ -289,7 +291,7 @@ class CrossDriveTest(SimpleTestCase):
         root = Path(folder.name)
         rollback = root / "librephotos-old"
         rollback.mkdir()
-        (rollback / "librephotos.exe").write_bytes(b"MZ")
+        (rollback / PROGRAM).write_bytes(b"MZ")
         ready = MagicMock(return_value=False)
         request = SimpleNamespace(
             url="http://x/", old_dir=root / "librephotos", ready=ready

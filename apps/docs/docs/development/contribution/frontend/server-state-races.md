@@ -67,10 +67,12 @@ Undos through `inTurn(line, send)` (`src/api_client/inTurn.ts`): a request of a 
 answered, or 30 seconds after that one was sent. The server therefore ends on the last click, also when an Undo is
 followed at once by the same change again. Favorites and star ratings share one line, since a favorite is a rating.
 
-The Undo of a favorite change sends the answer's `previous_ratings` and `new_rating` to
-`/api/photosedit/restore-ratings/`. It restores exactly what was stored, also a rating that only a file can give (Adobe
+The Undo of a favorite change sends the answer's `previous_ratings` and `new_ratings` to
+`/api/photosedit/restore-ratings/`. <Since version="1.9.0" /> `new_ratings` has the rating of every photo, since a
+favorite change gives each photo its own earlier rating back; up to 1.8.0 the answer had one `new_rating` for all,
+which older clients still send back as `rated_as`. It restores exactly what was stored, also a rating that only a file can give (Adobe
 Bridge and darktable write -1 for a rejected photo) and that `/api/photosedit/rating/` refuses. A photo whose rating is
-no longer `new_rating` was rated again since: the server leaves it alone, and the toast says how many there are.
+no longer the one in `new_ratings` was rated again since: the server leaves it alone, and the toast says how many there are.
 
 Stars and favorites go out one request at a time, so a star given while a rating request hangs waits for it, up to 30
 seconds from when that request was sent.

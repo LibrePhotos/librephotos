@@ -3,7 +3,7 @@
 TLA+ models of the web app's UI state over server data: the photo editor's session and leave guard, the drafts of
 values the server stores (`hooks/useServerDraft.ts`), the face dashboard's pending faces, the checklists saved on
 every tick, a trashed photo taken out of a cached day list, the toasts with an Undo, the selection of a photo list
-while the list changes, the photo viewer's slideshow and steps, a photo turned in the viewer, its tags editor, the
+while the list changes, the photo viewer's slideshow and steps, a photo turned in the viewer, its tags editor, the text of the search field, the
 folder picker while drives come and go, and the row of memories on the Photos page behind its switch.
 
 Run one model from this folder:
@@ -17,7 +17,7 @@ everystate -config <X>.cfg <Spec>.tla
 Last confirmed against the code at aacc2621d with the web UI race fixes (fix/race-web-ui) applied; UndoToast,
 UndoOrder, UndoLabel, CategoryUndo, ListSelection and SlideshowStep at ab639ef8a with their fixes applied;
 FolderPicker at d01d7ec55 with the fix of the PR that added it; MemoriesStripSwitch at f6e798e64 with the fix of the PR that added it; ViewerSteps at fa7a8c8e7 with the coalesced step
-addresses (fix/web-replacestate-play-abort) applied.
+addresses (fix/web-replacestate-play-abort) applied; SearchDraft and DraftSeqWholeValue with the PR that added them.
 
 ## FacePending
 
@@ -166,7 +166,7 @@ was refused or never answers (`AllSettle`).
 | `Rate(r)` | the star row (`useSetPhotosRatingMutation`), in the same line as the favorites |
 | `Undo(i)` | the toast's Undo of change `i`, when its answer named the photo as changed |
 | `Send(i)` | `inTurn` (`api_client/inTurn.ts`): once the request ahead has answered, or `Limit` (30 seconds) after that one was sent |
-| `Apply(i)`, `Refuse(i)` | `SetPhotosFavorite`, `SetPhotosRating` and `RestorePhotoRatings` (`edits.restore_ratings`) in `views/photos.py` |
+| `Apply(i)`, `Refuse(i)` | `SetPhotosFavorite`, `SetPhotosRating` and `RestorePhotoRatings` (`edits.restore_ratings`) in `views/photos.py`; a favorite change gives any rating on the other side of the threshold (`Turned`), as the photo's history says (`metadata/FavoriteToggle`) |
 | `Answer(i)`, `Lose(i)` | the answer reaches the app; the request never reaches the server and never answers |
 | `Tick` | a unit of time: an answer takes less than `Limit` from when its request was sent |
 
@@ -177,6 +177,7 @@ Bounds: 4 requests (3 in UndoOrderWaitEver), stored ratings from -1 (rejected) t
 | UndoOrder | sent | guarded | current code | ok |
 | UndoOrderConcurrent | none | guarded | mutation (the code before 1.8.0) | LastClickWins |
 | UndoOrderOppositeFlag | sent | flag | mutation (the code before 1.8.0) | LastClickWins |
+| UndoOrderOneNumber | sent | number | mutation (the code before 1.9.0 with ratings from the history) | LastClickWins |
 | UndoOrderStarRow | sent | stars | mutation | LastClickWins |
 | UndoOrderOverwrites | sent | always | mutation | NewerKept |
 | UndoOrderWaitQueued | queued | guarded | mutation | LastClickWins |
@@ -185,7 +186,8 @@ Bounds: 4 requests (3 in UndoOrderWaitEver), stored ratings from -1 (rejected) t
 A request that takes longer than 30 seconds and still lands does so after the next one; the model does not take that
 late landing. Nor does it take a change of hidden, archived or public in another tab while an Undo is up: the Undo then
 writes the value from before its own change. For favorites the server compares the rating first, so stars given in
-another tab stay too, unless they are as many as the change gave.
+another tab stay too, unless they are as many as the change gave. Each photo of a selection has its own `gave`: the
+answer's `new_ratings`.
 
 ## UndoLabel
 
@@ -265,6 +267,7 @@ one (`CacheMatchesServer`), and the newest committed value is the one the server
 |---|---|---|---|---|---|---|---|---|
 | DraftSeq | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
 | DraftSeqLastWins | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| DraftSeqWholeValue | TRUE | TRUE | TRUE | FALSE | FALSE | TRUE | current code: what the timeline shows (`useTimelineFilter.ts`) is saved as one value | ok |
 | DraftSeqNoTimeoutRefetch | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | mutation (the code before #3385) | CacheMatchesServer |
 | DraftSeqLastWinsConcurrent | TRUE | TRUE | FALSE | FALSE | FALSE | TRUE | mutation (the code before 1.8.0) | LastDraftWins |
 | DraftSeqNoSeqGuard | TRUE | FALSE | TRUE | FALSE | FALSE | TRUE | mutation | NewestSettles |
@@ -281,7 +284,7 @@ value for a field it edited, and the last write elsewhere for every other field.
 | Action | Code |
 |---|---|
 | `Edit(k, v)` | `useUserSettingsDraft` `edit`: the first edit takes the stored profile as the draft's `base` (`draftReducer`) |
-| `Elsewhere(k, v)` | another tab, the mobile app, the photo order or the timeline's default filter PATCHes a field |
+| `Elsewhere(k, v)` | another tab, the mobile app, the photo order or what the timeline shows PATCHes a field |
 | `Save` | "Save changes": with `Rebase` the value shown is `rebaseFields(server, base, draft)` and the PATCH holds only the fields that differ from the stored profile; without it the whole copy |
 
 | Config | Rebase | Kind | Expected |
@@ -388,8 +391,9 @@ few milliseconds between it and the viewer's unmount are not modelled.
 ## EditorSession
 
 Promises: leaving the editor keeps the work unless the user chose Discard (`NoSilentLoss`), and "saved" on screen is
-what the server stores (`NotDirtyMeansStored`). Actions: `session.ts`, `useEditorPersistence.ts`,
-`useEditorLeaveGuard.ts` and `EditorWorkspace.tsx`, named in the spec.
+what the server stores (`NotDirtyMeansStored`). Actions: `session.ts` and `EditorWorkspace.tsx` in
+`packages/photo-editor/src`, `useEditorPersistence.ts` and `useEditorLeaveGuard.ts` in
+`apps/frontend/src/components/editor/shell`, named in the spec.
 
 | Config | Inert | SavedSent | AskWhenDirty | Kind | Expected |
 |---|---|---|---|---|---|
@@ -473,6 +477,31 @@ phone does to the photo's tags while the editor is open (`OnlyTheUsersChanges`).
 | TagDraftLive | "live" | mutation (the code before 1.8.0) | OnlyTheUsersChanges |
 | TagDraftOpening | "opening" | mutation | OnlyTheUsersChanges |
 
+## SearchDraft
+
+Promises (user guide `search.md`, "The search field"): what is typed into the header's search field stays until the
+cross, a picked suggestion or a page with another search term that the field did not open (`TypedTextStays`); with
+nothing typed since, the field shows the search term of the page, also after Back, Forward and a reload
+(`FieldShowsThePage`).
+
+| Action | Code |
+|---|---|
+| `Type(v)` | `HeaderSearch.tsx` `onChange`: `draft.type` |
+| `Submit` | Enter, "Search for …", a recent or example search: `search()` sets the text and navigates with `ownTurn()` in the history entry's state |
+| `Clear` | the cross on a search page: the field is empty, and the page without the words opens |
+| `Pick` | a person, place, thing or album: the field is empty, and its page opens |
+| `Foreign(v)` | a link, the palette or a filter opens a page; its entry has no turn |
+| `Step(d)` | the browser's Back and Forward |
+| `Arrive` | `useSearchDraft` sees the router's new location: `draftReducer` "arrive". The router always renders the newest entry, so a navigation replaced by another one never arrives |
+| `Reload` | the tab loads again: the field starts with the page's term, and the turns go on above every earlier one (`performance.timeOrigin`) |
+
+| Config | OwnRule | Kind | Expected |
+|---|---|---|---|
+| SearchDraft | awaited | current code | ok |
+| SearchDraftNoOwnRule | none | mutation | TypedTextStays |
+| SearchDraftMarked | marked | mutation | FieldShowsThePage |
+| SearchDraftNewer | newer | mutation (the first version of the hook) | FieldShowsThePage |
+
 ## MemoriesStripSwitch
 
 Promises: a user who turned off **Show memories above the timeline** gets no row of memories, and no memories
@@ -532,6 +561,8 @@ it says that the drive is not connected. A drive that goes after the save is the
 - **Adding photos to a tag or album from the selection** only adds.
 - **Display preferences in `localStorage`** are one value per key, and a second tab shows its own until it is loaded
   again.
+- **Recent searches** (`recentSearches.ts`) are read again from `localStorage` right before each write, in one step. Two
+  tabs writing at the same moment lose one entry of a list of five.
 - **Support prompts and the consent table** show what the server answers and store one row per click.
 - **✓ and ✕ under a suggested name in a photo's People section** (`PersonDetailComponent.tsx`) answer one face. Both
   buttons go away at the first click and come back only when the server refuses it, so the face gets one answer and the

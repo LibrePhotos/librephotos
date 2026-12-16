@@ -2,7 +2,7 @@ pub mod changes;
 pub mod migrate;
 pub mod value;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -48,6 +48,7 @@ pub struct DbInfo {
 pub struct LocalDb {
     conn: Mutex<Connection>,
     touched: Arc<Mutex<BTreeSet<String>>>,
+    generations: Mutex<BTreeMap<String, u64>>,
     hub: ChangeHub,
     path: Option<PathBuf>,
     applied: Vec<String>,
@@ -285,6 +286,7 @@ impl LocalDb {
         Ok(LocalDb {
             conn: Mutex::new(conn),
             touched,
+            generations: Mutex::default(),
             hub,
             path,
             applied: applied.into_iter().map(|(tag, _)| tag).collect(),
@@ -309,8 +311,36 @@ impl LocalDb {
     fn settle(&self, committed: bool) {
         let tables = std::mem::take(&mut *self.touched.lock().unwrap_or_else(|e| e.into_inner()));
         if committed && !tables.is_empty() {
+            let mut generations = self.generations.lock().unwrap_or_else(|e| e.into_inner());
+            for table in &tables {
+                *generations.entry(table.clone()).or_default() += 1;
+            }
+            drop(generations);
             self.hub.notify(tables);
         }
+    }
+
+    pub fn generation(&self, table: &str) -> u64 {
+        self.generations
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(table)
+            .copied()
+            .unwrap_or(0)
+    }
+
+    pub fn read<T>(&self, f: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> Result<T, String> {
+        f(&self.lock()).map_err(|e| e.to_string())
+    }
+
+    pub fn end_reading(&self) -> Result<usize, String> {
+        self.read(|conn| {
+            conn.execute(
+                "UPDATE app_meta SET value = json_set(value, '$.paths', json('[]'))
+                 WHERE key = 'desktop_meta_reading' AND json_valid(value)",
+                [],
+            )
+        })
     }
 
     pub fn exec(&self, st: &Statement) -> Result<Answer, String> {
@@ -390,6 +420,31 @@ mod tests {
 
     fn json(r: &[u8]) -> String {
         String::from_utf8(r.to_vec()).unwrap()
+    }
+
+    #[test]
+    fn closing_the_app_forgets_the_files_under_way_but_not_the_suspects() {
+        let hub = ChangeHub::spawn(Duration::from_millis(5), |_| ());
+        let db = LocalDb::open_memory(&migrate::bundled(), hub).unwrap();
+        let value = || {
+            db.read(|c| c.query_row("SELECT value FROM app_meta", [], |r| r.get::<_, String>(0)))
+                .unwrap()
+        };
+        assert_eq!(db.end_reading().unwrap(), 0);
+        let put = |text: &str| {
+            let sql = "INSERT OR REPLACE INTO app_meta (key, value, updated_at)
+                       VALUES ('desktop_meta_reading', ?1, 0)";
+            db.read(|c| c.execute(sql, [text])).unwrap();
+        };
+        put(r#"{"paths":["a"],"alone":true,"suspects":["a","b"],"ends":{"b":1}}"#);
+        assert_eq!(db.end_reading().unwrap(), 1);
+        assert_eq!(
+            value(),
+            r#"{"paths":[],"alone":true,"suspects":["a","b"],"ends":{"b":1}}"#
+        );
+        put("");
+        assert_eq!(db.end_reading().unwrap(), 0);
+        assert_eq!(value(), "");
     }
 
     #[test]

@@ -13,7 +13,11 @@ from rest_framework.test import APIClient
 
 from api.models.long_running_job import LongRunningJob
 from api.tests.infra.test_declared_responses import DeclaredResponseTestCase
-from api.tests.updates.release_fixtures import release_files, release_session
+from api.tests.updates.release_fixtures import (
+    CHECKSUMS_NAME,
+    release_files,
+    release_session,
+)
 from api.tests.updates.test_update_check import session_answering
 from api.tests.utils import create_test_job, create_test_user
 from api.updates import install
@@ -103,7 +107,7 @@ class InstallerTest(SimpleTestCase):
 
     def test_a_failure_is_kept_with_its_code_and_can_be_retried(self):
         files = release_files(VERSION)
-        del files["SHA256SUMS"]
+        del files[CHECKSUMS_NAME]
         updater = make_installer(self, files)
         settled = Settled(updater)
         updater.start(VERSION)

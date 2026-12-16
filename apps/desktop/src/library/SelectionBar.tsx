@@ -1,28 +1,39 @@
 import type { ApiClient } from "@librephotos/api-client/core";
 import {
   IconAlertTriangle,
+  IconArchive,
+  IconArchiveOff,
+  IconArrowBackUp,
   IconCalendarTime,
   IconCheckbox,
   IconChecks,
   IconDotsVertical,
+  IconEye,
+  IconEyeOff,
+  IconFileMinus,
   IconFolderOpen,
+  IconMapPin,
+  IconPhoto,
   IconPlus,
   IconStar,
   IconStarOff,
   IconTrash,
+  IconTrashX,
   IconX,
 } from "@tabler/icons-react";
 import { useState } from "react";
-import { AddToAlbum } from "../chrome/edit/PlaceAndServer";
-import { asksBeforeDelete, stopAskingBeforeDelete } from "../chrome/deleteConfirm";
-import { ConfirmDelete } from "../chrome/Overlays";
-import { bulkEdit, bulkTrash, favoritePlan, isEditable, ratingPlan } from "../edits/bulkEdits";
+import { AddToAlbum, localDestination, serverDestination, type AlbumDestination, type PickTarget } from "../albums/AlbumPicker";
+import { addFilesToLocalAlbum, removeFromLocalAlbum, setLocalAlbumCover } from "../albums/localAlbums";
+import type { Notify } from "../chrome/Overlays";
+import { bulkEdit, favoritePlan, ratingPlan } from "../edits/bulkEdits";
+import { emptyTrash, moveToTrash, restoreFromTrash, setArchived, setHidden } from "../edits/localFlags";
+import { withStacked } from "../organize/stackActions";
 import type { EditPlan } from "../edits/photoEdits";
 import { clientFor } from "../edits/serverSync";
 import { t, useT } from "../i18n";
 import { revealInFolder } from "../ipc";
 import { errorText } from "../lib/infoCache";
-import type { BulkResult } from "../lib/runBounded";
+import { emptyResult, type BulkResult } from "../lib/runBounded";
 import { SHOW_IN_FOLDER_KEY, TRASH_KEY } from "../platform";
 import { serverUrl, signedInUser } from "../server/session";
 import { Button } from "../ui/Button";
@@ -31,12 +42,13 @@ import { IconButton } from "../ui/IconButton";
 import { Menu, type MenuItem } from "../ui/Menu";
 import type { LibraryFile } from "./api";
 import { ChangeDateTimeModal } from "./ChangeDateTimeModal";
+import { RecycleDialog } from "./RecycleDialog";
+import { SetLocationModal } from "./SetLocationModal";
 import { selectionLabel } from "./selection";
 import { addFilesToAlbum, type AlbumTarget } from "./serverApi";
 import type { JobText, LibrarySelection } from "./useLibrarySelection";
 import "./Selection.css";
 
-const photos = (n: number) => t("count.photos", { count: n });
 const SHOWN_FAILURES = 5;
 const RATINGS = [5, 4, 3, 2, 1, 0] as const;
 
@@ -86,18 +98,28 @@ function ratingLabel(rating: number): string {
 }
 
 type Account = { server: string; userId: number };
-type Dialog = { kind: "date" } | { kind: "album"; account: Account; api: ApiClient } | { kind: "trash" } | null;
+type Dialog =
+  | { kind: "date" }
+  | { kind: "location" }
+  | { kind: "album"; server: { account: Account; api: ApiClient } | null }
+  | { kind: "recycle"; paths: string[] }
+  | null;
+export type SelectionAlbum = { id: number; title: string };
 
 export function SelectionBar({
   sel,
   total,
   connected,
   notify,
+  album,
+  inTrash = false,
 }: {
   sel: LibrarySelection;
   total: number;
   connected: boolean;
-  notify(text: string, kind?: "error"): void;
+  notify: Notify;
+  album?: SelectionAlbum;
+  inTrash?: boolean;
 }) {
   useT();
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -106,20 +128,24 @@ export function SelectionBar({
   const none = count === 0;
   const busy = sel.job !== null;
   const off = none || busy;
-  const editable = files.filter(isEditable);
-  const anyFavorite = editable.some(f => f.favorite);
-  const anyPlain = editable.some(f => !f.favorite);
+  const anyFavorite = files.some(f => f.favorite);
+  const anyPlain = files.some(f => !f.favorite);
   const onServer = files.filter(f => f.remote === "present");
   const allSelected = count > 0 && count === total;
   const label = selectionLabel(count);
 
+  const expandStacks = (then: (all: LibraryFile[]) => void) => {
+    withStacked(files).then(then, (err: unknown) => notify(errorText(err), "error"));
+  };
+  const selectedOr = (r: BulkResult<LibraryFile>) => (problems(r) === 0 ? files.length : r.done.length);
+
   const edit = (plan: EditPlan, text: { done(n: number): string }) => {
     const job: JobText = {
       progress: t("selection.saving"),
-      done: r => summary(text.done(r.done.length), r),
+      done: r => summary(text.done(selectedOr(r)), r),
       failed: r => t("selection.saveFailed", { problems: problems(r), count: r.total }),
     };
-    sel.run(job, files, options => bulkEdit(files, plan, options));
+    expandStacks(all => sel.run(job, all, options => bulkEdit(all, plan, options)));
   };
 
   const favorite = (on: boolean) =>
@@ -131,8 +157,67 @@ export function SelectionBar({
       done: n => (rating === 0 ? t("selection.ratingCleared", { count: n }) : t("selection.rated", { count: n, rating: ratingLabel(rating) })),
     });
 
-  const trash = () => {
-    const chosen = files;
+  const undoable = (
+    progress: string,
+    change: (all: LibraryFile[]) => Promise<BulkResult<LibraryFile>>,
+    done: (n: number) => string,
+    undo: (changed: LibraryFile[]) => Promise<unknown>,
+  ) => {
+    expandStacks(all =>
+      sel.run(
+      {
+        progress,
+        done: r => done(selectedOr(r)),
+        failed: r => t("selection.saveFailed", { problems: problems(r), count: r.total }),
+        action: r =>
+          r.done.length === 0
+            ? undefined
+            : {
+                label: t("toasts.undo"),
+                run: () => {
+                  undo(r.done).catch((err: unknown) => notify(t("selection.undoFailed", { error: errorText(err) }), "error"));
+                },
+              },
+      },
+      all,
+      () => change(all),
+      ),
+    );
+  };
+  const chosen = files;
+  const hide = (on: boolean) =>
+    undoable(
+      t("selection.saving"),
+      all => setHidden(all, on),
+      n => (on ? t("toasts.hidephoto", { count: n }) : t("toasts.unhidephoto", { count: n })),
+      changed => setHidden(changed, !on),
+    );
+  const archive = (on: boolean) =>
+    undoable(
+      t("selection.saving"),
+      all => setArchived(all, on),
+      n => (on ? t("toasts.archivephoto", { count: n }) : t("toasts.unarchivephoto", { count: n })),
+      changed => setArchived(changed, !on),
+    );
+  const trash = () =>
+    undoable(
+      t("selection.moving"),
+      all => moveToTrash(all),
+      n => t("toasts.deletephoto", { count: n }),
+      changed => restoreFromTrash(changed),
+    );
+  const restore = () =>
+    sel.run(
+      {
+        progress: t("selection.restoring"),
+        done: r => summary(t("toasts.recoverphoto", { count: r.done.length }), r),
+        failed: r => t("selection.saveFailed", { problems: problems(r), count: r.total }),
+      },
+      chosen,
+      () => restoreFromTrash(chosen),
+    );
+  const recycle = () => {
+    setDialog(null);
     sel.run(
       {
         progress: t("selection.moving"),
@@ -140,13 +225,13 @@ export function SelectionBar({
         failed: r => t("selection.trashFailed", { problems: problems(r), count: r.total, trash: t(TRASH_KEY) }),
       },
       chosen,
-      options => bulkTrash(chosen, options),
+      options => emptyTrash(chosen, options),
     );
   };
-  const askTrash = () => {
-    if (count > 1 || asksBeforeDelete()) setDialog({ kind: "trash" });
-    else trash();
-  };
+  const anyShown = files.some(f => !f.hidden);
+  const anyHidden = files.some(f => f.hidden);
+  const anyActive = files.some(f => !f.archived);
+  const anyArchived = files.some(f => f.archived);
 
   const reveal = () => {
     const file = files[0];
@@ -166,15 +251,78 @@ export function SelectionBar({
       options => addFilesToAlbum(chosen, target, api, account.userId, options),
     );
   };
+  const addToLocal = async (target: PickTarget) => {
+    const chosen = files;
+    const title = "album" in target ? target.album.title : target.title;
+    let text = "";
+    sel.run(
+      { progress: t("selection.adding"), done: () => text, failed: () => text },
+      chosen,
+      async () => {
+        try {
+          const summary = await addFilesToLocalAlbum(target, chosen);
+          text = summary.text;
+          if (!summary.error) return { ...emptyResult<LibraryFile>(chosen.length), done: [...chosen] };
+        } catch (err) {
+          text = t("albums.addFailed", { title, error: errorText(err) });
+        }
+        return { ...emptyResult<LibraryFile>(chosen.length), failed: chosen.map(item => ({ item, error: text })) };
+      },
+    );
+  };
   const openAlbum = () => {
     const server = serverUrl();
     const userId = signedInUser();
-    if (server === null || userId === null) {
-      notify(t("selection.signInForAlbums"), "error");
+    if (!connected || server === null || userId === null) {
+      setDialog({ kind: "album", server: null });
       return;
     }
     const account = { server, userId };
-    setDialog({ kind: "album", account, api: clientFor(account) });
+    setDialog({ kind: "album", server: { account, api: clientFor(account) } });
+  };
+  const destinations = (server: { account: Account; api: ApiClient } | null): AlbumDestination[] => [
+    localDestination(t("library.thisComputer"), addToLocal),
+    ...(server
+      ? [
+          serverDestination(
+            t("productName"),
+            server.api,
+            target => addToAlbum(target, server.account, server.api),
+            undefined,
+            onServer.length < count ? t("selection.partlyOnServer", { onServer: onServer.length, count }) : t("selection.adds", { count }),
+          ),
+        ]
+      : []),
+  ];
+
+  const removeFromAlbum = (from: SelectionAlbum) => {
+    const chosen = files;
+    let removed = 0;
+    sel.run(
+      {
+        progress: t("selection.removing"),
+        done: () => t("toasts.removefromalbum", { count: removed, title: from.title }),
+        failed: result => result.failed[0]?.error ?? t("toasts.removefromalbum", { count: removed, title: from.title }),
+      },
+      chosen,
+      async () => {
+        try {
+          removed = await removeFromLocalAlbum(from.id, chosen);
+          return { ...emptyResult<LibraryFile>(chosen.length), done: [...chosen] };
+        } catch (err) {
+          const error = t("albums.removeFailed", { title: from.title, error: errorText(err) });
+          return { ...emptyResult<LibraryFile>(chosen.length), failed: chosen.map(item => ({ item, error })) };
+        }
+      },
+    );
+  };
+  const setCover = (of: SelectionAlbum) => {
+    const file = files[0];
+    if (!file) return;
+    setLocalAlbumCover(of.id, file.id).then(
+      ok => notify(ok ? t("toasts.setcoverphoto") : t("albums.coverGone"), ok ? undefined : "error"),
+      (err: unknown) => notify(t("albums.coverFailed", { error: errorText(err) }), "error"),
+    );
   };
 
   const ratingItems: MenuItem[] = RATINGS.map(r => ({
@@ -202,11 +350,54 @@ export function SelectionBar({
         icon: IconCalendarTime,
         label: t("selectionactions.changedatetime"),
         onSelect: () => setDialog({ kind: "date" }),
-        disabled: off || editable.length === 0,
+        disabled: off || files.length === 0,
+      },
+      {
+        icon: IconMapPin,
+        label: t("selectionactions.setlocation"),
+        onSelect: () => setDialog({ kind: "location" }),
+        disabled: off || files.length === 0,
+        testId: "set-location",
       },
       ...(count === 1 ? [{ icon: IconFolderOpen, label: t(SHOW_IN_FOLDER_KEY), onSelect: reveal, disabled: busy }] : []),
     ],
-    [{ icon: IconTrash, label: t("selection.moveToTrash", { trash: t(TRASH_KEY) }), onSelect: askTrash, disabled: off, danger: true }],
+    ...(album
+      ? [
+          [
+            {
+              icon: IconPhoto,
+              label: t("selectionactions.albumcover"),
+              onSelect: () => setCover(album),
+              disabled: busy || count !== 1,
+              testId: "set-album-cover",
+            },
+            { icon: IconFileMinus, label: t("selectionactions.removephotos"), onSelect: () => removeFromAlbum(album), disabled: off },
+          ],
+        ]
+      : []),
+    [
+      ...(anyShown ? [{ icon: IconEyeOff, label: t("selectionactions.hide"), onSelect: () => hide(true), disabled: off, testId: "hide" }] : []),
+      ...(anyHidden ? [{ icon: IconEye, label: t("selectionactions.unhide"), onSelect: () => hide(false), disabled: off, testId: "unhide" }] : []),
+      ...(anyActive ? [{ icon: IconArchive, label: t("selectionactions.archive"), onSelect: () => archive(true), disabled: off, testId: "archive" }] : []),
+      ...(anyArchived
+        ? [{ icon: IconArchiveOff, label: t("selectionactions.unarchive"), onSelect: () => archive(false), disabled: off, testId: "unarchive" }]
+        : []),
+    ],
+    [{ icon: IconTrash, label: t("selectionactions.deleted"), onSelect: trash, disabled: off, danger: true, testId: "move-to-trash" }],
+  ];
+  const trashGroups: MenuItem[][] = [
+    [{ icon: IconArrowBackUp, label: t("trash.restorePhoto"), onSelect: restore, disabled: off, testId: "restore" }],
+    [
+      ...(count === 1 ? [{ icon: IconFolderOpen, label: t(SHOW_IN_FOLDER_KEY), onSelect: reveal, disabled: busy }] : []),
+      {
+        icon: IconTrashX,
+        label: t("selection.moveToTrash", { trash: t(TRASH_KEY) }),
+        onSelect: () => setDialog({ kind: "recycle", paths: files.map(f => f.path) }),
+        disabled: off,
+        danger: true,
+        testId: "recycle",
+      },
+    ],
   ];
 
   return (
@@ -242,16 +433,36 @@ export function SelectionBar({
               {t("services.stop")}
             </Button>
           </div>
+        ) : inTrash ? (
+          <div className="selection-actions">
+            <IconButton icon={IconArrowBackUp} label={t("trash.restorePhoto")} onClick={restore} disabled={off} />
+            <IconButton
+              icon={IconTrashX}
+              label={t("selection.moveToTrash", { trash: t(TRASH_KEY) })}
+              onClick={() => setDialog({ kind: "recycle", paths: files.map(f => f.path) })}
+              disabled={off}
+            />
+            <Menu
+              label={t("selectionactions.photoactions")}
+              icon={IconDotsVertical}
+              heading={t("selection.actionsHeading", { label })}
+              groups={trashGroups}
+              disabled={busy}
+            />
+          </div>
         ) : (
           <div className="selection-actions">
             <IconButton
               icon={IconStar}
               label={t("selection.favourite")}
               onClick={() => favorite(true)}
-              disabled={off || editable.length === 0}
+              disabled={off || files.length === 0}
             />
-            {connected && <IconButton icon={IconPlus} label={t("modalalbum.title")} onClick={openAlbum} disabled={off} />}
-            <IconButton icon={IconTrash} label={t("selection.moveToTrash", { trash: t(TRASH_KEY) })} onClick={askTrash} disabled={off} />
+            <IconButton icon={IconPlus} label={t("modalalbum.title")} onClick={openAlbum} disabled={off} />
+            {album && (
+              <IconButton icon={IconFileMinus} label={t("selectionactions.removephotos")} onClick={() => removeFromAlbum(album)} disabled={off} />
+            )}
+            <IconButton icon={IconTrash} label={t("selectionactions.deleted")} onClick={trash} disabled={off} />
             <Menu
               label={t("selectionactions.photoactions")}
               icon={IconDotsVertical}
@@ -290,32 +501,31 @@ export function SelectionBar({
           }}
         />
       )}
+      {dialog?.kind === "location" && (
+        <SetLocationModal
+          files={files}
+          onClose={() => setDialog(null)}
+          onApply={change => {
+            setDialog(null);
+            edit(change.plan, { done: n => t("toasts.setlocation", { count: n }) });
+          }}
+        />
+      )}
       {dialog?.kind === "album" && (
         <AddToAlbum
-          add={target => addToAlbum(target, dialog.account, dialog.api)}
-          api={dialog.api}
-          inAlbums={new Set()}
-          note={
-            onServer.length < count
-              ? t("selection.partlyOnServer", { onServer: onServer.length, count })
-              : t("selection.adds", { count })
-          }
+          destinations={destinations(dialog.server)}
           onClose={() => setDialog(null)}
           onAdded={() => setDialog(null)}
           onError={text => notify(text, "error")}
         />
       )}
-      {dialog?.kind === "trash" && (
-        <ConfirmDelete
-          file={null}
-          label={count === 1 ? (files[0]?.name ?? photos(1)) : photos(count)}
-          offerSkip={count === 1}
-          onCancel={() => setDialog(null)}
-          onConfirm={dontAsk => {
-            if (dontAsk) stopAskingBeforeDelete();
-            setDialog(null);
-            trash();
-          }}
+      {dialog?.kind === "recycle" && (
+        <RecycleDialog
+          paths={dialog.paths}
+          title={t("trashView.recycleTitle", { count, trash: t(TRASH_KEY) })}
+          confirmLabel={t("selection.moveToTrash", { trash: t(TRASH_KEY) })}
+          onConfirm={recycle}
+          onClose={() => setDialog(null)}
         />
       )}
     </div>

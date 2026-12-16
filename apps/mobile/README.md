@@ -383,6 +383,3 @@ The app is not on F-Droid yet, but it must stay publishable there:
 - **Per-thing/place/tag membership mirroring** — thing/place/tag *albums* are
   mirrored, but full per-photo membership for these auto-album types is not yet
   mirrored offline.
-
-See [06-roadmap.md](../../plans/mobile-v2/06-roadmap.md) for the full phase and
-risk breakdown.

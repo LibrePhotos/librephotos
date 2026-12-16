@@ -7,12 +7,15 @@ import { watchStartup } from "./lib/startupMarks";
 import { onBackupWork, setLibraryAccount, setRootsBackup, startLibrary } from "./library/indexer";
 import { startBackup, wakeBackup } from "./server/backup";
 import { startEditSync } from "./edits/serverSync";
+import { startTrashCleaner } from "./edits/localFlags";
+import { pictureTextSwitch, smartSearchSwitch } from "./smart/packs";
 import { loadSession, onSessionChange, serverUrl, signedInUser } from "./server/session";
 import { inTauri, setNativeLanguage } from "./ipc";
 import { getMeta, setMeta } from "@librephotos/local-db";
 import { db } from "./db/database";
 import { PREFERENCES_KEY, connectPreferences } from "./db/preferences";
 import { invoke } from "@tauri-apps/api/core";
+import "@librephotos/photo-editor/font/interfaceFont.css";
 import "./styles.css";
 import "./ui/ui.css";
 
@@ -22,6 +25,8 @@ watchStartup();
 startBackup();
 startLibrary();
 startEditSync();
+void smartSearchSwitch.start().catch((e: unknown) => console.warn("[smart search]", e));
+void pictureTextSwitch.start().catch((e: unknown) => console.warn("[text in pictures]", e));
 
 function syncAccount(): void {
   const url = serverUrl();
@@ -42,6 +47,7 @@ if (inTauri) {
   void loadSession()
     .catch(() => undefined)
     .then(syncAccount);
+  startTrashCleaner();
   void invoke<{ backup: boolean }>("server_status").then(s => setRootsBackup(s.backup), () => undefined);
 }
 

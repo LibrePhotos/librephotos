@@ -44,7 +44,7 @@ function FolderRow({
             </Badge>
           )}
         </div>
-        <div className="folder-row-sub">{t("foldersPage.items", { count: root.fileCount })}</div>
+        <div className="folder-row-sub">{t("foldersPage.items", { count: root.shownCount })}</div>
       </div>
       <Menu
         label={t("foldersPage.actions", { name: folderName(root.path) })}
@@ -83,7 +83,7 @@ export function FoldersPage({
   const t = useT();
   const [confirm, setConfirm] = useState<Root | null>(null);
   const indexing = progress !== null && (progress.walking || progress.pending > 0);
-  const total = roots.reduce((n, r) => n + r.fileCount, 0);
+  const total = roots.reduce((n, r) => n + r.shownCount, 0);
   const read = progress ? Math.max(0, progress.files - progress.pending) : 0;
   return (
     <div className="page-scroll">

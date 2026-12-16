@@ -8,7 +8,8 @@ export const useSignUpMutation = (options: MutationErrorOptions = {}) =>
     meta: mutationErrorMeta(options),
     mutationFn: (data: SignupRequest) => endpoints.signUp(apiClient, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: authKeys.firstTimeSetup() });
-      queryClient.invalidateQueries({ queryKey: userKeys.list() });
+      void queryClient.invalidateQueries({ queryKey: authKeys.firstTimeSetup() });
+      void queryClient.invalidateQueries({ queryKey: userKeys.list() });
+      void queryClient.invalidateQueries({ queryKey: userKeys.selfDetails() });
     },
   });

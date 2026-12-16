@@ -14,7 +14,7 @@ async function serverAnswer(r: SearchRequest): Promise<{ fromServer: LibraryFile
   const hits = r.opened ? await openedResultHits(r.opened) : await searchServer(r.words.trim(), r.filters, r.sort);
   const matches = await libraryByHashes(hits.map(h => h.imageHash));
   const mapped = new Set(matches.map(m => m.hash));
-  return { fromServer: matches.map(m => m.file).filter(f => f.inLibrary), serverOnly: hits.filter(h => !mapped.has(h.imageHash)) };
+  return { fromServer: matches.map(m => m.file).filter(f => f.inLibrary && !f.hidden && f.trashedMs === null), serverOnly: hits.filter(h => !mapped.has(h.imageHash)) };
 }
 
 export function useLibrarySearch(request: SearchRequest): SearchState {
@@ -35,7 +35,8 @@ export function useLibrarySearch(request: SearchRequest): SearchState {
     dispatch({ type: "start", gen: mine, account: r.account, localOn, serverOn });
     const local = localOn
       ? window.setTimeout(() => {
-          librarySearch(r.words.trim(), { filter: localFilterOf(r.filters), order: r.sort }).then(
+          const wordsFirst = (files: LibraryFile[]) => dispatch({ type: "local", gen: mine, files, more: true });
+          librarySearch(r.words.trim(), { filter: localFilterOf(r.filters), order: r.sort }, wordsFirst).then(
             files => dispatch({ type: "local", gen: mine, files }),
             () => dispatch({ type: "local", gen: mine, files: [] }),
           );

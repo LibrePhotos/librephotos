@@ -6,6 +6,21 @@ sidebar_position: 3
 
 LibrePhotos offers several ways to search through your photo library, from quick keyboard-driven navigation to AI-powered semantic search.
 
+## The search field {#the-search-field}
+
+<Since version="1.9.0" /> Click the search field at the top of any page (**Search photos, people and places**; on a phone it just says **Search**) and start typing. A list opens under the field; on a phone it is as wide as the screen. Up to 1.8.0, a click opened the [spotlight](#spotlight-search-cmdk) instead.
+
+- **Empty**, the list shows your last searches and things to explore in your library.
+- **While you type**, it shows the people, places, things and albums that match, and **Search for "…"** on top.
+
+Press **Enter** to search for the words, or pick a suggestion to open its page. The arrow keys move through the list, and **Esc** closes it.
+
+Clicking next to the list never throws away what you typed: the words stay in the field until you clear them with the cross or pick a suggestion. After a search, the field shows its words, also when you go back to it with the browser's Back button.
+
+Your last five searches are kept in this browser, separately for each user. **Clear** next to the heading removes them.
+
+The filter icon at the right of the field finds photos without any words, see [Search Filters](#search-filters).
+
 ## Spotlight Search (Cmd+K) {#spotlight-search-cmdk}
 
 The spotlight is a powerful command palette that gives you instant access to search, navigation, and actions — all from the keyboard.
@@ -26,7 +41,7 @@ Press any of these keyboard shortcuts to open the spotlight:
 `Ctrl + P` / `Cmd + P` opens the spotlight rather than the browser's print dialog. Use the browser menu if you need to print the page.
 :::
 
-You can also click the search field at the top of the page (**Search photos, people and places**; on a phone it just says **Search**).
+<Since version="1.9.0" /> Closing the spotlight keeps what you typed, so it is still there the next time. Choosing something clears it.
 
 ### What You Can Do {#what-you-can-do}
 
@@ -54,7 +69,7 @@ Quickly jump to any page in LibrePhotos:
 - Sharing, Name people (the Faces page), Statistics, and its sub-pages Place tree, Word clouds, Timeline, Social graph and Similar faces
 - Settings, Profile, Library, Admin area
 
-Settings and Profile also expose keyword shortcuts: typing something like `password`, `language`, `clustering`, `metadata` or `caption` surfaces entries such as Change password, Change language, People settings, Files, favorites and time zone, and Captions. <Since version="1.8.0" /> Each one opens the part of the page it names, also when that part is under **Advanced**. Up to 1.7.0 it opened the top of the page.
+Settings and Profile also expose keyword shortcuts: typing something like `password`, `language`, `clustering`, `metadata` or `caption` surfaces entries such as Change password, Change language, People settings, Files, favorites and time zone, and Captions. <Since version="1.8.0" /> Each one opens the part of the page it names, also when that part is under **Advanced**.
 
 #### Actions {#actions}
 
@@ -86,70 +101,49 @@ When you perform a search (either from the spotlight or the search bar), LibrePh
 
 Every word in your query must match, though not necessarily in the same field: searching `beach sunset` returns only photos where both `beach` and `sunset` appear somewhere in the indexed text (caption, person name, location, file path, camera, and so on). Commas separate words the same way spaces do. To search for an exact phrase, wrap it in quotes — `"golden gate bridge"` matches only photos containing that whole phrase.
 
-Accents and letter case do not matter, in either direction: `Zurich` finds photos taken in Zürich, `café` finds a caption that says "cafe", and `Lodz` finds "Łódź". This covers everything in the list above except the date, plus your tags. Text found in photos by OCR is still matched as written. The spotlight's suggestions ignore accents the same way. <Since version="1.4.0" /> Up to 1.3.0, a search had to spell every accent. The upgrade prepares existing photos once, while the database migrates.
+Accents and letter case do not matter, in either direction: `Zurich` finds photos taken in Zürich, `café` finds a caption that says "cafe", and `Lodz` finds "Łódź". This covers everything in the list above except the date, plus your tags. Text found in photos by OCR is still matched as written. The spotlight's suggestions ignore accents the same way.
 
-<Since version="1.8.0" /> Found the photo and need its file? Open it and choose **Show in File Explorer** (**Show in Finder** on a Mac) in the ⋮, or **Download** where that item is not there. See [Showing a photo's file in its folder](./viewing-photos.md#show-in-folder).
+<Since version="1.8.0" /> Found the photo and need its file? Open it and choose **Show in File Explorer** (**Show in Finder** on a Mac) in the ⋮, or **Download** where that item is not there. See [Showing a photo's file in its folder](./photo-details.md#show-in-folder).
 
-The search results header also has a media button in the top right for narrowing the results to photos, videos, screenshots or documents, and a **Filters** button for everything else (see [Search Filters](#search-filters)).
+<Since version="1.9.0" /> The bar above the results narrows them by person, camera, date and more (see [Search Filters](#search-filters)). Up to 1.8.0, the header had a media button and a **Filters** button for that.
 
 With [semantic search](#semantic-search) on (the default), the results are one list with the best matches first; with it off, they are grouped by date, similar to the main timeline view.
 
 <Since version="1.7.0" /> The header's **Sort** button picks the order of the results: **Best match**, **Newest first**, **Oldest first**, **Largest files first** or **Smallest files first**. With semantic search on, a search with words starts on **Best match**; otherwise the results follow your [photo order](./viewing-photos.md#photo-order). A sort you pick is remembered in this browser, and **Reset to default** goes back. With semantic search on, photos without a date come last in both date orders. Since the Sort button decides, the view options of the results have no **Order**.
 
-The two size orders list the matches by file size as one flat list instead of grouping them by day, a way to find what takes the most space. They need a search term or a filter: on the search page without either, the Explore page stays. In a size order each tile shows the file's size (a file whose size is not known yet shows none and comes last), and at most the 1,000 largest or smallest matches are listed; when there are more, the count under the title says so, for example *4,250 photos · 1,000 largest shown*. <Since version="1.8.0" /> While there are more, the selection bar offers **Select the loaded photos** instead of **Select all** and says *1,000 of 4,250 selected*: an action such as **Move to trash** takes only the photos that are listed. Up to 1.7.0, **Select all** for a filter without words also took the matches that were not listed. The same sort is on the [Videos page](./viewing-photos.md#videos-only).
-
-In the API the order is the `sort` parameter of `GET /api/photos/searchlist/`. The default, `relevance`, lists the best matches first with semantic search on and the newest first with it off; `sort=newest` and `sort=oldest` order the same matches by date (grouped by day with semantic search off). `sort=largest` and `sort=smallest` answer a flat `results` list of at most 1,000 photos, whatever the semantic search setting, with `count`, the number of all matches. With semantic search on, filters without words also answer `count`, since they list at most 5,000 photos.
+The two size orders list the matches by file size as one flat list instead of grouping them by day, a way to find what takes the most space. They need a search term or a filter: on the search page without either, the Explore page stays. In a size order each tile shows the file's size (a file whose size is not known yet shows none and comes last), and at most the 1,000 largest or smallest matches are listed; when there are more, the count under the title says so, for example *4,250 photos · 1,000 largest shown*. <Since version="1.8.0" /> While there are more, the selection bar offers **Select the loaded photos** instead of **Select all** and says *1,000 of 4,250 selected*: an action such as **Move to trash** takes only the photos that are listed. The same sort is on the [Videos page](./viewing-photos.md#videos-only).
 
 ## Search Filters {#search-filters}
 
-:::note
-<Since version="1.4.0" /> The filters come to the web app and to the API in the same release.
-:::
+A search can be narrowed by who is in the photo, the camera, the day, the place and more, with words or without any.
 
-Besides the words you type, a search can be narrowed by the people in the photo, the camera, the exposure, the rating, the day, the location and the file. On the search results page, click **Filters** next to the media button (on a phone, the filter icon) to open the panel:
+### Filter without words {#filter-without-words}
 
-- **People**: pick one or more people. With several, you get the photos with all of them together. While you type a name, the matching people are listed with the most faces first. <Since version="1.5.0" /> Up to 1.4.0, matches stayed in name order.
-- **Camera**: the maker, the camera and the lens. The lists show the cameras of your own photos, most used first, with how many photos of your library each one took.
+<Since version="1.9.0" /> Click the filter icon at the right of the [search field](#the-search-field). Pick a group on the left, for example **Lens**, and a value on the right: the search page opens with the photos taken with that lens. On a phone, the groups open as a sheet from the bottom of the screen. Up to 1.8.0, the filters were only on the search page.
+
+Opened on an album, a person, a place, a thing, a tag, a folder or a list such as **Favorites**, the search covers only the photos of that page. The filter bar then names the page, and its cross extends the search to your whole library. An album someone shared with you cannot be searched on its own: there, the search covers your library.
+
+**Filter photos** in the spotlight and the address `/search/` open the search page without any filter.
+
+### The filter bar {#the-filter-bar}
+
+<Since version="1.9.0" /> The bar above the results has one button per group. A group in use is blue and names its value; click it to change the value, or its cross to remove it.
+
+- **People**: one or more people, up to 20. With several, you get the photos with all of them together.
+- **Camera** and **Lens**: those of your own photos, most used first, with how many photos of your library each one took.
+- **Date**: on or after and on or before a day, **This year**, **Last year**, **Last 12 months**, or **No date**.
+- **Location**: one of the places in your photos, **Has location** or **No location**.
+- **Type**: **Photos**, **Videos**, **Screenshots**, **Documents**, **Favorites** (unless you rate with stars) or **Not in an album**.
+
+**More** opens the rest at the side, or as a sheet on a phone. The number on it says how many of these are in use:
+
 - **Exposure**: ISO, aperture, focal length, 35 mm equivalent focal length and <Since version="1.7.0" /> shutter speed, each as a lowest and a highest value (either can stay empty). A value applies when you leave the field or press Enter. Type a shutter speed as the camera shows it, `1/250` or `2 s` (or `0.5` seconds); the lowest is the fastest. Shortcuts set common ISO, focal length and shutter speed bands in one click; the shutter speed ones are *1/500 s or faster*, *1/500–1/60 s*, *1/60–1 s* and *1 s or longer*. <Since version="1.9.0" /> Applying a value keeps the cursor where it is, so **Tab** goes on to the next field.
-- **Rating**: with star ratings, the fewest stars a photo needs. With the favorite toggle (see the rating style in Settings), one **Favorites only** switch.
-- **Taken**: on or after and on or before a day, or **This year**, **Last year** and **Last 12 months**.
-- **Location**: only photos with GPS coordinates, or only those without.
-- **File**: **Has a RAW file** (also finds RAW files paired with a JPEG) and the main file's extension, for example `cr3`. Photos or videos only stays on the media button.
+- **Rating**: with star ratings, the fewest stars a photo needs.
+- **File**: the camera's maker, **Has a RAW file** (also finds RAW files paired with a JPEG) and the main file's extension, for example `cr3`.
 
-Every change applies at once. The active filters show as chips under the title: the cross on a chip removes that filter, and **Clear all** removes every filter but keeps your words and the media type. The filters are part of the page address, so you can bookmark or share a filtered search, and Back undoes the last change.
-
-To filter without any words, open the spotlight and choose **Filter photos**, or go to `/search/`. If a filter cannot be applied, for example a person deleted in the meantime, the page says so and offers to clear the filters.
+Every change applies at once. **Clear all** removes every filter but keeps your words. The filters are part of the page address, so you can bookmark or share a filtered search, and Back undoes the last change. If a filter cannot be applied, for example a person deleted in the meantime, the page says so and offers to clear the filters.
 
 Selecting all results and then acting on them (favorite, hide, tag, share, add to an album, download, move to the trash) acts on exactly the photos the search listed.
-
-### Filters in the API {#filters-in-the-api}
-
-The filters are query parameters of `GET /api/photos/searchlist/`. They combine with each other, with the search words and with the media filter (every condition must hold), and they also work without any search words: `/api/photos/searchlist/?camera=X-T5&iso_min=3200` lists every photo taken with that camera at ISO 3200 or more.
-
-| Parameter | Finds photos… |
-|-----------|---------------|
-| `camera` | taken with this camera model, for example `X-T5` (the whole name, any letter case) |
-| `make` | taken with a camera from this maker, for example `FUJIFILM` |
-| `lens` | taken with this lens model |
-| `iso_min`, `iso_max` | with an ISO speed in this range |
-| `aperture_min`, `aperture_max` | with an f-number in this range, for example `aperture_min=1.4&aperture_max=2` |
-| `focal_min`, `focal_max` | with a focal length in this range, in millimetres |
-| `focal35_min`, `focal35_max` | with a 35 mm equivalent focal length in this range |
-| <Since version="1.7.0" /> `shutter_min`, `shutter_max` | with an exposure time in this range, in seconds: `shutter_min=0.004&shutter_max=0.008` finds 1/250 s to 1/125 s. A bound matches the camera's own value however it was rounded, so `shutter_max=0.016666666666666666` (1/60) also finds a stored `0.0166666666666667` |
-| `rating_min` | rated at least this many stars (1 to 5) |
-| `taken_after`, `taken_before` | taken on or after, or on or before, this day (`2024-03-01`) |
-| `has_location` | with GPS coordinates (`true`) or without them (`false`, the same photos as the **No Location** page) |
-| `file_type` | whose main file is an `image` or a `video`, or that have a RAW file (`raw`, the photos with the RAW badge) |
-| `extension` | whose main file has this extension, for example `cr3` or `.heic` |
-| `person` | showing this person. Repeat it for several people (`person=3&person=7`) to find the photos with all of them together |
-
-Ranges include both ends, and either end can be left out. A photo without the value, for example one whose camera did not record the lens, never matches a filter on it. A value the server cannot read, a range whose lowest value is above its highest, an unknown file extension or someone else's person answers with an error that names the parameter, rather than with an empty result.
-
-The camera maker comes from the photo's EXIF data since the release after 1.3.0. Photos scanned before that have none until you rescan them, so `make` does not find them yet.
-
-`GET /api/search/metadata-values/?field=camera` lists the camera models of your photos with how many photos each one took, most used first. `field=make` lists the makers and `field=lens` the lenses. Pick a filter value from there to be sure it matches.
-
-The bulk actions take the same parameters in their select-all `query`. Send `show_all_stack_photos: true` with them, because search lists every photo of a stack, not only the one the timeline shows. The search words themselves are not part of a select-all, so after a search with words the web app sends the listed photos instead.
 
 ## Semantic Search {#semantic-search}
 
@@ -167,11 +161,11 @@ For example, searching "sunset at the beach" will find photos that look like a s
 
 Both lists are merged by rank (reciprocal rank fusion): a photo high on both comes first, and a photo found only one way still shows up. Matches by meaning whose similarity to the query is very low are left out.
 
-<Since version="1.7.0" /> A library someone [shares with you](./sharing.md#a-library-shared-with-you) and you show in your timeline is searched the same way: by meaning always, and by words only in what its owner shares (things always; places, people's names, captions and cameras with their switches). Its matches are ranked together with yours, so a better match from their library comes before a weaker one of yours. Up to 1.6.0 they came after all of your own matches, by words only.
+<Since version="1.7.0" /> A library someone [shares with you](./sharing.md#a-library-shared-with-you) and you show in your timeline is searched the same way: by meaning always, and by words only in what its owner shares (things always; places, people's names, captions and cameras with their switches). Its matches are ranked together with yours, so a better match from their library comes before a weaker one of yours.
 
 ### Enabling Semantic Search {#enabling-semantic-search}
 
-<Since version="1.7.0" /> Semantic search is on by default, at **Up to 100**, and the update turns it on for every user who had it off. Up to 1.6.0 it was off by default and its matches came back in no particular order.
+<Since version="1.7.0" /> Semantic search is on by default, at **Up to 100**, and the update turns it on for every user who had it off.
 
 It works from CLIP embeddings, which LibrePhotos computes for your photos during a scan, plus a similarity index built from those embeddings. To change it:
 
@@ -189,10 +183,6 @@ You need to have the **CLIP embedding** calculation job completed for semantic s
 
 One model turns photos and queries into embeddings and detects the things in your photos: [OpenCLIP](https://huggingface.co/laion/CLIP-ViT-B-32-DataComp.XL-s13B-b90K) ViT-B/32, trained by LAION on DataComp-XL and released under the MIT licence. Detecting a photo's things yields its search embedding from the same run, so a scan runs one vision model per photo. There is nothing to choose in the settings.
 
-:::note Upgrading to 1.3.0
-Releases up to 1.2.x searched with CLIP ViT-B/32 and detected things with another model. After the upgrade a **Calculate CLIP embeddings** job re-embeds every photo with OpenCLIP in the background and gives it new things from the same run; nothing is deleted first. While it runs, semantic search and similar photos cover the photos converted so far (the index catches up after the first 2,000 photos and then each time the number converted has doubled, so a large library is not held up rebuilding it; up to 1.4.0 it caught up every 2,000 photos), and the Things albums fill up again as photos are processed again. It happens once.
-:::
-
 ### How It Works {#how-it-works}
 
 1. During scanning, LibrePhotos computes a CLIP embedding for each photo — a numerical representation of the image's visual content
@@ -204,9 +194,7 @@ Releases up to 1.2.x searched with CLIP ViT-B/32 and detected things with anothe
 
 <Since version="1.7.0" /> To search by a photo instead of words, open it in the viewer and choose **Find similar photos** in the ⋮ (**More actions**). The search page lists your photos that look most like it, best match first, the photo itself left out. Photos from libraries [shared with you](./sharing.md#a-library-shared-with-you) and shown in your timeline are included, as in any search. This works whether [semantic search](#semantic-search) is on or off; with it off, up to 100 photos are listed.
 
-The photo shows as a chip under the title, **Like this photo**, with a small picture of it. Its cross removes it, and **Clear all** removes it with the filters. The media button, the **Sort** button and the [filters](#search-filters) work together with it. Words do too, through the page address: `/search/beach?similar_to=<id>` ranks the photos both by how much they look like the photo and by how well they match *beach* (as words and by meaning), so the beach photos most like yours come first, and a date, person or place in the words narrows the list as usual. A new search from the search field starts without the photo. A photo that has no search embedding yet (a new upload before its embedding job ran) finds nothing on its own.
-
-In the API it is the `similar_to` parameter of `GET /api/photos/searchlist/`, a photo's `id`; it must be a photo you can see (yours, one shared with you or a photo of a library shared with you), otherwise the answer is a 400 naming `similar_to`. The answer is always the flat list of photo summaries. The photo's embedding and the embedding of the words, each scaled to length one, are added, and the photos are ranked by cosine similarity to the sum.
+The photo shows in the [filter bar](#search-filters), **Like this photo**, with a small picture of it. Its cross removes it, and **Clear all** removes it with the filters. The **Sort** button and the filters work together with it. Words do too, through the page address: `/search/beach?similar_to=<id>` ranks the photos both by how much they look like the photo and by how well they match *beach* (as words and by meaning), so the beach photos most like yours come first, and a date, person or place in the words narrows the list as usual. A new search from the search field starts without the photo. A photo that has no search embedding yet (a new upload before its embedding job ran) finds nothing on its own.
 
 ## Similar Photos {#similar-photos}
 
@@ -217,3 +205,33 @@ Click on any similar photo to navigate directly to it. The section shows the few
 - Finding photos from the same scene or event
 - Discovering visually related content
 - Spotting potential duplicates
+
+## Search from a script {#search-from-a-script}
+
+The search has an API with the same filters and orders, see [Searching with the API](search-api.md).
+
+## Earlier versions {#earlier-versions}
+
+How older releases differed, newest first.
+
+**Up to 1.7.0**
+
+- [Navigation](#navigation): A keyword such as `password` opened the top of the Settings page instead of the part it names.
+- [Text Search](#text-search): In a size order, **Select all** for a filter without words also took the matches that were not listed.
+
+**Up to 1.6.0**
+
+- [How results are ranked](#how-results-are-ranked): The matches from a library shared with you came after all of your own, by words only.
+- [Enabling Semantic Search](#enabling-semantic-search): Semantic search was off by default, and its matches came back in no particular order.
+
+**Up to 1.4.0**
+
+- [Search Filters](#search-filters): While you typed a person's name, the matches stayed in name order.
+
+**Up to 1.3.0**
+
+- [Text Search](#text-search): A search had to spell every accent. The upgrade prepares existing photos once, while the database migrates.
+
+**Up to 1.2.x**
+
+- [Which model searches](#which-model-searches): LibrePhotos searched with CLIP ViT-B/32 and found things with another model. After the upgrade, a **Calculate CLIP embeddings** job reads every photo once more with OpenCLIP in the background and finds its things again; nothing is deleted first. Until it is done, semantic search, similar photos and the Things albums cover the photos converted so far.

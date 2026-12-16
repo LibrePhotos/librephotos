@@ -135,7 +135,7 @@ Environment variables are loaded from the `.env` file. Key variables for Docker:
 | `scanDirectory` | Path to photo library | - |
 | `data` | Path to persistent data | - |
 
-The dev overlay bind-mounts `apps/backend`, `apps/frontend` and `packages` (the frontend compiles the shared `packages/api-client` from source) by path relative to `deploy/compose/`, so there is no environment variable for the source-code location.
+The dev overlay bind-mounts `apps/backend`, `apps/frontend` and `packages` (the frontend compiles the shared `packages/api-client` and `packages/photo-editor` from source) by path relative to `deploy/compose/`, so there is no environment variable for the source-code location.
 
 ## Testing Changes
 
@@ -147,12 +147,12 @@ Before submitting a PR, from `deploy/compose/`. Include the dev overlay on every
 4. **Test basic functionality**: Upload a photo, trigger a scan, verify it works
 
 :::note
-On a fresh stack, uploads are **off** by default: `librephotos.env` ships without an `allowUpload` entry, so `docker-compose.yml` passes `ALLOW_UPLOAD=false` and the upload button is hidden in the UI entirely. Enable it by adding `allowUpload=true` to your `.env` before the first start, or by turning on **Allow uploads** under the app's Admin → Site Settings.
+<Since version="1.9.0" /> On a fresh stack, uploads are on. Start with them off by adding `allowUpload=false` to your `.env` before the first start, or turn off **Allow uploads** under **Admin area > Site settings**; the upload icon (on a phone) is hidden then, and on a computer only admins still see the phone icon in its place.
 :::
 
 ## GPU Support
 
-<Since version="1.5.0" /> There is no separate GPU image. The backend and unified images ship ONNX Runtime's WebGPU plugin (`onnxruntime-ep-webgpu` in `apps/backend/requirements.txt`), and their base image installs the Vulkan loader and Mesa's Vulkan drivers for Intel, AMD and the CPU (lavapipe). `apps/backend/service/onnx_session.py` puts every model on the GPU when the plugin finds one, and on the CPU otherwise. To try a GPU, give the `backend` service `/dev/dri` (Intel, AMD) or an NVIDIA device reservation with `NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics`, as [Utilizing GPU Acceleration](../../installation/environment-variables.md#utilizing-gpu-acceleration) shows. The base image change only reaches a local build after you rebuild the base (see [Modifying the Backend Base Image](#modifying-the-backend-base-image)).
+<Since version="1.5.0" /> There is no separate GPU image. The backend and unified images ship ONNX Runtime's WebGPU plugin (`onnxruntime-ep-webgpu` in `apps/backend/requirements.txt`), and their base image installs the Vulkan loader and Mesa's Vulkan drivers for Intel, AMD and the CPU (lavapipe). `apps/backend/service/onnx_session.py` puts every model on the GPU when the plugin finds one, and on the CPU otherwise. To try a GPU, give the `backend` service `/dev/dri` (Intel, AMD) or an NVIDIA device reservation with `NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics`, as [Utilizing GPU Acceleration](../../installation/gpu.md) shows. The base image change only reaches a local build after you rebuild the base (see [Modifying the Backend Base Image](#modifying-the-backend-base-image)).
 
 Up to 1.4.0, `deploy/docker/backend-gpu/` built a separate NVIDIA-only image, `reallibrephotos/librephotos-gpu`, on CUDA 12.1.1 and Ubuntu 22.04 (Python 3.10). It is gone, and so is the Python 3.10 floor it set.
 

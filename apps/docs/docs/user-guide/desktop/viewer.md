@@ -9,7 +9,7 @@ The viewer shows one picture at a time, with the other pictures of its folder in
 ## Opening pictures {#opening-pictures}
 
 - Double-click a picture in Explorer once the app is your default viewer, or open it with **Open with > LibrePhotos Viewer**. A second double-click while the app runs goes to the same window.
-  On a Mac, use **Open With** → **LibrePhotos Viewer** in Finder, or drop the picture on the app's Dock icon.
+  On a Mac, use **Open With** → **LibrePhotos Viewer** in Finder, or drop the picture on the app's Dock icon. <Since version="1.9.0" /> On Linux, use **Open with** in your file manager, or `librephotos-viewer picture.jpg` in a terminal.
 - **Open** (`Ctrl+O`) in the top bar picks a file.
 - Drop a file onto the window.
 - Click a picture in the [library](./library.md).
@@ -41,16 +41,26 @@ The viewer opens what the app can show: JPEG, PNG, GIF, WebP, BMP, TIFF, HEIC an
 | --- | --- |
 | `F` | Add to or remove from favorites (the star in the top bar) |
 | `Ctrl+1` to `Ctrl+5` | Rate the picture 1 to 5 stars; the same key again, or `Ctrl+0`, clears the rating |
+| `E` | <Since version="1.9.0" /> Open the [photo editor](./photo-editor.md) |
 | `R`, `Shift+R` | Rotate 90° clockwise or counter-clockwise. JPEG and TIFF files are turned by changing their orientation tag (no re-compression), PNG and BMP files are saved again without loss; other formats turn on screen only |
 | `Ctrl+C` | Copy the picture to the clipboard |
-| `D` or `Del` | Move the file to the Recycle Bin (asks first; `Shift+D` and `Shift+Del` do not ask). On a Mac `⌘⌫` moves it to the Trash |
+| `D` or `Del` | <Since version="1.9.0" /> A picture in the library moves to the app's [Trash](./library.md#trash), with **Undo**; in the Trash, `D` restores it. Any other file moves to the Recycle Bin (asks first; `Shift+D` and `Shift+Del` do not ask, except when the app cannot confirm the Recycle Bin takes the file, so it may be deleted for good: see [Trash](./library.md#trash)). On a Mac `⌘⌫` does the same |
 | `I` | Show or hide the info panel |
+| `T` | <Since version="1.9.0" /> Select text in the photo, or stop selecting it (see [below](#select-text-in-a-photo)) |
 
 On a Mac, press `⌘` wherever this page says `Ctrl`.
 
 <Since version="1.8.0" /> A rotated PNG keeps its colour profile and its EXIF and XMP metadata. An animated PNG turns on screen only, since saving it turned would keep only its first frame, and so does a PNG with more than 8 MB of compressed XMP metadata. On a Mac, saving details or a rotation into a file keeps its Finder tags and permissions. A rotation always shows at once, also for pictures on a memory card or a drive formatted as FAT32 or HFS+, whose file times are coarse: the app moves the file's modified time forward by up to 2 seconds when the file system would keep the old one.
 
-The **⋮** menu (**More actions**) holds the rest: **Show in folder**, **Add this folder to library**, **Upload to LibrePhotos** (while a server is connected), **Set as default photo viewer** (Windows only), **Clear thumbnail cache** and **Keyboard shortcuts**. The buttons and their tooltips have the web app's names, such as **Rotate 90° clockwise**, **Copy to clipboard**, **Delete photo** and **Show info panel**.
+The **⋮** menu (**More actions**) holds the rest: **Show in folder**, **Add this folder to library**, **Add to album** (a picture in the library, see [Albums](./albums.md#albums-on-this-computer)), <Since version="1.9.0" /> **Hide photo** and **Archive photo** (a picture in the library, see [Hidden, archived and deleted photos](./library.md#hidden-archived-trash)), **Upload to LibrePhotos** (while a server is connected), **Set as default photo viewer** (Windows and Linux), **Clear thumbnail cache** and **Keyboard shortcuts**. The buttons and their tooltips have the web app's names, such as **Rotate 90° clockwise**, **Copy to clipboard**, **Delete photo** and **Show info panel**.
+
+## Select text in a photo {#select-text-in-a-photo}
+
+<Since version="1.9.0" />
+
+When text was found in the shown picture, the top bar has **Select text in photo** (`T`), as in the web app. It lays the text over the picture, so you can select it with the mouse and copy it with `Ctrl+C`; without a selection, `Ctrl+C` still copies the picture. `T` again ends it, and so does going to another picture. A picture you [edited in the app](./photo-editor.md) has no text to select: the text was found in the original file, where a crop or a rotation would put it in the wrong place. Search still finds it.
+
+The text comes from [text in pictures](./library.md#text-in-pictures), or, for a photo that is only on your LibrePhotos server, from the server's [text recognition](../text-recognition.md).
 
 ## Slideshow {#slideshow}
 
@@ -76,7 +86,7 @@ Move the mouse to see the controls at the top right, like in the web app: the ti
 
 ![The Keyboard shortcuts dialog listing the keys of the viewer, the slideshow and the library](/img/shots/desktop/keyboard-shortcuts.webp)
 
-<Since version="1.9.0" /> For a picture on your LibrePhotos server it also has **Share link**, **Find similar photos**, **Hide photo** and **Archive photo**, and **Download** for a photo that is only on the server; see [Similar photos, stacks and more](./server.md#similar-photos-stacks-and-more).
+<Since version="1.9.0" /> For a picture on your LibrePhotos server it also has **Share link** and **Find similar photos**, and **Download**, **Hide photo** and **Archive photo** for a photo that is only on the server; see [Similar photos, stacks and more](./server.md#similar-photos-stacks-and-more).
 
 Favourites, ratings, captions, keywords and dates are explained in [Editing a picture's details](./editing.md).
 
@@ -89,14 +99,17 @@ Favourites, ratings, captions, keywords and dates are explained in [Editing a pi
 - **Caption**: what you wrote about the picture, with the pencil to change it.
 - **People**: who is in the picture, when it is on your LibrePhotos server and you are connected.
 - **Rating**: five stars.
-- **Details**: the date taken (with the pencil to change it), the file (size, pixels, format), the camera, lens and exposure, the location, the folder, and where your edits are saved.
+- **Details**: the date taken (with the pencil to change it), the file (size, pixels, format; for a video its length and codec), the camera, lens and exposure, the location, the folder, and where your edits are saved.
 - **Metadata**: other values from the file, such as the white balance and the software that wrote it.
 - **Keywords**, with the pencil to change them.
-- **Albums**: the server albums the picture is in, and **Add to album**, when it is on your server and you are connected.
+- **Albums**: <Since version="1.9.0" /> the [albums on this computer](./albums.md#albums-on-this-computer) the picture is in, each with **×** to take it out, and the server albums it is in when it is on your server and you are connected. **Add to album** adds it to one, on this computer or on the server, for a picture in the library or on your server.
+- <Since version="1.9.0" /> **Things** and **Similar photos** that [smart search](./library.md#smart-search) found, for a picture in the library when smart search is on. For a picture on your server, its similar photos come from the server.
 - **LibrePhotos**: whether the server has the picture, and the things it found in it. A picture that is not on the server yet has an **Upload to LibrePhotos** button.
 
-Without a server the People, Albums and LibrePhotos parts are not shown; everything else works the same.
+Without a server the People and LibrePhotos parts and the server's albums are not shown; everything else works the same.
 
 ### Location {#location}
 
 A picture with a position shows its coordinates, a button to copy them, and **Open in map**, which opens the place on openstreetmap.org in your browser. The panel shows a small map as well when you turn on **Show a map from OpenStreetMap** in [Settings](./settings.md#maps). It is off at first, because the map pictures come from the internet and tell the map server roughly where your picture was taken. On a picture that is on your server, the place name the server found is shown above the coordinates.
+
+<Since version="1.9.0" /> Pictures on this computer show a place name too, without a server: the nearest town within 50 km, with its district, region and country, as **Zermatt, Visp District, Valais, Switzerland**. The app looks it up on your computer in a list of about 111,000 towns from [GeoNames](https://www.geonames.org) that comes with it, the same towns a LibrePhotos server uses by default, so the names match the web app. The pencil changes or removes the location: see [Location](./editing.md#location).

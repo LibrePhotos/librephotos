@@ -16,6 +16,7 @@
  * that is converted, renamed or deleted fails the second test until its entry goes.
  */
 import { describe, expect, it } from "vitest";
+import { appSources, filesWith } from "./sources.test-utils";
 
 const ALLOW_LIST = new Set<string>([]);
 
@@ -85,24 +86,16 @@ function isHandRolledForm(source: string): boolean {
   return !USES_FORM.test(source) && (SUBMITS.test(source) || hasHandValidatedInput(source));
 }
 
-const sources = import.meta.glob<string>(["/src/**/*.tsx", "!/src/**/*.test.tsx"], {
-  query: "?raw",
-  import: "default",
-  eager: true,
-});
-
 describe("forms", () => {
   it("are built with useForm, outside the allow-list", () => {
-    const offenders = Object.entries(sources)
-      .filter(([path, source]) => !ALLOW_LIST.has(path) && isHandRolledForm(source))
-      .map(([path]) => path);
+    const offenders = filesWith((source, path) => !ALLOW_LIST.has(path) && isHandRolledForm(source));
 
     expect(offenders).toEqual([]);
   });
 
   it("leave the allow-list once they are converted, renamed or deleted", () => {
     const stale = [...ALLOW_LIST].filter(path => {
-      const source = sources[path];
+      const source = appSources[path];
       return source === undefined || !isHandRolledForm(source);
     });
 

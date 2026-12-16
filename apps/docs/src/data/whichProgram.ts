@@ -1,5 +1,5 @@
 export const GOALS = ["find", "look", "share"] as const;
-export const COMPUTERS = ["windows", "mac", "docker"] as const;
+export const COMPUTERS = ["windows", "mac", "linux", "docker"] as const;
 export const CHIPS = ["apple", "intel"] as const;
 
 export type Goal = (typeof GOALS)[number];
@@ -14,9 +14,12 @@ export type Recommendation =
   | "serverWindowsShared"
   | "serverMac"
   | "serverMacShared"
+  | "serverLinux"
+  | "serverLinuxShared"
   | "viewerWindows"
   | "viewerMac"
   | "viewerMacInsteadOfServer"
+  | "viewerLinux"
   | "otherComputer"
   | "docker"
   | "dockerShared"
@@ -73,6 +76,12 @@ const FOR_WINDOWS: Record<Goal, Recommendation> = {
   share: "serverWindowsShared",
 };
 
+const FOR_LINUX: Record<Goal, Recommendation> = {
+  find: "serverLinux",
+  look: "viewerLinux",
+  share: "serverLinuxShared",
+};
+
 const FOR_DOCKER: Record<Goal, Recommendation> = {
   find: "docker",
   look: "dockerInsteadOfViewer",
@@ -92,6 +101,9 @@ export function recommend(answers: Answers): Recommendation | null {
   if (computer === "windows") {
     return FOR_WINDOWS[goal];
   }
+  if (computer === "linux") {
+    return FOR_LINUX[goal];
+  }
   if (computer === "docker") {
     return FOR_DOCKER[goal];
   }
@@ -109,6 +121,9 @@ export function recogniseVisitor(userAgent: string, maxTouchPoints: number): Vis
   }
   if (/macintosh/i.test(userAgent)) {
     return maxTouchPoints > 1 ? { computer: null, onPhone: true } : { computer: "mac", onPhone: false };
+  }
+  if (/linux/i.test(userAgent) && !/cros/i.test(userAgent)) {
+    return { computer: "linux", onPhone: false };
   }
   return { computer: null, onPhone: false };
 }

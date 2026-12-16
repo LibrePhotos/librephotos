@@ -1,8 +1,12 @@
 import { sql, type SQL } from "drizzle-orm";
 import { runBatch } from "../batch";
 import type { AppDatabase } from "../types";
-import { libraryScope, LIBRARY_ASSET_COLUMNS, LIBRARY_DAY_SQL, type LibraryAssetRow, type LibraryScope } from "./library";
+import { libraryScope, LIBRARY_ASSET_COLUMNS, LIBRARY_DAY_SQL, VISIBLE_SQL, type LibraryAssetRow, type LibraryScope } from "./library";
 import { isFavoriteSql } from "./local-edits";
+import { mapAreaSql, type LocalMapBounds } from "./map";
+import { FRESH_PLACE, placeFilterSql, type LocalPlaceFilter } from "./places";
+import { rowsWithWordInPictureSql } from "./texts";
+import { rowsWithThingSql, showsThingSql, thingCounts, thingNames } from "./things";
 
 export const foldWord = (text: string): string => text.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
 
@@ -40,6 +44,9 @@ export type LocalSearchFilter = {
   fileType?: LocalSearchFileType;
   extension?: string;
   folder?: string;
+  place?: LocalPlaceFilter;
+  area?: LocalMapBounds;
+  thing?: string;
 } & Partial<Record<LocalSearchRangeKey, LocalSearchRange>>;
 
 const RANGE_COLUMNS: Record<LocalSearchRangeKey, string> = {
@@ -52,7 +59,7 @@ const RANGE_COLUMNS: Record<LocalSearchRangeKey, string> = {
 
 const SHUTTER_SLACK = 1e-6;
 
-export type LocalSearchOptions = LibraryScope & { limit?: number; filter?: LocalSearchFilter; order?: LocalSearchOrder };
+export type LocalSearchOptions = LibraryScope & { limit?: number; filter?: LocalSearchFilter; order?: LocalSearchOrder; things?: boolean; texts?: boolean };
 
 const DAY_MS = 86_400_000;
 const EXTENSION = /^[a-z0-9]{1,9}$/;
@@ -84,7 +91,10 @@ export function hasLocalSearchFilter(filter: LocalSearchFilter | undefined): boo
     filter.hasLocation !== undefined ||
     filter.fileType !== undefined ||
     filter.extension !== undefined ||
-    filter.folder !== undefined
+    filter.folder !== undefined ||
+    filter.place !== undefined ||
+    filter.area !== undefined ||
+    filter.thing !== undefined
   );
 }
 
@@ -157,6 +167,9 @@ export function localSearchFilterSql(filter: LocalSearchFilter | undefined): SQL
     fileTypeSql(filter.fileType),
     extensionSql(filter.extension),
     filter.folder === undefined ? null : sql`la.folder = ${filter.folder}`,
+    placeFilterSql(filter.place),
+    filter.area === undefined ? null : mapAreaSql(filter.area),
+    filter.thing === undefined ? null : showsThingSql([filter.thing]),
   ].filter((p): p is SQL => p !== null);
   return parts.length > 0 ? sql.join(parts, sql` AND `) : sql`1 = 1`;
 }
@@ -165,7 +178,7 @@ export function searchLocalAssetsSql(query: string, opts: LocalSearchOptions = {
   const match = ftsQuery(query);
   const filtered = hasLocalSearchFilter(opts.filter);
   const limit = opts.limit ?? 200;
-  const where = sql`${libraryScope(opts)} AND ${localSearchFilterSql(opts.filter)}`;
+  const where = sql`${libraryScope(opts)} AND ${VISIBLE_SQL} AND ${localSearchFilterSql(opts.filter)}`;
   const order = opts.order ?? "newest";
   if (match == null) {
     if (!filtered) return null;
@@ -188,33 +201,70 @@ export function searchLocalAssetsSql(query: string, opts: LocalSearchOptions = {
       LIMIT ${limit}`;
 }
 
+export function seenSearchSql(query: string, names: readonly string[], opts: LocalSearchOptions = {}): SQL | null {
+  const words = queryWords(query).map((word) => ({ word, things: names.filter((n) => matchesWords(n, [word])) }));
+  if (words.length === 0 || (!opts.texts && words.every((w) => w.things.length === 0))) return null;
+  const each = words.map(({ word, things }) => {
+    const sources = [
+      sql`SELECT rowid FROM local_asset_fts WHERE local_asset_fts MATCH ${ftsQuery(word)}`,
+      ...(things.length > 0 ? [rowsWithThingSql(things)] : []),
+      ...(opts.texts ? [rowsWithWordInPictureSql(word)] : []),
+    ];
+    return sql`la.rowid IN (${sql.join(sources, sql` UNION ALL `)})`;
+  });
+  const dir = opts.order === "oldest" ? sql`ASC` : sql`DESC`;
+  return sql`SELECT ${LIBRARY_ASSET_COLUMNS} FROM local_asset la
+      WHERE ${sql.join(each, sql` AND `)} AND ${libraryScope(opts)} AND ${VISIBLE_SQL} AND ${localSearchFilterSql(opts.filter)}
+      ORDER BY la.created_at ${dir}, la.id ${dir}
+      LIMIT ${opts.limit ?? 200}`;
+}
+
 export async function searchLocalAssets(
   db: AppDatabase,
   query: string,
   opts: LocalSearchOptions = {}
 ): Promise<LibraryAssetRow[]> {
   const statement = searchLocalAssetsSql(query, opts);
-  return statement == null ? [] : db.all<LibraryAssetRow>(statement);
+  if (statement == null) return [];
+  const names = opts.things ? await thingNames(db) : [];
+  const ranked = opts.order === "relevance";
+  const statements = [
+    ranked ? statement : null,
+    ranked && opts.texts ? seenSearchSql(query, names, { ...opts, texts: false }) : null,
+    seenSearchSql(query, names, opts),
+  ].filter((s) => s !== null);
+  const rows = new Map<string, LibraryAssetRow>();
+  for (const found of statements.length > 0 ? statements : [statement]) {
+    for (const row of await db.all<LibraryAssetRow>(found)) if (!rows.has(row.id)) rows.set(row.id, row);
+  }
+  return [...rows.values()].slice(0, opts.limit ?? 200);
 }
 
 export type LocalSuggestionCount = { value: string; count: number };
+
+export type LocalPlaceSuggestion = LocalPlaceFilter & { label: string; count: number };
 
 export type LocalSearchSuggestions = {
   folders: LocalSuggestionCount[];
   files: LibraryAssetRow[];
   keywords: LocalSuggestionCount[];
   cameras: LocalSuggestionCount[];
+  places: LocalPlaceSuggestion[];
+  things: LocalSuggestionCount[];
 };
 
-export const NO_LOCAL_SUGGESTIONS: LocalSearchSuggestions = { folders: [], files: [], keywords: [], cameras: [] };
+export const NO_LOCAL_SUGGESTIONS: LocalSearchSuggestions = { folders: [], files: [], keywords: [], cameras: [], places: [], things: [] };
 
-export type LocalSuggestionOptions = LibraryScope & { scan?: number; each?: number };
+export type LocalSuggestionOptions = LibraryScope & { scan?: number; each?: number; things?: boolean };
 
 type SuggestionRow = LibraryAssetRow & {
   folder: string | null;
   keywords: string | null;
   camera: string | null;
   cameraModel: string | null;
+  placeTown?: string | null;
+  placeRegion?: string | null;
+  placeCountry?: string | null;
 };
 
 export const suggestionWords = (text: string): string[] => queryWords(foldWord(text));
@@ -239,6 +289,31 @@ function keywordList(raw: string | null): string[] {
   return Array.isArray(value) ? value.filter((k): k is string => typeof k === "string" && k.trim() !== "") : [];
 }
 
+function tallyPlace(counts: Map<string, LocalPlaceSuggestion>, row: SuggestionRow, words: readonly string[]): void {
+  const country = row.placeCountry;
+  if (!country) return;
+  const town = row.placeTown ?? null;
+  const region = row.placeRegion ?? "";
+  const matchesTown = town !== null && matchesWords(`${town} ${region} ${country}`, words) && matchesWords(town, words.slice(0, 1));
+  const place: LocalPlaceSuggestion | null = matchesTown
+    ? { country, region, town, label: town, count: 0 }
+    : matchesWords(country, words)
+      ? { country, label: country, count: 0 }
+      : null;
+  if (place === null) return;
+  const key = JSON.stringify([place.country, place.region ?? null, place.town ?? null]);
+  const seen = counts.get(key) ?? place;
+  seen.count += 1;
+  counts.set(key, seen);
+}
+
+function topPlaces(counts: Map<string, LocalPlaceSuggestion>, each: number): LocalPlaceSuggestion[] {
+  const list = [...counts.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)).slice(0, each);
+  const labels = new Map<string, number>();
+  for (const p of list) labels.set(p.label, (labels.get(p.label) ?? 0) + 1);
+  return list.map((p) => ((labels.get(p.label) ?? 0) > 1 && p.town !== undefined ? { ...p, label: [p.town, p.region, p.country].filter(Boolean).join(", ") } : p));
+}
+
 function topCounts(counts: Map<string, LocalSuggestionCount>, each: number): LocalSuggestionCount[] {
   return [...counts.values()].sort((a, b) => b.count - a.count || a.value.localeCompare(b.value)).slice(0, each);
 }
@@ -254,11 +329,13 @@ export function suggestionsOf(rows: readonly SuggestionRow[], query: string, eac
   const folders = new Map<string, LocalSuggestionCount>();
   const keywords = new Map<string, LocalSuggestionCount>();
   const cameras = new Map<string, LocalSuggestionCount>();
+  const places = new Map<string, LocalPlaceSuggestion>();
   const files: LibraryAssetRow[] = [];
   for (const row of rows) {
     if (row.folder && matchesWords(row.folder, words)) tally(folders, row.folder, row.folder);
     if (row.cameraModel && matchesWords(`${row.camera ?? ""} ${row.cameraModel}`, words)) tally(cameras, row.cameraModel);
     for (const keyword of keywordList(row.keywords)) if (matchesWords(keyword, words)) tally(keywords, keyword);
+    tallyPlace(places, row, words);
     if (files.length < each && row.name && matchesWords(row.name, words)) files.push(row);
   }
   return {
@@ -266,6 +343,8 @@ export function suggestionsOf(rows: readonly SuggestionRow[], query: string, eac
     files,
     keywords: topCounts(keywords, each),
     cameras: topCounts(cameras, each),
+    places: topPlaces(places, each),
+    things: [],
   };
 }
 
@@ -278,13 +357,18 @@ export async function localSearchSuggestions(
   if (match == null) return NO_LOCAL_SUGGESTIONS;
   const rows = await db.all<SuggestionRow>(
     sql`SELECT ${LIBRARY_ASSET_COLUMNS}, la.folder AS folder, la.keywords AS keywords, la.camera AS camera,
-        la.camera_model AS cameraModel
+        la.camera_model AS cameraModel, CASE WHEN ${FRESH_PLACE} THEN la.place_town END AS placeTown,
+        CASE WHEN ${FRESH_PLACE} THEN la.place_region END AS placeRegion,
+        CASE WHEN ${FRESH_PLACE} THEN la.place_country END AS placeCountry
         FROM local_asset_fts JOIN local_asset la ON la.rowid = local_asset_fts.rowid
-        WHERE local_asset_fts MATCH ${match} AND ${libraryScope(opts)}
+        WHERE local_asset_fts MATCH ${match} AND ${libraryScope(opts)} AND ${VISIBLE_SQL}
         ORDER BY la.created_at DESC, la.id DESC
         LIMIT ${opts.scan ?? 2000}`
   );
-  return suggestionsOf(rows, query, opts.each ?? 3);
+  const each = opts.each ?? 3;
+  const words = suggestionWords(query);
+  const things = opts.things ? (await thingCounts(db)).filter((t) => matchesWords(t.value, words)).slice(0, each) : [];
+  return { ...suggestionsOf(rows, query, each), things };
 }
 
 export const LOCAL_METADATA_FIELDS = ["camera", "make", "lens"] as const;
@@ -304,7 +388,7 @@ export function localMetadataValues(
   const column = sql.raw(VALUE_COLUMNS[field]);
   return db.all<LocalSuggestionCount>(
     sql`SELECT ${column} AS value, COUNT(*) AS count FROM local_asset la
-        WHERE ${column} IS NOT NULL AND ${column} <> '' AND ${libraryScope(opts)}
+        WHERE ${column} IS NOT NULL AND ${column} <> '' AND ${libraryScope(opts)} AND ${VISIBLE_SQL}
         GROUP BY ${column} COLLATE NOCASE ORDER BY count DESC, value COLLATE NOCASE LIMIT ${opts.limit ?? 50}`
   );
 }

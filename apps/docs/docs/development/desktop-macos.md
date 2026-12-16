@@ -25,7 +25,7 @@ Both have the bundle identifier `com.librephotos.viewer`, the Photography catego
 
 ## Tooling
 
-Tauri 2 bundles both: `tauri bundle --bundles app,dmg` makes the `.app` and the disk image, and signs and notarizes when it finds an identity and App Store Connect API key in the environment ([Tauri: macOS code signing](https://v2.tauri.app/distribute/sign/macos/), [App Store](https://v2.tauri.app/distribute/app-store/)). What Tauri does not do is the App Store package, which is one `productbuild --component <app> /Applications` call (`scripts/macos/package-app-store.sh`).
+Tauri 2 bundles the app: `tauri bundle --bundles app` makes the `.app`, and signs and notarizes it when it finds an identity and App Store Connect API key in the environment ([Tauri: macOS code signing](https://v2.tauri.app/distribute/sign/macos/), [App Store](https://v2.tauri.app/distribute/app-store/)). <Since version="1.9.0" /> The disk image comes from `apps/backend/scripts/macos_dmg.py`, shared with the server, because Tauri leaves out the window's layout on CI ([The disk image](contribution/backend/macos-app.md#the-disk-image)). What Tauri does not do either is the App Store package, which is one `productbuild --component <app> /Applications` call (`scripts/macos/package-app-store.sh`).
 
 `scripts/macos/config.mjs` writes the per-build Tauri config overlays that `--config` merges into `tauri.conf.json`:
 
@@ -41,7 +41,7 @@ Before compiling, `scripts/notices/generate.mjs --target aarch64-apple-darwin --
 
 `tauri.conf.json`'s `fileAssociations` become `CFBundleDocumentTypes`: role Viewer, rank `Alternate`, so the app is offered under **Open With** for every type but never becomes the default by installing it. Each group lists its UTIs in `contentTypes` (`LSItemContentTypes`): `public.jpeg`, `public.png`, `com.compuserve.gif`, `org.webmproject.webp`, `com.microsoft.bmp`, `public.tiff`, `public.heic`, `public.heif`, `public.avif`, `public.jpeg-xl`, and for RAW only `public.camera-raw-image`, which every camera's RAW type, DNG's `com.adobe.raw-image` included, conforms to. Claiming `com.adobe.raw-image` itself made the app the default for DNG on install, because LaunchServices prefers a claim of the exact type over Preview's claim of the parent; the smoke test catches that kind of change. With `LSItemContentTypes` present LaunchServices ignores the extension list, which stays for Windows.
 
-macOS has no **Set as default photo viewer** link to open: the user picks the app in Finder's **Get Info** > **Open with** > **Change All**. The hint that offers it is shown on Windows only, and `open_default_apps_settings` rejects elsewhere.
+macOS has no **Set as default photo viewer** link to open: the user picks the app in Finder's **Get Info** > **Open with** > **Change All**. The hint that offers it is shown on Windows only, and `choose_default_viewer` rejects on macOS.
 
 A file opened from Finder, **Open With** or `open -a` does not come on the command line: LaunchServices starts the app (or finds it running) and sends an Apple Event, which Tauri reports as `RunEvent::Opened` with `file://` URLs. `opened.rs` holds the state between the two moments that matter:
 

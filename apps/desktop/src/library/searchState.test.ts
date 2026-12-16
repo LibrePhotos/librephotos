@@ -21,6 +21,9 @@ const file: LibraryFile = {
   favorite: false,
   durationMs: null,
   addedMs: null,
+  hidden: false,
+  archived: false,
+  trashedMs: null,
 };
 const files = [file];
 const hit: ServerHit = { imageHash: "h", date: null, video: false, videoMs: null, rating: 0, favorite: false, thumbhash: null };
@@ -111,5 +114,12 @@ describe("search reducer", () => {
     expect(s.local).toEqual([]);
     expect(s.localBusy).toBe(false);
     expect(searchReducer(s, { type: "reset", gen: 3, account: "a" })).toEqual({ ...NO_SEARCH, gen: 3, account: "a" });
+  });
+
+  it("stays busy after the word results until the pictures that look like the words are there", () => {
+    const start = searchReducer(NO_SEARCH, { type: "start", gen: 1, account: null, localOn: true, serverOn: false });
+    const words = searchReducer(start, { type: "local", gen: 1, files: [], more: true });
+    expect(words).toMatchObject({ local: [], localBusy: true });
+    expect(searchReducer(words, { type: "local", gen: 1, files })).toMatchObject({ local: files, localBusy: false });
   });
 });

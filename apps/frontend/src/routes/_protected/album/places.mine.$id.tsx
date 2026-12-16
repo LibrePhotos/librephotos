@@ -7,23 +7,21 @@ import { useUserPlacePhotosQuery, useUserPlacesQuery } from "../../../api_client
 import { ApiError } from "../../../api_client/apiError";
 import { albumNotFoundState } from "../../../components/album/albumNotFound";
 import { useListFailure } from "../../../components/common/useListFailure";
-import { validateMediaSearch } from "../../../components/photolist/mediaTypeFilter";
 import { PhotoListView } from "../../../components/photolist/PhotoListView";
-import { useMediaTypeFilter } from "../../../components/photolist/useMediaTypeFilter";
+import { validatePhotoSearch } from "../../../components/photolist/photoSearch";
 import { YourPlaceActions } from "../../../components/places/YourPlaceActions";
 import { YourPlaceMap } from "../../../components/places/YourPlaceMap";
 
 export const Route = createFileRoute("/_protected/album/places/mine/$id")({
   component: YourPlaceGallery,
-  validateSearch: validateMediaSearch,
+  validateSearch: validatePhotoSearch,
 });
 
 /** One of your places (#1365): its photos by day, its circle, and the way to edit or delete it. */
 function YourPlaceGallery() {
   const { t } = useTranslation();
   const placeId = Number(Route.useParams().id);
-  const mediaType = useMediaTypeFilter();
-  const query = useUserPlacePhotosQuery(placeId, mediaType);
+  const query = useUserPlacePhotosQuery(placeId);
   const { data: album, isLoading, error } = query;
   const failure = useListFailure(query);
   const { data: places } = useUserPlacesQuery();
@@ -38,7 +36,6 @@ function YourPlaceGallery() {
       emptyStateConfig={notFound ? albumNotFoundState(t, <IconMapPin size={40} />, "/album/places") : undefined}
       photoset={album?.grouped_photos ?? []}
       idx2hash={album?.grouped_photos.flatMap(group => group.items) ?? []}
-      mediaType={notFound ? undefined : mediaType}
       error={notFound ? undefined : failure}
       additionalSubHeader={
         place && (

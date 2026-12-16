@@ -3,40 +3,56 @@
     "message": "Next",
     "description": "The label for version current"
   },
-  "sidebar.userguide.category.Installation": {
-    "message": "Installation",
-    "description": "The label for category 'Installation' in sidebar 'userguide'"
+  "sidebar.userguide.category.Install and update": {
+    "message": "Installieren und aktualisieren",
+    "description": "The label for category 'Install and update' in sidebar 'userguide'"
   },
-  "sidebar.userguide.category.User guide": {
-    "message": "Benutzung",
-    "description": "The label for category 'User guide' in sidebar 'userguide'"
+  "sidebar.userguide.category.Start here": {
+    "message": "Hier anfangen",
+    "description": "The label for category 'Start here' in sidebar 'userguide'"
   },
-  "sidebar.userguide.category.Settings": {
-    "message": "Einstellungen",
-    "description": "The label for category 'Settings' in sidebar 'userguide'"
+  "sidebar.userguide.category.Look and find": {
+    "message": "Ansehen und finden",
+    "description": "The label for category 'Look and find' in sidebar 'userguide'"
   },
-  "sidebar.userguide.category.Mobile apps": {
-    "message": "Apps fürs Handy",
-    "description": "The label for category 'Mobile apps' in sidebar 'userguide'"
+  "sidebar.userguide.category.Edit and organize": {
+    "message": "Bearbeiten und ordnen",
+    "description": "The label for category 'Edit and organize' in sidebar 'userguide'"
   },
-  "sidebar.userguide.category.Desktop app": {
-    "message": "Programm für den Computer",
-    "description": "The label for category 'Desktop app' in sidebar 'userguide'"
+  "sidebar.userguide.category.Share": {
+    "message": "Teilen",
+    "description": "The label for category 'Share' in sidebar 'userguide'"
   },
-  "sidebar.userguide.category.Development": {
-    "message": "Entwicklung",
-    "description": "The label for category 'Development' in sidebar 'userguide'"
+  "sidebar.userguide.category.Your photo folder": {
+    "message": "Dein Fotoordner",
+    "description": "The label for category 'Your photo folder' in sidebar 'userguide'"
   },
-  "sidebar.userguide.category.Contribution": {
-    "message": "Mitmachen",
-    "description": "The label for category 'Contribution' in sidebar 'userguide'"
+  "sidebar.userguide.category.Viewer and phone apps": {
+    "message": "Viewer und Handy-Apps",
+    "description": "The label for category 'Viewer and phone apps' in sidebar 'userguide'"
   },
-  "sidebar.userguide.category.Backend": {
-    "message": "Backend",
-    "description": "The label for category 'Backend' in sidebar 'userguide'"
+  "sidebar.userguide.category.LibrePhotos Viewer": {
+    "message": "LibrePhotos Viewer",
+    "description": "The label for category 'LibrePhotos Viewer' in sidebar 'userguide'"
   },
-  "sidebar.userguide.category.Frontend": {
-    "message": "Frontend",
-    "description": "The label for category 'Frontend' in sidebar 'userguide'"
+  "sidebar.userguide.category.Phone apps": {
+    "message": "Handy-Apps",
+    "description": "The label for category 'Phone apps' in sidebar 'userguide'"
+  },
+  "sidebar.userguide.category.For administrators": {
+    "message": "Für Administratoren",
+    "description": "The label for category 'For administrators' in sidebar 'userguide'"
+  },
+  "sidebar.userguide.category.Docker": {
+    "message": "Docker",
+    "description": "The label for category 'Docker' in sidebar 'userguide'"
+  },
+  "sidebar.userguide.category.Environment variables": {
+    "message": "Umgebungsvariablen",
+    "description": "The label for category 'Environment variables' in sidebar 'userguide'"
+  },
+  "sidebar.userguide.category.Reference": {
+    "message": "Nachschlagen",
+    "description": "The label for category 'Reference' in sidebar 'userguide'"
   }
 }

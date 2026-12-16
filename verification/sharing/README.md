@@ -351,6 +351,29 @@ Promise: a person is shared with exactly the list the owner saved last.
 | PersonRecipients | TRUE | current code | ok |
 | PersonRecipientsBrokenUnlocked | FALSE | mutation (the code before this fix) | LastListWins |
 
+## SharingShown
+
+Promise: a tab that has its answer shows sharing exactly while it leads somewhere: the address is open, there is another account, or something is public (`RightOnceAnswered`). Every other tab gets there by itself (`Settles`).
+
+| Action | Code |
+|---|---|
+| `Open(t)`, `Close(t)` | `POST /api/own-computer/devices/`; `useSaveOtherDevicesMutation` asks for everything again |
+| `Join(t)`, `Leave(t)` | an account is made or deleted; with `AsksAgain`, `useSignUpMutation` and `useDeleteUserMutation` ask for the user's details again |
+| `Publish(t)`, `Withdraw(t)` | the first public link, photo or profile, and the end of the last one; only where sharing shows |
+| `ReadOpen(t)`, `ReadPeople(t)`, `ReadPublic(t)` | the three questions of `shows_sharing` (`apps/backend/api/sharing/audience.py`), each read on its own |
+| `Refresh(t)` | the tab asks for the details again by itself |
+
+Left out: a request from another address, which always shows sharing, and the time before the first answer, when a page opened at an address of this computer shows none.
+
+| Config | Rule | AsksAgain | Kind | Expected |
+|---|---|---|---|---|
+| SharingShown | all | TRUE | current code | ok |
+| SharingShownBrokenAddressOnly | address | TRUE | mutation: the address alone decides | RightOnceAnswered |
+| SharingShownBrokenLostLink | people | TRUE | mutation: what is public does not count | RightOnceAnswered |
+| SharingShownBrokenNoQuestion | all | FALSE | mutation (the hooks before this model) | RightOnceAnswered |
+
+Last confirmed against the code at cc2429a63 plus the PR that added it.
+
 ## PublicLinkRevoke
 
 Promise: a slug a committed revoke dropped never opens the link again.

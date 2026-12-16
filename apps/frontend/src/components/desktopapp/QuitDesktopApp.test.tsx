@@ -179,6 +179,7 @@ describe("Quit LibrePhotos", () => {
     ["start_menu", "Open the Start menu, type LibrePhotos"],
     ["dock", "Click LibrePhotos Server in the Dock"],
     ["applications", "Open LibrePhotos Server in your Applications folder"],
+    ["app_menu", "Click LibrePhotos in your app menu"],
     ["same_way", "the same way you opened it before"],
     ["something_newer", "the same way you opened it before"],
   ])("says how to open it again (%s)", async (way, text) => {

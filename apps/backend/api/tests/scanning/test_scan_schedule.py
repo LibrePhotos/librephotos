@@ -234,7 +234,7 @@ class ReplaceScheduleTest(TestCase):
 
 
 @patch(
-    "api.runtime.ml_models.do_all_models_exist",
+    "api.runtime.ml_models._model_target_exists",
     return_value=True,
 )
 @patch("api.jobs.store.add", new_callable=QueueRecorder)

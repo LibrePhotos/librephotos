@@ -5,6 +5,7 @@ import {
   applyFileMetadata,
   localAssetByUri,
   pendingMetadata,
+  giveUpMetadata,
   requestMetadataReread,
   upsertLooseFile,
   upsertWalkedFiles,
@@ -78,6 +79,7 @@ describe("local edits", () => {
       caption: "Sunset at the pier",
       keywords: ["Holiday", "Pier"],
       takenAt: "2020-01-02T03:04:05",
+      location: null,
       editedAt: 42,
       appOnly: [],
     });
@@ -167,6 +169,17 @@ describe("local edits", () => {
     expect(await requestMetadataReread(t.db)).toBe(1);
     expect((await pendingMetadata(t.db, 10)).map((r) => r.uri)).toEqual([PATH]);
     expect(await requestMetadataReread(t.db)).toBe(0);
+  });
+
+  it("gives up only on a file that was not read yet, until a later reader asks for it again", async () => {
+    const state = async () => (await t.db.get<{ meta_state: string }>(sql`SELECT meta_state FROM local_asset WHERE uri = ${PATH}`)).meta_state;
+    await giveUpMetadata(t.db, [PATH]);
+    expect(await state()).toBe("failed");
+    expect(await requestMetadataReread(t.db)).toBe(1);
+    expect(await state()).toBe("pending");
+    await applyFileMetadata(t.db, [meta()]);
+    await giveUpMetadata(t.db, [PATH]);
+    expect(await state()).toBe("done");
   });
 
   it("normalizes and parses keywords", () => {

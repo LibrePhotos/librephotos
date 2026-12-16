@@ -407,7 +407,8 @@ CONSTANCE_CONFIG = {
     ),
     "SKIP_PATTERNS": (
         env_str("SKIP_PATTERNS", ""),
-        "Comma delimited list of patterns to ignore (e.g. '@eaDir,#recycle' for synology devices)",
+        "Comma delimited list of patterns to ignore (e.g. 'Backup,_drafts'). The"
+        " system folders of a NAS and of Windows are always ignored.",
         str,
     ),
     "SCAN_MISSING_MAX_FRACTION": (
@@ -617,10 +618,16 @@ CONSTANCE_CONFIG = {
         "Captioning model",
         "captioning_model",
     ),
+    "CAPTIONS_ASKED_FOR": (
+        False,
+        "Somebody asked for a generated caption, so the captioning model is"
+        " downloaded with the others (set by the server)",
+        bool,
+    ),
     "OCR_MODEL": (
-        "None",
+        "ppocrv6_small",
         "OCR model. OCR extracts ALL readable text from photos into the database"
-        " as plaintext (including documents, receipts, IDs) — leave None if you do"
+        " as plaintext (including documents, receipts, IDs) — pick None if you do"
         " not want that.",
         "ocr_model",
     ),

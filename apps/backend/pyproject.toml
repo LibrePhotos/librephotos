@@ -99,7 +99,7 @@ allow-star-arg-any = true
 # Build and maintenance tools, run outside the server: they print to the
 # terminal and read the environment directly.
 "scripts/**" = ["T20", "TID251"]
-"scripts/{build_installer,smoke_installer,macos_bundle,smoke_macos}.py" = ["E402"]
+"scripts/{build_installer,smoke_installer,macos_bundle,smoke_macos,smoke_linux}.py" = ["E402"]
 # Console entry points that print to the terminal on purpose; standalone.py
 # also builds the environment of the child processes it starts.
 "librephotos/standalone.py" = ["T20", "TID251"]
@@ -156,14 +156,14 @@ module = ["allauth.*", "constance.*",
           "geopy.*", "onnxruntime.*", "onnxruntime_ep_webgpu",
           "pyclipper.*", "pystray.*", "pyvips.*", "tokenizers.*",
           "AppKit", "Foundation", "LocalAuthentication", "objc", "PyObjCTools.*", "WebKit",
-          "lfm2_vl", "openclip.*", "ppocr.*", "retrieval_index", "utils", "vulture"]
+          "jeepney.*", "lfm2_vl", "openclip.*", "ppocr.*", "retrieval_index", "utils", "vulture"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]          # strict modules: this list only grows, and each entry names a checked module (scripts/typecheck.py enforces both)
 # Explicit flags instead of `strict = true`: inside an override, `strict` turns
 # the strict flags on for every module, not just the listed ones.
 module = ["api.dataviz.color_palettes", "api.metadata.tags", "api.runtime.http_timeouts",
-          "api.drf.pagination", "api.serializers.site_settings", "librephotos.env",
+          "api.drf.pagination", "api.serializers.site_settings", "librephotos.env", "librephotos.parallel_test_runner",
           "api.faces.hdbscan", "api.faces.mlp", "api.faces.pca",
           "typecheck", "ruff_baseline"]
 disallow_any_generics = true

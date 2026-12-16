@@ -9,3 +9,4 @@ export * from "./change-hub";
 export * from "./reset";
 export * from "./writers";
 export * from "./queries";
+export * from "./screenshots";

@@ -1250,6 +1250,89 @@
       "mutation": "The code before the fix: a kill between the Photo insert and the main_file save leaves a Photo the retry adopts without a main file"
     },
     {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPair.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairFailed.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "TwoItems"
+      },
+      "mutation": "A video that could not be shown is marked as looked at"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairFilm.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairFilmOld.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairFirstUser.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "TwoItems"
+      },
+      "mutation": "The first user whose video is shown marks the file for all: it stays hidden for the others"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairMarked.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "OnePhoto"
+      },
+      "mutation": "The scan marks a video as looked at that its own photo still holds too: the repair never joins the two"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairName.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "TwoItems"
+      },
+      "mutation": "Every video with the name of a photo belongs to it (the code before 1.9.0)"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairNoRepair.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "OnePhoto"
+      },
+      "mutation": "Nothing joins a video that came before its photo (the code before 1.9.0)"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairOld.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairOrphan.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "TwoItems"
+      },
+      "mutation": "The video leaves the photo before it has one of its own: a failure in between leaves it in no photo"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairSplit.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "OnePhoto"
+      },
+      "mutation": "A scan that cannot read the video leaves the mark another user's scan set: this user's two halves stay apart"
+    },
+    {
       "spec": "scanning/PhotoLinks.tla",
       "config": "scanning/PhotoLinks.cfg",
       "expect": "ok"
@@ -2505,6 +2588,47 @@
         "name": "NoRevert"
       },
       "mutation": "Rejected fix, remembering the written rating: a stale job write plus a rescan still reverts it"
+    },
+    {
+      "spec": "metadata/FavoriteToggle.tla",
+      "config": "metadata/FavoriteToggle.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/FavoriteToggle.tla",
+      "config": "metadata/FavoriteToggleUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRatingOverwritten"
+      },
+      "mutation": "The favorite toggle reads the rating and its history without the row lock: stars given before its write are replaced by a rating it computed from the old ones"
+    },
+    {
+      "spec": "metadata/FavoriteToggle.tla",
+      "config": "metadata/FavoriteToggleRecordedLater.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ToggleTwiceIsLossless"
+      },
+      "mutation": "Stars are recorded in the history after their commit (the code before 1.9.0): a favorite toggled in between sits below them in the history, and removing it does not find its rating"
+    },
+    {
+      "spec": "metadata/FavoriteToggle.tla",
+      "config": "metadata/FavoriteToggleAnyEdit.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStaleRating"
+      },
+      "mutation": "The toggle starts at any edit that once gave the photo its present rating, not only at the newest one: after the file changed the rating it brings back one from before a later edit"
+    },
+    {
+      "spec": "metadata/FavoriteToggle.tla",
+      "config": "metadata/FavoriteToggleNewestEdit.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStaleRating"
+      },
+      "mutation": "The toggle goes back from the newest edit although the file gave the photo another rating since: it brings back the rating from before that edit"
     },
     {
       "spec": "metadata/RowLostUpdate.tla",
@@ -4048,6 +4172,107 @@
       "mutation": "only the queue half of the fix: one chain, but every write uses the stat taken when it was queued"
     },
     {
+      "spec": "desktop-data/StackLayout.tla",
+      "config": "desktop-data/StackLayoutCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/StackLayout.tla",
+      "config": "desktop-data/StackLayoutWider.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/StackLayout.tla",
+      "config": "desktop-data/StackLayoutNoRerun.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LayoutIsCurrent"
+      },
+      "mutation": "a wake that comes while the stack pass runs is dropped instead of starting another round"
+    },
+    {
+      "spec": "desktop-data/StackLayout.tla",
+      "config": "desktop-data/StackLayoutResetLate.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LayoutIsCurrent"
+      },
+      "mutation": "the worker clears its rerun flag after writing the layout instead of before reading the rows"
+    },
+    {
+      "spec": "desktop-data/StackLayout.tla",
+      "config": "desktop-data/StackLayoutNoDrainWake.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LayoutIsCurrent"
+      },
+      "mutation": "the metadata pass never wakes the stack pass once its batches are done"
+    },
+    {
+      "spec": "desktop-data/ClusterFeed.tla",
+      "config": "desktop-data/ClusterFeedCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/ClusterFeed.tla",
+      "config": "desktop-data/ClusterFeedCancelOnChange.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "every reload cancels the build under way, so a library that keeps changing never shows its clusters"
+    },
+    {
+      "spec": "desktop-data/ClusterFeed.tla",
+      "config": "desktop-data/ClusterFeedNoRerun.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShownIsCurrent"
+      },
+      "mutation": "points that came during a build are forgotten, so the map keeps the older clusters"
+    },
+    {
+      "spec": "desktop-data/DuplicatesLoad.tla",
+      "config": "desktop-data/DuplicatesLoadCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/DuplicatesLoad.tla",
+      "config": "desktop-data/DuplicatesLoadWider.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/DuplicatesLoad.tla",
+      "config": "desktop-data/DuplicatesLoadNoRerun.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShownIsCurrent"
+      },
+      "mutation": "a run that comes while a load runs is dropped instead of loading once more"
+    },
+    {
+      "spec": "desktop-data/DuplicatesLoad.tla",
+      "config": "desktop-data/DuplicatesLoadNowWaits.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShownIsCurrent"
+      },
+      "mutation": "a dismissal does not load at once but waits for the next file change"
+    },
+    {
+      "spec": "desktop-data/ServerHashFill.tla",
+      "config": "desktop-data/ServerHashFillCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/ServerHashFill.tla",
+      "config": "desktop-data/ServerHashFillNoLane.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "HashIsTheUsers"
+      },
+      "mutation": "the server hashes are filled outside the account lane, so a fill that read the old user writes after the switch"
+    },
+    {
       "spec": "desktop-data/StaleRead.tla",
       "config": "desktop-data/StaleReadFixed.cfg",
       "expect": "ok"
@@ -4136,6 +4361,330 @@
       "mutation": "syncPaths removes gone paths before it upserts, so the old row of a move the watcher could not pair is gone before the new path looks for it"
     },
     {
+      "spec": "desktop-data/FavoriteAnswer.tla",
+      "config": "desktop-data/FavoriteAnswerCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/FavoriteAnswer.tla",
+      "config": "desktop-data/FavoriteAnswerSendsStars.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Lossless"
+      },
+      "mutation": "the app sends its guess (0 or 4 stars) as a rating, so the server loses the rating the photo goes back to"
+    },
+    {
+      "spec": "desktop-data/FavoriteAnswer.tla",
+      "config": "desktop-data/FavoriteAnswerKeepsGuess.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SameAsServer"
+      },
+      "mutation": "the app ignores the rating in the server's answer, so the file keeps 0 stars while the server has the earlier rating"
+    },
+    {
+      "spec": "desktop-data/FavoriteAnswer.tla",
+      "config": "desktop-data/FavoriteAnswerOverNewer.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SameAsServer"
+      },
+      "mutation": "the answer is written over stars given while the favorite was on its way"
+    },
+    {
+      "spec": "desktop-data/FavoriteAnswer.tla",
+      "config": "desktop-data/FavoriteAnswerOverFile.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ForeignStays"
+      },
+      "mutation": "the answer is written over a rating another program gave the file meanwhile"
+    },
+    {
+      "spec": "desktop-data/FileDetails.tla",
+      "config": "desktop-data/FileDetailsCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/FileDetails.tla",
+      "config": "desktop-data/FileDetailsStoreUnread.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DoneWasRead"
+      },
+      "mutation": "a file whose drive went away while it was read is stored as a file without details, and is never read again until it changes"
+    },
+    {
+      "spec": "desktop-data/FileDetails.tla",
+      "config": "desktop-data/FileDetailsRetryAtOnce.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneTry"
+      },
+      "mutation": "an unread file stays pending, so the metadata pass reads it over and over while the drive is away"
+    },
+    {
+      "spec": "desktop-data/FileDetails.tla",
+      "config": "desktop-data/FileDetailsNoTimer.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AllRead"
+      },
+      "mutation": "nothing asks again for an unread file while the app runs, so a drive that comes back is not read"
+    },
+    {
+      "spec": "desktop-data/FileDetails.tla",
+      "config": "desktop-data/FileDetailsNoRetryAtStart.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AllRead"
+      },
+      "mutation": "a start does not ask again for the files left unread, and the timer ended with the app"
+    },
+    {
+      "spec": "desktop-data/FileDetails.tla",
+      "config": "desktop-data/FileDetailsMarkFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DoneWasRead"
+      },
+      "mutation": "the reread of the videos is marked as asked before the rows are pending, so a quit in between leaves them without details for good"
+    },
+    {
+      "spec": "desktop-data/FileDetails.tla",
+      "config": "desktop-data/FileDetailsSideGone.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DoneWasRead"
+      },
+      "mutation": "a sidecar that could not be read counts as no sidecar"
+    },
+    {
+      "spec": "desktop-data/ReadGuard.tla",
+      "config": "desktop-data/ReadGuardCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/ReadGuard.tla",
+      "config": "desktop-data/ReadGuardNoMarker.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FewDeaths"
+      },
+      "mutation": "the files are not noted before they are read"
+    },
+    {
+      "spec": "desktop-data/ReadGuard.tla",
+      "config": "desktop-data/ReadGuardGiveUpBatch.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyBadGivenUp"
+      },
+      "mutation": "every file of the batch is given up"
+    },
+    {
+      "spec": "desktop-data/ReadGuard.tla",
+      "config": "desktop-data/ReadGuardNoSuspects.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FewDeaths"
+      },
+      "mutation": "the files of the batch that ended the app are read together again"
+    },
+    {
+      "spec": "desktop-data/ReadGuard.tla",
+      "config": "desktop-data/ReadGuardTwoBad.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/ReadGuard.tla",
+      "config": "desktop-data/ReadGuardQuitCounts.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyBadGivenUp"
+      },
+      "mutation": "closing the app leaves the files under way in the marker, so closing it while it reads counts against them"
+    },
+    {
+      "spec": "desktop-data/ReadGuard.tla",
+      "config": "desktop-data/ReadGuardOneStrike.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyBadGivenUp"
+      },
+      "mutation": "one end of the app while a file is read alone is enough to give it up, so a forced shutdown can do it"
+    },
+    {
+      "spec": "desktop-data/ReadGuard.tla",
+      "config": "desktop-data/ReadGuardGiveUpRead.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ReadStaysRead"
+      },
+      "mutation": "a file whose details were stored before the app ended is given up all the same"
+    },
+    {
+      "spec": "desktop-data/PlaceLookup.tla",
+      "config": "desktop-data/PlaceLookupCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/PlaceLookup.tla",
+      "config": "desktop-data/PlaceLookupNoClaimCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PlaceOfPosition"
+      },
+      "mutation": "applyPlaces writes the names without checking that the row still has the position it looked up, so a location changed during the lookup keeps the old town and counts as named"
+    },
+    {
+      "spec": "desktop-data/PlaceLookup.tla",
+      "config": "desktop-data/PlaceLookupNoKeepInApp.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RemovedStaysRemoved"
+      },
+      "mutation": "removing a location in the sidecar does not make it app-only, so the next metadata read brings back the position the photo file keeps"
+    },
+    {
+      "spec": "desktop-data/PlaceLookup.tla",
+      "config": "desktop-data/PlaceLookupNoWakeOnEdit.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AllNamed"
+      },
+      "mutation": "a location edit does not wake the sleeping place pass, so the edited photo is never named"
+    },
+    {
+      "spec": "desktop-data/PlaceLookup.tla",
+      "config": "desktop-data/PlaceLookupNoRename.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PlaceOfPosition"
+      },
+      "mutation": "newer bundled place data renames nothing, so photos keep the older names"
+    },
+    {
+      "spec": "desktop-data/PlaceLookup.tla",
+      "config": "desktop-data/PlaceLookupResetPending.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShownIsOfPosition"
+      },
+      "mutation": "a photo waiting for a name is marked as named from older data for its new position, so it shows the names of the old one"
+    },
+    {
+      "spec": "desktop-data/PlaceLookup.tla",
+      "config": "desktop-data/PlaceLookupNoStale.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PlaceOfPosition"
+      },
+      "mutation": "a photo waiting for a name keeps its old geocoded position, so moving it back settles it on names from the older data"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsWide.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsBig.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsNoOldDirty.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Settled"
+      },
+      "mutation": "a file that gets another date or leaves the library marks only its new time, so the event it left keeps it"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsNoPlaceDirty.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Settled"
+      },
+      "mutation": "a new town marks nothing, so the event keeps the towns of before"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsNoShownDirty.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Settled"
+      },
+      "mutation": "hiding, trashing or restoring a photo marks nothing, so its event keeps the count and cover of before"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsNoAnchor.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Settled"
+      },
+      "mutation": "the rebuild reads from the earliest dirty time only, cutting the event that reaches it from its start"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsNoStraddle.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TypeOK"
+      },
+      "mutation": "the rebuild continues from a stored event that reaches the dirty time, counting its changed photos again"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsNoMarker.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Settled"
+      },
+      "mutation": "a read cut by the limit marks nothing, so the rest of the open event is never regrouped"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsNoWake.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AllGrouped"
+      },
+      "mutation": "a change of the library does not wake the rebuild, so its events wait for the next start"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsNoHold.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Matched"
+      },
+      "mutation": "an open event the limit cut is stored like a closed one, so an event the read holds one photo of is dropped and comes back with a new id"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsRemember.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsNoRemember.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Matched"
+      },
+      "mutation": "a changed event that reached past the batch forgets its old range, so the group after the cut gets a new id instead of it"
+    },
+    {
       "spec": "desktop-data/KeysetPage.tla",
       "config": "desktop-data/KeysetPageCode.cfg",
       "expect": "ok"
@@ -4190,6 +4739,179 @@
         "name": "KeepsLastChoice"
       },
       "mutation": "localStorage only: the database copy is never read back"
+    },
+    {
+      "spec": "desktop-data/LocalAlbums.tla",
+      "config": "desktop-data/LocalAlbumsCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalAlbums.tla",
+      "config": "desktop-data/LocalAlbumsNoSuccessor.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Kept"
+      },
+      "mutation": "a rename only a rescan sees inserts the new path before the old one goes, and nothing moves the album photos to the new row"
+    },
+    {
+      "spec": "desktop-data/LocalAlbums.tla",
+      "config": "desktop-data/LocalAlbumsNoReattach.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Kept"
+      },
+      "mutation": "a row inserted for a file the albums still hold, after a wipe or after its old path went first, does not take the detached members back"
+    },
+    {
+      "spec": "desktop-data/LocalAlbums.tla",
+      "config": "desktop-data/LocalAlbumsNoIdCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RightPhoto"
+      },
+      "mutation": "after a wipe a different file at a photo's old path gets the old id and silently joins its albums"
+    },
+    {
+      "spec": "desktop-data/LocalAlbums.tla",
+      "config": "desktop-data/LocalAlbumsSharedDetachId.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Kept"
+      },
+      "mutation": "a reused id detaches its member to '~' || id: when the album already holds that id from an earlier reuse of the path, the primary key refuses it and the DELETE drops the member for good"
+    },
+    {
+      "spec": "desktop-data/LocalAlbums.tla",
+      "config": "desktop-data/LocalAlbumsDropOnGone.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Kept"
+      },
+      "mutation": "members are deleted with their row, as before: a move to another folder or a rescan drops the photo from every album"
+    },
+    {
+      "spec": "desktop-data/LocalAlbums.tla",
+      "config": "desktop-data/LocalAlbumsNoCoverClear.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CoverIsMember"
+      },
+      "mutation": "no trigger on local_my_album_asset: a cover that left the album stays its cover"
+    },
+    {
+      "spec": "desktop-data/LocalAlbums.tla",
+      "config": "desktop-data/LocalAlbumsUncheckedCover.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CoverIsMember"
+      },
+      "mutation": "Set as cover takes a photo from the album page as it was shown, without checking it is still in the album"
+    },
+    {
+      "spec": "desktop-data/LocalTrash.tla",
+      "config": "desktop-data/LocalTrashCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalTrash.tla",
+      "config": "desktop-data/LocalTrashBig.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalTrash.tla",
+      "config": "desktop-data/LocalTrashNoLane.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Kept"
+      },
+      "mutation": "Restore runs outside the photo's lane, so it lands between Empty trash's claim and trash_file and the restored photo's file goes to the Recycle Bin"
+    },
+    {
+      "spec": "desktop-data/LocalTrash.tla",
+      "config": "desktop-data/LocalTrashNoClaimCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Kept"
+      },
+      "mutation": "Empty trash recycles every photo it listed without checking in the lane that it is still in the trash"
+    },
+    {
+      "spec": "desktop-data/LocalTrash.tla",
+      "config": "desktop-data/LocalTrashNoAgeCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AutoOnlyExpired"
+      },
+      "mutation": "the 30-day cleaner does not check trashed_at again in the lane, so a photo restored and deleted again after it was listed goes to the Recycle Bin at once"
+    },
+    {
+      "spec": "desktop-data/LocalTrash.tla",
+      "config": "desktop-data/LocalTrashNoBinCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoSilentDelete"
+      },
+      "mutation": "the 30-day cleaner does not leave out drives without a Recycle Bin, so it deletes their files for good without asking"
+    },
+    {
+      "spec": "desktop-data/LocalTrash.tla",
+      "config": "desktop-data/LocalTrashNoIdentityCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStranger"
+      },
+      "mutation": "emptying checks only the row and path, not the file's size and mtime, so a different file another app saved under a trashed photo's name goes to the Recycle Bin before a rescan sees it"
+    },
+    {
+      "spec": "desktop-data/LocalTrash.tla",
+      "config": "desktop-data/LocalTrashKeepMarkOnWalk.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStranger"
+      },
+      "mutation": "a rescan takes the new file's size and mtime but keeps trashed_at, so the different file passes the identity check and is emptied"
+    },
+    {
+      "spec": "desktop-data/FlagMirror.tla",
+      "config": "desktop-data/FlagMirrorCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/FlagMirror.tla",
+      "config": "desktop-data/FlagMirrorNoSignInSync.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Agree"
+      },
+      "mutation": "a Hide made while signed out is sent only when it is made (the code before review 2), so a photo already backed up stays visible on the server after the next sign-in"
+    },
+    {
+      "spec": "desktop-data/FlagMirror.tla",
+      "config": "desktop-data/FlagMirrorNoHashSync.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Agree"
+      },
+      "mutation": "hashing a file does not send the flags marked before it had an MD5, so a photo the server already has keeps the old flag"
+    },
+    {
+      "spec": "desktop-data/FlagMirror.tla",
+      "config": "desktop-data/FlagMirrorClearAlways.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Agree"
+      },
+      "mutation": "flagsQueued clears the mark whatever the flag is now, so an Unhide made while the Hide was being queued is never sent"
+    },
+    {
+      "spec": "desktop-data/FlagMirror.tla",
+      "config": "desktop-data/FlagMirrorNoUploadMark.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Agree"
+      },
+      "mutation": "backup does not mark the set flags after an upload, so a photo hidden before its backup is visible on the server (the outbox dropped the Hide as not on the server)"
     },
     {
       "spec": "desktop-data/LiveQuery.tla",
@@ -4473,6 +5195,248 @@
       "mutation": "a late sync does not compare the file's mtimes with the app's write, so after another app saved the file and the library read it, the retry puts the app's older value back into the library"
     },
     {
+      "spec": "desktop-data/BulkEdit.tla",
+      "config": "desktop-data/BulkEditInFile.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/BulkEdit.tla",
+      "config": "desktop-data/BulkEditSkipOwn.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OwnFileWritten"
+      },
+      "mutation": "a photo whose shared sidecar was written counts as done without its own file"
+    },
+    {
+      "spec": "desktop-data/EmbeddingPass.tla",
+      "config": "desktop-data/EmbeddingPassCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/EmbeddingPass.tla",
+      "config": "desktop-data/EmbeddingPassNoGuard.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RecordedIsOfItsVersion"
+      },
+      "mutation": "applyEmbeddings writes without checking that the file still has the size and modified time it was embedded at, so a photo edited during the pass keeps the embedding and things of its old picture as current"
+    },
+    {
+      "spec": "desktop-data/EmbeddingPass.tla",
+      "config": "desktop-data/EmbeddingPassNoTagsInPending.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AllEmbedded"
+      },
+      "mutation": "adoptSmartVersion does not set finished files to pending for a new things_version, so after a new tags.txt no photo gets the new things"
+    },
+    {
+      "spec": "desktop-data/EmbeddingPass.tla",
+      "config": "desktop-data/EmbeddingPassNoWake.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AllEmbedded"
+      },
+      "mutation": "a changed file does not wake the sleeping smart search pass, so it keeps no current embedding"
+    },
+    {
+      "spec": "desktop-data/EmbeddingPass.tla",
+      "config": "desktop-data/EmbeddingPassLateWrite.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ClearedStaysEmpty"
+      },
+      "mutation": "the pass writes what smart_embed answers although smart search was turned off meanwhile, so embeddings and things come back after Delete files"
+    },
+    {
+      "spec": "desktop-data/EmbeddingPass.tla",
+      "config": "desktop-data/EmbeddingPassUnreadIsDone.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AllEmbedded"
+      },
+      "mutation": "a file that cannot be read for now is stored as looked at, so the photos of a drive that was unplugged during the pass are never found"
+    },
+    {
+      "spec": "desktop-data/EmbeddingPass.tla",
+      "config": "desktop-data/EmbeddingPassMissedReplug.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AllEmbedded"
+      },
+      "mutation": "a file that could not be read is set to retry although the walk that retries such files ended while the batch was running, so it waits for another walk"
+    },
+    {
+      "spec": "desktop-data/EmbeddingPass.tla",
+      "config": "desktop-data/EmbeddingPassLateRun.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoErrorWhileOff"
+      },
+      "mutation": "the pass notes the run only when it asks the model, after its reads, so a switch turned off in between is not noticed and the feature shows an error although it is off"
+    },
+    {
+      "spec": "desktop-data/DocumentFlag.tla",
+      "config": "desktop-data/DocumentFlagCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/DocumentFlag.tla",
+      "config": "desktop-data/DocumentFlagNoGuard.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RightWhenNothingIsDue"
+      },
+      "mutation": "classifyDocuments writes its verdict and clears document_due without checking that document_due is still what it read, so text or things stored in between never count"
+    },
+    {
+      "spec": "desktop-data/DocumentFlag.tla",
+      "config": "desktop-data/DocumentFlagFlaggedOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RightWhenNothingIsDue"
+      },
+      "mutation": "recheckDocuments raises document_due only of the photos under Documents, so a verdict read before the text was deleted is still written and the photo stays under Documents"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditTwoEdits.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditLate.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditCase.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditLateReplaces.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StaysShown"
+      },
+      "mutation": "a rename told late puts the older edit over the newer one"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditCaseUnseen.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StaysShown"
+      },
+      "mutation": "the watcher reports a change of a name's case as a new file"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditNoRespell.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FollowsMove"
+      },
+      "mutation": "a walk takes the old spelling for a file that is still there"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditNoStamp.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RightPicture"
+      },
+      "mutation": "an edit is shown on a file without comparing the file on disk with the one it was made for"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditNoSaveCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RightPicture"
+      },
+      "mutation": "a save does not check that the file is still the one the editor opened"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditNoFollow.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StaysShown"
+      },
+      "mutation": "saving a rating or turning the file does not move the edit to the new size and time"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditNoHandOver.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FollowsMove"
+      },
+      "mutation": "the library does not hand the edit of a moved photo over"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditNoMd5.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RightPicture"
+      },
+      "mutation": "the same size and time is taken for the same photo"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditNoRoot.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StaysShown"
+      },
+      "mutation": "a photo on an unplugged drive counts as gone"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditNoArrival.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CopiesLeftAlone"
+      },
+      "mutation": "an edit can go to a copy the library knew already"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditNoDetach.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RightPicture"
+      },
+      "mutation": "a file renamed over an edited one is shown with its edit"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditWipeDrops.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverLost"
+      },
+      "mutation": "the desktop's rebuild of the database drops the edits (the Rust list of kept tables lacked them)"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditDropStrays.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverLost"
+      },
+      "mutation": "a save deletes edits of the same file whose path has no file now, as the first version did"
+    },
+    {
       "spec": "desktop-io/BackupPause.tla",
       "config": "desktop-io/BackupPause.cfg",
       "expect": "ok"
@@ -4644,6 +5608,91 @@
         "name": "WholeListOfViewerAccount"
       },
       "mutation": "a stopped page takes the viewer's kept load out of the table, so forget() misses it, and the load does not check the account: the viewer merges the old account's whole list after a switch"
+    },
+    {
+      "spec": "desktop-io/SignInKept.tla",
+      "config": "desktop-io/SignInKept.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/SignInKept.tla",
+      "config": "desktop-io/SignInKeptBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NamedIsSignedIn"
+      },
+      "mutation": "the code before: a keychain that refuses the token (no Secret Service on Linux) makes signed_in give up after the settings already name the account, so the app shows an account it holds no token of"
+    },
+    {
+      "spec": "desktop-io/SignInKept.tla",
+      "config": "desktop-io/SignInKeptSilent.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Told"
+      },
+      "mutation": "the refusal is only written to the log, so the person is asked to sign in again at the next start without having been told"
+    },
+    {
+      "spec": "desktop-io/ConvertedVideo.tla",
+      "config": "desktop-io/ConvertedVideo.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/ConvertedVideo.tla",
+      "config": "desktop-io/ConvertedVideoUnguarded.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneTurnShown"
+      },
+      "mutation": "a piece of the request before a seek is appended when its read ends late, so the video shows two places at once"
+    },
+    {
+      "spec": "desktop-io/ConvertedVideo.tla",
+      "config": "desktop-io/ConvertedVideoUnwatched.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "the closed connection is noticed only by a write, which an ffmpeg that waits for the page never makes: it outlives its video"
+    },
+    {
+      "spec": "desktop-io/ConvertedVideo.tla",
+      "config": "desktop-io/ConvertedVideoNoWait.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Bounded"
+      },
+      "mutation": "ffmpeg writes as fast as it can; WebKit reads the response into memory without end and its page process crashes"
+    },
+    {
+      "spec": "desktop-io/ConvertedVideo.tla",
+      "config": "desktop-io/ConvertedVideoUntold.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "a lost report of how far the page is goes unnoticed, and the video stops while both sides wait"
+    },
+    {
+      "spec": "desktop-io/VideoPlayer.tla",
+      "config": "desktop-io/VideoPlayer.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/VideoPlayer.tla",
+      "config": "desktop-io/VideoPlayerUnnumbered.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LastLook"
+      },
+      "mutation": "an older look for ffmpeg that ends last replaces the answer of the younger one"
+    },
+    {
+      "spec": "desktop-io/VideoPlayer.tla",
+      "config": "desktop-io/VideoPlayerEndless.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "GivesUp"
+      },
+      "mutation": "a video whose conversion fails every time is converted again for ever"
     },
     {
       "spec": "desktop-io/DesktopSessionRenewal.tla",
@@ -5080,6 +6129,64 @@
       "mutation": "no 400 or 401 to the refresh ends the session, so a revoked or expired refresh token stays"
     },
     {
+      "spec": "desktop-io/MapTiles.tla",
+      "config": "desktop-io/MapTilesCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/MapTiles.tla",
+      "config": "desktop-io/MapTilesNoCoalesce.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneDownloadPerTile"
+      },
+      "mutation": "a request for a tile that is already being downloaded starts its own download instead of waiting for the first"
+    },
+    {
+      "spec": "desktop-io/MapTiles.tla",
+      "config": "desktop-io/MapTilesNoLimit.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TwoAtATime"
+      },
+      "mutation": "downloads do not take a permit of the two-slot semaphore, so three tiles download at once"
+    },
+    {
+      "spec": "desktop-io/MapTiles.tla",
+      "config": "desktop-io/MapTilesFollowersForgotten.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "the leader takes the tile out of waiting without answering the requests that joined it, so they never get a tile"
+    },
+    {
+      "spec": "desktop-io/MapTiles.tla",
+      "config": "desktop-io/MapTilesNoReread.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoErrorWithATileOnDisk"
+      },
+      "mutation": "a request that becomes the leader after the previous leader wrote the tile does not read the file again, downloads it again and answers an error when that download fails"
+    },
+    {
+      "spec": "desktop-io/MapTiles.tla",
+      "config": "desktop-io/MapTilesDropAsksLeaderOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverDropAWantedTile"
+      },
+      "mutation": "a leader whose own map moved on drops the download although a follower still wants the tile"
+    },
+    {
+      "spec": "desktop-io/MapTiles.tla",
+      "config": "desktop-io/MapTilesIgnorePause.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverFetchWhilePaused"
+      },
+      "mutation": "the leader downloads although openstreetmap.org asked to wait (429/403/418), instead of answering with the stale copy or an error"
+    },
+    {
       "spec": "desktop-io/SaveOriginal.tla",
       "config": "desktop-io/SaveOriginal.cfg",
       "expect": "ok"
@@ -5124,6 +6231,206 @@
         "name": "OldPartsSwept"
       },
       "mutation": "no sweep, so an old part file an earlier run left next to the target survives every later download"
+    },
+    {
+      "spec": "desktop-io/ModelDownload.tla",
+      "config": "desktop-io/ModelDownloadCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/ModelDownload.tla",
+      "config": "desktop-io/ModelDownloadNoVerify.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ReadyIsVerified"
+      },
+      "mutation": "a finished part is renamed into place without checking its sha256, so bytes the network got wrong become a ready model"
+    },
+    {
+      "spec": "desktop-io/ModelDownload.tla",
+      "config": "desktop-io/ModelDownloadNoStop.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RunsOnlyWhenAsked"
+      },
+      "mutation": "turning smart search off deletes the folder without cancelling the download and waiting for it, so the download goes on and writes the files again"
+    },
+    {
+      "spec": "desktop-io/ModelDownload.tla",
+      "config": "desktop-io/ModelDownloadMarkerIgnored.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RemovedStaysRemoved"
+      },
+      "mutation": "a pack counts as ready although its folder carries the .remove marker, so a runtime that could not be deleted while loaded keeps smart search on after the user deleted it"
+    },
+    {
+      "spec": "desktop-io/ModelDownload.tla",
+      "config": "desktop-io/ModelDownloadInstallRevives.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "turning smart search on clears the cancel flag of the download that Delete files waits for, so the deletion waits for a download that goes on"
+    },
+    {
+      "spec": "desktop-io/ModelDownload.tla",
+      "config": "desktop-io/ModelDownloadCancelForgotten.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RunsOnlyWhenAsked"
+      },
+      "mutation": "a cancel is not saved, so the next start of the app goes on with the download the user cancelled"
+    },
+    {
+      "spec": "desktop-io/ModelDownload.tla",
+      "config": "desktop-io/ModelDownloadDeleteForgotten.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "Delete files is not saved before it starts, so a quit in the middle leaves the files and what was found for good"
+    },
+    {
+      "spec": "desktop-io/ModelDownload.tla",
+      "config": "desktop-io/ModelDownloadBatchGoesOn.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingWorksAfterRemoval"
+      },
+      "mutation": "Delete files does not wait for the batch under way, so it opens the model again, goes on after the user turned it off and keeps its files on disk"
+    },
+    {
+      "spec": "desktop-io/SharedPack.tla",
+      "config": "desktop-io/SharedPackCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/SharedPack.tla",
+      "config": "desktop-io/SharedPackNoClaim.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneWriter"
+      },
+      "mutation": "two packs installed at once both append to the part file of the runtime they share, so its bytes are mixed"
+    },
+    {
+      "spec": "desktop-io/SharedPack.tla",
+      "config": "desktop-io/SharedPackClaimKept.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "a cancelled download keeps its claim on the shared runtime, so the other pack waits forever"
+    },
+    {
+      "spec": "desktop-io/SharedPack.tla",
+      "config": "desktop-io/SharedPackRuntimeGone.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "OtherStaysReady"
+      },
+      "mutation": "deleting one pack deletes the runtime although the other pack needs it"
+    },
+    {
+      "spec": "desktop-io/SharedPack.tla",
+      "config": "desktop-io/SharedPackLoadedDeleted.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LoadedStaysWhole"
+      },
+      "mutation": "Delete files deletes the folder of the runtime although the app has loaded it"
+    },
+    {
+      "spec": "desktop-io/SharedPack.tla",
+      "config": "desktop-io/SharedPackMarkerMissed.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingIntoMarked"
+      },
+      "mutation": "a download goes on in a runtime folder that is marked for deletion, so the next start deletes what it fetched"
+    },
+    {
+      "spec": "desktop-io/SharedPack.tla",
+      "config": "desktop-io/SharedPackNoResume.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "the pack that asked for a restart is not downloaded at the next start"
+    },
+    {
+      "spec": "desktop-io/EditSource.tla",
+      "config": "desktop-io/EditSourceCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/EditSource.tla",
+      "config": "desktop-io/EditSourceAnyNumber.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OpenIsNotRefused"
+      },
+      "mutation": "closing one editor refuses whatever waits, also the next editor's photo"
+    },
+    {
+      "spec": "desktop-io/EditSource.tla",
+      "config": "desktop-io/EditSourceNoCatch.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "a decoder that panics ends the thread, and the editor loads forever"
+    },
+    {
+      "spec": "desktop-io/ExportCopy.tla",
+      "config": "desktop-io/ExportCopyCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/ExportCopy.tla",
+      "config": "desktop-io/ExportCopyNoFirstCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OfTheEditedPhoto"
+      },
+      "mutation": "an export does not compare the file with the one the edit was made for"
+    },
+    {
+      "spec": "desktop-io/ExportCopy.tla",
+      "config": "desktop-io/ExportCopyNoSecondCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OfTheEditedPhoto"
+      },
+      "mutation": "an export does not look at the file again after it read the picture"
+    },
+    {
+      "spec": "desktop-io/ExportCopy.tla",
+      "config": "desktop-io/ExportCopyMoveReplaces.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingOverwritten"
+      },
+      "mutation": "the copy is moved over a name that was taken since it was found free"
+    },
+    {
+      "spec": "desktop-io/EditedPictures.tla",
+      "config": "desktop-io/EditedPicturesCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/EditedPictures.tla",
+      "config": "desktop-io/EditedPicturesNoTicket.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverRefused"
+      },
+      "mutation": "a cancelled render answers the request that asked for the same picture again"
+    },
+    {
+      "spec": "desktop-io/EditedPictures.tla",
+      "config": "desktop-io/EditedPicturesGiveUpAny.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverRefused"
+      },
+      "mutation": "one view that moves on cancels the picture for the others"
     },
     {
       "spec": "mobile-device/AuthFlip.tla",
@@ -7370,6 +8677,57 @@
       "mutation": "Only the job's second save narrowed; _generate_title's own save stays a full save"
     },
     {
+      "spec": "organize/BurstAuto.tla",
+      "config": "organize/BurstAuto.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/BurstAuto.tla",
+      "config": "organize/BurstAutoCover.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "CoverShown"
+      },
+      "mutation": "A cover stays although the user put it in the trash: the burst is gone from the timeline"
+    },
+    {
+      "spec": "organize/BurstAuto.tla",
+      "config": "organize/BurstAutoJoins.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/BurstAuto.tla",
+      "config": "organize/BurstAutoMarkFirst.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "BurstIsStacked"
+      },
+      "mutation": "The run marks the new photos as looked at before it stacks them: a worker that dies in between leaves the burst loose"
+    },
+    {
+      "spec": "organize/BurstAuto.tla",
+      "config": "organize/BurstAutoNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ApartStaysApart"
+      },
+      "mutation": "The run does not look again at who was taken apart while it read"
+    },
+    {
+      "spec": "organize/BurstAuto.tla",
+      "config": "organize/BurstAutoOlder.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/BurstAuto.tla",
+      "config": "organize/BurstAutoOlderToo.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OldAlone"
+      },
+      "mutation": "A burst of older photos is stacked because a new photo was taken right after it"
+    },
+    {
       "spec": "organize/CommentThread.tla",
       "config": "organize/CommentThread.cfg",
       "expect": "ok"
@@ -7512,6 +8870,38 @@
         "name": "FileFollowsDb"
       },
       "mutation": "A retry re-queued for the claim's end under the key <kind>:<photo id>:<claim end> (7ea89ad67): a retry that runs at that end by its worker's clock while the database still holds the claim queues itself again under its own key, which the queue drops, and a write without a pending marker (caption, location, rights, date, rotation, faces) is lost"
+    },
+    {
+      "spec": "metadata/FileDate.tla",
+      "config": "metadata/FileDate.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/FileDate.tla",
+      "config": "metadata/FileDateFollowsFile.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "NeverLater"
+      },
+      "mutation": "A scan takes the file's modified time as it is: writing a rating into the file moves the photo to today"
+    },
+    {
+      "spec": "metadata/FileDate.tla",
+      "config": "metadata/FileDateReapplyFollowsFile.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "NeverLater"
+      },
+      "mutation": "Applying the date rules again takes the file's modified time as it is: the photo moves to the day a rating was written into its file"
+    },
+    {
+      "spec": "metadata/FileDate.tla",
+      "config": "metadata/FileDateDeviceFillsGapsOnly.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "DeviceTimeWins"
+      },
+      "mutation": "The uploading device's time is only taken for a photo without any date, so the time the server stored the file wins over it"
     },
     {
       "spec": "metadata/WaitingWrite.tla",
@@ -9147,6 +10537,38 @@
       "mutation": "The code before this fix: two lists saved at once end as their union, and someone the last list left out keeps the person"
     },
     {
+      "spec": "sharing/SharingShown.tla",
+      "config": "sharing/SharingShown.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/SharingShown.tla",
+      "config": "sharing/SharingShownBrokenAddressOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RightOnceAnswered"
+      },
+      "mutation": "Sharing shows only while other devices can connect: two people who use the same computer cannot share with each other"
+    },
+    {
+      "spec": "sharing/SharingShown.tla",
+      "config": "sharing/SharingShownBrokenLostLink.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RightOnceAnswered"
+      },
+      "mutation": "What is public does not count: after closing LibrePhotos to other devices nobody finds the link to revoke it"
+    },
+    {
+      "spec": "sharing/SharingShown.tla",
+      "config": "sharing/SharingShownBrokenNoQuestion.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RightOnceAnswered"
+      },
+      "mutation": "A new or deleted account does not ask for the profile again (the hooks before this model)"
+    },
+    {
       "spec": "caches/TranscodeCache.tla",
       "config": "caches/TranscodeCache.cfg",
       "expect": "ok"
@@ -9355,6 +10777,11 @@
     {
       "spec": "web-ui/DraftSeq.tla",
       "config": "web-ui/DraftSeqLastWins.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/DraftSeq.tla",
+      "config": "web-ui/DraftSeqWholeValue.cfg",
       "expect": "ok"
     },
     {
@@ -9677,6 +11104,15 @@
     },
     {
       "spec": "web-ui/UndoOrder.tla",
+      "config": "web-ui/UndoOrderOneNumber.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LastClickWins"
+      },
+      "mutation": "The Undo of a favorite change compares with one number for all photos, the stars that make a favorite or 0: a photo that got its earlier rating back is taken for one rated again and stays as it is"
+    },
+    {
+      "spec": "web-ui/UndoOrder.tla",
       "config": "web-ui/UndoOrderStarRow.cfg",
       "expect": {
         "status": "invariant",
@@ -9925,6 +11361,38 @@
       "mutation": "The draft is compared with the tags at the opening also after a save of which a part failed"
     },
     {
+      "spec": "web-ui/SearchDraft.tla",
+      "config": "web-ui/SearchDraft.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/SearchDraft.tla",
+      "config": "web-ui/SearchDraftNoOwnRule.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TypedTextStays"
+      },
+      "mutation": "Every page that arrives writes its term into the field: what was typed between Enter and the new page is lost"
+    },
+    {
+      "spec": "web-ui/SearchDraft.tla",
+      "config": "web-ui/SearchDraftMarked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FieldShowsThePage"
+      },
+      "mutation": "A page the field opened once counts as its own whenever it shows again: Back leaves the newer text in the field"
+    },
+    {
+      "spec": "web-ui/SearchDraft.tla",
+      "config": "web-ui/SearchDraftNewer.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FieldShowsThePage"
+      },
+      "mutation": "Any page newer than the last one seen counts as the field's own (the first version of this hook): Back to a page that never arrived leaves the other text in the field"
+    },
+    {
       "spec": "web-ui/MemoriesStripSwitch.tla",
       "config": "web-ui/MemoriesStripSwitch.cfg",
       "expect": "ok"
@@ -10058,6 +11526,83 @@
       "spec": "platform/FolderSwap.tla",
       "config": "platform/FolderSwapFixed.cfg",
       "expect": "ok"
+    },
+    {
+      "spec": "platform/FolderSwap.tla",
+      "config": "platform/FolderSwapLock.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/FolderSwap.tla",
+      "config": "platform/FolderSwapLockLong.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/FolderSwap.tla",
+      "config": "platform/FolderSwapLockOutlasts.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StartsARelease"
+      },
+      "bug": {
+        "finding": 5,
+        "description": "Open: a file held in the folders for longer than both the swap's and the undo's wait leaves no program folder to start; the same launcher outside the swapped folder fixes it"
+      }
+    },
+    {
+      "spec": "platform/FolderSwap.tla",
+      "config": "platform/FolderSwapLockBrokenNoRetry.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UpdatesDespiteLock"
+      },
+      "mutation": "each rename is tried once, so a file held for a moment fails the update"
+    },
+    {
+      "spec": "platform/FolderSwap.tla",
+      "config": "platform/FolderSwapLockLongBrokenNoUndoRetry.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "GaveUpRunsOld"
+      },
+      "mutation": "the undo of a rename is tried once, so a hold that outlasts the swap's wait leaves the program folder missing"
+    },
+    {
+      "spec": "platform/SelfInstall.tla",
+      "config": "platform/SelfInstallFirst.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/SelfInstall.tla",
+      "config": "platform/SelfInstallReplace.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/SelfInstall.tla",
+      "config": "platform/SelfInstallBrokenNoLock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OldIsClosed"
+      },
+      "mutation": "the library lock is not held while the app is replaced"
+    },
+    {
+      "spec": "platform/SelfInstall.tla",
+      "config": "platform/SelfInstallBrokenInPlace.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverHalf"
+      },
+      "mutation": "the copy is made in place instead of next to the app"
+    },
+    {
+      "spec": "platform/SelfInstall.tla",
+      "config": "platform/SelfInstallBrokenNoMark.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OpensOnce"
+      },
+      "mutation": "the copy is opened without LIBREPHOTOS_JUST_INSTALLED"
     },
     {
       "spec": "platform/InstanceLock.tla",
@@ -10358,6 +11903,61 @@
         "name": "NoLiveSwept"
       },
       "mutation": "The sweep deletes every temporary path whatever its age, also a running download's"
+    },
+    {
+      "spec": "platform/CaptionModelOnDemand.tla",
+      "config": "platform/CaptionModelOnDemand.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/CaptionModelOnDemand.tla",
+      "config": "platform/CaptionModelOnDemandAlways.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NotUnasked"
+      },
+      "mutation": "Every server fetches the captioning model with the others (the code before 1.9.0)"
+    },
+    {
+      "spec": "platform/CaptionModelOnDemand.tla",
+      "config": "platform/CaptionModelOnDemandStartFirst.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "CaptionArrives"
+      },
+      "mutation": "The download is queued before the wish is stored: a job that ends in between fetches nothing, and nobody asks again"
+    },
+    {
+      "spec": "platform/TextModelRetry.tla",
+      "config": "platform/TextModelRetry.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/TextModelRetry.tla",
+      "config": "platform/TextModelRetryEveryScan.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "QuietAfterAFailure"
+      },
+      "mutation": "Every scan queues the download again: an offline server gets two failed jobs per scan"
+    },
+    {
+      "spec": "platform/TextModelRetry.tla",
+      "config": "platform/TextModelRetryNever.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "TextArrives"
+      },
+      "mutation": "A failed download is never tried again"
+    },
+    {
+      "spec": "platform/TextModelRetry.tla",
+      "config": "platform/TextModelRetryOneChain.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OthersGoOn"
+      },
+      "mutation": "Tags, search and faces wait behind the download of the text recognition model"
     },
     {
       "spec": "platform/ModelPick.tla",
@@ -10917,6 +12517,75 @@
       "mutation": "The Python signal handler quits too: it runs on the main thread while the click handler holds the lock, and the menu bar hangs for ever"
     },
     {
+      "spec": "platform/PortShare.tla",
+      "config": "platform/PortShare.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/PortShare.tla",
+      "config": "platform/PortShareBrokenClaim.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneProgramPerPort"
+      },
+      "mutation": "The claim itself has SO_REUSEPORT: a second LibrePhotos gets the same port and Linux hands each of them some of the connections"
+    },
+    {
+      "spec": "platform/PortShare.tla",
+      "config": "platform/PortShareBrokenNotHeld.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OthersGetIn"
+      },
+      "mutation": "The claimed socket never gets SO_REUSEPORT: Linux refuses the address for other devices next to this computer's own"
+    },
+    {
+      "spec": "platform/LinuxTray.tla",
+      "config": "platform/LinuxTray.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/LinuxTray.tla",
+      "config": "platform/LinuxTrayBrokenRegisterFirst.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "IconShows"
+      },
+      "mutation": "The icon registers before it listens for panels: one that starts in between never shows it"
+    },
+    {
+      "spec": "platform/LinuxTray.tla",
+      "config": "platform/LinuxTrayBrokenOnlyFlag.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "QuitEnds"
+      },
+      "mutation": "Stop only sets its flag: the icon keeps waiting for the next D-Bus message"
+    },
+    {
+      "spec": "platform/LinuxInstall.tla",
+      "config": "platform/LinuxInstall.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/LinuxInstall.tla",
+      "config": "platform/LinuxInstallBrokenNoPutBack.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SignalKeepsProgram"
+      },
+      "mutation": "Ctrl+C between the two renames leaves no program folder"
+    },
+    {
+      "spec": "platform/LinuxInstall.tla",
+      "config": "platform/LinuxInstallBrokenClears.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AlwaysARelease"
+      },
+      "mutation": "The kept release is removed although a power cut left no program folder: the next cut leaves none"
+    },
+    {
       "spec": "platform/AppWindowMac.tla",
       "config": "platform/AppWindowMac.cfg",
       "expect": "ok"
@@ -10938,6 +12607,29 @@
         "name": "QuitLeavesNoWindow"
       },
       "mutation": "present ignores that end ran: an Open clicked just before Quit opens the window again while LibrePhotos quits"
+    },
+    {
+      "spec": "platform/AppWindowMacPasswords.tla",
+      "config": "platform/AppWindowMacPasswords.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/AppWindowMacPasswords.tla",
+      "config": "platform/AppWindowMacPasswordsBrokenNoGuard.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneAtATime"
+      },
+      "mutation": "A press while one waits starts another: a double click on the key asks macOS for the Passwords list twice"
+    },
+    {
+      "spec": "platform/AppWindowMacPasswords.tla",
+      "config": "platform/AppWindowMacPasswordsBrokenNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverStray"
+      },
+      "mutation": "open_passwords asks without looking again: the list opens after the person switched to another app or the page changed"
     },
     {
       "spec": "platform/AppWindowWindows.tla",

@@ -41,6 +41,9 @@ function file(path: string, takenMs: number): LibraryFile {
     favorite: false,
     durationMs: null,
   addedMs: null,
+  hidden: false,
+  archived: false,
+  trashedMs: null,
   };
 }
 
@@ -68,6 +71,18 @@ describe("search filters", () => {
     const chip = searchChips(inFolder).find(c => c.id === "folder");
     expect(chip?.label).toBe("Folder: Day 1");
     expect(chip?.remove(inFolder)).toEqual({ folder: undefined, rating: 3 });
+  });
+
+  it("keeps a map area to this computer, combined with the other filters", () => {
+    const area = { south: 47, west: 10, north: 49, east: 13 };
+    const inArea: SearchFilters = { area, rating: 3 };
+    expect(localOnly(inArea)).toBe(true);
+    expect(countSearchFilters(inArea)).toBe(2);
+    expect(localFilterOf(inArea)).toMatchObject({ area, rating: 3 });
+    expect(serverFiltersOf(inArea, 4)).not.toHaveProperty("area");
+    const chip = searchChips(inArea).find(c => c.id === "area");
+    expect(chip?.label).toBe("In this area");
+    expect(chip?.remove(inArea)).toEqual({ area: undefined, rating: 3 });
   });
 
   it("reads a refused filter from the server's 400", () => {

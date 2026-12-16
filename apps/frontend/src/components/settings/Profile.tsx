@@ -9,8 +9,10 @@ import { ApiError } from "../../api_client/apiError";
 import { useAccessToken, useSsoConfigQuery } from "../../api_client/auth/hooks";
 import { useFetchUserSelfDetailsQuery, useUpdateUserMutation, type UserUpdate } from "../../api_client/user/hooks";
 import { reportUserSaveError } from "../../util/apiErrors";
+import { useSavedPasswordKey } from "../auth/useSavedPasswordKey";
 import { PageHeader } from "../PageHeader";
 import { SettingsPageFrame } from "../SettingsPageFrame";
+import { useShowsSharing } from "../sharing/useShowsSharing";
 import { AskEachTimeCard } from "./AskEachTimeCard";
 import { LanguageSelect } from "./LanguageSelect";
 import { PasswordEntry } from "./PasswordEntry";
@@ -38,6 +40,7 @@ const EDITABLE_FIELDS = ["first_name", "last_name", "email", "public_sharing", "
 export function Profile() {
   const { data: auth } = useAccessToken();
   const { data: userSelfDetails } = useFetchUserSelfDetailsQuery(auth?.access?.user_id ?? "");
+  const showsSharing = useShowsSharing();
   const { t } = useTranslation();
   const form = useForm<ProfileValues>({
     // A cached profile shows at once; the effect below follows it when it loads or changes.
@@ -46,6 +49,7 @@ export function Profile() {
   });
   const updateUser = useUpdateUserMutation({ reportsErrors: true });
   const { data: ssoConfig } = useSsoConfigQuery();
+  const passwordKey = useSavedPasswordKey();
   const [mustSignInAgain, setMustSignInAgain] = useState(false);
   const queryClient = useQueryClient();
 
@@ -155,6 +159,7 @@ export function Profile() {
               autoComplete="current-password"
               required
               {...form.getInputProps("currentPassword")}
+              {...passwordKey}
             />
           ) : null}
           {mustSignInAgain ? (
@@ -180,17 +185,19 @@ export function Profile() {
             {t("settings.appearance")}
           </Title>
 
-          <Radio.Group
-            label={t("settings.public_sharing")}
-            value={form.values.public_sharing ? "1" : "0"}
-            onChange={value => form.setFieldValue("public_sharing", value === "1")}
-            mb={10}
-          >
-            <Group mt="xs">
-              <Radio value="1" label={t("settings.on")} />
-              <Radio value="0" label={t("settings.off")} />
-            </Group>
-          </Radio.Group>
+          {showsSharing && (
+            <Radio.Group
+              label={t("settings.public_sharing")}
+              value={form.values.public_sharing ? "1" : "0"}
+              onChange={value => form.setFieldValue("public_sharing", value === "1")}
+              mb={10}
+            >
+              <Group mt="xs">
+                <Radio value="1" label={t("settings.on")} />
+                <Radio value="0" label={t("settings.off")} />
+              </Group>
+            </Radio.Group>
+          )}
 
           {auth?.access?.is_admin ? <ScanDirectoryField path={userSelfDetails.scan_directory ?? ""} /> : null}
 

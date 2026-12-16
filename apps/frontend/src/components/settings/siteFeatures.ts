@@ -14,6 +14,7 @@ type FeatureRow = {
   offNote?: ParseKeys;
   /** The feature this one refines: the row is indented under it and disabled while it is off. */
   parent?: SiteFeatureName;
+  modelOnDemand?: true;
   update: (enabled: boolean) => SiteSettingsUpdate;
 };
 
@@ -46,6 +47,7 @@ export const FEATURE_ROWS: readonly FeatureRow[] = [
     label: "sitesettings.feature_image_captioning",
     description: "sitesettings.feature_image_captioning_description",
     off: "sitesettings.feature_image_captioning_off",
+    modelOnDemand: true,
     update: enabled => ({ image_captioning_enabled: enabled }),
   },
   {
@@ -86,18 +88,25 @@ export function envVariable(name: SiteFeatureName): string {
 }
 
 /** What the line under a switch says about the feature's model. */
-export type ModelStatus = "none" | "ready" | "missing" | "downloading" | "failed";
+export type ModelStatus = "none" | "ready" | "missing" | "on_demand" | "downloading" | "failed";
 
 /**
  * The model line for a feature: nothing while it is off or needs no model; otherwise ready, or
  * what the newest model download is doing about it.
  */
-export function modelStatus(state: SiteFeatureState, download: SiteModelDownload | null | undefined): ModelStatus {
+export function modelStatus(
+  state: SiteFeatureState,
+  download: SiteModelDownload | null | undefined,
+  onDemand = false
+): ModelStatus {
   if (!state.enabled || state.model_ready === null) {
     return "none";
   }
   if (state.model_ready) {
     return "ready";
+  }
+  if (onDemand) {
+    return "on_demand";
   }
   if (download?.status === "running") {
     return "downloading";

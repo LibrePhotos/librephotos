@@ -1,4 +1,5 @@
 import {
+  NO_LIBRARY_FILTER,
   folderRoots,
   libraryMemories as localMemories,
   localAssetByUri,
@@ -13,12 +14,26 @@ import {
   searchLocalAssets,
   localSearchSuggestions,
   localMetadataValues,
+  localAssetPlace,
+  localPlaces,
+  placesInArea,
+  localMapPoints,
+  localMapSpot,
+  countWithPosition,
   setFileHashes,
+  smartCandidates,
+  localThings,
+  localAssetTextBlocks,
+  localAssetThings,
   NO_LOCAL_SUGGESTIONS,
+  type AssetPlace,
   type LibraryAssetRow,
   type LibraryFilter,
   type LibraryMemory,
   type LibraryMemoryType,
+  type LocalMapBounds,
+  type LocalMapPoint,
+  type LocalMapPoints,
   type LocalMetadataField,
   type LocalSearchFilter,
   type LocalSearchOrder,
@@ -27,17 +42,21 @@ import {
   type LibraryOrder,
   type LocalTimelineCursor,
   type PhotosView,
+  type TextBlock,
 } from "@librephotos/local-db";
 import { bigThumbnailUrl, endpoints, squareThumbnailUrl } from "@librephotos/api-client/core";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { db } from "../db/database";
 import { md5File, statPaths } from "../db/seams";
+import { shownEditOfRow } from "../edits/shownEdit";
 import { t } from "../i18n";
-import { inTauri, remoteMediaUrl, type FileEntry, type FileKind } from "../ipc";
+import { inTauri, remoteMediaUrl, smartSearch, smartSimilar, type FileEntry, type FileKind } from "../ipc";
 import { wakeBackup } from "../server/backup";
 import { serverCall } from "../server/errors";
 import { client, serverUrl, signIn, signedInUser, signOut } from "../server/session";
+import { cutSemantic, fuseRows, SEMANTIC_TOP_K } from "../smart/fusion";
+import { smartFeature, textFeature } from "../smart/state";
 import { addRoot, removeRoot, rootOf, setRootsBackup, writeLooseFile, type LibraryProgress } from "./indexer";
 
 export type { LibraryProgress };
@@ -57,9 +76,14 @@ export type LibraryFile = FileEntry & {
   favorite: boolean;
   durationMs: number | null;
   addedMs: number | null;
+  hidden: boolean;
+  archived: boolean;
+  trashedMs: number | null;
+  stack?: { id: string; count: number } | null;
+  rawVariants?: number;
 };
 
-export type Root = { id: string; path: string; fileCount: number };
+export type Root = { id: string; path: string; fileCount: number; shownCount: number; timelineCount: number };
 export type LibraryStatus = { root: Root | null; file: LibraryFile | null };
 
 export type RemoteCounts = {
@@ -140,6 +164,7 @@ export function fileOf(row: LibraryAssetRow): LibraryFile {
   const path = row.uri ?? row.id;
   const created = row.created_at ?? row.modified_at ?? 0;
   const dated = row.dated === 1;
+  const edit = shownEditOfRow(row.edit);
   return {
     id: row.id,
     path,
@@ -148,27 +173,58 @@ export function fileOf(row: LibraryAssetRow): LibraryFile {
     modifiedMs: row.modified_at ?? 0,
     sidecarMs: row.sidecar_modified_at,
     kind: kindOf(row.type),
-    width: row.width,
-    height: row.height,
+    width: edit?.width ?? row.width,
+    height: edit?.height ?? row.height,
     takenMs: dated ? created : wallClock(created),
     dated,
     inLibrary: row.in_library === 1,
     remote: remoteOf(row),
-    md5: row.hash ? row.hash.slice(0, 32) : null,
+    md5: row.md5 ?? (row.hash ? row.hash.slice(0, 32) : null),
     rating: row.rating ?? 0,
     favorite: row.favorite === 1,
     durationMs: row.duration_ms,
     addedMs: row.added_at,
+    hidden: row.hidden === 1,
+    archived: row.archived === 1,
+    trashedMs: row.trashed_at,
+    stack: row.stack_id !== null && row.stack_count !== null ? { id: row.stack_id, count: row.stack_count } : null,
+    rawVariants: row.raw_variant_count,
+    edit,
   };
 }
 
+export type PlaceTown = { country: string; region: string; town: string; count: number; cover: LibraryFile };
+export type PlaceCountry = { country: string; count: number; cover: LibraryFile; towns: PlaceTown[] };
+
+export async function libraryPlaces(): Promise<PlaceCountry[]> {
+  if (!inTauri) return [];
+  const countries = await localPlaces(db);
+  return countries.map(c => ({ ...c, cover: fileOf(c.cover), towns: c.towns.map(town => ({ ...town, cover: fileOf(town.cover) })) }));
+}
+
+const NO_MAP_POINTS: LocalMapPoints = { points: [], photoCount: 0, places: { names: [], at: [] } };
+
+const newerFile = (a: LibraryFile, b: LibraryFile): boolean => a.takenMs > b.takenMs;
+
+export const placesInView = (countries: readonly PlaceCountry[], points: LocalMapPoints, area: LocalMapBounds): PlaceCountry[] =>
+  placesInArea(countries, points.places, area, newerFile);
+
+export const libraryMapPoints = (): Promise<LocalMapPoints> => (inTauri ? localMapPoints(db) : Promise.resolve(NO_MAP_POINTS));
+
+export const libraryMapSpot = async (points: readonly LocalMapPoint[]): Promise<LibraryFile[]> =>
+  inTauri ? (await localMapSpot(db, points)).map(fileOf) : [];
+
+export const libraryPlaceOf = (path: string): Promise<AssetPlace | null> => (inTauri ? localAssetPlace(db, path) : Promise.resolve(null));
+
+export const locatedCount = (paths: readonly string[]): Promise<number> => (inTauri ? countWithPosition(db, paths) : Promise.resolve(0));
+
 export const libraryRoots = async (): Promise<Root[]> =>
-  inTauri ? (await folderRoots(db)).map(r => ({ id: r.id, path: r.path, fileCount: r.file_count })) : [];
+  inTauri ? (await folderRoots(db)).map(r => ({ id: r.id, path: r.path, fileCount: r.file_count, shownCount: r.shown_count, timelineCount: r.timeline_count })) : [];
 
 export const addLibraryRoot = async (path: string): Promise<Root> => {
   if (!inTauri) return notInBrowser();
   const r = await addRoot(path);
-  return { id: r.id, path: r.path, fileCount: r.file_count };
+  return { id: r.id, path: r.path, fileCount: r.file_count, shownCount: r.shown_count, timelineCount: r.timeline_count };
 };
 
 export const removeLibraryRoot = (id: string): Promise<void> => (inTauri ? removeRoot(id) : notInBrowser());
@@ -176,6 +232,8 @@ export const removeLibraryRoot = (id: string): Promise<void> => (inTauri ? remov
 const PAGE_ROWS = 5000;
 
 export type LibraryView = { order: LibraryOrder; filter: LibraryFilter; photos: PhotosView };
+
+export const libraryTrash = (): Promise<LibraryFile[]> => libraryFiles(null, { order: "newest", filter: NO_LIBRARY_FILTER, photos: "trash" });
 
 export async function libraryFiles(rootId: string | null, view: LibraryView): Promise<LibraryFile[]> {
   if (!inTauri) return [];
@@ -228,11 +286,57 @@ export async function libraryMemoriesFor(size?: number, today?: Date): Promise<M
 
 export type LibrarySearchOptions = { rootId?: string | null; filter?: LocalSearchFilter; order?: LocalSearchOrder };
 
-export const librarySearch = async (query: string, opts: LibrarySearchOptions = {}): Promise<LibraryFile[]> =>
-  inTauri ? (await searchLocalAssets(db, query, { ...opts, limit: 5000 })).map(fileOf) : [];
+async function meaningMatches(query: string, opts: LibrarySearchOptions): Promise<LibraryAssetRow[]> {
+  try {
+    const ids = cutSemantic(await smartSearch(query));
+    return (await smartCandidates(db, ids, opts)).slice(0, SEMANTIC_TOP_K);
+  } catch (e) {
+    console.warn("[smart search]", e);
+    return [];
+  }
+}
+
+const MEANING_HEAD_START_MS = 250;
+
+const foundByPacks = () => ({ things: smartFeature.state().enabled, texts: textFeature.state().enabled });
+
+export async function librarySearch(
+  query: string,
+  opts: LibrarySearchOptions = {},
+  wordsFirst: (files: LibraryFile[]) => void = () => undefined,
+): Promise<LibraryFile[]> {
+  if (!inTauri) return [];
+  const words = query.trim();
+  const lexical = searchLocalAssets(db, query, { ...opts, limit: 5000, ...foundByPacks() });
+  if (!smartFeature.ready() || words === "") return (await lexical).map(fileOf);
+  const meaning = meaningMatches(words, opts);
+  const found = await lexical;
+  const slow = setTimeout(() => wordsFirst(found.map(fileOf)), MEANING_HEAD_START_MS);
+  const meant = await meaning;
+  clearTimeout(slow);
+  return fuseRows(found, meant, opts.order ?? "newest").map(fileOf);
+}
+
+export async function librarySimilar(file: LibraryFile): Promise<LibraryFile[]> {
+  if (!inTauri || !smartFeature.ready()) return [];
+  const ids = (await smartSimilar(file.id)).map(s => s.id);
+  return (await smartCandidates(db, ids)).map(fileOf);
+}
+
+export type ThingTile = { thing: string; count: number; cover: LibraryFile };
+
+export async function libraryThings(): Promise<ThingTile[]> {
+  if (!inTauri) return [];
+  return (await localThings(db)).map(x => ({ ...x, cover: fileOf(x.cover) }));
+}
+
+export const libraryThingsOf = (path: string): Promise<string[]> => (inTauri ? localAssetThings(db, path) : Promise.resolve([]));
+
+export const libraryTextOf = (path: string, modifiedMs: number): Promise<TextBlock[]> =>
+  inTauri ? localAssetTextBlocks(db, path, modifiedMs) : Promise.resolve([]);
 
 export const librarySuggestions = async (query: string): Promise<LocalSearchSuggestions> =>
-  inTauri ? localSearchSuggestions(db, query) : NO_LOCAL_SUGGESTIONS;
+  inTauri ? localSearchSuggestions(db, query, { things: smartFeature.state().enabled }) : NO_LOCAL_SUGGESTIONS;
 
 export const libraryMetadataValues = async (field: LocalMetadataField): Promise<LocalSuggestionCount[]> =>
   inTauri ? localMetadataValues(db, field) : [];
@@ -254,7 +358,7 @@ export async function libraryStatus(path: string): Promise<LibraryStatus> {
   const r = await rootOf(path);
   const row = await localAssetByUri(db, path);
   return {
-    root: r ? { id: r.id, path: r.path, fileCount: r.file_count } : null,
+    root: r ? { id: r.id, path: r.path, fileCount: r.file_count, shownCount: r.shown_count, timelineCount: r.timeline_count } : null,
     file: row && row.in_library === 1 ? fileOf(row) : null,
   };
 }

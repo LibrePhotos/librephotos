@@ -24,13 +24,28 @@ the rule) then that rule is considered to be not applicable.
 ### Dates you set by hand {#dates-you-set-by-hand}
 
 A date you set by hand in a photo's info panel, or for many photos at once with
-[Change date and time…](../viewing-photos.md#changing-the-date-of-many-photos), is not a rule: it always wins over every rule in
+[Change date and time…](../photo-details.md#changing-the-date-of-many-photos), is not a rule: it always wins over every rule in
 the list, on every scan and rescan, however you order or edit your rules. The info panel says
 **Set by you** under such a date. To hand the photo back to the rules, open it, edit its date and
 click **Remove timestamp**; the rules then decide its date again, so the photo keeps a date read
 from its file if it has one. <Since version="1.4.0" /> Up to version 1.3.0 a hand-set date only applied
 through a rule called *Timestamp set by user*, and it stopped sticking once that rule was deleted
 or moved below another; that rule is gone from every saved list after the update.
+
+### Photos without a date {#photos-without-a-date}
+
+<Since version="1.9.0" /> A scan or a screenshot often says nowhere when it was made. The last default rule, "File modified time
+in user default timezone" (ID 7), then dates it by the time its file was last changed, in your time zone, so it is in
+the timeline on a likely day instead of under **Without timestamp**. Every better date wins over it: a date in the file or
+its name, and a date you set.
+
+- The day stays when LibrePhotos or another program writes into the file later: a rescan, or applying the rules
+  again, keeps the earlier of the two times.
+- A photo you upload in the browser is dated by the time your computer has for the file, not by the time of the upload,
+  as long as a rule in your list reads the file's time.
+- Accounts made by 1.8.0 or older keep their list. To get the rule there, click **Add rule** and choose it, or
+  **Reset to defaults**, and [apply the rules](#applying-the-rules).
+- To keep such photos without a date, delete the rule from your list.
 
 ### Figuring out the timezone {#figuring-out-the-timezone}
 
@@ -76,8 +91,7 @@ that read it knows one: the offset written after the time (`2024:04:03 03:00:00-
 offset tag that goes with the date tag (`EXIF:OffsetTimeOriginal` for `EXIF:DateTimeOriginal` and
 `XMP:DateCreated`, `EXIF:OffsetTime` for `EXIF:ModifyDate`), or for a rule that converts a UTC
 time the offset of the time zone it converted to, on that day. The info panel shows it after the
-time, for example "Sunday, 23:30 (UTC-07:00)". A date read from a file name or a file's modified
-time, and a date you set by hand, have no offset. Photos already in your library get it with
+time, for example "Sunday, 23:30 (UTC-07:00)". A date read from a file name and a date you set by hand have no offset. Photos already in your library get it with
 [Apply date rules to existing photos](#applying-the-rules) or a **Rescan**.
 
 :::note
@@ -127,7 +141,7 @@ Currently, supported rule types:
 
 ### Adding optional rules {#adding-optional-rules}
 
-To add a new rule, go to settings and navigate to the date time parsing rules. Click on the **Add rule** button. You can now add optional rules, such as using the file's modified or created time.
+To add a new rule, go to settings and navigate to the date time parsing rules. Click on the **Add rule** button. You can now add optional rules, such as using the file's created time.
 
 To remove a rule again, click the X (**Delete rule**) at the right-hand end of its row. The **Reset to defaults** button next to **Add rule** puts the list back to the rules LibrePhotos ships with; it is greyed out while your list already matches the default rules in their default order.
 

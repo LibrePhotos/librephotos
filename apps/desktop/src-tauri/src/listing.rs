@@ -72,6 +72,7 @@ pub fn list_folder(path: &str) -> Result<FolderListing, String> {
         if !meta.is_file() {
             continue;
         }
+        sidecars.note_media(&name.to_string_lossy());
         files.push(FileEntry {
             name: name.to_string_lossy().into_owned(),
             path: entry.path().to_string_lossy().into_owned(),

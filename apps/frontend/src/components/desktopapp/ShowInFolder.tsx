@@ -13,6 +13,7 @@ type Props = Readonly<{ photoId: string }>;
 const FILE_MANAGERS: Partial<Record<string, ParseKeys>> = {
   windows: "showinfolder.windows",
   macos: "showinfolder.macos",
+  linux: "showinfolder.linux",
 };
 
 const LINK_ICON_SIZE = 14;

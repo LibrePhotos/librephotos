@@ -150,6 +150,72 @@ Promise: Rust's copy and the keychain change together (`KeychainFollowsRust`); a
 
 TwoFlights: the second rotation of one token is a retry within the window and gets the same token; Rust stores the first answer, so the second is not stored while JS still holds the old token, and `revokeUnstored` logs it out, which ends the sign-in. (`SkipStored`, skipping a token equal to the stored one, is not reached with a single flight; it guards clients whose flights are not shared.) NoGrace: a retry after a lost answer ends the sign-in. NoFamilyRevoke: a rotation the logout aborted is answered after the logout and stays valid. NoRevoke shows why `revokeUnstored` was needed before the family logout; with `FamilyRevoke` the logout covers it. LateWire: a request the client gave up on may reach the server after the client's retry; it gets the same token, so nothing changes. FreshRetry is review 1's retry, which minted a fresh successor: there the late request blacklists the token the retry stored and the app's next rotation ends the sign-in. Left out: time beyond the grace window. Renewing before the token expires is the code's timer, not a property here. A keychain that refuses the new token: Rust keeps it for the run and the LibrePhotos page says the sign-in may be asked for again at the next start (`KeychainFollowsRust` assumes the write succeeds). That note is written in the app's language, and the next stored renewal clears it in either language, so switching the language in between does not leave it standing.
 
+## SignInKept
+
+A sign-in while the system keychain refuses the token: on Linux no Secret Service may be running, or it stays locked (`apps/desktop/src-tauri/src/server/mod.rs`). Confirmed against ce5c6bb01 with feat/viewer-linux applied.
+
+Promise: an app that names an account right after its sign-in holds the token of that sign-in (`NamedIsSignedIn`); while the next start would not find the token the app holds, the account panel says so (`Told`).
+
+| Action | Code |
+|---|---|
+| `SignIn` | `Server::signed_in` under the keychain lock: the old entry goes, the settings name the account, the keychain takes the token or refuses it, the token stays in memory either way |
+| `Rotate` | `Server::rotated` with the token the app holds |
+| `SignOut` | `Server::signed_out` |
+| `Restart` | the app starts and reads the keychain entry of the account in the settings |
+| `Toggle` | the keychain is locked, unlocked, started or stopped |
+
+| Config | Changed constants | Kind | Expected |
+|---|---|---|---|
+| SignInKept | none | current code | ok |
+| SignInKeptBefore | Keeps FALSE | mutation (the code before) | NamedIsSignedIn |
+| SignInKeptSilent | Tells FALSE | mutation | Told |
+
+## ConvertedVideo
+
+A video the system cannot play, converted on the fly by the ffmpeg on the computer (`apps/desktop/src/stage/convertedVideo.ts`, `src-tauri/src/ffmpeg/convert.rs`, `src-tauri/src/video_stream.rs`). Every request of the page is a turn with its own ffmpeg: the first from the start, and one more for every seek outside of what is ready.
+
+Promise: the video never mixes pieces of two turns (`OneTurnShown`); ffmpeg is never further ahead of the page than `Ahead` (`Bounded`); no ffmpeg outlives its request (`NoLeftover`); a turn the page stays with is read to its end (`PlaysOn`).
+
+| Action | Code |
+|---|---|
+| `Seek` | `convertFrom`: `turn` grows, the request before is aborted, the buffer is emptied, a new request starts |
+| `Close` | `close`: another video, the window closes, or the page process ends |
+| `Start` | `send`: the server starts ffmpeg, also for a request the page has left already |
+| `Write`, `Finish` | `write_chunks` with `Turn::wait_to_send`; the end of ffmpeg |
+| `Watch` | the watcher thread in `send`: the end of the connection kills ffmpeg |
+| `Read`, `Append` | `reader.read`, then `appendBuffer` behind `current()` |
+| `Tell` | `/played` -> `Turns::more`; the page waits for the answer before it reads on |
+
+| Config | Changed constants | Kind | Expected |
+|---|---|---|---|
+| ConvertedVideo | none | current code | ok |
+| ConvertedVideoUnguarded | Guarded FALSE | mutation | OneTurnShown |
+| ConvertedVideoUnwatched | Watched FALSE | mutation | liveness |
+| ConvertedVideoNoWait | Waits FALSE | mutation | Bounded |
+| ConvertedVideoUntold | Tells FALSE | mutation | liveness |
+
+Left out: the end of the whole app, where the kernel ends every ffmpeg with its parent thread (`PR_SET_PDEATHSIG` in `ffmpeg/running.rs`, tested by `ffmpeg_ends_with_the_thread_that_started_it`), and the pause of the page while twenty seconds are ready, which only delays `Read`.
+
+## VideoPlayer
+
+Which player a video gets (`apps/desktop/src/stage/useVideoPlayback.ts`): the system's, the one through ffmpeg, or the message that asks for ffmpeg, which looks again on **Retry** and when the window is used again.
+
+Promise: an older look never replaces the answer of the youngest one (`LastLook`), the spinner ends (`Ends`), and a video whose conversion fails twice is given up (`GivesUp`).
+
+| Action | Code |
+|---|---|
+| `NativeFails` | `onError`, or `onLoadedMetadata` without a picture -> `look` |
+| `TryAgain`, `Return` | `retry`; the window's focus event |
+| `Answer`, `Arrive` | `video_player` in Rust; its answer behind the `looks` counter |
+| `ConversionFails` | `onConversionFailed`: looks again and starts over once, because WebKitGTK sometimes fails at the start of a good video |
+| `Change` | the person installs or removes ffmpeg |
+
+| Config | Changed constants | Kind | Expected |
+|---|---|---|---|
+| VideoPlayer | none | current code | ok |
+| VideoPlayerUnnumbered | Numbered FALSE | mutation | LastLook |
+| VideoPlayerEndless | OnceMore FALSE | mutation | GivesUp |
+
 ## DesktopSso
 
 Single sign-on with the system browser, a loopback redirect and PKCE (`apps/desktop/src/server/session.ts` `signInWithSso`, `src-tauri/src/server/sso.rs`, the backend's mobile hand-off in `apps/backend/api/accounts/mobile_sso.py`). Confirmed against 896a8238b with feat/desktop-account applied.
@@ -361,6 +427,61 @@ Promises: a page shows only an answer of the account signed in (`ShownIsSignedIn
 
 Left out: the cache's weight limit (which entry it drops changes no account), a person's parts (shown like the answer, under the same `live()`), and `AnswerCheck` alone: with `Forget` every running `Flight` is cancelled at the switch, so the check is a second guard.
 
+## ModelDownload
+
+One model pack of smart search or text in pictures (`src-tauri/src/ml/download.rs` `Manager`, `fetch_file`; `smart/packs.ts`). Promise: a pack that counts as ready has only files whose sha256 matched the pin in `model-packs.json` (`ReadyIsVerified`); after the user deleted it, it is not ready until turned on again, also while Windows keeps the loaded `onnxruntime.dll` (`RemovedStaysRemoved`); a download runs only when the user asked for it and did not cancel it since, also after a new start of the app (`RunsOnlyWhenAsked`); nothing works with the model files once they are deleted (`NothingWorksAfterRemoval`); a cancel ends the download, and a delete finishes even when the app quits in the middle (`CancelStops`, `RemoveFinishes`).
+
+| Action | Code |
+|---|---|
+| `Install` | the switch's `turnOn` (`inTurn`: after the whole turn-off, the wait for the batch included) or `retry` -> `Manager::install`: one thread per pack; under the `changing` lock it waits for a removal and for a cancelled run to end (`Serial`); `run` refuses while the folder has `.remove` |
+| `Chunk` | `fetch_file`: one read of the HTTP body (`Range` from the part's length, so a resumed part is kept) appended to `<name>.part`; the hash covers the old part plus the new bytes |
+| `Complete` | `finish`: sha256 (of the inflated bytes for a zip member) against the pin; a mismatch deletes the part and fails the run; else the rename |
+| `Stop`, `Cancel` | `cancel` saves `smartPaused` or `textInPicturesPaused` (`PauseSaved`), then `ml_pack_cancel` sets the job's flag; the loop checks it between reads, a waiting request or read polls it (`unless_cancelled`), and the part stays |
+| `Quit`, `Start` | the app quits; at start `purge_marked` deletes every folder with `.remove`, and `start` finishes a saved deletion or goes on with the download unless it was cancelled |
+| `RemoveStart`, `RemoveDone` | `turnOff(true)` saves `smartDeleting` or `textInPicturesDeleting` (`IntentSaved`) until everything is deleted; `ml_pack_remove`: cancel, wait for the thread, then `remove_dir_all`, or the marker when the runtime is loaded or the delete fails |
+| `Load` | `model::environment` loads `onnxruntime.dll` from a ready pack |
+| `Batch`, `BatchEnd` | `smart_embed` and `text_read` run in `Gate::work` of their own gate; `smart_release`, `text_release` and `ml_pack_remove` run in `Gate::stop`: no new batch starts, the one under way ends, then the model is dropped and the folder deleted (`BatchWaited`) |
+
+| Config | Changed | Kind | Expected |
+|---|---|---|---|
+| ModelDownloadCode | nothing: 2 files of 2 chunks, 1 bad read, 2 quits | current code | ok |
+| ModelDownloadNoVerify | Verify FALSE | mutation | ReadyIsVerified |
+| ModelDownloadNoStop | StopOnRemove FALSE | mutation | RunsOnlyWhenAsked |
+| ModelDownloadMarkerIgnored | MarkerBlocksReady FALSE | mutation | RemovedStaysRemoved |
+| ModelDownloadInstallRevives | Serial FALSE: an install clears the cancel flag of the run a deletion waits for | mutation | RemoveFinishes (liveness) |
+| ModelDownloadCancelForgotten | PauseSaved FALSE: the next start goes on with a cancelled download | mutation | RunsOnlyWhenAsked |
+| ModelDownloadDeleteForgotten | IntentSaved FALSE: a quit during the deletion leaves the rest | mutation | RemoveFinishes (liveness) |
+| ModelDownloadBatchGoesOn | BatchWaited FALSE: the deletion does not wait for the batch under way | mutation | NothingWorksAfterRemoval |
+
+Left out: the runtime pack that two packs share (`SharedPack`), progress events, and the byte range of a zip member (a fixed offset into the pinned release zip).
+
+## SharedPack
+
+Smart search and text in pictures both need the pack `onnxruntime` (`src-tauri/src/ml/download.rs` `Manager`). Promise: two downloads never write the runtime's part file at the same time (`OneWriter`); deleting or cancelling one pack never takes a ready one away (`OtherStaysReady`); a pack the user asked for gets ready unless it is cancelled (`AskedGetsReady`), and a deletion finishes (`RemoveFinishes`). The files of a runtime that the app has loaded stay whole (`LoadedStaysWhole`): its folder is marked, nothing is downloaded into it (`NothingIntoMarked`), and it goes at the next start.
+
+| Action | Code |
+|---|---|
+| `Install` | `Manager::install` under the `changing` lock: one thread per pack |
+| `Claim` | `Manager::claim`: the run takes one pack of its closure at a time (`Claims`) and polls while another run has it; afterwards `fetch_file` sees the finished file |
+| `Append`, `RuntimeDone`, `Own` | `fetch_file` of the runtime's files, then of the pack's own |
+| `Cancel`, `Stop` | `Manager::cancel`; the run sees the flag while it downloads and while it waits; `Drop for Claim` gives the claim back (`ReleaseOnStop`) |
+| `RemoveStart`, `RemoveDone` | `Manager::remove` under the `changing` lock: waits for its own run, then keeps what the closure of another running or complete pack needs (`KeepShared`); a runtime that is loaded (`still_loaded`) only gets the marker `.remove` (`MarkLoaded`) |
+| `Load` | `model::environment` at the first use of a ready pack; the runtime is never unloaded while the app runs |
+| `Blocked` | `Manager::run` finds the marker and ends with "Restart the app to go on" (`MarkerBlocks`) |
+| `Restart` | the user restarts the app: `purge_marked` deletes the folder, and the switch's `start` installs what is turned on (`ResumeAtStart`) |
+
+| Config | Changed | Kind | Expected |
+|---|---|---|---|
+| SharedPackCode | nothing: 2 packs, a runtime of 2 chunks, 2 cancels, 2 removals | current code | ok |
+| SharedPackNoClaim | Claims FALSE | mutation | OneWriter |
+| SharedPackClaimKept | ReleaseOnStop FALSE | mutation | AskedGetsReady (liveness) |
+| SharedPackRuntimeGone | KeepShared FALSE | mutation | OtherStaysReady |
+| SharedPackLoadedDeleted | MarkLoaded FALSE | mutation | LoadedStaysWhole |
+| SharedPackMarkerMissed | MarkerBlocks FALSE | mutation | NothingIntoMarked |
+| SharedPackNoResume | ResumeAtStart FALSE | mutation | AskedGetsReady (liveness) |
+
+Left out: a failed download (the claim is given back like after a cancel), checksums and quits at any other moment (`ModelDownload`).
+
 ## SaveOriginal
 
 **Download** in the viewer's ⋮ menu for a photo that is only on the server (`src-tauri/src/server/download.rs` `Server::save_original`), against an account switch or sign-out while the bytes arrive, a lost connection, a failed rename, a failed remove of the part file, a quit and a new start of the app.
@@ -390,3 +511,93 @@ The sweep is narrower than "every leftover part": `sweep_stale_parts` only runs 
 | SaveOriginalNoCommitCheck | FALSE | TRUE | FALSE | TRUE | 3 | 2 | 2 | mutation | SavedForAsker |
 | SaveOriginalUnchecked | FALSE | FALSE | FALSE | TRUE | 3 | 2 | 2 | mutation | SavedForAsker |
 | SaveOriginalNoSweep | FALSE | TRUE | TRUE | FALSE | 3 | 2 | 2 | mutation | OldPartsSwept |
+
+## MapTiles
+
+The OpenStreetMap tiles of the desktop's maps (`apps/desktop/src-tauri/src/osm.rs`): the webview asks `lpview://localhost/osm/z/x/y.png`, and Rust answers from its own disk cache or downloads the tile from `tile.openstreetmap.org` with the app's User-Agent, as OpenStreetMap's tile usage policy asks. Last confirmed against the code of feat/desktop-offline-map after review 2.
+
+Promise: a tile is downloaded once at a time however many requests ask for it (`OneDownloadPerTile`), no more than two tiles download at once (`TwoAtATime`), and every request gets an answer (`AllAnswered`): the tile, a stale copy when the download fails, an error when there is neither (never while a copy is on disk: `NoErrorWithATileOnDisk`), or "unwanted" (HTTP 204) when every map that asked for it moved on before it got a download slot (never while one still wants it: `NeverDropAWantedTile`). While openstreetmap.org asks to wait, nothing downloads (`NeverFetchWhilePaused`).
+
+| Action | Code |
+|---|---|
+| `Read` | `OsmTiles::get`: `read_cached`; a tile before its keep-until is the answer |
+| `Join` | `get` under the `waiting` lock: a follower of the download already running (a `oneshot` sender), or the leader that inserts the tile |
+| `ReadAgain` | `OsmTiles::lead`: `read_cached` again, since the previous leader may have written the tile between `Read` and `Join`; a fresh tile answers the leader and its followers |
+| `Leave` | `map_tiles_wanted` (`OsmTiles::want`): the map sends a view without the tile |
+| `Rewant` | a later `map_tiles_wanted` has the tile again |
+| `Acquire` | `lead`: a permit of `slots` (`MAX_DOWNLOADS`, 2), then `wanted`: if no request waiting for the tile still wants it, all are answered "unwanted"; then, while `paused_until` is ahead, the stale copy or an error answers without a download |
+| `Finish` | the fetch answers; success writes the tile with `keep_until` (the server's `max-age`, at least 7 days), failure serves the stale copy the leader read, if there was one; the tile leaves `waiting` and every follower gets the leader's answer |
+| `Refuse` | the fetch answers 429/403/418 (`Fetched::Refused`): `paused_until` moves ahead (`back_off`), the stale copy or an error answers |
+| `Resume` | `paused_until` passes |
+| `Expire` | a cached tile passes its keep-until |
+
+Requests 1 and 2 ask for tile 1, requests 3 and 4 for tiles 2 and 3; each tile may start cached (stale) or not; one download may fail or be refused; any request's map may move on and come back.
+
+| Config | Coalesce | Limit | AnswerFollowers | Reread | DropAsksFollowers | HonourPause | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|
+| MapTilesCode | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| MapTilesNoCoalesce | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | mutation | OneDownloadPerTile |
+| MapTilesNoLimit | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | mutation | TwoAtATime |
+| MapTilesFollowersForgotten | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | mutation | liveness |
+| MapTilesNoReread | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | mutation | NoErrorWithATileOnDisk |
+| MapTilesDropAsksLeaderOnly | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | mutation | NeverDropAWantedTile |
+| MapTilesIgnorePause | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | mutation | NeverFetchWhilePaused |
+
+The model leaves out the size cap's sweep (it only deletes files, which a later request downloads again; it runs on its own blocking task, one at a time, after the write and outside the download slot), the webview's own HTTP cache, and the Places map asking again for a tile that answered 204 or failed (a new request on the next settled view).
+
+## EditedPictures
+
+The queue that renders edited pictures (`apps/desktop/src-tauri/src/editing/queue.rs`, `apps/desktop/src/lib/imageCache.ts`). A view that moves on sends `edited_give_up` with the picture, not the request. Promises: a view that still waits is never refused because another one gave up (`NeverRefused`); nothing is rendered that nobody waits for when it starts (`NothingUnwanted`); a waiting view gets its picture (`Answered`).
+
+| Action | Code |
+|---|---|
+| `Ask` | `submit`: the memory cache, the picture's job, or a new job with a ticket |
+| `Leave`, `GiveUp` | `imageCache.ts` `notWanted` -> `edited_give_up` -> `State::give_up`: the job goes once all its requests gave up (`CountAll`) |
+| `Start`, `Finish` | `work`: answers a job only when its ticket is the one it took (`TicketCheck`); full sizes go in front of the queue |
+| `Reuse` | `work`: a picture that was made meanwhile is not rendered again |
+
+| Config | Changed | Kind | Expected |
+|---|---|---|---|
+| EditedPicturesCode | | current code | ok |
+| EditedPicturesNoTicket | `TicketCheck` FALSE | mutation: a cancelled render answers the request that asked for the same picture again | NeverRefused |
+| EditedPicturesGiveUpAny | `CountAll` FALSE | mutation: one view that moves on cancels the picture for the others | NeverRefused |
+
+Last confirmed against the code at feat/desktop-offline-editor.
+
+## EditSource
+
+Loading a photo into the editor (`apps/desktop/src-tauri/src/editing/sources.rs`): one decoder thread, one request that can wait, numbered requests. Promises: an open editor's request is never refused, also when the message of the editor that closed before it arrives late (`OpenIsNotRefused`); an open editor gets its photo or an error (`Answered`).
+
+| Action | Code |
+|---|---|
+| `Ask` | `EditSources::ask`: takes the waiting place, and refuses the request that had it |
+| `Close`, `GiveUp` | `PhotoEditor.tsx` unmounts -> `edit_source_give_up` with the last number (`NumberCheck`) |
+| `Start`, `Finish`, `Panic` | `Inner::run`; a decoder that panics is caught (`Catch`) |
+
+| Config | Changed | Kind | Expected |
+|---|---|---|---|
+| EditSourceCode | | current code | ok |
+| EditSourceAnyNumber | `NumberCheck` FALSE | mutation: closing one editor refuses whatever waits, also the next editor's photo | OpenIsNotRefused |
+| EditSourceNoCatch | `Catch` FALSE | mutation: a decoder that panics ends the thread, and the editor loads forever | liveness |
+
+Last confirmed against the code at feat/desktop-offline-editor.
+
+## ExportCopy
+
+**Export a copy** of an edited photo (`apps/desktop/src-tauri/src/editing/export.rs`) while another program writes the photo or takes a name in its folder, and while a second export of it runs (the app makes one copy at a time; the model does not rely on it). Promises: no existing file is replaced (`NothingOverwritten`); a copy shows the photo the edit was made for (`OfTheEditedPhoto`); an export ends (`Ends`).
+
+| Action | Code |
+|---|---|
+| `Open` | `export`: the file's stamp, compared with the edit's size and time (`FirstCheck`) |
+| `Read`, `Check` | `rendered`, then the stamp again (`SecondCheck`) |
+| `Look`, `Publish` | `publish`: the next name that is free, then `move_to_free_name`, which fails when the name was taken meanwhile (`MoveRefusesTaken`) |
+| `Rewrite`, `TakeName` | another program |
+
+| Config | Changed | Kind | Expected |
+|---|---|---|---|
+| ExportCopyCode | | current code | ok |
+| ExportCopyNoFirstCheck | `FirstCheck` FALSE | mutation: an export does not compare the file with the one the edit was made for | OfTheEditedPhoto |
+| ExportCopyNoSecondCheck | `SecondCheck` FALSE | mutation: an export does not look at the file again after it read the picture | OfTheEditedPhoto |
+| ExportCopyMoveReplaces | `MoveRefusesTaken` FALSE | mutation: the copy is moved over a name that was taken since it was found free | NothingOverwritten |
+
+Last confirmed against the code at feat/desktop-offline-editor.

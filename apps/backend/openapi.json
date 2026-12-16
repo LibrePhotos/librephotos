@@ -7600,7 +7600,7 @@
     "/api/own-computer/": {
       "get": {
         "operationId": "api_own_computer_retrieve",
-        "description": "What the sign-in page offers on the computer that runs the Windows or Mac program.",
+        "description": "What the sign-in page offers on the computer that runs the Windows, Mac or Linux program.",
         "tags": [
           "api"
         ],
@@ -7669,7 +7669,7 @@
     "/api/own-computer/devices/": {
       "get": {
         "operationId": "api_own_computer_devices_retrieve",
-        "description": "Whether other devices in the home network can connect to the Windows or Mac program.",
+        "description": "Whether other devices in the home network can connect to the Windows, Mac or Linux program.",
         "tags": [
           "api"
         ],
@@ -11548,6 +11548,15 @@
         "parameters": [
           {
             "in": "query",
+            "name": "album",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Only photos in this album of mine"
+          },
+          {
+            "in": "query",
             "name": "aperture_max",
             "schema": {
               "type": "number",
@@ -11575,6 +11584,15 @@
               "maxLength": 100
             },
             "description": "Camera model, exact match ignoring case (values: metadata-values?field=camera)"
+          },
+          {
+            "in": "query",
+            "name": "event",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Only photos of this event album"
           },
           {
             "in": "query",
@@ -11637,6 +11655,15 @@
               "minimum": 0
             },
             "description": "Shortest focal length in mm"
+          },
+          {
+            "in": "query",
+            "name": "folder",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Only photos with a file in this folder or below it"
           },
           {
             "in": "query",
@@ -11710,6 +11737,22 @@
           },
           {
             "in": "query",
+            "name": "no_album",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "true: only photos in none of my own albums; false: no filter"
+          },
+          {
+            "in": "query",
+            "name": "no_timestamp",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "true: only photos without a capture time; false: no filter"
+          },
+          {
+            "in": "query",
             "name": "person",
             "schema": {
               "type": "array",
@@ -11727,6 +11770,15 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "in": "query",
+            "name": "place",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Only photos in this place album"
           },
           {
             "in": "query",
@@ -11796,6 +11848,15 @@
           },
           {
             "in": "query",
+            "name": "tag",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Only photos with this tag"
+          },
+          {
+            "in": "query",
             "name": "taken_after",
             "schema": {
               "type": "string",
@@ -11811,6 +11872,24 @@
               "format": "date"
             },
             "description": "Taken on or before this day (YYYY-MM-DD)"
+          },
+          {
+            "in": "query",
+            "name": "thing",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Only photos in this thing album"
+          },
+          {
+            "in": "query",
+            "name": "user_place",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Only photos inside this place of mine"
           },
           {
             "in": "query",
@@ -12506,7 +12585,7 @@
     "/api/photosedit/favorite/": {
       "post": {
         "operationId": "api_photosedit_favorite_create",
-        "description": "A bulk mutation that sets ``rating``: through ``edits.set_rating``,\nwhich records the edit history and writes the rating to disk.",
+        "description": "Set one flag on many of the requester's photos in a single UPDATE.\n\nThe body carries the new value under ``value_field`` and names the photos\neither as ``image_hashes`` or as ``select_all`` with a ``query`` (and\noptional ``excluded_hashes``) for ``build_photo_queryset``. Only photos the\nrequester owns are touched. A subclass declares the field, which photos\nthe value would change (``differs``) and the columns it sets\n(``new_values``, or a ``write`` of its own).\n\nThe answer is ``count`` (photos changed) and, for ``image_hashes``, the\nhashes that changed and those that already had the value. It used to carry\na full ``PhotoSerializer`` payload per photo, whose ``similar_photos`` asks\nthe similarity sidecar over HTTP: one call per photo, inside the request.",
         "tags": [
           "api"
         ],
@@ -12750,7 +12829,7 @@
     "/api/photosedit/rating/": {
       "post": {
         "operationId": "api_photosedit_rating_create",
-        "description": "Give photos a star rating from 0 (none) to 5.\n\nThe mobile app's star row sets any rating, which ``favorite`` (the\nfavorite threshold or 0) cannot express, and ``PATCH /photos/edit/``\nignores ``rating`` on purpose. Takes ``image_hashes`` only: no client\nrates a whole query at once.",
+        "description": "Give photos a star rating from 0 (none) to 5. Takes image_hashes only, not select_all.",
         "tags": [
           "api"
         ],
@@ -18994,9 +19073,16 @@
             },
             "description": "The star rating each changed photo had, by its key in updated_hashes; for /api/photosedit/favorite/ with image_hashes only"
           },
+          "new_ratings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "The star rating each photo of updated_hashes and not_updated_hashes has now; with previous_ratings"
+          },
           "new_rating": {
             "type": "integer",
-            "description": "The star rating the changed photos got; with previous_ratings"
+            "description": "The star rating the changed photos got, when it is the same for all of them; with previous_ratings"
           },
           "results": {
             "type": "array",
@@ -20594,12 +20680,12 @@
           "platform": {
             "type": "string",
             "nullable": true,
-            "description": "windows or macos, which names the file manager; null when not available."
+            "description": "windows, macos or linux, which names the file manager; null when not available."
           },
           "opens_with": {
             "type": "string",
             "nullable": true,
-            "description": "Where the user finds LibrePhotos to open it again: desktop_icon, start_menu, dock, applications or same_way (none of them is known); null when not available."
+            "description": "Where the user finds LibrePhotos to open it again: desktop_icon, start_menu, dock, applications, app_menu or same_way (none of them is known); null when not available."
           },
           "starts_with_computer": {
             "type": "boolean",
@@ -23205,7 +23291,7 @@
                 "$ref": "#/components/schemas/InstallationEnum"
               }
             ],
-            "description": "What runs here: the installed Windows program, the unzipped one, the Mac app, or a server (Docker and source)\n\n* `windows_installed` - windows_installed\n* `windows_zip` - windows_zip\n* `macos` - macos\n* `server` - server"
+            "description": "What runs here: the installed Windows program, the unzipped one, the Mac app, or a server (Docker and source)\n\n* `windows_installed` - windows_installed\n* `windows_zip` - windows_zip\n* `macos` - macos\n* `linux` - linux\n* `server` - server"
           },
           "isFirstTimeSetup": {
             "type": "boolean",
@@ -23935,10 +24021,11 @@
           "windows_installed",
           "windows_zip",
           "macos",
+          "linux",
           "server"
         ],
         "type": "string",
-        "description": "* `windows_installed` - windows_installed\n* `windows_zip` - windows_zip\n* `macos` - macos\n* `server` - server"
+        "description": "* `windows_installed` - windows_installed\n* `windows_zip` - windows_zip\n* `macos` - macos\n* `linux` - linux\n* `server` - server"
       },
       "IntentionEnum": {
         "enum": [
@@ -25607,7 +25694,7 @@
         "properties": {
           "here": {
             "type": "boolean",
-            "description": "LibrePhotos runs as the Windows or Mac program, and this request comes from a browser on the same computer."
+            "description": "LibrePhotos runs as the Windows, Mac or Linux program, and this request comes from a browser on the same computer."
           },
           "entry": {
             "allOf": [
@@ -31312,13 +31399,19 @@
             },
             "description": "The previous_ratings of a change of favorites: the rating each photo had, by its hash or id. A file can hold another one than 0 to 5, such as -1 for a rejected photo"
           },
+          "new_ratings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "The new_ratings of that change, with every photo of ratings. A photo with another rating by now was rated again and is left alone"
+          },
           "rated_as": {
             "type": "integer",
-            "description": "The new_rating of that change. A photo with another rating by now was rated again and is left alone"
+            "description": "The new_rating of that change, in place of new_ratings when every photo got the same rating"
           }
         },
         "required": [
-          "rated_as",
           "ratings"
         ]
       },
@@ -33347,7 +33440,7 @@
             "type": "string",
             "writeOnly": true,
             "minLength": 3,
-            "description": "Left out: an account without a password, only for the first account of the Windows or Mac program and with open_key",
+            "description": "Left out: an account without a password, only for the first account of the Windows, Mac or Linux program and with open_key",
             "maxLength": 128
           },
           "email": {
@@ -33382,13 +33475,20 @@
             "type": "string",
             "writeOnly": true,
             "minLength": 1,
-            "description": "From the address of the window the Windows or Mac program opened",
+            "description": "From the address of the window the Windows, Mac or Linux program opened",
             "maxLength": 200
           },
           "ask_each_time": {
             "type": "boolean",
             "writeOnly": true,
             "description": "Without a password: Windows or the Mac asks who it is now, and each time LibrePhotos is opened. 409 not_confirmed, cannot_ask or already_asking make no account"
+          },
+          "default_timezone": {
+            "type": "string",
+            "writeOnly": true,
+            "minLength": 1,
+            "description": "The browser's time zone, such as Europe/Berlin. Left out or unknown to the server: the administrator's",
+            "maxLength": 64
           }
         },
         "required": [
@@ -35852,6 +35952,11 @@
             "type": "boolean",
             "readOnly": true
           },
+          "shows_sharing": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "False while sharing your photos leads nowhere: LibrePhotos only opens on this computer, yours is the only account, and nothing of yours is public."
+          },
           "avatar": {
             "type": "string",
             "format": "uri",
@@ -36065,6 +36170,7 @@
           "share_people_names",
           "show_memories_in_timeline",
           "show_whats_new",
+          "shows_sharing",
           "skip_raw_files",
           "slideshow_interval",
           "stack_raw_jpeg",

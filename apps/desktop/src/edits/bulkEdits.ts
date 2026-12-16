@@ -1,15 +1,12 @@
 import { t } from "../i18n";
-import type { FileEntry } from "../ipc";
+import type { FileEntry, LatLon } from "../ipc";
 import { trashFile } from "../ipc";
 import { runBounded, type BulkOptions, type BulkResult } from "../lib/runBounded";
 import { shiftTakenAt } from "../library/dateShift";
-import { inPhotoLane, newBulkRun, planPhotoEdit, type EditPlan } from "./photoEdits";
+import { favoriteEdit, inPhotoLane, newBulkRun, planPhotoEdit, type EditPlan } from "./photoEdits";
 
 export function favoritePlan(on: boolean): EditPlan {
-  return current => {
-    if (current.favorite === on) return null;
-    return on ? { rating: Math.max(current.rating, current.favoriteMin) } : { rating: 0 };
-  };
+  return current => (current.favorite === on ? null : favoriteEdit(current, on));
 }
 
 export function ratingPlan(rating: number): EditPlan {
@@ -30,7 +27,33 @@ export function setDatePlan(takenAt: string): EditPlan {
   return current => (current.takenAt === takenAt ? null : { takenAt });
 }
 
-export const isEditable = (file: FileEntry) => file.kind !== "video";
+const NEAR = 1e-6;
+
+export const sameLocation = (a: LatLon | null, b: LatLon | null): boolean =>
+  a === null || b === null ? a === b : Math.abs(a.lat - b.lat) < NEAR && Math.abs(a.lon - b.lon) < NEAR;
+
+export function locationPlan(location: LatLon, onlyMissing: boolean): EditPlan {
+  return current => {
+    if (onlyMissing && current.location !== null) return null;
+    return sameLocation(current.location, location) ? null : { location };
+  };
+}
+
+export type LocationChoice = { ready: boolean; located: number; missing: number; mixed: boolean; keepExisting: boolean; count: number };
+
+export function locationChoice(located: number | "failed" | null, total: number, onlyMissing: boolean): LocationChoice {
+  const known = typeof located === "number" ? located : 0;
+  const missing = total - known;
+  const mixed = known > 0 && missing > 0;
+  return {
+    ready: located !== null,
+    located: known,
+    missing,
+    mixed,
+    keepExisting: located !== "failed" ? mixed && onlyMissing : true,
+    count: mixed && onlyMissing ? missing : total,
+  };
+}
 
 export async function bulkEdit<T extends FileEntry>(
   files: readonly T[],
@@ -41,7 +64,6 @@ export async function bulkEdit<T extends FileEntry>(
   const result = await runBounded(
     files,
     async file => {
-      if (!isEditable(file)) return "skipped";
       const saved = await planPhotoEdit(file, plan, run);
       return saved === null ? "skipped" : "done";
     },

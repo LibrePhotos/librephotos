@@ -1,3 +1,4 @@
+import { UNKNOWN_PERSON_NAME } from "@librephotos/api-client";
 import type { PlaceAlbumInfo, ThingAlbumInfo, UserAlbumInfo } from "@librephotos/api-client";
 import { useMemo, useState } from "react";
 import {
@@ -25,6 +26,7 @@ export type SearchOption = {
   // option's URL is built from it.
   data: string | number | null;
   thumbnail?: string;
+  count?: number;
 };
 
 // Without captioned photos the backend sends these fragments, written to finish an
@@ -46,23 +48,25 @@ function toExampleOption(item: string): SearchOption {
   return { value: item, type: SearchOptionType.EXAMPLE, data: item };
 }
 
-function toPlaceOption(item: PlaceAlbumInfo): SearchOption {
+export function toPlaceOption(item: PlaceAlbumInfo): SearchOption {
   const coverHash = item.cover_photos?.[0]?.image_hash;
   return {
     value: item.title,
     type: SearchOptionType.PLACE_ALBUM,
     data: item.id,
     thumbnail: coverHash,
+    count: item.photo_count,
   };
 }
 
-function toThingOption(item: ThingAlbumInfo): SearchOption {
+export function toThingOption(item: ThingAlbumInfo): SearchOption {
   const coverHash = item.cover_photos?.[0]?.image_hash;
   return {
     value: item.title,
     type: SearchOptionType.THING_ALBUM,
     data: item.id,
     thumbnail: coverHash,
+    count: item.photo_count,
   };
 }
 
@@ -72,11 +76,62 @@ function toUserAlbumOption(item: UserAlbumInfo): SearchOption {
     type: SearchOptionType.USER_ALBUM,
     data: item.id,
     thumbnail: item.cover_photo?.image_hash,
+    count: item.photo_count,
   };
 }
 
 function toPersonOption(item: Person): SearchOption {
-  return { value: item.name, type: SearchOptionType.PEOPLE, data: item.id, thumbnail: item.face_url };
+  return {
+    value: item.name,
+    type: SearchOptionType.PEOPLE,
+    data: item.id,
+    thumbnail: item.face_url,
+    count: item.face_count,
+  };
+}
+
+const OPTION_ID_PREFIX: Record<SearchOptionType, string> = {
+  [SearchOptionType.EXAMPLE]: "example",
+  [SearchOptionType.PLACE_ALBUM]: "place",
+  [SearchOptionType.THING_ALBUM]: "thing",
+  [SearchOptionType.USER_ALBUM]: "album",
+  [SearchOptionType.PEOPLE]: "person",
+};
+
+export const searchOptionId = (option: SearchOption): string =>
+  `${OPTION_ID_PREFIX[option.type]}-${option.data ?? option.value}`;
+
+export const searchTermPath = (term: string): string => `/search/${encodeURIComponent(term)}`;
+
+export function searchOptionPath(option: SearchOption): string {
+  switch (option.type) {
+    case SearchOptionType.EXAMPLE:
+      return searchTermPath(option.value);
+    case SearchOptionType.USER_ALBUM:
+      return `/album/user/${option.data}`;
+    case SearchOptionType.PLACE_ALBUM:
+      return `/album/places/${option.data}`;
+    case SearchOptionType.THING_ALBUM:
+      return `/album/things/${option.data}`;
+    case SearchOptionType.PEOPLE:
+      return `/album/persons/${option.data}`;
+  }
+}
+
+const GROUP_ORDER = [
+  SearchOptionType.PEOPLE,
+  SearchOptionType.PLACE_ALBUM,
+  SearchOptionType.THING_ALBUM,
+  SearchOptionType.USER_ALBUM,
+  SearchOptionType.EXAMPLE,
+] as const;
+
+export type SearchOptionGroup = Readonly<{ type: SearchOptionType; options: readonly SearchOption[] }>;
+
+export function groupSearchOptions(options: readonly SearchOption[]): SearchOptionGroup[] {
+  return GROUP_ORDER.map(type => ({ type, options: options.filter(option => option.type === type) })).filter(
+    group => group.options.length > 0
+  );
 }
 
 /**
@@ -85,7 +140,7 @@ function toPersonOption(item: Person): SearchOption {
  * own group out instead of all of them. `failed` says a list could not be loaded; `retry` asks for
  * those again.
  */
-export function useSearch() {
+export function useSearch(text?: string) {
   // Skip queries on public pages to avoid 401 errors
   const isPublicPage = typeof window !== "undefined" && window.location.pathname.startsWith("/public");
   const examplesQuery = useSearchExamplesQuery(isPublicPage);
@@ -93,7 +148,8 @@ export function useSearch() {
   const thingsQuery = useFetchThingsAlbumsQuery(isPublicPage);
   const userAlbumsQuery = useFetchUserAlbumsQuery(isPublicPage);
   const peopleQuery = useFetchPeopleAlbumsQuery(isPublicPage);
-  const [query, setQuery] = useState("");
+  const [typed, setQuery] = useState("");
+  const query = text ?? typed;
   const queries = [examplesQuery, placesQuery, thingsQuery, userAlbumsQuery, peopleQuery];
   const isLoading = queries.some(q => q.isLoading);
   const failed = queries.some(q => q.isError);
@@ -122,7 +178,7 @@ export function useSearch() {
         .slice(0, 2)
         .map(toUserAlbumOption),
       ...(people ?? [])
-        .filter(item => fuzzyMatch(query, item.name))
+        .filter(item => item.name !== UNKNOWN_PERSON_NAME && fuzzyMatch(query, item.name))
         .slice(0, 9)
         .map(toPersonOption),
     ],

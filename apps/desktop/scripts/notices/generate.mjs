@@ -11,6 +11,7 @@ export const NOTICES_PATH = join(desktopRoot, "public", "THIRD-PARTY-NOTICES.txt
 
 export const WINDOWS_TARGET = "x86_64-pc-windows-msvc";
 export const MACOS_TARGETS = ["aarch64-apple-darwin", "x86_64-apple-darwin"];
+export const LINUX_TARGET = "x86_64-unknown-linux-gnu";
 
 const COMMON_HEADER = [
   "LibrePhotos Viewer: third-party notices",
@@ -21,8 +22,19 @@ const COMMON_HEADER = [
   "This product includes DNG technology under license by Adobe.",
   "This software is based in part on the work of the Independent JPEG Group.",
   "",
+  "Place names come from GeoNames (https://www.geonames.org), licensed under the Creative Commons",
+  "Attribution 4.0 License (https://creativecommons.org/licenses/by/4.0/). The app stores them in a",
+  "smaller form: towns with at least 2,000 people or an administrative seat, with region and country.",
+  "",
   "Components under the Mozilla Public License 2.0 are used unmodified. Their source code is",
   "available at the repository or crates.io address given with each of them.",
+  "",
+  "Smart search, once turned on, downloads the OpenCLIP ViT-B/32 model (MIT License,",
+  "https://github.com/mlfoundations/open_clip) and keeps its license file next to it.",
+  "Text in pictures, once turned on, downloads the PP-OCRv6 small models from PaddlePaddle (Apache",
+  "License 2.0, https://github.com/PaddlePaddle/PaddleOCR). The app contains the list of characters",
+  "these models read, from the same project and under the same license (Copyright (c) PaddlePaddle",
+  "Authors); the Apache License 2.0 is printed with the components below.",
 ];
 
 const PLATFORM_CODECS = [
@@ -31,6 +43,8 @@ const PLATFORM_CODECS = [
     lines: [
       "On Windows, pictures in the formats HEIC, HEIF and AVIF, and videos, are decoded by components of",
       "Windows (Windows Imaging Component, Media Foundation, Microsoft Edge WebView2), not by this app.",
+      "Smart search and text in pictures download ONNX Runtime from Microsoft's releases (MIT License)",
+      "with its license and third-party notices.",
     ],
   },
   {
@@ -38,6 +52,32 @@ const PLATFORM_CODECS = [
     lines: [
       "On macOS, pictures in the formats HEIC, HEIF and AVIF are decoded by ImageIO, and videos are played",
       "by WebKit, both components of macOS, not by this app.",
+    ],
+  },
+  {
+    matches: (target) => target === "aarch64-apple-darwin",
+    lines: [
+      "On a Mac with Apple silicon the app contains ONNX Runtime (https://github.com/microsoft/onnxruntime),",
+      "Copyright (c) Microsoft Corporation, under the MIT License. Its third-party notices are at",
+      "https://github.com/microsoft/onnxruntime/blob/v1.31.0/ThirdPartyNotices.txt.",
+    ],
+  },
+  {
+    matches: (target) => target.endsWith("-linux-gnu"),
+    lines: [
+      "On Linux, the app itself contains no decoder for HEIC, HEIF and AVIF: it loads the library libheif",
+      "(https://github.com/strukturag/libheif, GNU Lesser General Public License 3.0 or later) when a",
+      "picture needs it. The deb and rpm packages use the libheif of the system, the WebKitGTK of the system",
+      "for the window, and its GStreamer for videos.",
+      "Videos the system cannot play are converted by the program ffmpeg if it is installed; the app neither",
+      "contains nor downloads it.",
+      "The AppImage brings copies of libheif and libde265 (https://github.com/strukturag/libde265,",
+      "GNU Lesser General Public License 3.0 or later) and dav1d (https://code.videolan.org/videolan/dav1d,",
+      "BSD 2-Clause License) in usr/lib, and of WebKitGTK, GTK, GStreamer and the libraries they need, taken from",
+      "Ubuntu 22.04. Their licenses are in usr/share/doc inside the AppImage, which also says where the sources are.",
+      "Start the AppImage with --appimage-extract to unpack it and replace any of these libraries.",
+      "Smart search and text in pictures download ONNX Runtime from Microsoft's releases (MIT License)",
+      "with its license and third-party notices.",
     ],
   },
 ];
@@ -51,6 +91,17 @@ export function header(targets) {
 }
 
 export const HEADER = header([WINDOWS_TARGET]);
+
+export const INTERFACE_FONT = {
+  kind: "font",
+  name: "Inter",
+  version: "4.1",
+  license: "OFL-1.1",
+  source: "https://github.com/rsms/inter/releases/tag/v4.1",
+  dir: resolve(desktopRoot, "..", "..", "packages", "photo-editor", "src", "font"),
+};
+
+const KIND_LABELS = { crate: "Rust crate", font: "font", npm: "npm package" };
 
 const LICENSE_FILE = /^(licen[cs]e|copying|notice|copyright|unlicense|authors)([-._].*)?$/i;
 
@@ -130,8 +181,7 @@ export function render(components, targets = [WINDOWS_TARGET]) {
   const rule = "=".repeat(78);
   const lines = [...header(targets), "", `Components (${sorted.length})`, rule, ""];
   for (const { component, refs } of entries) {
-    const label = component.kind === "crate" ? "Rust crate" : "npm package";
-    lines.push(`${component.name} ${component.version} (${label}), ${component.license}`, `  ${component.source}`);
+    lines.push(`${component.name} ${component.version} (${KIND_LABELS[component.kind]}), ${component.license}`, `  ${component.source}`);
     lines.push(refs.length ? `  License text: ${refs.join(", ")}` : "  The package ships no license file; see its license above.");
     lines.push("");
   }
@@ -159,7 +209,7 @@ export function generate({ targets }) {
   if (!existsSync(nodeModules)) {
     throw new Error("apps/desktop/node_modules is missing: run npm ci in apps/desktop first");
   }
-  return render([...crates, ...shippedNpmPackages(lock, nodeModules)], targets);
+  return render([...crates, INTERFACE_FONT, ...shippedNpmPackages(lock, nodeModules)], targets);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

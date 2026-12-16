@@ -92,6 +92,69 @@
       "when": 1797072434144,
       "tag": "0012_photo_thumbhash",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1797084603586,
+      "tag": "0013_local_my_album",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1797089937208,
+      "tag": "0014_local_asset_places",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1797108035373,
+      "tag": "0016_local_asset_flags",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1797110261572,
+      "tag": "0017_duplicates_stacks",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1797116271047,
+      "tag": "0018_local_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1797117829582,
+      "tag": "0019_local_asset_position",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1797165374888,
+      "tag": "0020_local_asset_smart",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1797178049060,
+      "tag": "0021_local_photo_edit",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1797179484871,
+      "tag": "0022_local_asset_text",
+      "breakpoints": true
     }
   ]
 }

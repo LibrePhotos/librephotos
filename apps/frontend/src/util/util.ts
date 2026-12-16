@@ -155,7 +155,7 @@ const UNSPLIT_LETTERS: Record<string, string> = {
 
 // Lower case without diacritics, so "Zurich" and "Zürich" compare equal. The
 // backend folds search text the same way (api/models/photo_search.py fold).
-function foldText(text: string): string {
+export function foldText(text: string): string {
   return Array.from(text.toLowerCase().normalize("NFKD"))
     .filter(char => !isDiacritic(char))
     .map(char => UNSPLIT_LETTERS[char] ?? char)

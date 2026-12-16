@@ -47,6 +47,12 @@ describe("wipeLocalData for an account change", () => {
     expect(await localDataAccount(t.db)).toBeNull();
   });
 
+  it("leaves out search indexes by the end of their name only", async () => {
+    t.sqlite.exec("CREATE TABLE gifts (id INTEGER); INSERT INTO gifts VALUES (1)");
+    await wipeLocalData(t.db);
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM gifts")).toBe(0);
+  });
+
   it("ends a pending logout with the wipe", async () => {
     await markLogoutPending(t.db);
     expect(await logoutPending(t.db)).toBe(true);

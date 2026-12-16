@@ -33,7 +33,7 @@ const stubs = vi.hoisted(() => ({
 const page = vi.hoisted(() => ({
   pathname: "/",
   shareAddress: "https://photos.example",
-  user: undefined as { favorite_min_rating: number; rating_mode: string } | undefined,
+  user: undefined as { favorite_min_rating: number; rating_mode: string; shows_sharing?: boolean } | undefined,
 }));
 // The Files items have their own tests (FileActionItems.test.tsx).
 vi.mock("./FileActionItems", () => ({ FileActionItems: () => null, SelectionFileItems: () => null }));
@@ -210,6 +210,20 @@ const items: [string, Call, object, string?][] = [
   ["Move to trash", stubs.deleted, { deleted: true }],
   ["Screenshot", stubs.category, { category: "screenshot" }],
 ];
+
+describe("where sharing leads nowhere", () => {
+  const SHARING = ["Sharing", "Make public", "Make private"];
+
+  it.each([true, false])("offers sharing only where it leads somewhere: %s", async showsSharing => {
+    page.user = { favorite_min_rating: 4, rating_mode: "favorite", shows_sharing: showsSharing };
+    await render({});
+    expect(container.querySelector('button[aria-label="Sharing"]') !== null).toBe(showsSharing);
+    expect(container.querySelector('button[aria-label="Download"]')).not.toBeNull();
+    await act(async () => defined(menuButton(1)).click());
+    expect(itemNames().filter(name => SHARING.includes(name ?? ""))).toEqual(showsSharing ? SHARING : []);
+    expect(itemNames()).toContain("Favorite");
+  });
+});
 
 describe("the photo actions", () => {
   it.each(items)("%s sends the selected hashes", async (label, mutate, change, pathname = "/") => {

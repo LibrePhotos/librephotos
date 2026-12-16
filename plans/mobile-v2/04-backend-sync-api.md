@@ -2,7 +2,7 @@
 
 The server work that makes the mirror possible. Deliberately simpler than
 Immich's streaming/ack protocol: **keyset-paginated pull endpoints + a
-tombstone log**, client-held cursors. This is Phase-2 work (doc 06) and is
+tombstone log**, client-held cursors. This is Phase-2 work and is
 useful to third-party clients beyond our app.
 
 ## 1. Prerequisites per model

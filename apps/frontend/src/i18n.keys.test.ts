@@ -9,15 +9,15 @@
  * unused key fails, and so does a listed key that is used again or no longer exists. The type check
  * (src/@types/i18next.d.ts) covers the other direction, a key used in code but missing here.
  */
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative, resolve, sep } from "node:path";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { appSources } from "./architecture/sources.test-utils";
 import translationEn from "./locales/en/translation.json";
 
 // `yarn test` runs from apps/frontend, which is where src/ is.
-const SRC = resolve("src");
-const BASELINE = join(SRC, "locales", "unusedKeysBaseline.txt");
+const BASELINE = resolve("src/locales/unusedKeysBaseline.txt");
 const PLURAL_SUFFIX = /_(zero|one|two|few|many|other)$/;
 
 function flatten(value: unknown, prefix = ""): string[] {
@@ -63,20 +63,11 @@ function unusedKeys(keys: Set<string>, references: References): string[] {
     .sort();
 }
 
-const isAppSource = (path: string) =>
-  /\.(ts|tsx)$/.test(path) &&
-  !/\.(test|test-utils)\.(ts|tsx)$/.test(path) &&
-  !path.endsWith(".d.ts") &&
-  !path.startsWith("locales/") &&
-  !path.startsWith("__repro__/");
-
 function appReferences(): References {
   const references: References = { literals: new Set(), patterns: [] };
-  readdirSync(SRC, { recursive: true, withFileTypes: true })
-    .filter(entry => entry.isFile())
-    .map(entry => relative(SRC, join(entry.parentPath, entry.name)).split(sep).join("/"))
-    .filter(isAppSource)
-    .forEach(path => collectReferences(path, readFileSync(join(SRC, path), "utf8"), references));
+  Object.entries(appSources)
+    .filter(([path]) => /\.tsx?$/.test(path) && !path.endsWith(".d.ts"))
+    .forEach(([path, source]) => collectReferences(path, source, references));
   return references;
 }
 

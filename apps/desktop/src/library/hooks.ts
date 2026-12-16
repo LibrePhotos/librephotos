@@ -1,13 +1,16 @@
-import { getMeta, setMeta } from "@librephotos/local-db";
+import { getMeta, setMeta, type AssetPlace, type LocalMapPoints } from "@librephotos/local-db";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { db, hub } from "../db/database";
-import { createLiveStore } from "../db/live";
+import { createLiveStore, spaced } from "../db/live";
 import { backupStats, onBackupChange } from "../server/backup";
 import { onSessionChange } from "../server/session";
 import {
   OFFLINE_STATUS,
   libraryFiles,
   libraryMemoriesFor,
+  libraryPlaceOf,
+  libraryMapPoints,
+  libraryPlaces,
   libraryRoots,
   libraryStatus,
   onServerStatus,
@@ -17,10 +20,12 @@ import {
   type LibraryStatus,
   type LibraryView,
   type Memory,
+  type PlaceCountry,
   type Root,
   type ServerStatus,
 } from "./api";
 import { onLibraryProgress } from "./indexer";
+import { sameMapPoints } from "./map/clusters";
 import { inTauri } from "../ipc";
 import {
   DEFAULT_PHOTO_SIZE,
@@ -35,7 +40,7 @@ import {
 } from "./viewOptions";
 
 const FILE_TABLES = ["local_asset", "local_album_asset", "upload_queue", "remote_photo"] as const;
-const ROOT_TABLES = ["local_album", "local_album_asset"] as const;
+const ROOT_TABLES = ["local_album", "local_album_asset", "local_asset"] as const;
 
 function useReloading<T>(
   load: () => Promise<T>,
@@ -98,6 +103,21 @@ const rootsStore = createLiveStore<Root[]>([]);
 const filesStore = createLiveStore<LibraryFile[] | null>(null, 2);
 const statusStore = createLiveStore<LibraryStatus | null>(null);
 
+const DOCUMENT_TABLES = ["local_document"] as const;
+const DOCUMENTS_GAP_MS = 10_000;
+
+function useDocumentChanges(on: boolean, reload: () => void): void {
+  useEffect(() => {
+    if (!on) return;
+    const gate = spaced(() => Promise.resolve(reload()), DOCUMENTS_GAP_MS);
+    const unwatch = hub.watch(DOCUMENT_TABLES, gate.wake);
+    return () => {
+      unwatch();
+      gate.stop();
+    };
+  }, [on, reload]);
+}
+
 export function useRoots(): [Root[], () => void] {
   return rootsStore.use("roots", ROOT_TABLES, libraryRoots);
 }
@@ -105,7 +125,37 @@ export function useRoots(): [Root[], () => void] {
 export function useLibraryFiles(rootId: string | null, view: LibraryView | null): [LibraryFile[] | null, () => void] {
   const key = view === null ? "files:waiting" : `files:${rootId ?? "*"}|${view.photos}|${view.order}|${filterKey(view.filter)}`;
   const load = () => (view === null ? Promise.resolve(null) : libraryFiles(rootId, view));
-  return filesStore.use(key, view === null ? [] : FILE_TABLES, load);
+  const [files, reload] = filesStore.use(key, view === null ? [] : FILE_TABLES, load);
+  useDocumentChanges(view?.photos === "documents", reload);
+  return [files, reload];
+}
+
+const PLACES_GAP_MS = 2000;
+const placesStore = createLiveStore<PlaceCountry[] | null>(null, Number.POSITIVE_INFINITY, PLACES_GAP_MS);
+const placeStore = createLiveStore<AssetPlace | null>(null, 8);
+const PLACE_TABLES = ["local_asset"] as const;
+
+const MAP_TABLES = ["local_asset", "local_album_asset", "local_stack", "local_stack_member", "local_variant"] as const;
+const mapStore = createLiveStore<LocalMapPoints | null>(null, 1, PLACES_GAP_MS);
+
+export function useLibraryPlaces(on: boolean): PlaceCountry[] | null {
+  return placesStore.use(on ? "places" : "places:off", on ? MAP_TABLES : [], () => (on ? libraryPlaces() : Promise.resolve(null)))[0];
+}
+
+let lastMapPoints: LocalMapPoints | null = null;
+
+async function mapPointsOnce(): Promise<LocalMapPoints> {
+  const next = await libraryMapPoints();
+  if (!sameMapPoints(lastMapPoints, next)) lastMapPoints = next;
+  return lastMapPoints ?? next;
+}
+
+export function useLibraryMapPoints(): LocalMapPoints | null {
+  return mapStore.use("map", MAP_TABLES, mapPointsOnce)[0];
+}
+
+export function useLibraryPlaceOf(path: string | null): AssetPlace | null {
+  return placeStore.use(`place:${path ?? ""}`, path === null ? [] : PLACE_TABLES, () => (path === null ? Promise.resolve(null) : libraryPlaceOf(path)))[0];
 }
 
 const memoriesStore = createLiveStore<Memory[] | null>(null, 2);
@@ -115,7 +165,9 @@ export function useMemories(size: number | null): Memory[] | null {
   const today = new Date().toDateString();
   const key = size === null ? "memories:off" : `memories:${size}|${today}`;
   const load = () => (size === null ? Promise.resolve(null) : libraryMemoriesFor(size));
-  return memoriesStore.use(key, size === null ? [] : MEMORY_TABLES, load)[0];
+  const [memories, reload] = memoriesStore.use(key, size === null ? [] : MEMORY_TABLES, load);
+  useDocumentChanges(size !== null, reload);
+  return memories;
 }
 
 export type ViewPrefs = { loaded: boolean; photoSize: number; order: LibraryOrder; defaultFilter: LibraryFilter };

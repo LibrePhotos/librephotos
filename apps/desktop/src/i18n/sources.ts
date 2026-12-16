@@ -9,10 +9,20 @@ const NOT_SHIPPED_TEXT = [/^locales\//, /^test\//, /^i18n\//, /^db\/bench\.ts$/,
 export const isAppSource = (path: string) =>
   /\.(ts|tsx)$/.test(path) && !/\.test\.(ts|tsx)$/.test(path) && !path.endsWith(".d.ts") && !NOT_SHIPPED_TEXT.some(p => p.test(path));
 
-export function appSources(): { path: string; text: string }[] {
-  return readdirSync(SRC, { recursive: true, withFileTypes: true })
+const PHOTO_EDITOR = fileURLToPath(new URL("../../../../packages/photo-editor/src", import.meta.url));
+
+const filesIn = (folder: string): string[] =>
+  readdirSync(folder, { recursive: true, withFileTypes: true })
     .filter(entry => entry.isFile())
-    .map(entry => relative(SRC, join(entry.parentPath, entry.name)).split(sep).join("/"))
+    .map(entry => relative(folder, join(entry.parentPath, entry.name)).split(sep).join("/"));
+
+export const photoEditorSources = (): string[] =>
+  filesIn(PHOTO_EDITOR)
+    .filter(isAppSource)
+    .map(path => readFileSync(join(PHOTO_EDITOR, path), "utf8"));
+
+export function appSources(): { path: string; text: string }[] {
+  return filesIn(SRC)
     .filter(isAppSource)
     .map(path => ({ path, text: readFileSync(join(SRC, path), "utf8") }));
 }

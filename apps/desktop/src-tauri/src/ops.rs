@@ -3,6 +3,7 @@ use std::path::Path;
 
 use image::ImageDecoder;
 
+use crate::editing::{Edit, render::Cancel, show};
 use crate::filelock;
 use crate::formats::{ext_of, is_jpeg};
 use crate::jpegmeta;
@@ -112,13 +113,7 @@ pub fn reveal_in_folder(path: &str) -> Result<(), String> {
             .map_err(|e| e.to_string())?;
     }
     #[cfg(all(unix, not(target_os = "macos")))]
-    {
-        let dir = p.parent().unwrap_or(p);
-        std::process::Command::new("xdg-open")
-            .arg(dir)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
+    crate::freedesktop::show_in_folder(p)?;
     Ok(())
 }
 
@@ -136,6 +131,12 @@ pub fn open_external(url: &str) -> Result<(), String> {
     launch(checked_web_url(url)?)
 }
 
+#[cfg(all(unix, not(target_os = "macos")))]
+pub fn launch(url: &str) -> Result<(), String> {
+    crate::freedesktop::open(url)
+}
+
+#[cfg(any(windows, target_os = "macos"))]
 pub fn launch(url: &str) -> Result<(), String> {
     #[cfg(windows)]
     let mut cmd = {
@@ -149,28 +150,41 @@ pub fn launch(url: &str) -> Result<(), String> {
         c.arg(url);
         c
     };
-    #[cfg(all(unix, not(target_os = "macos")))]
-    let mut cmd = {
-        let mut c = std::process::Command::new("xdg-open");
-        c.arg(url);
-        c
-    };
     cmd.spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
 pub const CLIPBOARD_EDGE: u32 = 5120;
 
-pub fn copy_image(path: &str) -> Result<(), String> {
-    let px = crate::decode::pixels(Path::new(path), CLIPBOARD_EDGE)?;
+#[cfg(any(windows, target_os = "macos"))]
+fn with_clipboard(
+    f: impl FnOnce(&mut arboard::Clipboard) -> Result<(), arboard::Error>,
+) -> Result<(), String> {
+    arboard::Clipboard::new()
+        .and_then(|mut clipboard| f(&mut clipboard))
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+use crate::freedesktop::with_clipboard;
+
+pub fn copy_image(path: &str, edit: Option<&Edit>) -> Result<(), String> {
+    let path = Path::new(path);
+    let px = match edit {
+        Some(edit) => {
+            let within = Some((CLIPBOARD_EDGE, CLIPBOARD_EDGE));
+            show::rendered(path, edit.recipe(), within, &Cancel::default())?
+        }
+        None => crate::decode::pixels(path, CLIPBOARD_EDGE)?,
+    };
     let (width, height) = (px.width as usize, px.height as usize);
     let bytes = px.into_rgba();
-    let mut cb = arboard::Clipboard::new().map_err(|e| e.to_string())?;
-    cb.set_image(arboard::ImageData {
-        width,
-        height,
-        bytes: bytes.into(),
+    with_clipboard(|clipboard| {
+        clipboard.set_image(arboard::ImageData {
+            width,
+            height,
+            bytes: bytes.into(),
+        })
     })
-    .map_err(|e| e.to_string())
 }
 
 pub const REGISTERED_APP_NAME: &str = "LibrePhotos Viewer";
@@ -230,7 +244,7 @@ fn registration() -> Registration {
 }
 
 #[cfg(windows)]
-pub fn open_default_apps_settings() -> Result<(), String> {
+pub fn choose_default_viewer() -> Result<bool, String> {
     use windows::Win32::UI::Shell::ShellExecuteW;
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
     use windows::core::{HSTRING, w};
@@ -251,7 +265,7 @@ pub fn open_default_apps_settings() -> Result<(), String> {
     if open(&default_apps_uri(&reg))
         || (reg != Registration::None && open(&default_apps_uri(&Registration::None)))
     {
-        Ok(())
+        Ok(false)
     } else {
         Err(crate::texts::tr(
             "couldn't open Settings",
@@ -261,8 +275,13 @@ pub fn open_default_apps_settings() -> Result<(), String> {
     }
 }
 
-#[cfg(not(windows))]
-pub fn open_default_apps_settings() -> Result<(), String> {
+#[cfg(all(unix, not(target_os = "macos")))]
+pub fn choose_default_viewer() -> Result<bool, String> {
+    crate::freedesktop::become_default_viewer().map(|()| true)
+}
+
+#[cfg(target_os = "macos")]
+pub fn choose_default_viewer() -> Result<bool, String> {
     Err(crate::texts::tr(
         "Setting the default photo viewer from the app isn't supported on this system yet",
         "Die Standard-Fotoanzeige lässt sich auf diesem System noch nicht aus der App festlegen",

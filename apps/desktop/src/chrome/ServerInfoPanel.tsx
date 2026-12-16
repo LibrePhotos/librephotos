@@ -5,9 +5,10 @@ import { clientFor } from "../edits/serverSync";
 import type { EditControls } from "../edits/useEditable";
 import { useAppSettings } from "../edits/settings";
 import { useT } from "../i18n";
-import { cameraName, formatBytes, formatDateParts, formatLatLon, formatMegapixels, formatNumber } from "../lib/format";
+import { cameraName, formatBytes, formatDateParts, formatLatLon, formatMegapixels, formatNumber, formatVideoCodec } from "../lib/format";
 import { ServerOnlyRow } from "../library/RemoteSection";
 import { thingsOf } from "../library/serverApi";
+import { formatVideoTime } from "../library/viewOptions";
 import { Badge } from "../ui/Display";
 import { DetailRow, Panel, Section } from "../ui/Panel";
 import { clearFaceHover, faceHoverOf } from "../viewer/faceHover";
@@ -61,8 +62,13 @@ function Details({ file, photo, name, edits, notify }: { file: ServerEntry; phot
   const taken = takenAt ? formatDateParts(takenAt) : null;
   const size =
     photo.width && photo.height
-      ? [`${formatNumber(photo.width)} × ${formatNumber(photo.height)}`, formatMegapixels(photo.width, photo.height)]
+      ? [
+          `${formatNumber(photo.width)} × ${formatNumber(photo.height)}`,
+          ...(photo.video ? [] : [formatMegapixels(photo.width, photo.height)]),
+        ]
       : [];
+  const seconds = Number(photo.video_length ?? 0);
+  const playback = photo.video ? [seconds > 0 ? formatVideoTime(seconds * 1000) : null, formatVideoCodec(photo.video_codec)] : [];
   const camera = cameraName(null, photo.camera);
   const chips = exposureChips(photo);
   const lat = photo.exif_gps_lat;
@@ -104,7 +110,7 @@ function Details({ file, photo, name, edits, notify }: { file: ServerEntry; phot
         title={<span className="info-file-name">{name}</span>}
         sub={[
           <span className="dot-list">
-            {[...size, photo.size > 0 ? formatBytes(photo.size) : null]
+            {[...size, ...playback, photo.size > 0 ? formatBytes(photo.size) : null]
               .filter((part): part is string => part !== null)
               .map(part => (
                 <span key={part}>{part}</span>
@@ -235,6 +241,7 @@ export function ServerInfoPanel({
               photo={photo}
               albums={data.albums}
               api={value ? api : null}
+              local={null}
               onChanged={() => void loadServerPhoto(file)}
               notify={notify}
             />

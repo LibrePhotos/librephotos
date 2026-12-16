@@ -1,6 +1,7 @@
 import {
   IconAlbum,
   IconCamera,
+  IconMapPin,
   IconCompass,
   IconFolder,
   IconMap,
@@ -64,6 +65,10 @@ function Lead({ item }: { item: Suggestion }) {
       return <Glyph icon={IconTag} />;
     case "camera":
       return <Glyph icon={IconCamera} />;
+    case "place":
+      return <Glyph icon={IconMapPin} />;
+    case "thing":
+      return <Glyph icon={IconTag} />;
   }
 }
 
@@ -74,6 +79,8 @@ function detailOf(item: Suggestion): string | null {
     case "opened":
     case "keyword":
     case "camera":
+    case "place":
+    case "thing":
       return t("count.photos", { count: item.count });
     case "folder":
       return item.detail;

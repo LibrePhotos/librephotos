@@ -227,10 +227,12 @@ SERVER_TEXTS: dict[str, PageText] = {
 DOCS_PAGES = {
     "win32": "https://docs.librephotos.com/docs/installation/windows-standalone",
     "darwin": "https://docs.librephotos.com/docs/installation/macos",
+    "linux": "https://docs.librephotos.com/docs/installation/linux",
 }
 USUAL_LOGS = {
     "win32": "%LOCALAPPDATA%\\LibrePhotos\\logs",
     "darwin": "~/Library/Application Support/LibrePhotos/logs",
+    "linux": "~/.local/share/LibrePhotos/logs",
 }
 OPEN_AGAIN = Text("page.open_again")
 PATIENCE = 24
@@ -360,7 +362,7 @@ _STYLE = """
 --blue:#4dabf7;--orange:#ff922b;--red:#ff8787;--line:#424242}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 -apple-system,
-BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif}
 main{max-width:520px;margin:0 auto;padding:80px 16px 32px;text-align:center}
 .brand{display:flex;gap:8px;align-items:center;justify-content:center;font-weight:700;
 font-size:18px}

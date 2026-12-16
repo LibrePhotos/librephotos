@@ -19,7 +19,13 @@ export const PAGE_TITLE = {
   videos: "sidemenu.videos",
   recent: "sidemenu.recentlyadded",
   undated: "photos.notimestamp",
+  nolocation: "photos.nolocation",
   memories: "sidemenu.memories",
+  hidden: "photos.hidden",
+  archived: "photos.archived",
+  screenshots: "photos.screenshots",
+  documents: "photos.documents",
+  trash: "photos.deleted",
 } as const satisfies Record<PhotosPage, string>;
 
 export const MENU_LABEL = {
@@ -28,14 +34,22 @@ export const MENU_LABEL = {
   videos: "sidemenu.videos",
   recent: "sidemenu.recentlyadded",
   undated: "sidemenu.withouttimestamp",
+  nolocation: "sidemenu.withoutlocation",
   memories: "sidemenu.memories",
+  hidden: "sidemenu.hidden",
+  archived: "sidemenu.archive",
+  screenshots: "sidemenu.screenshots",
+  documents: "sidemenu.documents",
+  trash: "photos.deleted",
 } as const satisfies Record<PhotosPage, string>;
 
 export const SWITCHER_GROUPS: readonly (readonly PhotosPage[])[] = [
-  ["all", "undated"],
+  ["all", "undated", "nolocation"],
   ["recent", "memories"],
-  ["favorites", "videos"],
+  ["hidden", "archived", "favorites", "videos", "screenshots", "documents"],
 ];
+
+export const isTrashView = (view: PhotosView): boolean => view === "trash";
 
 export const isFlatView = (view: PhotosView): boolean => view === "undated";
 

@@ -6,16 +6,22 @@ import {
   IconCloudCheck,
   IconCloudOff,
   IconCloudUpload,
+  IconCopy,
   IconFilter,
   IconFolder,
   IconFolderOpen,
   IconFolderPlus,
   IconFolders,
+  IconMapPin,
+  IconMapPinOff,
   IconPhoto,
   IconPhotoPlus,
   IconSearch,
   IconSettings,
+  IconTrash,
+  IconTrashX,
 } from "@tabler/icons-react";
+import type { LocalMapBounds, LocalPlaceFilter } from "@librephotos/local-db";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t as translate, useT } from "../i18n";
 import { openServerPage, prewarmThumbs, rememberFolder, revealInFolder } from "../ipc";
@@ -33,7 +39,7 @@ import { AlbumsView, type AlbumsRoute } from "../albums/AlbumsView";
 import { useAccountKey } from "../albums/useServerPage";
 import { serverUrl, signedInUser } from "../server/session";
 import { AccountMenu } from "./AccountMenu";
-import { addLibraryRoot, fileOf, removeLibraryRoot, type LibraryFile, type Memory, type Root } from "./api";
+import { addLibraryRoot, fileOf, libraryTrash, removeLibraryRoot, type LibraryFile, type Memory, type Root } from "./api";
 import { BackupCard } from "./BackupCard";
 import { FoldersPage, folderName } from "./FoldersPage";
 import { Grid } from "./Grid";
@@ -42,17 +48,25 @@ import { FilterButton, SortButton, ViewOptionsButton } from "./GridToolbar";
 import { useLibraryFiles, useLibraryProgress, useMemories, useRoots, useServerStatus, useViewPrefs } from "./hooks";
 import { usePreferences } from "../db/preferences";
 import { MemoriesStrip } from "./MemoriesStrip";
-import { PAGE_TITLE, addedDayKey, hasOrder, isFlatView, memoryFiles, memoryTitle, type PhotosPage } from "./photosViews";
+import { PAGE_TITLE, addedDayKey, hasOrder, isFlatView, isTrashView, memoryFiles, memoryTitle, type PhotosPage } from "./photosViews";
+import { RecycleDialog } from "./RecycleDialog";
+import { emptyTrash } from "../edits/localFlags";
+import { LOCAL_TRASH_DAYS } from "@librephotos/local-db";
+import type { Notify } from "../chrome/Overlays";
+import { TRASH_KEY } from "../platform";
 import { ViewEmptyState, ViewSwitcher } from "./ViewSwitcher";
 import { isWithin } from "./indexer";
 import { SelectButton, SelectionBar } from "./SelectionBar";
 import { ExplorePage } from "./ExplorePage";
+import { PlacesPage } from "./PlacesPage";
 import { SearchBox } from "./SearchBox";
 import { SearchMatchChips } from "./SearchMatchChips";
 import {
   NO_SEARCH_FILTERS,
   addPerson,
+  countSearchFilters,
   hasSearchFilters,
+  placeTitle,
   mergeResults,
   sortHits,
   type SearchFilters,
@@ -72,6 +86,9 @@ import { useLibrarySelection } from "./useLibrarySelection";
 import { NO_LIBRARY_FILTER, countActiveFilters, describeFilter, isSizeOrder, sameFilter, type LibraryFilter } from "./viewOptions";
 import "./Library.css";
 import { SHOW_IN_FOLDER_KEY } from "../platform";
+import { stackFiles } from "../organize/data";
+import { DuplicatesPage } from "../organize/DuplicatesPage";
+import { spliceStack } from "../organize/stackLayout";
 
 const PREWARM_DELAY_MS = 2500;
 const addedOnText = (date: string): string => translate("library.addedOn", { date });
@@ -83,7 +100,7 @@ export type LibraryViewProps = {
   onOpen(source: ViewerSource): void;
   onOpenPicture(): void;
   onBack: (() => void) | null;
-  notify(text: string, kind?: "error"): void;
+  notify: Notify;
 };
 
 export async function pickFolder(): Promise<string | null> {
@@ -94,19 +111,20 @@ export async function pickFolder(): Promise<string | null> {
   return picked;
 }
 
-type Page = "photos" | "albums" | "folders" | "server" | "settings";
+type Page = "photos" | "albums" | "places" | "duplicates" | "folders" | "server" | "settings";
 
 type Place = { page: Page; rootId: string | null; albums: AlbumsRoute; account: string | null };
 
 const HUB: AlbumsRoute = { view: "hub" };
 let lastPlace: Place = { page: "photos", rootId: null, albums: HUB, account: null };
+const localRoute = (route: AlbumsRoute): AlbumsRoute => (route.view === "list" || route.view === "detail" ? HUB : route);
 type Scope = "all" | "local" | "remote";
 
 
 export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryViewProps) {
   const t = useT();
   const account = useAccountKey();
-  const remembered = lastPlace.account === account ? lastPlace : { ...lastPlace, albums: HUB };
+  const remembered = lastPlace.account === account ? lastPlace : { ...lastPlace, albums: localRoute(lastPlace.albums) };
   const [page, setPage] = useState<Page>(remembered.page);
   const [photosPage, setPhotosPage] = useState<PhotosPage>("all");
   const [rootId, setRootId] = useState<string | null>(remembered.rootId);
@@ -114,7 +132,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   const [albumAccount, setAlbumAccount] = useState(account);
   if (albumAccount !== account) {
     setAlbumAccount(account);
-    setAlbumRoute(HUB);
+    setAlbumRoute(localRoute);
   }
   useEffect(() => {
     lastPlace = { page, rootId, albums: albumRoute, account };
@@ -147,6 +165,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   const [searchSort, setSearchSort] = useState<SearchSort>("relevance");
   const [opened, setOpened] = useState<OpenedResult | null>(null);
   const [exploring, setExploring] = useState(false);
+  const [emptying, setEmptying] = useState<{ files: LibraryFile[]; paths: string[] } | null>(null);
   const ranked = query.trim() !== "";
   const effectiveSort: SearchSort = !ranked && searchSort === "relevance" ? "newest" : searchSort;
   const request: SearchRequest = { words: query, filters: searchFilters, sort: effectiveSort, opened, account };
@@ -161,10 +180,6 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   useEffect(() => {
     if (rootId !== null && roots.length > 0 && !roots.some(r => r.id === rootId)) setRootId(null);
   }, [roots, rootId]);
-
-  useEffect(() => {
-    if (page === "albums" && account === null) setPage("photos");
-  }, [page, account]);
 
   const searchActive = isSearchActive(request);
   const searching = searchActive || exploring;
@@ -191,6 +206,24 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
     setQuery(words);
     setOpened(null);
     setExploring(false);
+  };
+  const showPlace = (place: LocalPlaceFilter) => {
+    setQuery("");
+    setOpened(null);
+    setExploring(false);
+    setSearchFilters(f => ({ ...f, place, people: undefined }));
+  };
+  const showArea = (area: LocalMapBounds) => {
+    setQuery("");
+    setOpened(null);
+    setExploring(false);
+    setSearchFilters(f => ({ ...f, area, people: undefined }));
+  };
+  const showThing = (thing: string) => {
+    setQuery("");
+    setOpened(null);
+    setExploring(false);
+    setSearchFilters(f => ({ ...f, thing, people: undefined }));
   };
   const showPerson = (person: SearchPerson) => {
     setQuery("");
@@ -235,6 +268,12 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
         setOpened(null);
         setExploring(false);
         setSearchFilters(f => ({ ...f, camera: item.camera }));
+        return;
+      case "place":
+        showPlace(item.place);
+        return;
+      case "thing":
+        showThing(item.thing);
         return;
       case "file": {
         const file = fileOf(item.row);
@@ -294,32 +333,51 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
     [notify, reloadRoots, t],
   );
 
-  const searchTitle = opened ? opened.title : query.trim() !== "" ? t("library.quoted", { query: query.trim() }) : t("searchfilter.filteredtitle");
+  const searchTitle = opened
+    ? opened.title
+    : query.trim() !== ""
+      ? t("library.quoted", { query: query.trim() })
+      : searchFilters.place && countSearchFilters(searchFilters) === 1
+        ? placeTitle(searchFilters.place)
+        : searchFilters.area && countSearchFilters(searchFilters) === 1
+          ? t("map.inArea")
+          : t("searchfilter.filteredtitle");
   const open = useCallback(
-    (index: number) =>
-      onOpen({ title: searchActive ? searchTitle : view === "all" ? t("topmenu.library") : t(PAGE_TITLE[view]), files: shown, index }),
+    (index: number) => {
+      const title = searchActive ? searchTitle : view === "all" ? t("topmenu.library") : t(PAGE_TITLE[view]);
+      const file = shown[index];
+      if (!file?.stack) {
+        onOpen({ title, files: shown, index });
+        return;
+      }
+      stackFiles(file.id).then(
+        members => onOpen({ title, ...spliceStack(shown, index, members) }),
+        () => onOpen({ title, files: shown, index }),
+      );
+    },
     [onOpen, shown, searchActive, searchTitle, view],
   );
   const gridFiles = useMemo(() => (searching ? shown : (files ?? [])), [searching, shown, files]);
   const sel = useLibrarySelection(gridFiles, (searching && scope !== "remote") || (page === "photos" && !onMemories), `${page}|${photosPage}|${rootId}|${searching}`, notify);
   const selectionBar = (sel.selection.selecting || sel.job !== null) && (
-    <SelectionBar sel={sel} total={gridFiles.length} connected={status.connected} notify={notify} />
+    <SelectionBar sel={sel} total={gridFiles.length} connected={status.connected} notify={notify} inTrash={!searching && isTrashView(view)} />
   );
   const playMemory = useCallback((memory: Memory) => onOpen({ title: memoryTitle(memory), files: memory.files, index: 0 }), [onOpen]);
 
-  const go = (next: Page, root: string | null = null) => {
+  const go = (next: Page, root: string | null = null, photos: PhotosPage = "all") => {
     setPage(next);
     setRootId(root);
-    setPhotosPage("all");
+    setPhotosPage(photos);
     clearSearch();
     if (next === "albums") setAlbumRoute(HUB);
   };
 
   const root = rootId === null ? null : (roots.find(r => r.id === rootId) ?? null);
   const fromServerCount = searchActive ? search.fromServer.filter(f => !(search.local ?? []).some(l => l.path === f.path)).length : 0;
-  const indexing = progress !== null && (progress.walking || progress.pending > 0);
+  const indexing =
+    progress !== null && (progress.walking || progress.pending > 0 || progress.places > 0 || progress.events > 0 || progress.smart > 0 || progress.text > 0);
   const host = hostOf(status.url);
-  const total = roots.reduce((n, r) => n + r.fileCount, 0);
+  const total = roots.reduce((n, r) => n + r.timelineCount, 0);
   const days = useMemo(
     () => new Set((files ?? []).map(f => (view === "recent" ? addedDayKey(f) : dayKey(f.takenMs)))).size,
     [files, view],
@@ -349,7 +407,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
 
   let content;
   if (exploring && !searchActive) {
-    content = <ExplorePage account={account} onPerson={showPerson} onOpenResult={showOpened} />;
+    content = <ExplorePage account={account} onPerson={showPerson} onOpenResult={showOpened} onPlace={showPlace} onThing={showThing} />;
   } else if (searchActive) {
     const localShown = scope === "remote" ? [] : shown;
     const remoteShown = scope === "local" ? [] : remoteSorted;
@@ -454,6 +512,8 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
         )}
       </>
     );
+  } else if (page === "duplicates") {
+    content = <DuplicatesPage notify={notify} />;
   } else if (page === "folders") {
     content = (
       <FoldersPage
@@ -465,8 +525,17 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
         notify={notify}
       />
     );
-  } else if (page === "albums" && account !== null) {
-    content = <AlbumsView route={albumRoute} onRoute={setAlbumRoute} onOpen={onOpen} notify={notify} />;
+  } else if (page === "places") {
+    content = (
+      <PlacesPage
+        onOpen={(title, list, index) => onOpen({ title, files: list, index })}
+        onArea={showArea}
+        onPlace={showPlace}
+        notify={notify}
+      />
+    );
+  } else if (page === "albums") {
+    content = <AlbumsView route={albumRoute} connected={account !== null} onRoute={setAlbumRoute} onOpen={onOpen} onThing={showThing} notify={notify} />;
   } else if (page === "server") {
     content = <ServerPanel status={status} onChanged={reloadStatus} />;
   } else if (page === "settings") {
@@ -500,10 +569,30 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
     );
   } else {
     const list = files ?? [];
+    const inTrash = root === null && isTrashView(view);
+    const askToEmpty = () => {
+      libraryTrash().then(
+        files => setEmptying({ files, paths: files.map(f => f.path) }),
+        (err: unknown) => notify(t("viewer.trashFailed", { error: errorText(err) }), "error"),
+      );
+    };
+    const emptyAll = () => {
+      const chosen = emptying?.files ?? [];
+      setEmptying(null);
+      sel.run(
+        {
+          progress: t("trash.emptying"),
+          done: r => t("selection.trashed", { count: r.done.length, trash: t(TRASH_KEY) }),
+          failed: r => t("selection.trashFailed", { problems: r.failed.length + r.partial.length, count: r.total, trash: t(TRASH_KEY) }),
+        },
+        chosen,
+        options => emptyTrash(chosen, options),
+      );
+    };
     content = (
       <>
         <PageHeader
-          title={root ? folderName(root.path) : <ViewSwitcher title={t(PAGE_TITLE[view])} current={view} onChange={setPhotosPage} />}
+          title={root ? folderName(root.path) : inTrash ? t(PAGE_TITLE.trash) : <ViewSwitcher title={t(PAGE_TITLE[view])} current={view} onChange={setPhotosPage} />}
           subtitle={
             list.length === 0
               ? filtered
@@ -513,6 +602,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
                   t("count.photos", { count: list.length }),
                   ...(isFlatView(view) ? [] : [t("duration.days", { count: days })]),
                   ...(filtered ? [t("timelinefilter.filtered", { summary: describeFilter(filter) })] : []),
+                  ...(inTrash ? [t("trashView.retention", { count: LOCAL_TRASH_DAYS, trash: t(TRASH_KEY) })] : []),
                 ].join(" · ")
           }
           loading={files === null}
@@ -541,7 +631,17 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
                   />
                 )}
                 <ViewOptionsButton photoSize={photoSize} onPhotoSize={changePhotoSize} />
-                {root ? (
+                {inTrash ? (
+                  <Button
+                    variant="danger"
+                    leftIcon={IconTrashX}
+                    disabled={list.length === 0 || sel.job !== null}
+                    onClick={askToEmpty}
+                    data-testid="empty-trash"
+                  >
+                    {t("trash.emptyTrash")}
+                  </Button>
+                ) : root ? (
                   <Button
                     variant="neutral"
                     leftIcon={IconFolderOpen}
@@ -559,6 +659,15 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
           }
         />
         {selectionBar}
+        {emptying && (
+          <RecycleDialog
+            paths={emptying.paths}
+            title={t("trash.emptyConfirmTitle")}
+            confirmLabel={t("trash.emptyTrash")}
+            onConfirm={emptyAll}
+            onClose={() => setEmptying(null)}
+          />
+        )}
         {roots.length === 0 && files !== null ? (
           <EmptyState
             icon={IconPhotoPlus}
@@ -671,11 +780,12 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
 
       <nav className="lib-navbar" aria-label={t("topmenu.library")}>
         <div className="lib-nav-links">
-          <NavLink icon={IconPhoto} label={t("sidemenu.photos")} active={onPhotos && rootId === null} onClick={() => go("photos")} end={total > 0 ? formatNumber(total) : undefined} />
-          {account !== null && (
-            <NavLink icon={IconAlbum} label={t("sidemenu.albums")} active={!searching && page === "albums"} onClick={() => go("albums")} />
-          )}
+          <NavLink icon={IconPhoto} label={t("sidemenu.photos")} active={onPhotos && rootId === null && photosPage !== "trash"} onClick={() => go("photos")} end={total > 0 ? formatNumber(total) : undefined} />
+          <NavLink icon={IconAlbum} label={t("sidemenu.albums")} active={!searching && page === "albums"} onClick={() => go("albums")} />
+          <NavLink icon={IconMapPin} label={t("sidemenu.places")} active={!searching && page === "places"} onClick={() => go("places")} />
+          <NavLink icon={IconCopy} label={t("duplicates.title")} active={!searching && page === "duplicates"} onClick={() => go("duplicates")} />
           <NavLink icon={IconFolders} label={t("folders")} active={!searching && page === "folders"} onClick={() => go("folders")} />
+          <NavLink icon={IconTrash} label={t("photos.deleted")} active={onPhotos && rootId === null && photosPage === "trash"} onClick={() => go("photos", null, "trash")} />
           <NavLink icon={IconCloud} label={t("productName")} active={!searching && page === "server"} onClick={() => go("server")} />
           <NavLink icon={IconSettings} label={t("settings.header")} active={!searching && page === "settings"} onClick={() => go("settings")} />
           {roots.length > 0 && <div className="lib-nav-group">{t("folders")}</div>}
@@ -686,7 +796,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
               label={folderName(r.path)}
               title={r.path}
               active={onPhotos && rootId === r.id}
-              end={formatNumber(r.fileCount)}
+              end={formatNumber(r.shownCount)}
               onClick={() => go("photos", r.id)}
             />
           ))}
@@ -711,7 +821,23 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
           {indexing && progress && (
             <div className="lib-footer-line" role="status" data-testid="library-progress">
               <Loader size={12} />
-              {progress.walking ? t("library.lookingCount", { count: progress.files }) : t("library.readingOf", { pending: progress.pending, count: progress.files })}
+              {progress.walking
+                ? t("library.lookingCount", { count: progress.files })
+                : progress.pending > 0
+                  ? t("library.readingOf", { pending: progress.pending, count: progress.files })
+                  : progress.places > 0
+                    ? t("library.namingPlaces", { count: progress.places })
+                    : progress.events > 0
+                      ? t("library.groupingEvents")
+                      : progress.smart > 0
+                        ? t("smartSearch.analyzing", { count: progress.smart })
+                        : t("pictureText.analyzing", { count: progress.text })}
+            </div>
+          )}
+          {!indexing && progress?.placesFailed && (
+            <div className="lib-footer-line" role="status" data-testid="places-failed">
+              <IconMapPinOff size={12} aria-hidden="true" />
+              {t("library.placesFailed")}
             </div>
           )}
         </div>

@@ -136,7 +136,7 @@
   font-size: var(--lp-font-size-lg);
   font-weight: var(--lp-font-weight-semibold);
 }
-.explore-heading span {
+.explore-heading > span {
   color: var(--lp-color-dimmed);
   font-size: var(--lp-font-size-sm);
 }

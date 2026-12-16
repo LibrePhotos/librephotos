@@ -1,6 +1,6 @@
 ---
 title: "Installation"
-description: "How to install LibrePhotos: the programs for Windows and Mac first, and Docker for a NAS or a server."
+description: "How to install LibrePhotos: the programs for Windows, Mac and Linux first, and Docker for a NAS or a server."
 sidebar_position: 2
 ---
 
@@ -20,6 +20,7 @@ Most people install LibrePhotos on the computer where their photos are. You need
 | Windows PC | [LibrePhotos for Windows](windows-standalone.md) | An installer, like other programs. |
 | Mac with an Apple chip (M1 or newer) | [LibrePhotos for Mac](macos.md) <Since version="1.7.0" /> | An app for the Applications folder. |
 | Mac with an Intel chip | [LibrePhotos Viewer](/viewer), or [Docker](#docker) | The Mac program does not run on these Macs. The Viewer does, but it cannot search by what is in a photo. |
+| Linux | [LibrePhotos for Linux](linux.md) <Since version="1.9.0" /> | One command in a terminal. It then updates itself. |
 
 ### Which chip does my Mac have? {#mac-chip}
 
@@ -29,7 +30,7 @@ chip.
 
 ### What happens after I install it? {#after-installing}
 
-1. LibrePhotos opens in your web browser. The browser is only its window: your photos stay on your computer.
+1. LibrePhotos opens in a window of its own. Your photos stay on your computer.
    The first start takes a minute or two.
 
    ![The page LibrePhotos shows at its first start: LibrePhotos is getting ready. This is the first start. It takes a minute or two. LibrePhotos then opens here by itself.](/img/guide/first-start-getting-ready.webp)
@@ -63,5 +64,5 @@ Mac with an Intel chip. There are two setups, and guides for two platforms:
   manifests in `deploy/k8s`, with their own install and upgrade steps.
 
 :::note
-<Since version="1.5.0" /> The single container runs the machine learning models on an Intel, AMD or NVIDIA GPU like the standard setup does: give its container the same settings as the `backend` service in [Utilizing GPU Acceleration](environment-variables.md#utilizing-gpu-acceleration). Up to 1.4.0 it was CPU-only, and GPU acceleration needed the standard setup with the NVIDIA-only `reallibrephotos/librephotos-gpu` image.
+<Since version="1.5.0" /> The single container runs the machine learning models on an Intel, AMD or NVIDIA GPU like the standard setup does: give its container the same settings as the `backend` service in [Utilizing GPU Acceleration](gpu.md). Up to 1.4.0 it was CPU-only, and GPU acceleration needed the standard setup with the NVIDIA-only `reallibrephotos/librephotos-gpu` image.
 :::

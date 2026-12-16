@@ -2,6 +2,7 @@ import { IconAlertTriangle, IconAppWindow, IconCheck, IconFileUpload, IconFolder
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FileEntry } from "../ipc";
 import { useT } from "../i18n";
+import { isWindows } from "../os";
 import { isMac, modKey, TRASH_KEY } from "../platform";
 import { IconButton } from "../ui/IconButton";
 import { Logo } from "../ui/Logo";
@@ -13,12 +14,14 @@ export function ConfirmDelete({
   file,
   label,
   offerSkip = true,
+  permanent = false,
   onConfirm,
   onCancel,
 }: {
   file: FileEntry | null;
   label: string;
   offerSkip?: boolean;
+  permanent?: boolean;
   onConfirm(dontAskAgain: boolean): void;
   onCancel(): void;
 }) {
@@ -59,9 +62,16 @@ export function ConfirmDelete({
           <span className="dialog-icon" aria-hidden="true">
             <IconTrash size={20} stroke={1.75} />
           </span>
-          <h2 id="confirm-title">{server ? t("confirmDelete.serverTitle") : t("confirmDelete.title", { trash: t(TRASH_KEY) })}</h2>
+          <h2 id="confirm-title">
+            {server ? t("confirmDelete.serverTitle") : permanent ? t("confirmDelete.permanentTitle") : t("confirmDelete.title", { trash: t(TRASH_KEY) })}
+          </h2>
         </div>
         <p className="dialog-file">{name}</p>
+        {permanent && (
+          <p className="dialog-warning" role="alert">
+            {t("confirmDelete.noRecycleBin", { trash: t(TRASH_KEY) })} {t("confirmdialog.cannotbeundone")}
+          </p>
+        )}
         {offerSkip && (
           <label className="check">
             <input className="lp-checkbox" type="checkbox" checked={dontAsk} onChange={e => setDontAsk(e.target.checked)} />
@@ -126,7 +136,6 @@ export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss?(id: 
 }
 
 const DEFAULT_HINT_KEY = "lpview.defaultViewerHint.dismissed";
-const isWindows = navigator.userAgent.includes("Windows");
 
 function readDismissed(): boolean {
   try {

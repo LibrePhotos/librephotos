@@ -5,7 +5,7 @@ sidebar_position: 10
 ---
 
 :::info Für Administratoren
-Diese Seite handelt von Docker. Wenn du LibrePhotos auf deinem eigenen Windows-PC oder Mac nutzen willst, installiere stattdessen [LibrePhotos für Windows](windows-standalone.md) oder [LibrePhotos für Mac](macos.md).
+Diese Seite handelt von Docker. Wenn du LibrePhotos auf deinem eigenen Computer nutzen willst, installiere stattdessen [LibrePhotos für Windows](windows-standalone.md), [für Mac](macos.md) oder [für Linux](linux.md).
 :::
 
 ## Überblick {#overview}
@@ -120,7 +120,7 @@ Setze `DB_HOST` passend zu deiner Datenbank:
 
 Stellst du diesen Container hinter einen HTTPS-Reverse-Proxy (Traefik, Caddy, einen Load Balancer in der Cloud), füge `-e CSRF_TRUSTED_ORIGINS=https://photos.example.com` hinzu (bei mehreren Ursprüngen durch Kommas getrennt; jeder muss das Schema enthalten und genau zur Adresse im Browser passen). Das Unified-Image startet mit einer leeren Liste vertrauenswürdiger Ursprünge. Ohne diese Angabe lehnt der Django-Admin unter `/api/django-admin/` Anmeldungen mit einem CSRF-Fehler ab. Die Foto-App selbst ist davon nicht betroffen: Sie meldet sich per JWT an, und ihre API-Endpunkte sind von CSRF ausgenommen.
 
-Füge außerdem `-e NUM_PROXIES=1` hinzu. Dann zählen die Begrenzungen für Anmeldungen jeden Client nach der Adresse, die dein Proxy weitergibt, und nicht alle zusammen als den Proxy (siehe [Begrenzungen für Anmeldungen](environment-variables.md#sign-in-rate-limits)).
+Füge außerdem `-e NUM_PROXIES=1` hinzu. Dann zählen die Begrenzungen für Anmeldungen jeden Client nach der Adresse, die dein Proxy weitergibt, und nicht alle zusammen als den Proxy (siehe [Begrenzungen für Anmeldungen](sign-in-and-security.md#sign-in-rate-limits)).
 
 ## Nächste Schritte {#next-steps}
 

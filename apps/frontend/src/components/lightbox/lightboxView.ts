@@ -1,4 +1,4 @@
-import type { GesturePoint } from "../../hooks/viewerGestures";
+import type { GesturePoint } from "@librephotos/photo-editor/canvas/viewerGestures";
 
 export type LightboxView = Readonly<{ scale: number; x: number; y: number }>;
 export type BoxSize = Readonly<{ width: number; height: number }>;

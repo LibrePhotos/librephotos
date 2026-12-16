@@ -12,7 +12,9 @@ set -e
 
 # Determine how to run privileged commands
 SUDO=""
-if [ "$(id -u)" -ne 0 ]; then
+if command -v perl >/dev/null 2>&1; then
+    echo "==> perl is already installed, skipping system packages."
+elif [ "$(id -u)" -ne 0 ]; then
     if command -v sudo >/dev/null 2>&1; then
         SUDO="sudo"
     else
@@ -23,7 +25,7 @@ if [ "$(id -u)" -ne 0 ]; then
     fi
 fi
 
-if [ -n "$SUDO" ] || [ "$(id -u)" -eq 0 ]; then
+if ! command -v perl >/dev/null 2>&1 && { [ -n "$SUDO" ] || [ "$(id -u)" -eq 0 ]; }; then
     echo "==> Installing system dependencies..."
     $SUDO apt-get update -qq
     # perl for the ExifTool wheel; everything else comes from pip.
