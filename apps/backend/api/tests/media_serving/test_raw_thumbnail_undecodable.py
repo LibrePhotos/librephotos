@@ -5,6 +5,7 @@ from unittest.mock import patch
 import requests
 from django.test import SimpleTestCase, TestCase
 
+from api.directory_watcher import file_handlers
 from api.tests.sidecar_client import test_client
 from api.tests.utils import create_test_photo, create_test_user
 from api.thumbnails import render
@@ -26,7 +27,9 @@ class _ThroughTheSidecar:
         response._content = answer.data
         response.headers.update(answer.headers)
         response.url = url
-        response.reason = "Unprocessable Entity" if answer.status_code == UNPROCESSABLE else ""
+        response.reason = (
+            "Unprocessable Entity" if answer.status_code == UNPROCESSABLE else ""
+        )
         return response
 
 
@@ -56,6 +59,32 @@ class UndecodableRawTest(SimpleTestCase):
 
         self.assertEqual(UNPROCESSABLE, answer.status_code)
         self.assertIn("LibRawFileUnsupportedError", answer.get_data(as_text=True))
+
+    def test_a_file_the_sidecar_cannot_open_is_still_a_server_error(self) -> None:
+        answer = test_client(app).post(
+            "/",
+            json={
+                "source": self.source + ".gone",
+                "destination": self.destination,
+                "height": 100,
+            },
+        )
+
+        self.assertEqual(SERVER_ERROR, answer.status_code)
+        self.assertIn("LibRawIOError", answer.get_data(as_text=True))
+
+    def test_an_unreadable_file_is_still_a_server_error(self) -> None:
+        with patch("service.thumbnail.main._readable", return_value=False):
+            answer = test_client(app).post(
+                "/",
+                json={
+                    "source": self.source,
+                    "destination": self.destination,
+                    "height": 100,
+                },
+            )
+
+        self.assertEqual(SERVER_ERROR, answer.status_code)
 
     def test_another_failure_of_the_sidecar_is_still_a_server_error(self) -> None:
         with patch(
@@ -101,3 +130,31 @@ class ThumbnailFailureWarningTest(TestCase):
         (line,) = logs.output
         self.assertTrue(line.startswith("WARNING:"), line)
         self.assertIn("LibRawFileUnsupportedError", line)
+
+
+class ChangeCheckOfAnUndecodableRawTest(SimpleTestCase):
+    def test_it_is_a_warning(self) -> None:
+        error = UnreadableImageError(
+            "the RAW service cannot decode a.dng: LibRawFileUnsupportedError"
+        )
+
+        with (
+            patch.object(file_handlers, "render_big_thumbnail_to", side_effect=error),
+            self.assertLogs("api.directory_watcher.file_handlers", "WARNING") as logs,
+        ):
+            self.assertIsNone(file_handlers._rendered_perceptual_hash("a.dng", 1))
+
+        (line,) = logs.output
+        self.assertTrue(line.startswith("WARNING:"), line)
+        self.assertIn("LibRawFileUnsupportedError", line)
+
+    def test_another_failure_is_still_an_error(self) -> None:
+        with (
+            patch.object(
+                file_handlers,
+                "render_big_thumbnail_to",
+                side_effect=RuntimeError("bug"),
+            ),
+            self.assertLogs("api.directory_watcher.file_handlers", "ERROR"),
+        ):
+            self.assertIsNone(file_handlers._rendered_perceptual_hash("a.dng", 1))
