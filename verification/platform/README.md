@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; UpdateCheckOptOut at 2f717a650 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it, its shutdown cancellation at 403458d0c plus the PR that added it. AppWindowMac and AppWindowWindows at 59552164b plus the PR that added them; AppWindowMacPasswords at 75a8ff86c plus the PR that added it. SelfInstall at 75a8ff86c plus the PR that added it. PortShare, LinuxTray and LinuxInstall at ce5c6bb01 plus the PR that added them. FolderSwap at 9053731a4 plus the PR that added the waits.
+Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; UpdateCheckOptOut at 2f717a650 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it, its shutdown cancellation at 403458d0c plus the PR that added it. ReportRelease at 36c95c9c7 plus the PR that added it (and the tracker's `feat/triage-tags-resolve-in-release` branch of derneuere/librephotos-errors). AppWindowMac and AppWindowWindows at 59552164b plus the PR that added them; AppWindowMacPasswords at 75a8ff86c plus the PR that added it. SelfInstall at 75a8ff86c plus the PR that added it. PortShare, LinuxTray and LinuxInstall at ce5c6bb01 plus the PR that added them. FolderSwap at 9053731a4 plus the PR that added the waits.
 
 ## BackupPrune
 
@@ -80,6 +80,30 @@ Constants: `Attempts`, `FilterConnect` (drop an `OperationalError` raised in `ge
 | ReportNoiseDropsQueries | mutation: every `OperationalError` dropped | liveness | |
 | ReportNoiseShutdownReported | the code before 1.9.0: the shutdown cancellation reported | NoEnvironmentReport | |
 | ReportNoiseDropsServerErrors | mutation: every `uvicorn.error` record dropped | liveness | |
+
+## ReportRelease
+
+Promises (`apps/backend/api/error_reports/store.py` `save_event`, `facts.py` `release`, and the maintainers' tracker `src/db/store.ts` `saveOne` in derneuere/librephotos-errors; docs `user-guide/error-reporting.md`): a resolved issue reopens only on a build its resolve leaves out (`NoStaleReopen`); a fix that works, resolved in the release that ships it, is not reopened by the releases before it (`FixedReleaseQuiet`); a fix that did not help is noticed, also when the server updates within a day of the last report (`FailedFixNoticed`).
+
+| Action | Code |
+|---|---|
+| `Error` | the server raises the error; `save_event` counts it on a report of the last day, which with `PerReleaseRepeat` must have the same release, or makes a new report that `share_new_report` sends |
+| `Expire` | a day passes (`REPEAT_WINDOW`) |
+| `Update` | the server runs a newer build: a release, or a dev build (`dev+<commit>`) |
+| `Deliver` | the tracker ingests one sent event: records when it first saw the release, then decides whether a resolved issue reopens |
+| `Resolve` | a maintainer resolves the issue in the next release (newer than the newest release seen, `inNextRelease` and a plain resolve) or in a release not out yet (`inRelease`, inclusive) |
+
+Left out: plain `dev` and versions that do not parse, which never reopen; several servers. A dev build from before the fix that reports for the first time after the resolve reopens the issue once: the tracker orders dev builds by when it first saw them, not by their commits, so the promises speak of releases and of dev builds as the tracker saw them.
+
+Constants: `Builds` (in the order they were made), `DevBuilds`, `FixedFrom` (the first build with the fix), `FixWorks`, `MaxTick` (bounds the resolves), `PerReleaseRepeat`, `ReleaseAwareReopen`. Bounds: builds 1 to 4 with dev builds 2 and 3, the fix from 3 (release 4 ships it), two resolves.
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| ReportRelease | code, the fix did not help | ok | |
+| ReportReleaseFixed | code, the fix works | ok | |
+| ReportReleaseBefore | the code before 1.9.0 | FixedReleaseQuiet | |
+| ReportReleaseSharedRepeat | mutation: a repeat of any release | liveness | |
+| ReportReleaseReopenOnAny | mutation: the tracker reopens on any event | NoStaleReopen | |
 
 ## InstanceLock
 

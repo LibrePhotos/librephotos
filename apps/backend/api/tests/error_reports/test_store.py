@@ -1,10 +1,12 @@
 """The saved list (#2938): repeats counted, at most 30 reports, none older than 30 days."""
 
 import datetime
+from unittest import mock
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from api.error_reports import facts, scrub
 from api.error_reports.scrub import SOURCE_SERVER, JsonObject
 from api.error_reports.store import MAX_EVENT_BYTES, MAX_REPORTS, fit, save_event
 from api.models import ErrorReport
@@ -128,3 +130,29 @@ class SaveEventTest(TestCase):
             "exception": {"values": [{"type": "E", "stacktrace": {"frames": frames}}]}
         }
         self.assertLessEqual(len(str(fit(event))), MAX_EVENT_BYTES * 1.1)
+
+
+class SaveEventPerReleaseTest(TestCase):
+    def setUp(self) -> None:
+        patcher = mock.patch.dict(scrub._cache, clear=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        facts.release.cache_clear()
+        self.addCleanup(facts.release.cache_clear)
+
+    def save_on(self, image_tag: str) -> tuple[ErrorReport, bool]:
+        scrub._cache.clear()
+        facts.release.cache_clear()
+        with override_settings(IMAGE_TAG=image_tag, GIT_HASH=""):
+            return save_event(error_event(), SOURCE_SERVER)
+
+    def test_the_same_error_from_a_new_release_is_a_new_report(self) -> None:
+        old, _ = self.save_on("1.8.0")
+        new, created = self.save_on("1.9.0")
+        again, created_again = self.save_on("1.9.0")
+
+        self.assertTrue(created)
+        self.assertNotEqual(new.id, old.id)
+        self.assertEqual((new.release, old.release), ("1.9.0", "1.8.0"))
+        self.assertFalse(created_again)
+        self.assertEqual(again.id, new.id)

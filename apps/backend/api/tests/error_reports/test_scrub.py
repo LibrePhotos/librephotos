@@ -6,12 +6,14 @@ address or a credential filled in.
 """
 
 import copy
+import dataclasses
 import json
 from unittest import mock
 
 from django.test import SimpleTestCase, TestCase, override_settings
 
-from api.error_reports import scrub
+from api.error_reports import facts, scrub
+from api.error_reports.facts import ServerFacts
 from api.error_reports.scrub import (
     SOURCE_BROWSER,
     SOURCE_SERVER,
@@ -531,3 +533,105 @@ class ScrubContextTest(TestCase):
             scrub_text(f"cannot read {folder.path}/x/y.txt", context),
             "cannot read <library>",
         )
+
+
+FACTS = ServerFacts(
+    install="windows-app",
+    database="sqlite",
+    role="worker",
+    os_tag="windows",
+    os_name="Windows",
+    os_version="10.0.26100",
+    runtime="CPython",
+    runtime_version="3.14.2",
+    arch="x86_64",
+)
+CONTEXT_WITH_FACTS = dataclasses.replace(CONTEXT, facts=FACTS, release="dev+36c95c9c7f")
+
+
+class ServerFactsInReportsTest(SimpleTestCase):
+    def test_a_server_report_names_the_install_and_process_but_no_one(self) -> None:
+        scrubbed = scrub_event(DJANGO_EVENT, CONTEXT_WITH_FACTS, source=SOURCE_SERVER)
+
+        self.assertEqual(
+            scrubbed["tags"],
+            {
+                "source": "server",
+                "install": "windows-app",
+                "db": "sqlite",
+                "role": "worker",
+                "os": "windows",
+                "arch": "x86_64",
+            },
+        )
+        self.assertEqual(
+            scrubbed["contexts"],
+            {
+                "os": {"name": "Windows", "version": "10.0.26100"},
+                "runtime": {"name": "CPython", "version": "3.14.2"},
+            },
+        )
+        self.assertEqual(scrubbed["release"], "dev+36c95c9c7f")
+        stored = json.dumps(scrubbed)
+        for private in NEVER_KEPT:
+            self.assertNotIn(private, stored)
+
+    def test_a_browser_report_gets_only_the_install_and_database(self) -> None:
+        scrubbed = scrub_event(BROWSER_EVENT, CONTEXT_WITH_FACTS, source=SOURCE_BROWSER)
+
+        self.assertEqual(
+            scrubbed["tags"],
+            {"source": "browser", "install": "windows-app", "db": "sqlite"},
+        )
+        self.assertNotIn("os", json.dumps(scrubbed.get("contexts")))
+
+    def test_code_typed_into_a_shell_is_marked(self) -> None:
+        event = copy.deepcopy(DJANGO_EVENT)
+        frames = dig(event, "exception", "values", 0, "stacktrace", "frames")
+        assert isinstance(frames, list)
+        frames.insert(
+            0, {"filename": "<string>", "module": "__main__", "function": "<module>"}
+        )
+
+        shell = scrub_event(event, CONTEXT_WITH_FACTS, source=SOURCE_SERVER)
+        ordinary = scrub_event(DJANGO_EVENT, CONTEXT_WITH_FACTS, source=SOURCE_SERVER)
+
+        self.assertEqual(dig(shell, "tags", "origin"), "shell")
+        self.assertNotIn("origin", dig(ordinary, "tags"))
+        self.assertEqual(
+            fingerprint(shell),
+            fingerprint(scrub_event(event, CONTEXT, source=SOURCE_SERVER)),
+        )
+
+    def test_facts_from_the_event_itself_never_replace_the_server_facts(self) -> None:
+        event = copy.deepcopy(DJANGO_EVENT)
+        event["contexts"] = {"os": {"name": "photos-nas", "version": "Anna's laptop"}}
+        event["tags"] = {"install": "gretchen", "origin": "shell"}
+
+        scrubbed = scrub_event(event, CONTEXT_WITH_FACTS, source=SOURCE_SERVER)
+
+        self.assertEqual(
+            dig(scrubbed, "contexts", "os"),
+            {"name": "Windows", "version": "10.0.26100"},
+        )
+        self.assertEqual(dig(scrubbed, "tags", "install"), "windows-app")
+        self.assertNotIn("origin", dig(scrubbed, "tags"))
+
+
+@override_settings(DATA_ROOT="/data/photos", IMAGE_TAG="1.8.0", INSTALL_TYPE="docker")
+class ScrubContextFactsTest(TestCase):
+    def setUp(self) -> None:
+        patcher = mock.patch.dict(scrub._cache, clear=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        for cached in (facts.release, facts.server_facts):
+            cached.cache_clear()
+            self.addCleanup(cached.cache_clear)
+
+    def test_the_context_carries_the_release_and_this_server_facts(self) -> None:
+        context = scrub_context()
+
+        self.assertEqual(context.release, "1.8.0")
+        assert context.facts is not None
+        self.assertEqual(context.facts.install, "docker")
+        self.assertEqual(context.facts.database, "sqlite")

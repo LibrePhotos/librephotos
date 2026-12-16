@@ -45,16 +45,31 @@ Turning sharing on while reports are saved asks a second question first: **Send 
 
 At most 30 reports are kept, none older than 30 days. The same error again within a day counts as another occurrence of the same report. <Since version="1.8.0" /> This holds when two processes (the server and a worker) hit the same error at the same moment: one report is made and sent, the other counts as its second occurrence. Up to 1.7.0 they could make two reports, and with sending on, both were sent.
 
+<Since version="1.9.0" /> After an update, the same error from the new release is a new report, even within the day: with sharing on it is sent, so the maintainers learn that a fix did not help. Up to 1.8.0 it was counted on the report of the release before and not sent.
+
 ## What a report holds {#what-a-report-holds}
 
 A report is a [Sentry event](https://develop.sentry.dev/sdk/data-model/event-payloads/) rebuilt from an allowlist, so a field LibrePhotos does not know never gets through. It holds:
 
-- the event's id, time, level (`error`), platform, logger name, the LibrePhotos release and the environment (`production`);
+- the event's id, time, level (`error`), platform, logger name, the LibrePhotos release and the environment (`production`). <Since version="1.9.0" /> A server that runs a build from `dev` or from source gives its release as `dev+` and the first ten characters of its commit, such as `dev+36c95c9c7f`, instead of `dev` alone;
 - the error's type and message, and its stack: file, function, line and column, and up to five lines of code around each line;
 - for a logged error, the log message with its values filled in;
 - the name and version of the error reporting SDK, the Python runtime, the operating system and the browser, and for a web app error the browser's User-Agent;
 - for a server error, the HTTP method and the URL pattern (like `/api/photos/{pk}/`), never the address itself;
 - whether it came from the server or the web app.
+
+<Since version="1.9.0" /> A report also says how LibrePhotos runs, in words from a short fixed list, so the maintainers can tell a Docker problem from one of the Windows app:
+
+| Tag | Values |
+| --- | --- |
+| `install` | `docker`, `windows-app`, `mac-app`, `linux-app` or `source` |
+| `db` | `sqlite` or `postgresql` |
+| `role` | the process: `web`, `worker`, a sidecar such as `thumbnail`, or a management command such as `scan` or `migrate` |
+| `os` | `linux`, `windows` or `macos` |
+| `arch` | the processor: `x86_64` or `arm64` |
+| `origin` | `shell`, only on an error of code typed into a shell (`python -c`, `manage.py shell`) rather than of LibrePhotos itself |
+
+A server error also holds the operating system's name and version (the Windows or macOS version, on Linux the kernel version such as `6.8.0`, with `wsl2` or `linuxkit` added for Docker Desktop) and the Python version. A web app error gets `install` and `db` only. These come from LibrePhotos itself, never from the error, and none of them names a person, a folder or a computer.
 
 Before a report is saved, every text in it is scrubbed. These are replaced by placeholders such as `<library>`, `<name>` or `<email>`:
 
@@ -65,7 +80,7 @@ Before a report is saved, every text in it is scrubbed. These are replaced by pl
 
 <Since version="1.7.0" /> A name is replaced only in the text of a message, not in the names of code (files, modules, functions, error types) that the stack lists. A name that is a number, a word such as "from" or "not", or an HTTP method such as "POST" is left alone, so a tag with that name does not blank it out of every report.
 
-A report never holds: your photos, the request (its address, query, body, cookies and headers, login tokens included), the signed-in user, breadcrumbs, local variables, extra data, tags, the installed packages, other threads or the server's name.
+A report never holds: your photos, the request (its address, query, body, cookies and headers, login tokens included), the signed-in user, breadcrumbs, local variables, extra data, the tags the error carried (only the ones above are set), the installed packages, other threads, the server's name, or its command line and folders.
 
 Paths of LibrePhotos' own code are kept, made relative (`api/photos/files.py`, `site-packages/django/...`), so a stack stays readable. The web app's script files are kept as paths only (`/assets/index-abc123.js`).
 
