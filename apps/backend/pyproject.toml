@@ -163,7 +163,7 @@ ignore_missing_imports = true
 # Explicit flags instead of `strict = true`: inside an override, `strict` turns
 # the strict flags on for every module, not just the listed ones.
 module = ["api.dataviz.color_palettes", "api.metadata.tags", "api.runtime.http_timeouts",
-          "api.drf.pagination", "api.serializers.site_settings", "librephotos.env",
+          "api.drf.pagination", "api.serializers.site_settings", "librephotos.env", "librephotos.parallel_test_runner",
           "api.faces.hdbscan", "api.faces.mlp", "api.faces.pca",
           "typecheck", "ruff_baseline"]
 disallow_any_generics = true

@@ -4,6 +4,7 @@ import os
 import socket
 import sys
 import threading
+import time
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from unittest import skipUnless
@@ -281,6 +282,12 @@ class StartupTest(SimpleTestCase):
         self.startup.claim = web_port.claim_given(HOST, port)
         return standalone.web_address(HOST, port)
 
+    def wait_for(self, condition: Callable[[], bool]) -> None:
+        deadline = time.monotonic() + 5
+        while not condition():
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.01)
+
     def opened(self, act: Callable[[], None]) -> list[str]:
         seen: list[str] = []
         came = threading.Event()
@@ -372,6 +379,7 @@ class StartupTest(SimpleTestCase):
         self.startup.arrive(url, open_browser=False)
         self.assertFalse(self.startup.a_page_is_open())
         requests.get(url, timeout=5)
+        self.wait_for(self.startup.a_page_is_open)
 
         def read_later() -> None:
             requests.get(f"{url}api/healthz/ready/?page=visible", timeout=5)
