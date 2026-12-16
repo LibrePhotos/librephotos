@@ -52,6 +52,7 @@ EXTENSION_LITERALS_ALLOWED = {
     "api/video/transcode_cache.py": {".mp4"},
     "api/views/faces.py": {".jpg"},
     "api/views/media.py": {".webp", ".mp4"},
+    "librephotos/linux_desktop.py": {".png"},
 }
 
 PATH_HELPER_MODULE = "librephotos/env.py"

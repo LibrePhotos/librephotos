@@ -75,6 +75,8 @@ def main() -> None:
         raise SystemExit("This computer has no address in a network.")
     [own] = web_port.listen(THIS_COMPUTER, 0)
     port = own.getsockname()[1]
+    claim = web_port.Claim(port, [own])
+    expect("the claimed port is this program's own", claim.hold_own_address())
     network = home_network.HomeNetwork(port, server=small_server)
     expect("closed for others at first", not answers(outside, port))
     for _ in range(2):
@@ -84,7 +86,7 @@ def main() -> None:
         network.close()
         expect("closed for others again", not answers(outside, port))
     network.stop()
-    own.close()
+    claim.close()
     check_a_start_for_everybody()
 
 

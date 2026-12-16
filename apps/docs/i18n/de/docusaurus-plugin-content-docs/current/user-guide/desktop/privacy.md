@@ -4,7 +4,7 @@ description: "Was die Desktop-App LibrePhotos Viewer speichert, was sie sendet u
 sidebar_position: 6
 ---
 
-Diese Erklärung gilt für den LibrePhotos Viewer, die [Desktop-App](./index.md), in jeder Form, in der sie verteilt wird: den Windows-Installer und das Mac-Disk-Image von GitHub, das Paket aus dem Microsoft Store und die App aus dem Mac App Store. Zuletzt aktualisiert am 12. Dezember 2026.
+Diese Erklärung gilt für den LibrePhotos Viewer, die [Desktop-App](./index.md), in jeder Form, in der sie verteilt wird: den Windows-Installer, das Mac-Disk-Image und die Linux-Pakete von GitHub, das Paket aus dem Microsoft Store und die App aus dem Mac App Store. Zuletzt aktualisiert am 14. Dezember 2026.
 
 ## Kurz gesagt {#in-short}
 
@@ -30,7 +30,7 @@ Wenn du das Microsoft-Store-Paket deinstallierst, wird sein Datenordner gelösch
 
 Das Anmelden an einem [LibrePhotos-Server](./server.md) ist freiwillig. Ein LibrePhotos-Server ist Software, die du oder jemand, dem du vertraust, betreibt. Das LibrePhotos-Projekt betreibt keine Server für dich.
 
-- **Anmeldung:** Dein Benutzername und dein Passwort werden nur an die Serveradresse gesendet, die du eingibst. Die App speichert das Anmelde-Token in der Windows-Anmeldeinformationsverwaltung (auf einem Mac im Schlüsselbund „Anmeldung“). **Sign out** (Abmelden) löscht es.
+- **Anmeldung:** Dein Benutzername und dein Passwort werden nur an die Serveradresse gesendet, die du eingibst. Die App speichert das Anmelde-Token in der Windows-Anmeldeinformationsverwaltung (auf einem Mac im Schlüsselbund „Anmeldung“, unter Linux im Schlüsselbund deines Desktops). **Sign out** (Abmelden) löscht es.
 - **Sicherung und Uploads:** Bilder und Videos, die du sichern oder hochladen möchtest, werden an diesen Server gesendet. Damit Dateien übersprungen werden, die der Server schon hat, sendet die App ihm eine Prüfsumme jeder Datei.
 - **Änderungen:** Änderungen an Bildern, die auch auf dem Server liegen, werden an ihn gesendet.
 - **Serverinformationen:** Die App lädt Personen, Alben, Orte und Suchergebnisse für deine Bilder von diesem Server.
@@ -47,13 +47,13 @@ Bei ausgeschalteter Karte öffnet **Open in map** (in Karte öffnen) den Ort nur
 
 ## Wenn du die intelligente Suche einschaltest {#when-you-turn-on-smart-search}
 
-<Since version="1.9.0" /> Die [intelligente Suche](./settings.md#smart-search) ist aus, bis du sie in den Einstellungen einschaltest. Beim Einschalten lädt die App ihre Dateien einmal herunter: das Suchmodell von `huggingface.co` und unter Windows ONNX Runtime aus den Veröffentlichungen von Microsoft auf `github.com`. Diese Seiten sehen deine IP-Adresse und welche Dateien geladen werden; es gelten die [Datenschutzerklärung](https://huggingface.co/privacy) von Hugging Face und die [Datenschutzerklärung](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) von GitHub. Jede Datei wird vor der Nutzung mit einer Prüfsumme verglichen, die mit der App kommt.
+<Since version="1.9.0" /> Die [intelligente Suche](./settings.md#smart-search) ist aus, bis du sie in den Einstellungen einschaltest. Beim Einschalten lädt die App ihre Dateien einmal herunter: das Suchmodell von `huggingface.co` und unter Windows ONNX Runtime aus den Veröffentlichungen von Microsoft auf `github.com` (unter Linux aus dem Paket von Microsoft auf `nuget.org`). Diese Seiten sehen deine IP-Adresse und welche Dateien geladen werden; es gelten die [Datenschutzerklärung](https://huggingface.co/privacy) von Hugging Face und die [Datenschutzerklärung](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) von GitHub. Jede Datei wird vor der Nutzung mit einer Prüfsumme verglichen, die mit der App kommt.
 
 Nach dem Download arbeitet die intelligente Suche ohne Internet. Sie sendet nie ein Bild, deine Suchwörter oder das, was sie gefunden hat. Ausschalten mit **Delete files** (Dateien löschen) löscht die heruntergeladenen Dateien und das in deinen Bildern Gefundene.
 
 ## Wenn du Text in Bildern einschaltest {#when-you-turn-on-text-in-pictures}
 
-<Since version="1.9.0" /> [Text in Bildern](./settings.md#text-in-pictures) ist aus, bis du es in den Einstellungen einschaltest. Die App lädt seine Dateien einmal von denselben Stellen wie die der intelligenten Suche herunter (die Lesemodelle von `huggingface.co`, ONNX Runtime von `github.com`), mit denselben Prüfungen, und arbeitet danach ohne Internet. Ausschalten mit **Delete files** (Dateien löschen) löscht die heruntergeladenen Dateien und den gefundenen Text.
+<Since version="1.9.0" /> [Text in Bildern](./settings.md#text-in-pictures) ist aus, bis du es in den Einstellungen einschaltest. Die App lädt seine Dateien einmal von denselben Stellen wie die der intelligenten Suche herunter (die Lesemodelle von `huggingface.co`, ONNX Runtime von `github.com`, unter Linux von `nuget.org`), mit denselben Prüfungen, und arbeitet danach ohne Internet. Ausschalten mit **Delete files** (Dateien löschen) löscht die heruntergeladenen Dateien und den gefundenen Text.
 
 ## Microsoft und Windows {#microsoft-and-windows}
 

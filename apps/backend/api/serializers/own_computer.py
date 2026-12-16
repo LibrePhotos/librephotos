@@ -21,7 +21,7 @@ class OwnComputerInfo(TypedDict):
 
 class OwnComputerSerializer(serializers.Serializer[OwnComputerInfo]):
     here = serializers.BooleanField(
-        help_text="LibrePhotos runs as the Windows or Mac program, and this request"
+        help_text="LibrePhotos runs as the Windows, Mac or Linux program, and this request"
         " comes from a browser on the same computer."
     )
     entry = serializers.ChoiceField(

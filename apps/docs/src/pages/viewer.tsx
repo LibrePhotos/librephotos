@@ -4,7 +4,7 @@ import Link from "@docusaurus/Link";
 import Translate, { translate } from "@docusaurus/Translate";
 import useBaseUrl from "@docusaurus/useBaseUrl";
 import Layout from "@theme/Layout";
-import { AppleIcon, Icon, WindowsIcon } from "@site/src/components/WhichProgram/icons";
+import { AppleIcon, Icon, LinuxIcon, WindowsIcon } from "@site/src/components/WhichProgram/icons";
 import Since from "@site/src/components/Since";
 import { downloadUrl, VIEWER_STORE_URL } from "@site/src/data/downloads";
 import releases from "@site/src/data/releases.json";
@@ -13,8 +13,10 @@ import home from "./index.module.css";
 import styles from "./viewer.module.css";
 
 const DESKTOP_SINCE = "1.7.0";
+const LINUX_SINCE = "1.9.0";
 const RELEASE_INDEX: SinceIndex = releases;
 const DESKTOP_RELEASED = sinceState(DESKTOP_SINCE, RELEASE_INDEX).released;
+const LINUX_RELEASED = sinceState(LINUX_SINCE, RELEASE_INDEX).released;
 
 const SOURCE_URL = "https://github.com/LibrePhotos/librephotos/tree/dev/apps/desktop";
 
@@ -99,7 +101,11 @@ function Hero() {
       <div className={clsx("container", home.heroInner)}>
         <div className={home.heroCopy}>
           <p className={home.eyebrow}>
-            <Translate id="viewer.hero.eyebrow">Windows and macOS · Free · Open source</Translate>
+            {LINUX_RELEASED ? (
+              <Translate id="viewer.hero.eyebrow.linux">Windows, macOS and Linux · Free · Open source</Translate>
+            ) : (
+              <Translate id="viewer.hero.eyebrow">Windows and macOS · Free · Open source</Translate>
+            )}
           </p>
           <h1 className={home.title}>
             <Translate id="viewer.hero.title">LibrePhotos Viewer, the photo viewer for your own folders.</Translate>
@@ -115,7 +121,7 @@ function Hero() {
               {STORE_CTA}
             </Link>
             <a className={clsx(home.button, home.buttonDefault)} href="#download">
-              <Translate id="viewer.hero.download">Installer and Mac download</Translate>
+              <Translate id="viewer.hero.downloads">All downloads</Translate>
             </a>
           </div>
           <p className={home.heroNote}>
@@ -492,6 +498,7 @@ type Download = {
   body: string;
   href: string;
   cta: string;
+  since?: string;
   available: boolean;
   tonal?: boolean;
 };
@@ -536,6 +543,20 @@ const DOWNLOADS: Download[] = [
     cta: translate({ id: "viewer.download.mac.cta", message: "Download for Mac" }),
     available: DESKTOP_RELEASED,
   },
+  {
+    id: "linux",
+    icon: <LinuxIcon />,
+    title: translate({ id: "viewer.download.packages", message: "Linux packages" }),
+    body: translate({
+      id: "viewer.download.packages.body",
+      message:
+        "A .deb for Ubuntu, Debian and Linux Mint, an .rpm for Fedora and openSUSE, and an AppImage for other systems, from GitHub. For Intel and AMD processors.",
+    }),
+    href: `${GUIDE}#on-linux`,
+    cta: translate({ id: "viewer.download.packages.cta", message: "Choose your package" }),
+    since: LINUX_SINCE,
+    available: LINUX_RELEASED,
+  },
 ];
 
 function Downloads() {
@@ -578,7 +599,7 @@ function Downloads() {
                 </Link>
               ) : (
                 <span className={styles.downloadPending}>
-                  <Since version={DESKTOP_SINCE} />
+                  <Since version={d.since ?? DESKTOP_SINCE} />
                 </span>
               )}
             </li>
@@ -586,21 +607,21 @@ function Downloads() {
         </ul>
         <p className={styles.shotNote}>
           <Translate
-            id="viewer.download.linux"
+            id="viewer.download.source"
             values={{
               development: (
                 <Link to="/docs/development/desktop">
-                  <Translate id="viewer.download.linux.development">Development: Desktop app</Translate>
+                  <Translate id="viewer.download.source.development">Development: Desktop app</Translate>
                 </Link>
               ),
               source: (
                 <Link href={SOURCE_URL}>
-                  <Translate id="viewer.download.linux.source">source code</Translate>
+                  <Translate id="viewer.download.source.code">source code</Translate>
                 </Link>
               ),
             }}
           >
-            {"There is no Linux build yet. To build the app yourself, see {development} and the {source}."}
+            {"To build the app yourself, see {development} and the {source}."}
           </Translate>
         </p>
       </div>

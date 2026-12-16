@@ -17,7 +17,7 @@ from api.directory_watcher import drive_watch
 from api.directory_watcher.processing_jobs import ocr_image_source
 from api.faces import extractor, video_faces
 from api.faces.photo_faces import read_face_regions
-from api.metadata import photo_reader, reader
+from api.metadata import photo_reader
 from api.metadata.photo_reader import refresh_exposure_times
 from api.metadata.reader import MetadataReadError
 from api.models import LongRunningJob, PendingMove, Photo, User
@@ -36,6 +36,7 @@ from api.photos.zip_downloads import (
 )
 from api.runtime.drives import DriveIdentity
 from api.sharing.copies import ensure_copy
+from api.stacks import detection
 from api.stacks.burst_rules import BurstDetectionRule, get_default_burst_detection_rules
 from api.stacks.detection import _detect_bursts_hard_criteria
 from api.tests.infra.any_drive import SeveralDrivesComputer
@@ -382,7 +383,7 @@ class ReadersTest(RightDriveCase):
     def test_no_burst_comes_from_the_tags_of_strangers_files(self) -> None:
         rules = [BurstDetectionRule(get_default_burst_detection_rules()[0])]
         with mock.patch.object(
-            reader, "get_metadata", side_effect=MetadataReadError("no tags")
+            detection, "get_metadata", side_effect=MetadataReadError("no tags")
         ) as read:
             self.stranger_comes()
             _detect_bursts_hard_criteria(self.user, rules)

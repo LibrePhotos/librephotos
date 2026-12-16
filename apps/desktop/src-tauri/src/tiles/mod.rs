@@ -925,7 +925,11 @@ mod tests {
             .save(&p)
             .unwrap();
         let svc = TileService::new(None, 0);
-        let other = PathBuf::from(p.to_string_lossy().replace('\\', "/").to_uppercase());
+        let other = if cfg!(any(windows, target_os = "macos")) {
+            PathBuf::from(p.to_string_lossy().replace('\\', "/").to_uppercase())
+        } else {
+            dir.join("..").join(dir.file_name().unwrap()).join("a.png")
+        };
         let a = svc.inner.image(&p).unwrap();
         let b = svc.inner.image(&other).unwrap();
         assert_eq!(a.name, b.name);

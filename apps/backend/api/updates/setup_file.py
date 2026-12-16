@@ -4,6 +4,7 @@ from pathlib import Path
 
 import requests
 
+from librephotos import release_layout
 from librephotos.installation import SETUP_NAME
 
 from .download import GITHUB, ReleaseSource, Target, download_asset, sha256_file
@@ -35,7 +36,7 @@ def stage_setup(
     url = source.asset_url(version, name)
     folder.mkdir(parents=True, exist_ok=True)
     check_free_space(folder, REQUIRED_FREE_BYTES)
-    expected = expected_sha256(session, source, version, name)
+    expected = expected_sha256(session, source, version, name, release_layout.WINDOWS)
     target = folder / name
     if target.is_file() and sha256_file(target) == expected:
         return target

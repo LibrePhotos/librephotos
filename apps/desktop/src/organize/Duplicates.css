@@ -79,6 +79,7 @@
 }
 .dupe-choice-preview {
   display: grid;
+  grid-template: 100% / 100%;
   place-items: center;
   height: 180px;
   overflow: hidden;

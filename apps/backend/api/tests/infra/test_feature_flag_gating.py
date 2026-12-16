@@ -347,7 +347,7 @@ class FaceDetectionFeatureFlagTest(TestCase):
         self.assertEqual(30, face_extractor_mock.extract_from_face_service.call_count)
 
     @override_config(FACE_DETECTION_ENABLED=False)
-    @patch("api.runtime.ml_models.do_all_models_exist", return_value=True)
+    @patch("api.runtime.ml_models._model_target_exists", return_value=True)
     @patch("api.jobs.store.add", new_callable=QueueRecorder)
     def test_scan_faces_endpoint_refuses_when_the_site_setting_is_off(
         self, task_mock, models_exist_mock
@@ -357,7 +357,7 @@ class FaceDetectionFeatureFlagTest(TestCase):
         self.assertEqual(403, response.status_code)
         task_mock.assert_not_called()
 
-    @patch("api.runtime.ml_models.do_all_models_exist", return_value=True)
+    @patch("api.runtime.ml_models._model_target_exists", return_value=True)
     @patch("api.jobs.store.add", new_callable=QueueRecorder)
     def test_scan_faces_endpoint_starts_a_job_by_default(
         self, task_mock, models_exist_mock
@@ -370,7 +370,7 @@ class FaceDetectionFeatureFlagTest(TestCase):
         task_mock.assert_called_once()
 
     @override_settings(FEATURE_FACE_DETECTION=False)
-    @patch("api.runtime.ml_models.do_all_models_exist", return_value=True)
+    @patch("api.runtime.ml_models._model_target_exists", return_value=True)
     @patch("api.jobs.store.add", new_callable=QueueRecorder)
     def test_scan_faces_endpoint_refuses_when_disabled(
         self, task_mock, models_exist_mock

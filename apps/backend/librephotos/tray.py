@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import os
 import sys
 import threading
@@ -27,6 +28,7 @@ MENU_CHECK_UPDATES = Text("menu.check_updates")
 MENU_DATA_FOLDER = Text("menu.data_folder")
 MENU_LOGS = Text("menu.logs")
 MENU_QUIT = Text("menu.quit")
+logger = logging.getLogger(__name__)
 _TOOLTIP_LIMIT = 127
 _SHOWN_TIMEOUT_SECONDS = 5.0
 _GONE_TIMEOUT_SECONDS = 2.0
@@ -47,11 +49,25 @@ class MenuBar:
     termination: Termination
 
 
+def _icon_class() -> type[pystray.Icon]:
+    if sys.platform == "linux":
+        from librephotos.linux_tray import Icon
+
+        return Icon
+    import pystray
+
+    return pystray.Icon
+
+
 def _open_folder(path: str) -> None:
     if sys.platform == "win32":
         os.startfile(path)
     elif sys.platform == "darwin":
         from librephotos.macos_app import open_path
+
+        open_path(path)
+    elif sys.platform == "linux":
+        from librephotos.linux_desktop import open_path
 
         open_path(path)
 
@@ -111,7 +127,7 @@ class Tray:
                 MENU_LOGS.shown, lambda icon, item: _open_folder(logs_folder)
             ),
         )
-        return pystray.Icon(
+        return _icon_class()(
             "librephotos",
             setup.image,
             self._tooltip(),
@@ -154,7 +170,12 @@ class Tray:
         )
 
     def _run(self) -> None:
-        self.icon.run(setup=self._setup)
+        try:
+            self.icon.run(setup=self._setup)
+        except OSError as error:
+            logger.warning("No notification area icon: %s", error)
+        finally:
+            self._shown.set()
 
     def _run_menu_bar(self) -> None:
         from librephotos.macos_app import install_app_handlers
@@ -258,6 +279,10 @@ class Tray:
             from librephotos.macos_app import confirm
 
             return confirm(title.shown, text.shown)
+        if sys.platform == "linux":
+            from librephotos.linux_desktop import confirm
+
+            return confirm(title.shown, text.shown)
         if sys.platform != "win32":
             return False
         import ctypes
@@ -283,7 +308,10 @@ class Tray:
 
             notify(title.shown, message.shown)
             return
-        self.icon.notify(message.shown, title.shown)
+        try:
+            self.icon.notify(message.shown, title.shown)
+        except OSError as error:
+            logger.warning("%s: %s (%s)", title, message, error)
 
     def stop(self) -> None:
         self._ui(self.icon.stop)

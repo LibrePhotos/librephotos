@@ -9,7 +9,7 @@ The viewer shows one picture at a time, with the other pictures of its folder in
 ## Opening pictures {#opening-pictures}
 
 - Double-click a picture in Explorer once the app is your default viewer, or open it with **Open with > LibrePhotos Viewer**. A second double-click while the app runs goes to the same window.
-  On a Mac, use **Open With** → **LibrePhotos Viewer** in Finder, or drop the picture on the app's Dock icon.
+  On a Mac, use **Open With** → **LibrePhotos Viewer** in Finder, or drop the picture on the app's Dock icon. <Since version="1.9.0" /> On Linux, use **Open with** in your file manager, or `librephotos-viewer picture.jpg` in a terminal.
 - **Open** (`Ctrl+O`) in the top bar picks a file.
 - Drop a file onto the window.
 - Click a picture in the [library](./library.md).
@@ -52,7 +52,7 @@ On a Mac, press `⌘` wherever this page says `Ctrl`.
 
 <Since version="1.8.0" /> A rotated PNG keeps its colour profile and its EXIF and XMP metadata. An animated PNG turns on screen only, since saving it turned would keep only its first frame, and so does a PNG with more than 8 MB of compressed XMP metadata. On a Mac, saving details or a rotation into a file keeps its Finder tags and permissions. A rotation always shows at once, also for pictures on a memory card or a drive formatted as FAT32 or HFS+, whose file times are coarse: the app moves the file's modified time forward by up to 2 seconds when the file system would keep the old one.
 
-The **⋮** menu (**More actions**) holds the rest: **Show in folder**, **Add this folder to library**, **Add to album** (a picture in the library, see [Albums](./albums.md#albums-on-this-computer)), <Since version="1.9.0" /> **Hide photo** and **Archive photo** (a picture in the library, see [Hidden, archived and deleted photos](./library.md#hidden-archived-trash)), **Upload to LibrePhotos** (while a server is connected), **Set as default photo viewer** (Windows only), **Clear thumbnail cache** and **Keyboard shortcuts**. The buttons and their tooltips have the web app's names, such as **Rotate 90° clockwise**, **Copy to clipboard**, **Delete photo** and **Show info panel**.
+The **⋮** menu (**More actions**) holds the rest: **Show in folder**, **Add this folder to library**, **Add to album** (a picture in the library, see [Albums](./albums.md#albums-on-this-computer)), <Since version="1.9.0" /> **Hide photo** and **Archive photo** (a picture in the library, see [Hidden, archived and deleted photos](./library.md#hidden-archived-trash)), **Upload to LibrePhotos** (while a server is connected), **Set as default photo viewer** (Windows and Linux), **Clear thumbnail cache** and **Keyboard shortcuts**. The buttons and their tooltips have the web app's names, such as **Rotate 90° clockwise**, **Copy to clipboard**, **Delete photo** and **Show info panel**.
 
 ## Select text in a photo {#select-text-in-a-photo}
 

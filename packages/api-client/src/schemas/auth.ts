@@ -53,7 +53,7 @@ export const AuthError = z.object({
 });
 export type AuthError = z.infer<typeof AuthError>;
 
-export const INSTALLATIONS = ["windows_installed", "windows_zip", "macos", "server"] as const;
+export const INSTALLATIONS = ["windows_installed", "windows_zip", "macos", "linux", "server"] as const;
 export type Installation = (typeof INSTALLATIONS)[number];
 
 /** GET /api/firsttimesetup/: true while the instance has no admin (the login page offers sign-up). */

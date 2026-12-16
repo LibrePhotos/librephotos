@@ -33,7 +33,7 @@ When you save, a message says how many photos got their new date, how many a shi
 
 ## Showing a photo's file in its folder {#show-in-folder}
 
-<Since version="1.8.0" /> When LibrePhotos runs as the [Windows](../installation/windows-standalone.md) or [Mac](../installation/macos.md) program, you can go from a photo straight to its file: choose **Show in File Explorer** on Windows, or **Show in Finder** on a Mac. The folder opens with the file selected, so you can copy it, send it or open it with another program. You find it
+<Since version="1.8.0" /> When LibrePhotos runs as the [Windows](../installation/windows-standalone.md) or [Mac](../installation/macos.md) program, or <Since version="1.9.0" /> on [Linux](../installation/linux.md), you can go from a photo straight to its file: choose **Show in File Explorer** on Windows, **Show in Finder** on a Mac, or **Show in folder** on Linux. The folder opens with the file selected, so you can copy it, send it or open it with another program. You find it
 
 - in the ⋮ of the open photo,
 - in the photo's info panel, under the file name, and on its [photo page](#photo-page), under the folder,
