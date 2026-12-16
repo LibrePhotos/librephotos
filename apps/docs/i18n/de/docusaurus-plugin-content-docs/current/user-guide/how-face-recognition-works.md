@@ -43,7 +43,7 @@ Die Seite Gesichter zeigt sie noch nicht an und sortiert noch nicht danach. Die 
 
 Gesichter, die vor 1.9.0 gefunden wurden, haben zunächst keinen der drei Werte. Jeder Gesichtsscan misst zuerst die Schärfe und die relative Größe deiner Gesichter, die noch keine haben, aus ihren Vorschaubildern und ihren Rahmen. Den Gesichtsdienst braucht er dafür nicht (siehe [Gesichter vermessen](./job-system.md#measure-faces)). Die Sicherheit des Detektors braucht den Detektor: [Gesichter erneut scannen](face-recognition.md#re-scan-faces) oder **Gesichter erneut erkennen** für einige Fotos gibt sie jedem Gesicht, das dabei wiedergefunden wird. Ein Gesicht aus den Gesichtsbereichen deiner Datei bekommt die Sicherheit der Erkennung an derselben Stelle. Ein Gesicht, das du eingezeichnet hast, hat keine, bis ein späterer Scan des Fotos dort ein Gesicht findet. Ein Gesicht aus einem späteren Bild eines Videos hat seine relative Größe in diesem Bild. Wurde es vor 1.9.0 gefunden, bekommt es keine, denn das Bild wird nicht aufbewahrt.
 
-Drehst du ein Foto oder verschiebt eine Bearbeitung den Rahmen eines Gesichts, wird die relative Größe dieses Gesichts geleert. Der nächste Gesichtsscan misst sie neu.
+Drehst oder bearbeitest du ein Foto, wird die relative Größe jedes Gesichts auf dem neuen Bild neu gemessen. Neue Vorschaubilder in einer anderen Größe, aber derselben Form behalten sie. Werden die Vorschaubilder eines Fotos ohne Bearbeitung in einer anderen Form neu erstellt, bleiben die Rahmen seiner Gesichter, wo sie waren, und ihre relative Größe wird geleert.
 
 ## Gesichtserkennung {#face-recognition}
 

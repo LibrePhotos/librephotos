@@ -43,7 +43,7 @@ The Faces page does not show them or sort by them yet. The face list of the API 
 
 Faces found before 1.9.0 have none of the three at first. Every face scan first measures the sharpness and the relative size of your faces that have none, from their thumbnails and their boxes, without the face service (see [Measure Faces](./job-system.md#measure-faces)). The detector's confidence needs the detector: [Re-scan faces](face-recognition.md#re-scan-faces), or **Detect faces again** for some photos, gives it to each face it finds again. A face read from your file's face regions gets the confidence of the detection on the same spot, and a face you drew has none until a later scan of the photo finds a face there. A face found in a later frame of a video has its relative size in that frame; one found before 1.9.0 gets none, because the frame is not kept.
 
-Rotating a photo, or an edit that moves a face's box, empties the relative size of that face, and the next face scan measures it again.
+Rotating or editing a photo measures the relative size of each face again on the new picture, and new thumbnails of another size but the same shape keep it. When a photo's thumbnails are made again in another shape without an edit, its face boxes stay where they were and their relative size is emptied.
 
 ## Face Recognition {#face-recognition}
 

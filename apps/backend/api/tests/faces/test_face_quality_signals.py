@@ -20,8 +20,9 @@ from api.faces.measures import measure_faces
 from api.faces.photo_faces import DetectedFace, save_detected_face, write_crop
 from api.faces.picture import FacePicture
 from api.faces.sharpness import sharpness_of
-from api.models import Face, Photo, User
+from api.models import Face, Photo, Thumbnail, User
 from api.runtime import sidecars
+from api.thumbnails.face_turns import turn_face_boxes
 from api.tests.utils import (
     create_test_face,
     create_test_person,
@@ -201,6 +202,22 @@ class MeasureFacesTestCase(TestCase):
     def measures(self, face: Face) -> tuple[float | None, float | None]:
         face.refresh_from_db()
         return face.sharpness, face.relative_size
+
+
+class TurnMeasuresTest(MeasureFacesTestCase):
+    def test_a_quarter_turn_measures_the_turned_box_on_the_turned_thumbnail(
+        self,
+    ) -> None:
+        face = self._face(box=(20, 70, 80, 30), relative_size=0.5, sharpness=1.5)
+        Thumbnail.objects.filter(pk=self.photo.pk).update(
+            unrendered_turn={"orientation": 6, "size": [WIDTH, HEIGHT]}
+        )
+
+        turn_face_boxes(self.photo, None)
+
+        sharpness, size = self.measures(face)
+        self.assertEqual(1.5, sharpness)
+        self.assertAlmostEqual(40 / HEIGHT, size)
 
 
 class MeasureFacesTest(MeasureFacesTestCase):
