@@ -3032,6 +3032,20 @@
       "mutation": "A cluster rebuild that locks the suggested faces in delete_clustered_people and the clustered faces only in delete_clusters deadlocks with a merge locking both in pk order (the code before 1.8.0)"
     },
     {
+      "spec": "faces/PersonLocks.tla",
+      "config": "faces/PersonLocksClusterPlanned.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/PersonLocks.tla",
+      "config": "faces/PersonLocksClusterPlannedUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoSuggestionOnLabelled"
+      },
+      "mutation": "A cluster rebuild that reads a planned face no longer recognised without a lock files it under a cluster person after a label committed in between"
+    },
+    {
       "spec": "faces/FaceScan.tla",
       "config": "faces/FaceScanReplaced.cfg",
       "expect": "ok"

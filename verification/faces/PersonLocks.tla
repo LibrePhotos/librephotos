@@ -25,7 +25,11 @@
 \*        create_all_clusters): delete_clustered_people deletes U (its
 \*        collector sets the suggested face's cluster_person to NULL), then
 \*        delete_clusters (the collector sets the labelled face's cluster to
-\*        NULL), then write_clusters.
+\*        NULL), then write_clusters, which reads the planned face (face 3,
+\*        clustered by the plan but no longer recognised, say on a photo hidden
+\*        since) and files it under U when it has no person;
+\*   "P": a label of the planned face as another person, Z
+\*        (relabel_faces), which also clears its cluster suggestion.
 \*
 \* Row lock modes: "KS" (FOR KEY SHARE, an FK check or an insert referencing
 \* A), "NK" (FOR NO KEY UPDATE, lock_for_update), "FU" (FOR UPDATE,
@@ -55,18 +59,26 @@
 \*               before it, which took the suggested face in
 \*               delete_clustered_people and the labelled face in
 \*               delete_clusters.
+\*   ClusterLocksPlanned: lock_rebuilt_rows also locks every face ID of the
+\*               plan; FALSE is the code before it, where write_clusters read
+\*               the planned face without a lock and wrote it by its ID later.
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS Txs, TrainLocks, DeleteLocksFirst, LabelLocksPeople, MergeLocksFaces,
-          TrainTarget, TrainPage, ClusterLocksFaces, SuggestedFace
+          TrainTarget, TrainPage, ClusterLocksFaces, SuggestedFace,
+          ClusterLocksPlanned
 
-Faces == {1, 2}
+Faces == {1, 2, 3}
+Planned == 3
 Suggested == SuggestedFace
 Labelled == 3 - SuggestedFace
 Refs0 == {<<Suggested, "cluster">>, <<Labelled, "person">>}
 
-VARIABLES alive, refs, rej, pc, pLock, fHolder, seen, wRej
-vars == <<alive, refs, rej, pc, pLock, fHolder, seen, wRej>>
+VARIABLES alive, refs, rej, pc, pLock, fHolder, seen, wRej,
+          plannedPerson, plannedSuggested, cRead
+vars == <<alive, refs, rej, pc, pLock, fHolder, seen, wRej,
+          plannedPerson, plannedSuggested, cRead>>
+planned == <<plannedPerson, plannedSuggested, cRead>>
 
 Modes == {"none", "KS", "NK", "FU"}
 
@@ -94,6 +106,9 @@ Init ==
   /\ fHolder = [f \in Faces |-> "nobody"]
   /\ seen = TRUE
   /\ wRej = FALSE
+  /\ plannedPerson = "none"
+  /\ plannedSuggested = FALSE
+  /\ cRead = "none"
 
 Release(t) ==
   /\ pLock' = [pLock EXCEPT ![t] = "none"]
@@ -109,14 +124,14 @@ LockFace(t, f, from, to) ==
   /\ Go(t, from, to)
   /\ CanF(t, f)
   /\ TakeF(t, f)
-  /\ UNCHANGED <<alive, refs, rej, pLock, seen, wRej>>
+  /\ UNCHANGED <<planned, alive, refs, rej, pLock, seen, wRej>>
 
 \* ---------------- training page ----------------
 \* classifiers.predicted_persons(): in_bulk before the page, no lock.
 TRead ==
   /\ Go("T", "start", "lockP")
   /\ seen' = (TrainTarget = "A" /\ alive)
-  /\ UNCHANGED <<alive, refs, rej, pLock, fHolder, wRej>>
+  /\ UNCHANGED <<planned, alive, refs, rej, pLock, fHolder, wRej>>
 
 \* store_predictions: Person ... lock_for_update(); a person gone is left out.
 TLockP ==
@@ -125,8 +140,8 @@ TLockP ==
        THEN /\ CanP("T", "NK")
             /\ TakeP("T", "NK")
             /\ seen' = alive
-       ELSE UNCHANGED <<pLock, seen>>
-  /\ UNCHANGED <<alive, refs, rej, fHolder, wRej>>
+       ELSE UNCHANGED <<planned, pLock, seen>>
+  /\ UNCHANGED <<planned, alive, refs, rej, fHolder, wRej>>
 
 TLockF1 == LockFace("T", 1, "lockF1", IF TrainPage = 2 THEN "lockF2" ELSE "write")
 TLockF2 == LockFace("T", 2, "lockF2", "write")
@@ -143,15 +158,15 @@ TWrite ==
                       /\ UNCHANGED fHolder
                  ELSE Fail("T")
        ELSE /\ pc' = [pc EXCEPT !["T"] = "commit"]
-            /\ UNCHANGED <<pLock, fHolder>>
-  /\ UNCHANGED <<alive, refs, rej, seen, wRej>>
+            /\ UNCHANGED <<planned, pLock, fHolder>>
+  /\ UNCHANGED <<planned, alive, refs, rej, seen, wRej>>
 
 TCommit ==
   /\ Go("T", "commit", "done")
   /\ LET page == {<<f, "cluster">> : f \in 1..TrainPage}
      IN refs' = IF seen THEN refs \cup page ELSE refs \ page
   /\ Release("T")
-  /\ UNCHANGED <<alive, rej, seen, wRej>>
+  /\ UNCHANGED <<planned, alive, rej, seen, wRej>>
 
 \* ---------------- person delete ----------------
 DFirst == IF DeleteLocksFirst THEN 1 ELSE Labelled
@@ -161,7 +176,7 @@ DLockP ==
   /\ Go("D", "start", "nullA")
   /\ IF DeleteLocksFirst THEN CanP("D", "FU") /\ TakeP("D", "FU")
      ELSE UNCHANGED pLock
-  /\ UNCHANGED <<alive, refs, rej, fHolder, seen, wRej>>
+  /\ UNCHANGED <<planned, alive, refs, rej, fHolder, seen, wRej>>
 
 DNullA == LockFace("D", DFirst, "nullA", "nullB")
 
@@ -173,26 +188,26 @@ DNullB ==
   /\ TakeF("D", DSecond)
   /\ refs' = {}
   /\ rej' = FALSE
-  /\ UNCHANGED <<alive, pLock, seen, wRej>>
+  /\ UNCHANGED <<planned, alive, pLock, seen, wRej>>
 
 DDelete ==
   /\ Go("D", "delete", "commit")
   /\ CanP("D", "FU")
   /\ TakeP("D", "FU")
   /\ alive' = FALSE
-  /\ UNCHANGED <<refs, rej, fHolder, seen, wRej>>
+  /\ UNCHANGED <<planned, refs, rej, fHolder, seen, wRej>>
 
 DCommit ==
   /\ Go("D", "commit", "done")
   /\ Release("D")
-  /\ UNCHANGED <<alive, refs, rej, seen, wRej>>
+  /\ UNCHANGED <<planned, alive, refs, rej, seen, wRej>>
 
 \* ---------------- label to unknown ----------------
 LLockP ==
   /\ Go("L", "start", "lockF")
   /\ IF LabelLocksPeople THEN CanP("L", "NK") /\ TakeP("L", "NK")
      ELSE UNCHANGED pLock
-  /\ UNCHANGED <<alive, refs, rej, fHolder, seen, wRej>>
+  /\ UNCHANGED <<planned, alive, refs, rej, fHolder, seen, wRej>>
 
 LLockF == LockFace("L", Suggested, "lockF", "reject")
 
@@ -202,7 +217,7 @@ LReject ==
   /\ IF LabelLocksPeople /\ ~alive
        THEN /\ wRej' = FALSE
             /\ pc' = [pc EXCEPT !["L"] = "commit"]
-            /\ UNCHANGED <<pLock, fHolder>>
+            /\ UNCHANGED <<planned, pLock, fHolder>>
        ELSE /\ CanP("L", "KS")
             /\ IF alive
                  THEN /\ TakeP("L", "KS")
@@ -211,21 +226,21 @@ LReject ==
                       /\ UNCHANGED fHolder
                  ELSE /\ Fail("L")
                       /\ UNCHANGED wRej
-  /\ UNCHANGED <<alive, refs, rej, seen>>
+  /\ UNCHANGED <<planned, alive, refs, rej, seen>>
 
 LCommit ==
   /\ Go("L", "commit", "done")
   /\ rej' = (rej \/ wRej)
   /\ refs' = {r \in refs : r[1] # Suggested}
   /\ Release("L")
-  /\ UNCHANGED <<alive, seen, wRej>>
+  /\ UNCHANGED <<planned, alive, seen, wRej>>
 
 \* ---------------- merge of A ----------------
 MLockP ==
   /\ Go("M", "start", IF MergeLocksFaces THEN "lockF1" ELSE "relabel")
   /\ CanP("M", "NK")
   /\ TakeP("M", "NK")
-  /\ UNCHANGED <<alive, refs, rej, fHolder, seen, wRej>>
+  /\ UNCHANGED <<planned, alive, refs, rej, fHolder, seen, wRej>>
 
 \* lock_faces_of([source]): every face referencing A, in pk order.
 MLockF1 == LockFace("M", 1, "lockF1", "lockF2")
@@ -238,7 +253,7 @@ MoveFace(f, from, to) ==
   /\ CanF("M", f)
   /\ TakeF("M", f)
   /\ refs' = {r \in refs : r[1] # f}
-  /\ UNCHANGED <<alive, rej, pLock, seen, wRej>>
+  /\ UNCHANGED <<planned, alive, rej, pLock, seen, wRej>>
 
 MRelabel == MoveFace(Labelled, "relabel", "suggest")
 MSuggest == MoveFace(Suggested, "suggest", "upgrade")
@@ -250,31 +265,53 @@ MUpgrade ==
   /\ TakeP("M", "FU")
   /\ alive' = FALSE
   /\ rej' = FALSE
-  /\ UNCHANGED <<refs, fHolder, seen, wRej>>
+  /\ UNCHANGED <<planned, refs, fHolder, seen, wRej>>
 
 MCommit ==
   /\ Go("M", "commit", "done")
   /\ Release("M")
-  /\ UNCHANGED <<alive, refs, rej, seen, wRej>>
+  /\ UNCHANGED <<planned, alive, refs, rej, seen, wRej>>
 
 \* ---------------- cluster rebuild ----------------
 \* lock_rebuilt_rows: U FOR UPDATE (unlabel and store_predictions also lock U,
 \* in the same person-before-face order, which is safe), then the faces.
 CLockF1 == LockFace("C", 1, "start", "lockF2")
-CLockF2 == LockFace("C", 2, "lockF2", "deletePeople")
+CLockF2 == LockFace("C", 2, "lockF2",
+                   IF ClusterLocksPlanned THEN "lockF3" ELSE "deletePeople")
+CLockF3 == LockFace("C", Planned, "lockF3", "deletePeople")
 CStart == IF ClusterLocksFaces THEN CLockF1 ELSE
             /\ Go("C", "start", "deletePeople")
-            /\ UNCHANGED <<alive, refs, rej, pLock, fHolder, seen, wRej>>
+            /\ UNCHANGED <<planned, alive, refs, rej, pLock, fHolder, seen, wRej>>
 
 \* delete_clustered_people: the collector sets the suggested face's
 \* cluster_person (U) to NULL; delete_clusters: the labelled face's cluster.
 CDeletePeople == LockFace("C", Suggested, "deletePeople", "deleteClusters")
-CDeleteClusters == LockFace("C", Labelled, "deleteClusters", "commit")
+CDeleteClusters == LockFace("C", Labelled, "deleteClusters", "readPlanned")
+
+\* write_clusters: faces_to_file reads the planned face's person, then
+\* _file_faces UPDATEs it by ID.
+CReadPlanned ==
+  /\ Go("C", "readPlanned", "filePlanned")
+  /\ cRead' = plannedPerson
+  /\ UNCHANGED <<alive, refs, rej, pLock, fHolder, seen, wRej,
+                 plannedPerson, plannedSuggested>>
+CFilePlanned == LockFace("C", Planned, "filePlanned", "commit")
 
 CCommit ==
   /\ Go("C", "commit", "done")
+  /\ plannedSuggested' = (plannedSuggested \/ cRead = "none")
   /\ Release("C")
-  /\ UNCHANGED <<alive, refs, rej, seen, wRej>>
+  /\ UNCHANGED <<alive, refs, rej, seen, wRej, plannedPerson, cRead>>
+
+\* ---------------- label of the planned face ----------------
+PLockF == LockFace("P", Planned, "start", "commit")
+
+PCommit ==
+  /\ Go("P", "commit", "done")
+  /\ plannedPerson' = "Z"
+  /\ plannedSuggested' = FALSE
+  /\ Release("P")
+  /\ UNCHANGED <<alive, refs, rej, seen, wRej, cRead>>
 
 Finished == \A t \in Txs : pc[t] \in {"done", "err"}
 
@@ -284,8 +321,10 @@ Next ==
   \/ ("L" \in Txs /\ (LLockP \/ LLockF \/ LReject \/ LCommit))
   \/ ("M" \in Txs /\ (MLockP \/ MLockF1 \/ MLockF2 \/ MRelabel \/ MSuggest
                       \/ MUpgrade \/ MCommit))
-  \/ ("C" \in Txs /\ (CStart \/ CLockF2 \/ CDeletePeople \/ CDeleteClusters
+  \/ ("C" \in Txs /\ (CStart \/ CLockF2 \/ CLockF3 \/ CDeletePeople
+                      \/ CDeleteClusters \/ CReadPlanned \/ CFilePlanned
                       \/ CCommit))
+  \/ ("P" \in Txs /\ (PLockF \/ PCommit))
   \/ (Finished /\ UNCHANGED vars)
 
 Spec == Init /\ [][Next]_vars
@@ -295,10 +334,14 @@ TypeOK ==
   /\ refs \subseteq (Faces \X {"person", "cluster"})
   /\ pLock \in [Txs -> Modes]
   /\ fHolder \in [Faces -> Txs \cup {"nobody"}]
+  /\ plannedPerson \in {"none", "Z"} /\ plannedSuggested \in BOOLEAN
 
 \* No transaction fails on a person deleted under it.
 NoForeignKeyError == \A t \in Txs : pc[t] # "err"
 
 \* Nothing committed references a deleted person.
 NoDanglingReference == ~alive => (refs = {} /\ ~rej)
+
+\* A labelled face carries no cluster suggestion.
+NoSuggestionOnLabelled == plannedPerson = "Z" => ~plannedSuggested
 ====
