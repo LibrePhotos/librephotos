@@ -46,6 +46,8 @@ In manchen Fällen ist bekannt, dass die Ortszeit, die die Regel holen würde, n
 - "server_local" - die lokale Zeitzone des Rechners, auf dem LibrePhotos läuft (in Docker ist das normalerweise UTC, solange du für den Container kein `TZ` setzt)
 - "name:&lt;timezone_name&gt;" - die Zeitzone mit dem Namen &lt;timezone_name&gt;, z. B. "name:Europe/Berlin"
 
+<Since version="1.9.0" /> Die Windows-App konnte bis 1.8.0 die Zeitzonen in einem Unterordner nicht laden (`America/Argentina/Cordoba`, `America/Indiana/Knox`, `America/Kentucky/Louisville`, `America/North_Dakota/Center`). Ein Foto, das in einer davon datiert wird, über seine GPS-Position, deine Standardzeitzone oder eine Regel, die die Zone nennt, wurde deshalb mit "No time zone found with key ..." nicht importiert. Die Datei bekommt kein Datum in einer anderen Zone; nach dem Update liest der nächste Scan sie erneut und datiert sie in ihrer eigenen Zone.
+
 Die vordefinierten Regeln verwenden "utc" für "source_tz" und "gps_timezonefinder" oder "user_default" für "report_tz". <Since version="1.5.0" /> Eine Regel, die du selbst schreibst (siehe [Eigene Regeln schreiben](#writing-your-own-rules)), kann auch in eine Zeitzone umrechnen, die du wählst. "server_local" funktioniert nur in einer Regelliste, die über die API gespeichert wurde (die `datetime_rules` deines Benutzers). Bis 1.4.0 konnte die Einstellungsseite eine Regel überhaupt nicht ändern.
 
 Kann "source_tz" oder "report_tz" nicht ermittelt werden, gilt die Regel als nicht anwendbar.
