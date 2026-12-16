@@ -3,6 +3,7 @@ from __future__ import annotations
 import html
 import re
 from html.parser import HTMLParser
+from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
 
 import requests
@@ -69,6 +70,10 @@ def _get_response_preview(response: requests.Response, max_length: int = 500) ->
     return response_text
 
 
+class FaceModelMissingError(requests.HTTPError):
+    pass
+
+
 def _get_error_detail(response: requests.Response) -> str:
     """Return the most useful error detail from a failed response.
 
@@ -102,6 +107,11 @@ def _post_to_face_service(path: str, payload: dict[str, object]) -> dict[str, An
         failed = exc.response
         # raise_for_status always attaches the reply it failed on.
         assert failed is not None
+        if failed.status_code == HTTPStatus.FAILED_DEPENDENCY:
+            raise FaceModelMissingError(
+                f"The face model is not installed: {_get_error_detail(failed)}",
+                response=failed,
+            ) from exc
         raise requests.HTTPError(
             "Face recognition service request failed for "
             f"{url} with status {failed.status_code}: "
