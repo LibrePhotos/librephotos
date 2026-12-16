@@ -503,6 +503,7 @@ Promises (`apps/backend/api/models/encrypted_fields.py` `_from_database`, `_to_d
 | UndecryptableFieldBefore | mutation: loading raises (the code before 1.9.0) | LoadsNeverFail |
 | UndecryptableFieldBrokenSavesEmpty | mutation: the empty value is encrypted again on save | NoSilentLoss |
 
+- `EmailConfig.is_configured` is False while its secret is an `UndecryptableText`, so no mail is sent with an empty password; `email_is_configured` logs the warning it logged before for the `BadSignature`.
 - Left out: a full save that races an `Assign` (Django's usual last-save-wins for every field) and migration 0277, which reads the column itself and still stops on such a value (`EncryptedFieldFormat`).
 
 ## SidecarSupervisor
