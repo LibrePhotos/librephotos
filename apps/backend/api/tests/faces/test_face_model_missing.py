@@ -1,6 +1,6 @@
 import tempfile
 import uuid
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import numpy as np
 import requests
@@ -10,6 +10,7 @@ from api.directory_watcher import processing_jobs
 from api.directory_watcher.processing_jobs import generate_face_embeddings, scan_faces
 from api.faces import recognition
 from api.faces.recognition import FaceModelMissingError
+from api.jobs import upload_import
 from api.models import Face, LongRunningJob
 from api.tests.queue_recorder import run_queued
 from api.tests.sidecar_client import test_client
@@ -149,3 +150,40 @@ class ScanWithoutPackTest(TestCase):
         job = LongRunningJob.objects.get(job_id=self.job_id)
         self.assertTrue(job.failed)
         self.assertIn(MISSING, job.result["error"])
+
+
+class UploadWithoutPackTest(TestCase):
+    def setUp(self):
+        self.user = create_test_user()
+        self.job = upload_import.attach_upload(self.user)
+        steps = []
+        for stage, _step in upload_import.UPLOAD_STEPS:
+            failing = stage == "faces"
+            steps.append(
+                (stage, Mock(side_effect=_missing_pack() if failing else None))
+            )
+        patcher = patch.object(upload_import, "UPLOAD_STEPS", tuple(steps))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_each_upload_fails_its_faces_step_with_one_warning_per_job(self):
+        photos = [create_test_photo(owner=self.user) for _ in range(3)]
+        LongRunningJob.objects.filter(pk=self.job.pk).update(progress_target=3)
+
+        with (
+            patch.object(upload_import.logger, "exception") as error,
+            self.assertLogs(upload_import.logger, "WARNING") as logs,
+        ):
+            for photo in photos:
+                upload_import.import_uploaded_photo(
+                    str(photo.pk), "/up/IMG.jpg", self.job.job_id
+                )
+
+        error.assert_not_called()
+        self.assertEqual(len(logs.output), 1)
+        job = LongRunningJob.objects.get(pk=self.job.pk)
+        self.assertEqual(
+            {"faces"}, {failed["stage"] for failed in job.result["failed_files"]}
+        )
+        self.assertEqual(3, len(job.result["failed_files"]))
+        self.assertIn(MISSING, job.result["failed_files"][0]["error"])

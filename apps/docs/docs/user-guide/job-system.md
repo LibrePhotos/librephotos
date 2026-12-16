@@ -66,7 +66,7 @@ Computes the numeric encoding for faces that have been detected but not yet enco
 
 <Since version="1.5.1" /> A face region the face model finds no face in (often one imported from your files) is not a failure: the job counts it as unmatched, keeps it as a person tag without an encoding, and leaves it alone on later runs until the **Face recognition model** site setting changes or you press **Try again** on the [processing status](./library.md#processing-status).
 
-<Since version="1.9.0" /> When the files of the selected **Face recognition model** are not on disk (its download failed, or it was deleted), **Scan faces** and **Generate Face Embeddings** stop at the first photo or face, fail with "The face model is not installed" and leave the rest to do for the next run after the model is downloaded. Up to 1.8.0 they asked the face service about every photo and face, and each one failed with an error report.
+<Since version="1.9.0" /> When the files of the selected **Face recognition model** are not on disk (its download failed, or it was deleted), **Scan faces** and **Generate Face Embeddings** stop at the first photo or face, fail with "The face model is not installed" and leave the rest to do for the next run after the model is downloaded. An upload lists its faces step as failed with the same reason, with one warning in the log per upload job; its faces are read by the next **Scan faces**. Up to 1.8.0 every photo, face and upload failed with an error report.
 
 ### Find Similar Faces {#find-similar-faces}
 
