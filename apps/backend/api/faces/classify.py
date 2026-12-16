@@ -421,22 +421,16 @@ def clustered_people(user: User) -> PersonQuerySet:
     )
 
 
-def lock_rebuilt_rows(user: User, plan: ClusterPlan | None = None) -> None:
+def lock_rebuilt_rows(user: User, plan: ClusterPlan) -> None:
     doomed = clustered_people(user).lock_for_delete()
     recognised = Face.objects.owned_by(user).for_recognition().order_by().values("pk")
-    planned_ids = [
-        face_id
-        for _, face_ids in (plan.groups if plan is not None else ())
-        for face_id in face_ids
-    ]
-    faces_q = (
+    planned = [face_id for _, face_ids in plan.groups for face_id in face_ids]
+    lock_faces(
         Q(cluster__in=Cluster.objects.owned_by(user).values("pk"))
         | Q(pk__in=recognised)
         | referencing(doomed)
+        | Q(pk__in=planned)
     )
-    if planned_ids:
-        faces_q |= Q(pk__in=planned_ids)
-    lock_faces(faces_q)
 
 
 def delete_clusters(user: User) -> None:
