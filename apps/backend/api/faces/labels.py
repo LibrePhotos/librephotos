@@ -29,7 +29,6 @@ from itertools import batched
 from typing import TypedDict
 
 from django.db import transaction
-from django.db.models import Prefetch
 
 from api.faces.clustering_gate import record_face_label
 from api.jobs.queue import enqueue_task
@@ -89,20 +88,7 @@ def labels_of(face: Face) -> FaceLabels:
 
 
 def _with_photo_rows(faces: FaceQuerySet) -> FaceQuerySet:
-    """``faces`` with everything rebuilding their photos' search captions reads.
-
-    Fetching them lazily costs several queries per face, which is what made
-    tagging a large selection of faces run into the gateway timeout (#897).
-    """
-    return faces.select_related(
-        "photo__owner",
-        "photo__main_file",
-        "photo__metadata",
-        "photo__caption_instance",
-    ).prefetch_related(
-        "photo__files",
-        Prefetch("photo__faces", queryset=Face.objects.select_related("person")),
-    )
+    return faces.select_related("photo__owner", "photo__main_file")
 
 
 def relabel_faces(
@@ -395,25 +381,11 @@ def _refresh_people(
 
 
 def _photos_of(faces: list[Face]) -> list[Photo]:
-    """The photos of ``faces``, once each, with their cached faces up to date.
-
-    The faces behind ``photo.faces`` were prefetched before the change, so
-    those cached rows still carry the old person and the old ``deleted``.
-    They are different instances from the changed ones, so both are copied
-    across before the captions are rebuilt from them.
-    """
     photos: dict[uuid.UUID, Photo] = {}
-    changed_by_pk = {face.pk: face for face in faces}
     for face in faces:
         # Selected through photo__owner, so every face has its photo.
         assert face.photo is not None
         photos[face.photo.pk] = face.photo
-    for photo in photos.values():
-        for cached_face in photo.faces.all():
-            changed = changed_by_pk.get(cached_face.pk)
-            if changed is not None:
-                cached_face.person = changed.person
-                cached_face.deleted = changed.deleted
     return list(photos.values())
 
 
