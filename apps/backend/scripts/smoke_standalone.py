@@ -387,9 +387,15 @@ def check_perceptual_hash(app: App) -> None:
 
 
 ZONE_PROBE = (
-    "from api.models.time_zones import ALL_TIME_ZONES, zones_missing_from_tzdata; "
+    "import importlib.util as u; "
+    "from importlib.resources import files; "
+    "from api.models.time_zones import ALL_TIME_ZONES as zones; "
+    "folders = lambda name: ['.'.join(['tzdata', 'zoneinfo', *name.split('/')[:depth]]) "
+    "for depth in range(name.count('/') + 1)]; "
+    "loads = lambda name: all(u.find_spec(folder) for folder in folders(name)) "
+    "and files(folders(name)[-1]).joinpath(name.rsplit('/', 1)[-1]).is_file(); "
     "print('zones=%d unloadable=%s' % "
-    "(len(ALL_TIME_ZONES), ','.join(zones_missing_from_tzdata())))"
+    "(len(zones), ','.join(name for name in zones if not loads(name))))"
 )
 
 

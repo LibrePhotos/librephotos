@@ -39,21 +39,6 @@ def time_zone(name: object) -> tzinfo:
     return ZoneInfo(canonical)
 
 
-def loads_from_tzdata(name: str) -> bool:
-    *folders, file_name = name.split("/")
-    package = ".".join(["tzdata", "zoneinfo", *folders])
-    try:
-        with files(package).joinpath(file_name).open("rb") as data:
-            ZoneInfo.from_file(data, key=name)
-    except ImportError, OSError, ValueError:
-        return False
-    return True
-
-
-def zones_missing_from_tzdata() -> list[str]:
-    return [name for name in ALL_TIME_ZONES if not loads_from_tzdata(name)]
-
-
 def localize(wall_clock: datetime, zone: tzinfo) -> datetime:
     """``wall_clock`` (naive) read as a time in ``zone``.
 
