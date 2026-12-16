@@ -1773,6 +1773,38 @@
       "mutation": "The job does not look for one of the things a user can give a photo, as with a corrected category or an album cover"
     },
     {
+      "spec": "scanning/RepairWalk.tla",
+      "config": "scanning/RepairWalk.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/RepairWalk.tla",
+      "config": "scanning/RepairWalkWhole.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Light"
+      },
+      "mutation": "The code before 1.9.0: every RAW photo is loaded at once, so a large library takes the worker over its memory limit"
+    },
+    {
+      "spec": "scanning/RepairWalk.tla",
+      "config": "scanning/RepairWalkSilent.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Follows"
+      },
+      "mutation": "The progress stays at 0 until the walk ends, as in 1.8.0"
+    },
+    {
+      "spec": "scanning/RepairWalk.tla",
+      "config": "scanning/RepairWalkCursor.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Bounded"
+      },
+      "mutation": "A cursor over the live table also returns photos a scan added during the walk, so the progress passes its target"
+    },
+    {
       "spec": "scanning/ContentCheck.tla",
       "config": "scanning/ContentCheck.cfg",
       "expect": "ok"
