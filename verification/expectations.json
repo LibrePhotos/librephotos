@@ -7636,6 +7636,15 @@
       "mutation": "the reload latch is set for good (the code before 1.8.0): after the user stayed on the page, every later error is held back and no later stale chunk reloads"
     },
     {
+      "spec": "web-core/NewBuildReload.tla",
+      "config": "web-core/NewBuildReloadEmptyError.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "EmptyValueNeverReported"
+      },
+      "mutation": "a rejection without a reason is reported (the code before 1.9.0): the tracker gets \"Error: undefined\" with no line to point at"
+    },
+    {
       "spec": "web-core/SessionPhase.tla",
       "config": "web-core/SessionPhase.cfg",
       "expect": "ok"
