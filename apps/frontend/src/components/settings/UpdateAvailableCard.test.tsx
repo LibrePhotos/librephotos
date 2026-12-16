@@ -112,6 +112,14 @@ describe("UpdateAvailableCard", () => {
     expect(link(container, "Release notes").href).toBe("https://github.com/LibrePhotos/librephotos/releases/tag/1.5.0");
   });
 
+  it("names the Linux app's steps", async () => {
+    const how_to_update_url = "https://docs.librephotos.com/docs/installation/linux#updating";
+    const { container } = await renderInMantine(
+      <UpdateAvailableCard status={status({ install_type: "linux", how_to_update_url })} />
+    );
+    expect(link(container, "How to update the Linux app").href).toBe(how_to_update_url);
+  });
+
   it("names the Windows app's steps, and does without a date or notes it lacks", async () => {
     const { container } = await renderInMantine(
       <UpdateAvailableCard

@@ -19,21 +19,29 @@ const IMAGE_BATCH: usize = 16;
 static ENVIRONMENT: Mutex<Option<Environment>> = Mutex::new(None);
 
 fn load_error(e: impl std::fmt::Display) -> String {
-    format!(
-        "{}: {e}",
+    let text = if cfg!(windows) {
         tr(
-            "ONNX Runtime could not be loaded (on Windows it needs the Microsoft Visual C++ Redistributable)",
-            "ONNX Runtime ließ sich nicht laden (unter Windows braucht es das Microsoft Visual C++ Redistributable)"
+            "ONNX Runtime could not be loaded (it needs the Microsoft Visual C++ Redistributable)",
+            "ONNX Runtime ließ sich nicht laden (es braucht das Microsoft Visual C++ Redistributable)",
         )
-    )
+    } else {
+        tr(
+            "ONNX Runtime could not be loaded",
+            "ONNX Runtime ließ sich nicht laden",
+        )
+    };
+    format!("{text}: {e}")
 }
 
-#[cfg(windows)]
+#[cfg(not(target_os = "macos"))]
 fn build_environment(runtime: Option<&super::RuntimeFile>) -> Result<Environment, String> {
-    let file = runtime.ok_or_else(|| load_error("onnxruntime.dll is missing"))?;
+    let file = runtime.ok_or_else(|| load_error(format!("{} is missing", super::RUNTIME_FILE)))?;
     let digest = super::download::sha256_file(&file.path).map_err(load_error)?;
     if digest != file.sha256 {
-        return Err(load_error("onnxruntime.dll does not match its checksum"));
+        return Err(load_error(format!(
+            "{} does not match its checksum",
+            super::RUNTIME_FILE
+        )));
     }
     ort::init_from(&file.path)
         .map_err(load_error)?
@@ -43,7 +51,7 @@ fn build_environment(runtime: Option<&super::RuntimeFile>) -> Result<Environment
         .map_err(load_error)
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 fn build_environment(_runtime: Option<&super::RuntimeFile>) -> Result<Environment, String> {
     ort::init()
         .with_name("librephotos-viewer")

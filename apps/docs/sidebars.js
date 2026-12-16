@@ -18,7 +18,7 @@ const development = {
 const sidebars = {
   userguide: [
     "intro",
-    group("Install and update", install("windows-standalone", "macos", "upgrading"), "installation/index"),
+    group("Install and update", install("windows-standalone", "macos", "linux", "upgrading"), "installation/index"),
     group("Start here", guide("first-steps", "faq", "other-devices"), "user-guide/index"),
     group(
       "Look and find",

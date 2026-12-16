@@ -35,6 +35,7 @@ MACOS_SKELETON = (
         frozenset({"librephotos", "LibrePhotos.icns", "uninstall.sh"}),
     ),
 )
+LINUX_INSTALL = "linux"
 ARCHITECTURES = {"amd64": "x64", "x86_64": "x64", "arm64": "arm64", "aarch64": "arm64"}
 
 
@@ -62,6 +63,10 @@ class ReleaseLayout:
     @property
     def docs_url(self) -> str:
         return DOCS + self.docs_page
+
+    @property
+    def is_linux(self) -> bool:
+        return self.install_type == LINUX_INSTALL
 
     @property
     def is_bundle(self) -> bool:
@@ -117,6 +122,21 @@ def macos(architecture: str) -> ReleaseLayout:
 MACOS_ARM64 = macos("arm64")
 
 
+def linux(architecture: str) -> ReleaseLayout:
+    return ReleaseLayout(
+        platform=f"linux-{architecture}",
+        top_dir="librephotos",
+        binary_name="librephotos",
+        launcher_parts=("librephotos",),
+        checksums_name=f"SHA256SUMS-linux-{architecture}",
+        docs_page="linux",
+        install_type=LINUX_INSTALL,
+    )
+
+
+LINUX_X64 = linux("x64")
+
+
 def architecture(machine: str) -> str:
     lowered = machine.lower()
     return ARCHITECTURES.get(lowered, lowered)
@@ -125,6 +145,8 @@ def architecture(machine: str) -> str:
 def layout_for(system: str, machine: str) -> ReleaseLayout:
     if system == "darwin":
         return macos(architecture(machine))
+    if system == "linux":
+        return linux(architecture(machine))
     return WINDOWS
 
 

@@ -6,8 +6,8 @@ sidebar_position: 13
 
 # Upgrading LibrePhotos
 
-:::info On Windows or a Mac
-LibrePhotos tells you when there is a new version, and updates itself with two clicks: see [Updating on Windows](windows-standalone.md#updating) or [Updating on a Mac](macos.md#updating). Most of this page is for administrators who run LibrePhotos with Docker.
+:::info On Windows, a Mac or Linux
+LibrePhotos tells you when there is a new version, and updates itself with two clicks: see [Updating on Windows](windows-standalone.md#updating), [on a Mac](macos.md#updating) or [on Linux](linux.md#updating). Most of this page is for administrators who run LibrePhotos with Docker.
 :::
 
 Every LibrePhotos release brings its own database migrations. The backend applies them by itself each time it starts, so upgrading is normally just pulling the new images and starting them again. The exact commands depend on how you installed LibrePhotos:
@@ -17,6 +17,7 @@ Every LibrePhotos release brings its own database migrations. The backend applie
 - [unRAID](unraid.md)
 - [Windows standalone](windows-standalone.md#updating): <Since version="1.5.0" /> **Download update** on the Update available card (or in the tray menu), then **Restart to update**. By hand, and up to 1.4.0: quit LibrePhotos from the tray, rename the old program folder, unzip the new release next to it and start it.
 - [Mac app](macos.md#updating): <Since version="1.7.0" /> **Download update** on the Update available card (or in the menu bar menu), then **Restart to update**; the previous release stays next to the app as `LibrePhotos Server.app-old`.
+- [Linux app](linux.md#updating): <Since version="1.9.0" /> **Download update** on the Update available card, then **Restart to update**, or the install command again; the previous release stays next to the program folder as `librephotos-old`.
 - [Kubernetes](https://github.com/LibrePhotos/librephotos/tree/dev/deploy/k8s#upgrading): the image tags in `kustomization.yaml` are pinned, so check out the new release's tag, whose manifests name its images. Since 1.3.0 the manifests run PostgreSQL 16 instead of 13, so an older install moves its database with a dump and restore first. <Since version="1.8.0" /> `DB_NAME` moved from `config/backend.env` to `config/database.env`, which PostgreSQL now reads too, to name the database it creates on a new volume and in its probes. If you changed `DB_NAME` in `backend.env`, set it in the new file again.
 
 <Since version="1.5.0" /> LibrePhotos needs PostgreSQL 15 or newer. The bundled Compose files (18) and the Kubernetes manifests (16) already run a newer one; if you point LibrePhotos at your own PostgreSQL 14 or older, upgrade that server before you update LibrePhotos, or the backend stops at start with an error naming the version.
@@ -194,6 +195,22 @@ A newer LibrePhotos release migrated the database (api.0193_...), so this cluste
 This works when the release you upgrade from has it. A worker of 1.4.0 or older can still take the new release's first scheduled tasks and log errors like `Function api.updates.check.check_for_updates is not defined`. They do no harm: each schedule runs again on its next turn, the update check the next day.
 
 <Since version="1.8.0" /> An update without database changes gives the old release nothing to notice. When its worker takes a task it does not know, it puts the task back for two minutes, so the new release's worker gets it. After three tries the task fails, and so does its job. Stop the old container within four minutes of the new one's start, as these hosts do by default. Up to 1.7.0 the old worker removed such a task at once, and its job showed as running for a day.
+
+## After upgrading from 1.8.0 or older {#friendlier-defaults}
+
+<Since version="1.9.0" /> New installations start with other defaults. An existing server keeps what it has, with three exceptions:
+
+- **Uploads**: the Compose files now start with uploads on. A server that never had **Allow uploads** saved in **Site settings** and has no `allowUpload` in its `.env` gets them on with the new Compose file. Add `allowUpload=false` to `.env`, or turn the switch off, to keep them off. With uploads on, every user of the server can add files to it.
+- **Text recognition**: [text recognition](../user-guide/text-recognition.md) is on, unless the server used it before and an admin turned it off again. LibrePhotos downloads a model of about 26 MB and reads the text of every photo after the next scan or upload. The text is stored in the database. Set **Text recognition (OCR) model** to **None** in **Site settings** to keep it off, for example on a server with little memory. An [offline server](../user-guide/offline-setup.md) needs the model put in place by hand, or **None**.
+- **Captions**: the captioning model (about 370 MB) is downloaded only once somebody asks for a caption. A server that has it keeps it.
+
+Scans no longer look into a folder such as `@eaDir` or `#recycle` (see [Folders that are always left out](../user-guide/library.md#system-folders)). Photos LibrePhotos found there earlier stay in the library until you delete them.
+
+Videos that were hidden in a photo of the same name show up as items of their own after the next scan or upload. The clips of [Live Photos](../user-guide/stacks-and-file-variants.md#live-photos) stay with their photo.
+
+Bursts are [stacked by themselves](../user-guide/stacks-and-file-variants.md#automatic-stack-detection) from now on, but only among photos added after the update. Click **Detect photo stacks** under **Organizing → Photo stacks** to stack the ones you already have.
+
+Accounts that already exist keep their time zone, their date rules and what their public links show. Only new accounts get the new ones.
 
 ## Single sign-on after upgrading to 1.8.0 {#sso-email-trust}
 

@@ -88,9 +88,19 @@ class ReleaseLayoutTest(SimpleTestCase):
             f"{APP}-1.7.0.librephotos-update.json",
         )
 
+    def test_the_linux_layout(self):
+        for machine, name in (("x86_64", "x64"), ("aarch64", "arm64")):
+            with self.subTest(machine=machine):
+                layout = release_layout.layout_for("linux", machine)
+                self.assertTrue(layout.is_linux)
+                self.assertEqual(layout.archive_name, f"librephotos-linux-{name}.zip")
+                self.assertEqual(layout.checksums_name, f"SHA256SUMS-linux-{name}")
+                program = Path("/home/ada/.local/opt/librephotos")
+                self.assertEqual(layout.binary(program), program / "librephotos")
+                self.assertTrue(layout.docs_url.endswith("/installation/linux"))
+
     def test_everything_else_keeps_the_windows_layout(self):
         self.assertEqual(release_layout.layout_for("win32", "AMD64"), WINDOWS)
-        self.assertEqual(release_layout.layout_for("linux", "x86_64"), WINDOWS)
         self.assertEqual(WINDOWS.archive_name, "librephotos-windows-x64.zip")
         self.assertEqual(WINDOWS.checksums_name, "SHA256SUMS")
         self.assertEqual(WINDOWS.signature_name, "SHA256SUMS.minisig")

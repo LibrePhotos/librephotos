@@ -64,7 +64,7 @@ Wenn die Seite etwas anderes sagt, siehe [Was ist, wenn es nicht startet?](#if-i
 anderen folgen von selbst. Du kannst sie ansehen, während es liest. [Erste
 Schritte](../user-guide/first-steps.md#first-time-setup-wizard) sagt mehr zu den Fragen.
 
-Um zu erkennen, was auf deinen Fotos zu sehen ist, lädt LibrePhotos einmalig etwa 1 GB herunter. Dafür brauchst du
+Um zu erkennen, was auf deinen Fotos zu sehen ist, lädt LibrePhotos einmalig etwa 650 MB herunter. Dafür brauchst du
 eine Internetverbindung. Danach kannst du oben in das Suchfeld eintippen, was du suchst:
 
 <Screenshot id="search-results" />

@@ -24,9 +24,9 @@ export function PhotoFolderPicker({ photoFolder }: Readonly<{ photoFolder: Photo
           </Text>
         }
       />
-      {goal === "family" ? (
+      {goal === "family" || !isThisComputer ? (
         <Text size="sm" c="dimmed" mt="xs">
-          {t("setup.folder_family")}
+          {goal === "family" ? t("setup.folder_family") : t("setup.folder_server")}
         </Text>
       ) : null}
       {kind === "macos" && isThisComputer ? (

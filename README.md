@@ -22,7 +22,7 @@ This is a monorepo that consolidates what was previously five separate repositor
 | [`apps/backend/`](apps/backend/) | Django 6.1 API on Python 3.14, machine-learning pipelines, background jobs, the Windows and Mac programs | `librephotos` |
 | [`apps/frontend/`](apps/frontend/) | React 19 + Vite web client, i18next localization | `librephotos-frontend` |
 | [`apps/mobile/`](apps/mobile/) | Expo mobile app (Android and iOS), offline-first | `librephotos-mobile` |
-| [`apps/desktop/`](apps/desktop/) | LibrePhotos Viewer, a Tauri desktop app for Windows and Mac | (new) |
+| [`apps/desktop/`](apps/desktop/) | LibrePhotos Viewer, a Tauri desktop app for Windows, Mac and Linux | (new) |
 | [`apps/docs/`](apps/docs/) | Docusaurus site published to https://docs.librephotos.com | `librephotos.docs` |
 | [`deploy/`](deploy/) | Dockerfiles, Compose configs, proxy, Kubernetes manifests | `librephotos-docker` |
 | [`packages/`](packages/) | Code shared by the apps: the API client and the on-device database | (new) |
@@ -47,7 +47,7 @@ Not sure what to install? [Which program do I need?](https://docs.librephotos.co
 | RAM      | 4 GB    | 8 GB+       |
 | Storage  | 10 GB (plus your photo library) | SSD recommended |
 | CPU      | 2 cores | 4+ cores    |
-| OS       | Any Docker-compatible OS, Windows, or macOS on Apple silicon | Linux |
+| OS       | Any Docker-compatible OS, Windows, macOS on Apple silicon, or a Linux desktop | Linux |
 
 > **Note:** Machine learning features (face recognition, scene classification, image captioning) are memory-intensive. 8 GB+ RAM is strongly recommended for smooth operation.
 

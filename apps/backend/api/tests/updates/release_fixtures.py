@@ -12,17 +12,21 @@ import zipfile
 import requests
 
 from api.updates.download import GITHUB
+from librephotos import release_layout
 
 ASSET_HOST = "https://release-assets.githubusercontent.com/assets"
-ZIP_NAME = "librephotos-windows-x64.zip"
+LAYOUT = release_layout.current()
+ZIP_NAME = LAYOUT.archive_name
+CHECKSUMS_NAME = LAYOUT.checksums_name
+PROGRAM = LAYOUT.binary_name
 
 
-def release_zip(version="1.5.0", entries=None, build_version=None):
+def release_zip(version="1.5.0", entries=None, build_version=None, program=PROGRAM):
     """The bytes of a release zip: librephotos/ with the exe and build_info."""
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("librephotos/", b"")
-        archive.writestr("librephotos/librephotos.exe", b"MZ fake program")
+        archive.writestr(f"librephotos/{program}", b"MZ fake program")
         archive.writestr(
             "librephotos/build_info.json",
             json.dumps({"version": build_version or version, "git_hash": "abc"}),
@@ -125,4 +129,4 @@ def release_session(version="1.5.0", files=None, **serve_options):
 def release_files(version="1.5.0", zip_bytes=None):
     """The zip and its SHA256SUMS, as a release has them."""
     data = zip_bytes if zip_bytes is not None else release_zip(version)
-    return {ZIP_NAME: data, "SHA256SUMS": checksums_for({ZIP_NAME: data})}
+    return {ZIP_NAME: data, CHECKSUMS_NAME: checksums_for({ZIP_NAME: data})}

@@ -39,6 +39,7 @@ class FolderThatDoesNotAnswerTest(TestCase):
     def setUp(self):
         folder_answer._known.clear()
         self.drive = DeadNetworkDrive()
+        self.addCleanup(self.wait_for_open_questions)
         self.addCleanup(self.drive.let_go)
         for target, value in (
             ("reading_problem", self.drive),
@@ -48,6 +49,10 @@ class FolderThatDoesNotAnswerTest(TestCase):
             patcher = mock.patch(f"api.photos.folder_answer.{target}", value)
             patcher.start()
             self.addCleanup(patcher.stop)
+
+    def wait_for_open_questions(self):
+        for question in list(folder_answer._open.values()):
+            question.answered.wait(10)
 
     def much_later(self):
         for question in folder_answer._open.values():

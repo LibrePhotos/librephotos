@@ -4,8 +4,8 @@ description: "Answers in plain words: why you do not see your photos, photos on 
 sidebar_position: 1.2
 ---
 
-Most answers here are for [LibrePhotos for Windows](../installation/windows-standalone.md) and [LibrePhotos for
-Mac](../installation/macos.md). Answers for Docker and servers are under [For administrators](#administrators).
+Most answers here are for LibrePhotos for [Windows](../installation/windows-standalone.md), [Mac](../installation/macos.md) and
+[Linux](../installation/linux.md). Answers for Docker and servers are under [For administrators](#administrators).
 
 ## Why don't I see my photos? {#no-photos}
 
@@ -134,7 +134,7 @@ phone in](other-devices.md).
 
 LibrePhotos uses the internet for a few things, and none of them sends your photos:
 
-- It downloads what it needs to recognise what is in your photos, once, about 1 GB.
+- It downloads what it needs to recognise what is in your photos, once, about 650 MB.
 - It asks GitHub once a day whether there is a new version. Nothing about you is sent.
 - Maps load their background from the internet when you look at a map.
 - Error reports stay on your computer unless you choose to share them. See [Error
@@ -167,6 +167,15 @@ Not an official one yet. The official app, [LibrePhotos Mobile](mobile/librephot
 <Since version="1.7.0" />
 
 No. The [photo editor](editing-photos.md) stores your edit as a list of settings and shows an edited copy that LibrePhotos makes in its own folder. The original file stays as it was, you can download it with **Download original**, and **Revert to original...** removes the edit.
+
+## Which font does LibrePhotos use? {#font}
+
+On Windows, Mac and Android it uses the font of your system. <Since version="1.9.0" /> On Linux it uses
+[Inter](https://rsms.me/inter/), which comes with LibrePhotos, so text looks the same on every Linux desktop. Before,
+most Linux desktops showed an old stand-in for Helvetica with uneven gaps between the letters. Nothing is loaded from
+the internet for it, and languages Inter has no letters for, such as Chinese, Arabic or Hindi, use a font of your system.
+If you see boxes instead of letters, install one: the Noto fonts (`fonts-noto-core` and `fonts-noto-cjk` on Debian and
+Ubuntu) cover them all.
 
 ## For administrators {#administrators}
 

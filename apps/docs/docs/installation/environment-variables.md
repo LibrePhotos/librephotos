@@ -122,13 +122,13 @@ This is for working on LibrePhotos, not for a server other people use.
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `BASE_DATA` | `/` | The root of the data LibrePhotos keeps: `protected_media/` (thumbnails, converted videos and the machine learning models) and, with SQLite, `db/`. The containers use `/`; the Windows standalone app points it at its data folder. |
-| `PHOTOS` | `$BASE_DATA/data` | The top folder a library may be scanned from: scan directories must be inside it. <Since version="1.8.0" /> The Windows and Mac apps set none: there, folders in your home folder and on every other drive can be chosen (see [Windows](windows-standalone.md#photo-folder) and [Mac](macos.md#photo-folder)) unless you set it or pass `--photos`. Up to 1.7.0 they used your home folder. |
+| `PHOTOS` | `$BASE_DATA/data` | The top folder a library may be scanned from: scan directories must be inside it. <Since version="1.8.0" /> The Windows, Mac and Linux apps set none: there, folders in your home folder and on every other drive can be chosen (see [Windows](windows-standalone.md#photo-folder), [Mac](macos.md#photo-folder) and [Linux](linux.md#photo-folder)) unless you set it or pass `--photos`. Up to 1.7.0 they used your home folder. |
 
 ## Windows and Mac app {#desktop-app}
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `LIBREPHOTOS_LANGUAGE` | _(the computer's language)_ | <Since version="1.8.0" /> The language of the tray menu or menu bar, the notifications, the message boxes and the start-up pages of the [Windows](windows-standalone.md#language) and [Mac](macos.md) apps: `en` or `de`. Any other value gets English. The language of LibrePhotos itself is in **Settings**. |
+| `LIBREPHOTOS_LANGUAGE` | _(the computer's language)_ | <Since version="1.8.0" /> The language of the tray menu or menu bar, the notifications, the message boxes and the start-up pages of the [Windows](windows-standalone.md#language) and [Mac](macos.md) apps, and <Since version="1.9.0" /> of the [Linux](linux.md) app: `en` or `de`. Any other value gets English. The language of LibrePhotos itself is in **Settings**. |
 | `LIBREPHOTOS_OPEN_IN` | _(a window of its own)_ | <Since version="1.8.0" /> `browser` opens the [Windows](windows-standalone.md#app-window) and [Mac](macos.md#app-window) apps in a tab of your web browser instead of a window of their own, like `run --browser-tab`. Any other value gets the window. |
 
 ## Telling LibrePhotos its own public address {#telling-librephotos-its-own-public-address}
@@ -252,9 +252,10 @@ Older guides mention a `make rename` helper that rewrote these names from your `
 These are now site settings: setting them here only supplies the default used on the first set-up, after which the value lives in the site settings and any change you make there takes precedence.
 
 ```bash
-# Comma delimited list of patterns to ignore (e.g. "@eaDir,#recycle" for synology devices)
+# Comma delimited list of patterns to ignore (e.g. "drafts,private"). The folders a NAS
+# or Windows makes for itself (@eaDir, #recycle, ...) are always left out.
 skipPatterns=
-# Allow uploading files
+# Set to false to start with uploads off
 allowUpload=true
 # Where place names come from: exiftool (offline, the default), nominatim,
 # mapbox, maptiler, tomtom or opencage.
@@ -270,7 +271,7 @@ The same settings have environment variables, which set the first-run default in
 | Variable | `.env` key | Default | What it does on the first set-up |
 | --- | --- | --- | --- |
 | `SKIP_PATTERNS` | `skipPatterns` | _(empty)_ | The patterns of files and folders to ignore, as in the example above. |
-| `ALLOW_UPLOAD` | `allowUpload` | `true` | Whether uploads are allowed. An empty value leaves them allowed. |
+| `ALLOW_UPLOAD` | `allowUpload` | `true` | Whether uploads are allowed. An empty value leaves them allowed. <Since version="1.9.0" /> The Compose files start with uploads on too; up to 1.8.0 they passed `false` when `allowUpload` was not in `.env`. |
 | `MAPBOX_API_KEY` | `mapApiKey` | _(empty)_ | The key for the geocoding provider, as in the example above. |
 | `MAP_API_PROVIDER` | `mapApiProvider` | `exiftool` | The geocoding provider: `exiftool` (offline, no key needed), `nominatim` (no key needed), `mapbox`, `maptiler`, `tomtom` or `opencage`. It applies only until the setting is first stored, which happens with the first place lookup or a save in Site settings, so changing it on an install that has already geocoded photos does nothing: change **Map provider** in Site settings instead. <Since version="1.4.0" /> The default was `nominatim` up to 1.3.0, and the compose files did not pass it on. |
 | `MAP_TILE_PROVIDER` | _(none)_ | `photoprism` | The map background behind the photo pins. You can change it afterwards in Site settings, without a restart. |

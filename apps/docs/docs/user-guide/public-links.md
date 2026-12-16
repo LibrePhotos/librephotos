@@ -88,7 +88,7 @@ The **Photo details** panel fine-tunes what information visitors can see when th
 
 Each of these settings can be toggled independently per album. When left unset, the **user-level defaults** from your settings are used; you can configure those in **Settings → Sharing → Advanced → What your public links show**.
 
-**All five are off by default** — both as the built-in fallback and as the initial value of your user-level defaults, following a privacy-first, opt-in approach. So on a brand-new public link, visitors don't see any of these per-photo details until you turn the relevant options on.
+<Since version="1.9.0" /> **A new account starts with the dates on and the other four off.** Accounts made by 1.8.0 or older keep what they had: all five off unless you turned them on. So on a new public link visitors see when a photo was taken, but not where, with which camera or who is on it, until you turn that on.
 
 These settings cover what the page shows, and the files behind it. Thumbnails are stored without the photo's EXIF and XMP (GPS position, camera serial number, keywords), keeping only the colour profile. Thumbnails created by 1.2.1 and older may still contain it. An admin cleans them once after upgrading, with **Remove photo details from old thumbnails** in **Admin area > Admin tools** or the `strip_thumbnail_metadata` command; see [After upgrading from 1.2.1 or older](../installation/upgrading.md#strip-thumbnail-metadata).
 

@@ -14,6 +14,7 @@ migration_0183 = importlib.import_module("api.migrations.0183_takeout_date_rules
 
 # The default list before #2270 added the Takeout rules 20 and 21.
 OLD_DEFAULT_IDS = [16, 1, 15, 17, 2, 18, 11, 3, 4, 19, 5]
+WITH_TAKEOUT_IDS = [16, 1, 15, 17, 2, 18, 11, 20, 21, 3, 4, 19, 5]
 # The default list of an account made before rules 15 and 16 existed, after
 # 0167 and 0168.
 OLDER_DEFAULT_IDS = [1, 17, 2, 18, 11, 3, 4, 19, 5]
@@ -48,7 +49,7 @@ class TakeoutDateRulesMigrationTest(TestCase):
         stored = self._rules_after(user)
 
         self.assertIsInstance(stored, str)
-        self.assertEqual([rule["id"] for rule in DEFAULT_RULES_PARAMS], ids_of(stored))
+        self.assertEqual(WITH_TAKEOUT_IDS, ids_of(stored))
 
     def test_the_added_rules_are_the_ones_a_new_account_gets(self):
         user = self._user_with(json.dumps(default_rules(OLD_DEFAULT_IDS)))
@@ -75,7 +76,7 @@ class TakeoutDateRulesMigrationTest(TestCase):
         stored = self._rules_after(user)
 
         self.assertIsInstance(stored, list)
-        self.assertEqual([rule["id"] for rule in DEFAULT_RULES_PARAMS], ids_of(stored))
+        self.assertEqual(WITH_TAKEOUT_IDS, ids_of(stored))
 
     def test_customised_lists_are_unchanged(self):
         customised = {

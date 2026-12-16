@@ -43,7 +43,7 @@ def queue_stub() -> Iterator[None]:
     """Jobs start without a queue or ML models (the rows are written, nothing runs)."""
     with (
         patch("api.jobs.store.add", new_callable=QueueRecorder),
-        patch("api.runtime.ml_models.do_all_models_exist", return_value=True),
+        patch("api.runtime.ml_models._model_target_exists", return_value=True),
     ):
         yield
 

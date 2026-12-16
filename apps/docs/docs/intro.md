@@ -15,8 +15,8 @@ LibrePhotos does not upload them anywhere and needs no account with any company.
 
 1. Find out which program you need. [**Which program do I need?**](/download) asks two or three short
    questions and gives you the right download.
-2. Install it: [LibrePhotos for Windows](installation/windows-standalone.md) or [LibrePhotos for
-   Mac](installation/macos.md). Each page goes through it step by step.
+2. Install it: LibrePhotos for [Windows](installation/windows-standalone.md),
+   [Mac](installation/macos.md) or [Linux](installation/linux.md). Each page goes through it step by step.
 3. <Since version="1.8.0" /> Open LibrePhotos and answer three short questions. Then [First steps](user-guide/first-steps.md) shows what
    to do next.
 

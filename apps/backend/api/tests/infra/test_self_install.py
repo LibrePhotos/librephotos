@@ -370,7 +370,7 @@ class StandaloneTest(SimpleTestCase):
             patch.object(standalone, "standalone_executable", return_value="/x"),
         ):
             self.assertIsNone(standalone.autostart(launch))
-        self.assertEqual(standalone.start_at_login("on", launch), 1)
+            self.assertEqual(standalone.start_at_login("on", launch), 1)
 
     def test_main_stops_after_handing_over(self):
         with (

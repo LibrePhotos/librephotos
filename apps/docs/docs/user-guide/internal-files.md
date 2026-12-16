@@ -60,7 +60,7 @@ Here we save the thumbnails of all the faces, so that viewing them is faster.
 
 ### /data_models {#data_models}
 
-All the machine learning models live here: the LFM2.5-VL captioning model, OpenCLIP ViT-B/32 for tags and semantic search, and the InsightFace face recognition models. Rather than being baked into the image, they are downloaded by the "Download models" job, or when you pick a new model in the **Admin area** (for example the **Captioning model** setting). Because of that, this folder only grows as you enable features, but it is usually by far the largest folder in `/protected_media`: about 1 GB with the standard models.
+All the machine learning models live here: the LFM2.5-VL captioning model, OpenCLIP ViT-B/32 for tags and semantic search, the InsightFace face recognition models and the PP-OCRv6 text recognition models. Rather than being baked into the image, they are downloaded by the "Download models" job, or when you pick a new model in the **Admin area** (for example the **Captioning model** setting). Because of that, this folder only grows as you enable features, but it is usually by far the largest folder in `/protected_media`: about 650 MB with the standard models, and 370 MB more once somebody asked for a caption.
 
 Deleting it is safe: the models are simply downloaded again the next time they are needed. If your server has no Internet access, see [Offline Usage](./offline-setup.md) for how to place the files by hand.
 

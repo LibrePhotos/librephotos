@@ -32,7 +32,7 @@ export function LoginForm({ redirect, forgotten }: LoginFormProps): React.JSX.El
     initialValues: {
       username: "",
       password: "",
-      rememberMe: false,
+      rememberMe: true,
     },
   });
   // An older server sends no day count and has no "Remember me".

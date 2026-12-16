@@ -1,6 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { t } from "./i18n";
+import { isWindows } from "./os";
 
 export type PictureEdit = { recipe: string; width: number | null; height: number | null };
 export type FileKind = "image" | "raw" | "video";
@@ -65,17 +66,44 @@ export type ImagePriority = "high" | "low";
 export type TileInfo = { width: number; height: number; tileSize: number; levels: number };
 
 export const inTauri = isTauri();
-const isWindows = navigator.userAgent.includes("Windows");
 
 const schemeBase = () => (isWindows ? "http://lpview.localhost" : "lpview://localhost");
 
-export function remoteMediaUrl(src: string): string {
-  return `${schemeBase()}/remote?src=${encodeURIComponent(src)}`;
+declare global {
+  var lpVideoBase: string | undefined;
+}
+
+const videoBase = () => globalThis.lpVideoBase ?? schemeBase();
+
+export function remoteMediaUrl(src: string, base = schemeBase()): string {
+  return `${base}/remote?src=${encodeURIComponent(src)}`;
 }
 
 export function serverVideoConverting(src: string): Promise<boolean> {
   if (!inTauri) return Promise.resolve(false);
   return invoke<boolean>("server_video_converting", { src }).catch(() => false);
+}
+
+export type VideoPlayer =
+  | { state: "ready"; seconds: number | null }
+  | { state: "missing" | "incomplete"; install: string | null }
+  | { state: "broken" };
+
+export function videoPlayer(file: FileEntry): Promise<VideoPlayer> {
+  if (!inTauri) return Promise.resolve({ state: "broken" });
+  return invoke<VideoPlayer>("video_player", file.server ? { src: file.server.full } : { path: file.path });
+}
+
+export function convertedVideoUrl(file: FileEntry, from: number, turn: string): string {
+  const q = new URLSearchParams(file.server ? { src: file.server.full } : { path: file.path });
+  q.set("from", from.toFixed(3));
+  q.set("turn", turn);
+  return `${videoBase()}/convert?${q.toString()}`;
+}
+
+export async function tellVideoPlayed(turn: string, bytes: number): Promise<void> {
+  const q = new URLSearchParams({ turn, played: String(bytes) });
+  await fetch(`${videoBase()}/played?${q.toString()}`, { mode: "no-cors" });
 }
 
 export type SaveOriginal = { server: string; userId: number; imageHash: string; name: string };
@@ -86,9 +114,9 @@ export function saveServerOriginal(request: SaveOriginal): Promise<number | null
 }
 
 export function imageUrl(file: FileEntry, kind: ImageKind, w = 0, h = 0, priority: ImagePriority = "high"): string {
-  if (file.server) return remoteMediaUrl(file.server[kind]);
+  const base = file.kind === "video" && kind === "full" ? videoBase() : schemeBase();
+  if (file.server) return remoteMediaUrl(file.server[kind], base);
   if (!inTauri) return mockImageUrl(file, kind);
-  const base = schemeBase();
   const q = new URLSearchParams({ path: file.path, v: String(file.modifiedMs) });
   if (kind === "screen") {
     q.set("w", String(Math.round(w)));
@@ -129,7 +157,7 @@ export function exportEdited(
 }
 
 export function tileUrl(file: FileEntry, level: number, x: number, y: number): string {
-  const base = isWindows ? "http://lpview.localhost" : "lpview://localhost";
+  const base = schemeBase();
   const q = new URLSearchParams({
     path: file.path,
     v: String(file.modifiedMs),
@@ -320,9 +348,13 @@ export async function prewarmThumbs(paths: string[]): Promise<number> {
   return inTauri ? invoke<number>("prewarm_thumbs", { paths }) : 0;
 }
 
-export async function openDefaultAppsSettings(): Promise<void> {
-  if (inTauri) await invoke("open_default_apps_settings");
-  else throw new Error(t("errors.desktopOnly"));
+export async function chooseDefaultViewer(): Promise<boolean> {
+  if (!inTauri) throw new Error(t("errors.desktopOnly"));
+  return invoke<boolean>("choose_default_viewer");
+}
+
+export async function missingDecoder(path: string): Promise<string | null> {
+  return inTauri ? invoke<string | null>("missing_decoder", { path }) : null;
 }
 
 export async function rememberFolder(path: string): Promise<boolean> {

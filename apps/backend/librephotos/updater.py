@@ -50,8 +50,8 @@ import requests
 from librephotos import instance_lock, release_layout
 from librephotos.app_texts import Text
 
-EXECUTABLE = "librephotos.exe"
 LAYOUT = release_layout.current()
+EXECUTABLE = LAYOUT.binary_name
 BUILD_INFO = release_layout.BUILD_INFO
 UPDATE_MARKER = release_layout.MARKER_NAME
 LAUNCHED_BY_LAUNCH_SERVICES = "__CFBundleIdentifier"
@@ -59,7 +59,7 @@ OPEN_COMMAND = "/usr/bin/open"
 OPEN_GRACE_SECONDS = 60.0
 # The process-name hard links LibrePhotos makes next to the binary
 # (librephotos.standalone.PROCESS_NAMES).
-_RUNTIME_LINK = re.compile(r"librephotos-[a-z]+\.exe")
+_RUNTIME_LINK = re.compile(r"librephotos-[a-z]+(\.exe)?")
 FINISH_COMMAND = "finish-update"
 ROLLBACK_SUFFIX = "-old"
 LOG_NAME = "update.log"
@@ -68,6 +68,9 @@ LEFTOVER_TIMEOUT_SECONDS = 60.0
 # Migrations after a big update can take a long time.
 READY_TIMEOUT_SECONDS = 30 * 60.0
 READY_POLL_SECONDS = 2.0
+RENAME_WAIT_SECONDS = 10.0
+RENAME_PAUSE_SECONDS = 0.5
+RENAME_TRIES = int(RENAME_WAIT_SECONDS / RENAME_PAUSE_SECONDS) + 1
 
 MESSAGE_OLD_RUNNING = Text("update.message.old_running")
 MESSAGE_SWAP_FAILED = Text("update.message.swap_failed")
@@ -75,6 +78,8 @@ MESSAGE_FAILED = Text("update.message.failed")
 MESSAGE_NOT_READY = Text("update.message.not_ready")
 
 Notify = Callable[[Text], None]
+Rename = Callable[[Path, Path], None]
+Sleep = Callable[[float], None]
 
 
 class Relaunch(Protocol):
@@ -256,18 +261,48 @@ def plan_swap(current: Path, staged: Path, stamp: str) -> SwapPlan:
     return SwapPlan(current, staged, rollback, superseded)
 
 
-def apply_swap(plan: SwapPlan, log: Callable[[str], None]) -> None:
+def rename_when_free(
+    source: Path,
+    target: Path,
+    log: Callable[[str], None],
+    rename: Rename,
+    sleep: Sleep,
+) -> None:
+    for waits in range(RENAME_TRIES):
+        try:
+            rename(source, target)
+        except PermissionError as error:
+            if waits == RENAME_TRIES - 1:
+                raise
+            if waits == 0:
+                log(
+                    f"{source} is in use, trying again for up to "
+                    f"{RENAME_WAIT_SECONDS:g} seconds: {error}"
+                )
+            sleep(RENAME_PAUSE_SECONDS)
+        else:
+            if waits:
+                log(f"waited {waits * RENAME_PAUSE_SECONDS:g} seconds for {source}")
+            return
+
+
+def apply_swap(
+    plan: SwapPlan,
+    log: Callable[[str], None],
+    rename: Rename = os.rename,
+    sleep: Sleep = time.sleep,
+) -> None:
     """Rename as planned; on a failure undo what was done and raise."""
     done: list[tuple[Path, Path]] = []
     try:
         for source, target in plan.renames():
-            os.rename(source, target)
+            rename_when_free(source, target, log, rename, sleep)
             done.append((source, target))
             log(f"renamed {source} to {target}")
     except OSError:
         for source, target in reversed(done):
             try:
-                os.rename(target, source)
+                rename_when_free(target, source, log, rename, sleep)
             except OSError as error:
                 log(f"could not undo the rename of {source}: {error}")
         raise

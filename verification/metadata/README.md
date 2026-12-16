@@ -1,6 +1,6 @@
 # metadata
 
-TLA+ models of the photo editor's versions and renditions, the rating write-back, the one file claim of every write to a photo's file, the edits that wait for an external drive, whole-row saves racing user edits, and the delta-sync feed.
+TLA+ models of the photo editor's versions and renditions, the rating write-back, the one file claim of every write to a photo's file, the edits that wait for an external drive, the date of a photo without one, whole-row saves racing user edits, and the delta-sync feed.
 
 Run one model from this folder:
 
@@ -267,6 +267,32 @@ Every config uses `Ratings = {0, 3, 5}`, `Captions = {"a", "b"}` and `MaxEdits =
 
 - #1 (fixed): up to 1.7.0 the scan's whole-row `photo.save()` wrote back the stale `timestamp` and location columns it loaded, reverting a capture date or location the user set meanwhile. The regression tests are `apps/backend/api/tests/scanning/test_scan_keeps_concurrent_user_edits.py` and `apps/backend/api/tests/places/test_geolocate_keeps_concurrent_moves.py`; the `RowLostUpdateScanWholeRow*`, `RowLostUpdateDate*` and `RowLostUpdateGeoUnconditional` mutations keep the old and the half-way behaviour failing.
 - #3 (fixed): up to 1.7.0 `store_generated_caption`, `store_tags` and `apply_user_caption` saved the whole `captions_json` they loaded, so a caption or tag job wiped (or brought back) a user caption typed during its sidecar call, and a user caption save wiped a generated caption stored meanwhile (GeneratedSurvives, the same lost update the other way round). On PostgreSQL READ COMMITTED the second `select_for_update` waits for the first transaction and then reads its commit; on SQLite the IMMEDIATE transaction takes the write lock before the read. The regression tests are `apps/backend/api/tests/metadata/test_caption_jobs_keep_concurrent_edits.py` and, with two connections, `test_caption_lock_postgres.py`; the `RowLostUpdateCaptionWholeDict_*` mutations keep the old behaviour failing, and the `RowLostUpdateCaptionNoLock_*` mutations show that the re-read alone is not enough: without the row lock both promises fail at depth 7.
+
+## FileDate
+
+Promise: a photo without a date of its own is dated by its file and never moves to a later day by itself (`NeverLater`), however often the file is written; a date set by hand is kept (`HandDateWins`), the time the uploading device states wins over the time of the server's copy (`DeviceTimeWins`), and a date in the file's tags wins over both (`TagBeatsFile`).
+
+Last confirmed against the code of the PR that added it (`apps/backend/api/metadata/photo_datetime.py`, `apps/backend/api/metadata/datetime_rules.py`).
+
+| Action | Backend |
+|---|---|
+| `FileTimeMoves` | ExifTool writes a rating or a name into the file, a copy or a sync program gives it another modified time |
+| `TagAppears` | another program writes a date into the file |
+| `Scan` | `extract_date_time`: the date set by hand or by the device, else the rules; the last rule reads the modified time, and `_earliest_file_time` keeps the earlier of the two times it read |
+| `Reapply` | `reapply_date_rules`, for a photo without a date set by hand; it keeps the earlier time as well |
+| `DeviceTime` | `apply_device_timestamp_fallback` in `apps/backend/api/directory_watcher/file_handlers.py`, once after the import of an upload |
+| `UserSets` | `set_capture_time` in `apps/backend/api/metadata/edits.py` |
+
+Constants: `KeepsEarliest` (`_earliest_file_time` in a scan), `ReapplyKeeps` (the same when the rules are applied again), `DeviceBeatsFile` (the fallback asks `dated_by_file_time`). Every config uses `Times = {1, 2, 3}` and `MaxSteps = 4`, and checks every property.
+
+| Config | Changed | Kind | Expected |
+|---|---|---|---|
+| FileDate | | current code | ok |
+| FileDateFollowsFile | `KeepsEarliest = FALSE` | mutation | NeverLater |
+| FileDateReapplyFollowsFile | `ReapplyKeeps = FALSE` | mutation | NeverLater |
+| FileDateDeviceFillsGapsOnly | `DeviceBeatsFile = FALSE` | mutation | DeviceTimeWins |
+
+Not modelled: a list of rules the user changed, and time zones: the code compares instants and reads the kept one in the zone the account has now. `DeviceTime` is one step here; the code reads the row and then saves it.
 
 ## WaitingWrite
 

@@ -74,7 +74,7 @@ function FeatureRow({ row, state, pending, parentOff, download, onChange }: Feat
   const { t } = useTranslation();
   const id = `site-feature-${row.name}`;
   const checked = pending ?? state.enabled;
-  const status = modelStatus({ ...state, enabled: checked }, download);
+  const status = modelStatus({ ...state, enabled: checked }, download, row.modelOnDemand);
   const disabled = state.locked || parentOff;
 
   return (
