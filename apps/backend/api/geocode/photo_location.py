@@ -23,6 +23,7 @@ from api.geocode import GEOCODE_VERSION
 from api.geocode.geocode import reverse_geocode
 from api.models.photo import LocationSource, photo_town
 from api.models.place_names import short_place_name
+from api.photos.row_locks import lock_photos
 
 if TYPE_CHECKING:
     from api.models.album_place import AlbumPlace
@@ -144,6 +145,7 @@ def _write_file_position(
     photo: Photo, stored: dict[str, object], lat: object, lon: object
 ) -> None:
     with transaction.atomic():
+        lock_photos([photo.pk], no_key=True)
         apply_file_position(photo, lat, lon)
         changed = {
             name: getattr(photo, name)
@@ -262,6 +264,7 @@ def _geocode_at_loaded_position(
     loaded = (photo.exif_gps_lat, photo.exif_gps_lon)
     try:
         with transaction.atomic():
+            lock_photos([photo.pk], no_key=True)
             apply()
             written = api.models.Photo.objects.filter(
                 pk=photo.pk, exif_gps_lat=loaded[0], exif_gps_lon=loaded[1]
