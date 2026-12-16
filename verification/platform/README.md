@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; UpdateCheckOptOut at 2f717a650 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it. AppWindowMac and AppWindowWindows at 59552164b plus the PR that added them; AppWindowMacPasswords at 75a8ff86c plus the PR that added it. SelfInstall at 75a8ff86c plus the PR that added it. PortShare, LinuxTray and LinuxInstall at ce5c6bb01 plus the PR that added them. FolderSwap at 9053731a4 plus the PR that added the waits.
+Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; UpdateCheckOptOut at 2f717a650 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it, its shutdown cancellation at 403458d0c plus the PR that added it. AppWindowMac and AppWindowWindows at 59552164b plus the PR that added them; AppWindowMacPasswords at 75a8ff86c plus the PR that added it. SelfInstall at 75a8ff86c plus the PR that added it. PortShare, LinuxTray and LinuxInstall at ce5c6bb01 plus the PR that added them. FolderSwap at 9053731a4 plus the PR that added the waits.
 
 ## BackupPrune
 
@@ -53,7 +53,7 @@ Promise (`apps/backend/api/error_reports/store.py` `save_event`, `background.py`
 
 ## ReportNoise
 
-Promises (`apps/backend/api/error_reports/capture.py` `_drop_noise`, `api/runtime/ml_models.py` `_try_download`, `api/views/sso.py` `_oidc_view`; docs `user-guide/error-reporting.md`, `user-guide/settings/single-sign-on.md`): a failure of the environment (the database host gone while Django connects, a model server that never answers, a sign-in provider that cannot be reached) never becomes an error report (`NoEnvironmentReport`); the user still learns why: the job fails with its message, the login page says the provider cannot be reached (`SaysWhy`); a failed query and an error page from the model server are still reported (`CodeErrorsReported`).
+Promises (`apps/backend/api/error_reports/capture.py` `_drop_noise`, `api/runtime/ml_models.py` `_try_download`, `api/views/sso.py` `_oidc_view`; docs `user-guide/error-reporting.md`, `user-guide/settings/single-sign-on.md`): a failure of the environment (the database host gone while Django connects, a model server that never answers, a sign-in provider that cannot be reached, a response uvicorn ends because it still streams when the server stops) never becomes an error report (`NoEnvironmentReport`); the user still learns why: the job fails with its message, the login page says the provider cannot be reached (`SaysWhy`); a failed query, an error page from the model server and any other error uvicorn logs for a request are still reported (`CodeErrorsReported`).
 
 | Action | Code |
 |---|---|
@@ -63,11 +63,13 @@ Promises (`apps/backend/api/error_reports/capture.py` `_drop_noise`, `api/runtim
 | `Exhausted` | the last try failed: `_try_download` records the failure for the job's message; with `ExhaustedAsWarning` it logs a warning |
 | `HttpError` | the model server answers with an error status: logged with `logger.exception` |
 | `SsoLogin` | `openid_config` raises `requests.ConnectionError` or `requests.Timeout`; with `SsoRedirect` the view answers a redirect to `/login?sso_error=provider_unreachable` (any other `requests.RequestException`, an error answer of the provider, goes to `provider_error`, also with a warning) |
+| `ShutdownCut` | uvicorn stops while a response still streams to a viewer that stopped reading (a paused video): after `--timeout-graceful-shutdown` it logs "Cancel N running task(s), timeout graceful shutdown exceeded" and the request's `CancelledError` on `uvicorn.error`; `librephotos/asgi.py` `Middleware` logs a warning naming the request |
+| `ServerError` | any other error `uvicorn.error` logs for a request |
 | `Report` | the Sentry SDK hands an ERROR record to `_drop_noise` |
 
 Left out: a model download that stops because the disk is full (`ENOSPC`). It is not retried, and since 1.8.0 `_try_download` logs it as a warning too.
 
-Constants: `Attempts`, `FilterConnect` (drop an `OperationalError` raised in `get_new_connection`, anywhere in the exception chain), `FilterAllOperational` (drop every `OperationalError`), `ExhaustedAsWarning`, `SsoRedirect`.
+Constants: `Attempts`, `FilterConnect` (drop an `OperationalError` raised in `get_new_connection`, anywhere in the exception chain), `FilterAllOperational` (drop every `OperationalError`), `ExhaustedAsWarning`, `SsoRedirect`, `FilterShutdown` (drop `uvicorn.error`'s cancellation message and a `CancelledError` it logs), `FilterServerLogger` (drop every `uvicorn.error` record).
 
 | Config | Kind | Expected | Finding |
 |---|---|---|---|
@@ -76,6 +78,8 @@ Constants: `Attempts`, `FilterConnect` (drop an `OperationalError` raised in `ge
 | ReportNoiseSsoError | mutation: no redirect, a server error | SaysWhy | |
 | ReportNoiseExhaustedError | mutation: an exhausted download logged as an error | NoEnvironmentReport | |
 | ReportNoiseDropsQueries | mutation: every `OperationalError` dropped | liveness | |
+| ReportNoiseShutdownReported | the code before 1.9.0: the shutdown cancellation reported | NoEnvironmentReport | |
+| ReportNoiseDropsServerErrors | mutation: every `uvicorn.error` record dropped | liveness | |
 
 ## InstanceLock
 

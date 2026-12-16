@@ -14,6 +14,7 @@ same way from the scrubber on.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import threading
@@ -124,8 +125,28 @@ def _database_unreachable(hint: Hint) -> bool:
     return False
 
 
+SERVER_LOGGER = "uvicorn.error"
+GRACEFUL_SHUTDOWN_EXCEEDED = (
+    "Cancel %s running task(s), timeout graceful shutdown exceeded"
+)
+
+
+def _cut_off_by_shutdown(hint: Hint) -> bool:
+    record = hint.get("log_record")
+    if not isinstance(record, logging.LogRecord) or record.name != SERVER_LOGGER:
+        return False
+    if record.msg == GRACEFUL_SHUTDOWN_EXCEEDED:
+        return True
+    exc_info = hint.get("exc_info")
+    return exc_info is not None and isinstance(exc_info[1], asyncio.CancelledError)
+
+
 def _drop_noise(event: Event, hint: Hint) -> Event | None:
-    if _client_disconnect(hint) or _database_unreachable(hint):
+    if (
+        _client_disconnect(hint)
+        or _database_unreachable(hint)
+        or _cut_off_by_shutdown(hint)
+    ):
         return None
     return event
 

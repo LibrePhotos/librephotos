@@ -11575,6 +11575,23 @@
       "mutation": "The filter drops every OperationalError, not only one raised while connecting: a failing query is never reported"
     },
     {
+      "spec": "platform/ReportNoise.tla",
+      "config": "platform/ReportNoiseShutdownReported.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoEnvironmentReport"
+      },
+      "mutation": "uvicorn's graceful-shutdown cancellation of a request still streaming to a viewer is reported (the code before 1.9.0)"
+    },
+    {
+      "spec": "platform/ReportNoise.tla",
+      "config": "platform/ReportNoiseDropsServerErrors.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The filter drops every uvicorn.error record, not only the shutdown cancellation: an error of a request is never reported"
+    },
+    {
       "spec": "platform/ErrorRepeat.tla",
       "config": "platform/ErrorRepeatCode.cfg",
       "expect": "ok"

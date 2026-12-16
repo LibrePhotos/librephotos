@@ -18,6 +18,8 @@ A problem with one of your files, rather than with LibrePhotos, is a warning in 
 
 <Since version="1.8.0" /> Nor does a failure of the network or the database around LibrePhotos make a report: a database that cannot be reached while LibrePhotos connects to it, for example for the moment its container restarts, an AI model download that still fails after its last attempt or stops because the disk is full, and a [sign-in provider that does not answer](settings/single-sign-on.md#when-something-goes-wrong). The log has a warning, and a job that needed the model fails and says why. A query that fails on a working database connection, and a model server that answers with an error, are still reported.
 
+<Since version="1.9.0" /> Stopping or updating LibrePhotos while a browser still holds a response open, usually a video it paused or only partly loaded, no longer makes a report either. The server waits for such a response for a while (20 seconds in Docker, `--timeout-graceful-shutdown`), then ends it and logs "Cancel 1 running task(s), timeout graceful shutdown exceeded"; the browser asks the restarted server again. The log also has a warning naming the request that was ended, such as `GET /media/video/... was still answering when the server stopped`. Any other error of a request is still reported.
+
 ## The choices {#the-choices}
 
 **Admin area > Error reporting** decides where new reports go:
