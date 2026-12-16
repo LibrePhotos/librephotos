@@ -159,6 +159,12 @@ class BirthdayMemoriesViewTest(TestCase):
         self.photo_of(theirs, date(2024, 5, 3))
         self.assertEqual(self.birthdays(), [])
 
+    def test_a_hidden_person_has_no_birthday_memories(self):
+        self.photo_of(self.emma, date(2024, 5, 3))
+        self.emma.hidden = True
+        self.emma.save()
+        self.assertEqual(self.birthdays(), [])
+
     def test_a_deleted_face_does_not_count(self):
         photo = create_test_photo(
             owner=self.user,

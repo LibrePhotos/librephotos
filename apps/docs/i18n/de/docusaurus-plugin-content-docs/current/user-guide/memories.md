@@ -54,7 +54,7 @@ Eine Erinnerung entsteht aus den Tagen, unter denen die Zeitleiste die Fotos sch
 
 <Since version="1.9.0" /> Jede deiner Personen mit einem [Geburtsdatum](./albums.md#birth-date-and-age) bekommt Geburtstags-Erinnerungen: Von 3 Tagen vor ihrem Geburtstag bis 3 Tage danach beginnen die Reihe der Erinnerungen und die Seite Erinnerungen mit einer Kachel für jedes frühere Jahr, in dem es Fotos dieser Person innerhalb von 3 Tagen um ihren Geburtstag gibt. Das nächstliegende Jahr steht zuerst. Die Kachel nennt den Geburtstag der Person, das Alter, das sie in dem Jahr wurde, und das Jahr („5 Jahre · 2024“). Das Jahr ihrer Geburt heißt „Neugeboren“. Beim Abspielen siehst du nur die Fotos, auf denen die Person ist, und die Diashow zeigt ihr Alter auf jedem Foto.
 
-- Die Fotos kommen aus deiner eigenen Bibliothek, über die Gesichter, die mit dieser Person benannt sind. Ein gelöschtes Gesicht zählt nicht.
+- Die Fotos kommen aus deiner eigenen Bibliothek, über die Gesichter, die mit dieser Person benannt sind. Ein gelöschtes Gesicht zählt nicht. Eine [ausgeblendete Person](./albums.md#hiding-people) bekommt keine Geburtstags-Erinnerungen.
 - Der Geburtstag in diesem Jahr ist noch keine Erinnerung, wie bei den anderen Erinnerungen.
 - Ein Geburtstag am 29. Februar ist in anderen Jahren der 28.
 - Eine Person ohne Geburtsdatum hat keine Geburtstags-Erinnerungen, und niemand außer dir sieht sie.

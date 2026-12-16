@@ -84,7 +84,7 @@ To merge several pairs at once, tick them and choose **Merge _N_ selected**, or 
 
 #### Hiding people and filtering the People page {#hiding-people}
 
-<Since version="1.9.0" /> Hide the people you do not want to see on the People page, for example a stranger you once named or someone from long ago ([#3038](https://github.com/LibrePhotos/librephotos/issues/3038)). A hidden person leaves the People page, the people row of the Albums and Explore pages, the search suggestions, the people list of the search filter and your yearly **Rewind**. Nothing else changes: their faces keep their name, their photos stay in the timeline, in albums and on their own page, and a search for their name still finds them.
+<Since version="1.9.0" /> Hide the people you do not want to see on the People page, for example a stranger you once named or someone from long ago ([#3038](https://github.com/LibrePhotos/librephotos/issues/3038)). A hidden person leaves the People page, the people row of the Albums and Explore pages, the search suggestions, the people list of the search filter, the [Birthdays](./memories.md#birthdays) memories and your yearly **Rewind**. Nothing else changes: their faces keep their name, their photos stay in the timeline, in albums and on their own page, and a search for their name still finds them.
 
 - To hide one person, open the **⋮** on their tile and choose **Hide**.
 - To hide several, tick the round box in the corner of each tile. A bar above the people says how many are selected and offers **Hide**, **Select all** (everyone the page shows) and **Clear selection**. A message confirms how many people were hidden and has **Undo**.

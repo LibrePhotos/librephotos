@@ -253,7 +253,7 @@ class MemoriesView(APIView):
         results: list[dict[str, object]] = []
         people = (
             Person.objects.owned_by(user)
-            .filter(birth_date__isnull=False)
+            .filter(birth_date__isnull=False, hidden=False)
             .order_by("name", "pk")
         )
         for person in people:

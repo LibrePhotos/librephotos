@@ -54,7 +54,7 @@ A memory is built from the days your timeline already groups photos under, so a 
 
 <Since version="1.9.0" /> Each of your people with a [birth date](./albums.md#birth-date-and-age) gets birthday memories: from 3 days before their birthday to 3 days after it, the row of memories and the Memories page start with one tile per earlier year that has photos of that person within 3 days of their birthday, nearest year first. The tile reads "Emma's birthday" with the age the person turned and the year ("Age 5 · 2024"); the year they were born reads "Newborn". Playing it shows only the photos the person is on, and the slideshow names their age on each photo.
 
-- The photos come from your own library, by the faces labelled with that person; a deleted face does not count.
+- The photos come from your own library, by the faces labelled with that person; a deleted face does not count. A [hidden person](./albums.md#hiding-people) has no birthday memories.
 - This year's birthday is not a memory yet, like for the other memories.
 - A birthday on 29 February is the 28th in other years.
 - A person without a birth date has no birthday memories, and nobody but you sees them.
