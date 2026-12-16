@@ -41,6 +41,7 @@ from api.metadata.rights import RIGHTS_FIELDS
 from api.metadata.writer import MetadataWriteError, one_exiftool_process
 from api.models import LongRunningJob, Photo, Tag, User
 from api.models.photo import LocationSource
+from api.models.photo_labels import ColorLabel, Pick
 from api.models.smart_tag import SmartTagPhoto
 
 logger = logging.getLogger(__name__)
@@ -106,6 +107,9 @@ WRITE_TYPES: dict[str, WriteType] = {
     # Rights set in LibrePhotos (#425), by hand or from the owner's default.
     "rights": WriteType(
         Q(metadata_edits__field_name__in=RIGHTS_FIELDS), FIELD_WRITERS["rights"]
+    ),
+    "labels": WriteType(
+        ~Q(color_label=ColorLabel.NONE) | ~Q(pick=Pick.NONE), FIELD_WRITERS["labels"]
     ),
     "face_tags": WriteType(Q(faces__deleted=False), FIELD_WRITERS["face_tags"]),
 }

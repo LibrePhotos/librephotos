@@ -18,6 +18,8 @@ vi.mock("../../api_client/photos/hooks", () => {
     useSetPhotosArchivedMutation: idle,
     useSetPhotosHiddenMutation: idle,
     useSetPhotosRatingMutation: idle,
+    useSetPhotosColorLabelMutation: idle,
+    useSetPhotosPickMutation: idle,
     useMarkPhotosDeletedMutation: () =>
       useMutation({
         mutationFn: ({ image_hashes }: { image_hashes: string[] }) =>

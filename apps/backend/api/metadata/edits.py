@@ -91,6 +91,7 @@ from api.metadata.takeout import takeout_metadata_of
 from api.models.album_place import AlbumPlace, get_album_place
 from api.models.photo import LocationSource, Photo, photo_town
 from api.models.photo_caption import PhotoCaption
+from api.models.photo_labels import UNSET, ColorLabel, Pick, file_labels_of
 from api.models.photo_metadata import (
     IMPORTED_DESCRIPTION_KEY,
     INTEGER_COLUMN,
@@ -123,9 +124,17 @@ TEXT_FIELDS = ("title", "copyright", "creator", "license")
 #: file: one ``FIELD_WRITERS`` entry for the three.
 RIGHTS = "rights"
 
+COLOR_LABEL = "color_label"
+PICK = "pick"
+LABELS = "labels"
+LABEL_CHOICES: dict[str, list[str]] = {
+    COLOR_LABEL: ColorLabel.values,
+    PICK: Pick.values,
+}
+
 #: Fields whose MetadataEdit rows the revert endpoint can apply.
 REVERTIBLE_FIELDS = frozenset(
-    {DATE_TAKEN, LOCATION, RATING, CAPTION, KEYWORDS, *TEXT_FIELDS}
+    {DATE_TAKEN, LOCATION, RATING, CAPTION, KEYWORDS, *TEXT_FIELDS, *LABEL_CHOICES}
 )
 
 MAX_RATING = 5
@@ -689,6 +698,34 @@ def _store_rating(photo_ids: list[uuid.UUID], value: int, *, writes_back: bool) 
     )
 
 
+def set_label(photos: QuerySet[Photo], field: str, value: str, user: User) -> int:
+    photo_ids = list(photos.exclude(**{field: value}).values_list("id", flat=True))
+    changes = [
+        change
+        for batch in batched(photo_ids, RATINGS_PER_TRANSACTION, strict=False)
+        for change in _label_batch(batch, field, value, user)
+    ]
+    queue_field_write(user, [change.photo_id for change in changes], LABELS)
+    return len(changes)
+
+
+def _label_batch(
+    photo_ids: Collection[uuid.UUID], field: str, value: str, user: User
+) -> list[Change]:
+    with transaction.atomic():
+        labelled = dict(
+            Photo.objects.filter(pk__in=photo_ids)
+            .exclude(**{field: value})
+            .order_by("pk")
+            .select_for_update(no_key=True)
+            .values_list("pk", field)
+        )
+        Photo.objects.filter(pk__in=labelled).update(**{field: value})
+        changes = [Change(pk, old, value) for pk, old in labelled.items()]
+        _record(user, field, changes)
+    return changes
+
+
 # --------------------------------------------------------------------- caption
 
 
@@ -1042,6 +1079,10 @@ def revert_to(photo: Photo, field: str, value: object, user: User) -> None:
         set_keywords(photo, _as_keywords(value), user)
     elif field in TEXT_FIELDS:
         set_text_field(photo, field, _as_text(value), user)
+    elif field in LABEL_CHOICES:
+        set_label(
+            Photo.objects.filter(id=photo.id), field, _as_label(field, value), user
+        )
     else:
         raise InvalidEditValueError(f"an edit of '{field}' cannot be reverted")
 
@@ -1074,6 +1115,12 @@ def _as_rating(value: object) -> int:
         if value in INTEGER_COLUMN:
             return value
     raise InvalidEditValueError("not a rating")
+
+
+def _as_label(field: str, value: object) -> str:
+    if isinstance(value, str) and value in LABEL_CHOICES[field]:
+        return value
+    raise InvalidEditValueError(f"not a {field}")
 
 
 def _as_text(value: object) -> str | None:
@@ -1143,6 +1190,8 @@ def _revert_all(
     assert metadata is not None
 
     photo.rating = rating
+    for field, label in file_labels_of(values).items():
+        setattr(photo, field, label or UNSET)
     photo.timestamp = None
     extract_date_time(photo, commit=False)
     photo.save()

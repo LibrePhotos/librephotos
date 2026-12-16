@@ -39,6 +39,7 @@ from api.models import (
 from api.models.long_running_job import JobCancelledError
 from api.models.pending_move import PendingMove
 from api.models.photo import HEAVY_PHOTO_COLUMNS, CategorySource, LocationSource
+from api.models.photo_labels import UNSET
 from api.models.stack_locks import lock_stacks
 from api.photos.files import dissolve_groups, free_for_main
 from api.photos.right_drive import on_wrong_drive
@@ -62,6 +63,7 @@ def _promote_image_main_file(raw_photo: Photo) -> bool:
 STATES = ("in_trashcan", "removed", "hidden", "archived", "public")
 CATEGORY = ("category_source", "is_document", "is_screenshot")
 POSITION = ("location_source", "exif_gps_lat", "exif_gps_lon")
+LABELS = ("color_label", "pick")
 
 
 def _user_caption(photo: Photo) -> str | None:
@@ -73,6 +75,13 @@ def _user_caption(photo: Photo) -> str | None:
 
 def _differ(raw_photo: Photo, jpeg_photo: Photo, fields: tuple[str, ...]) -> bool:
     return any(getattr(raw_photo, f) != getattr(jpeg_photo, f) for f in fields)
+
+
+def _labels_the_jpeg_lacks(raw_photo: Photo, jpeg_photo: Photo) -> bool:
+    return any(
+        getattr(raw_photo, field) not in (UNSET, getattr(jpeg_photo, field))
+        for field in LABELS
+    )
 
 
 def _has_fields_the_jpeg_lacks(raw_photo: Photo, jpeg_photo: Photo) -> bool:
@@ -87,6 +96,7 @@ def _has_fields_the_jpeg_lacks(raw_photo: Photo, jpeg_photo: Photo) -> bool:
             for fields in by_user
         )
         or raw_photo.rating not in (0, jpeg_photo.rating)
+        or _labels_the_jpeg_lacks(raw_photo, jpeg_photo)
         or _user_caption(raw_photo) not in (None, "", _user_caption(jpeg_photo))
         or raw_photo.local_orientation != 1
         or raw_photo.unwritten_keywords is not None

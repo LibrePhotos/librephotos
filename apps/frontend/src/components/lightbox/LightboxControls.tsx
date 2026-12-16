@@ -15,6 +15,7 @@ import type { LightboxControlsProps } from "./lightbox.types";
 import { useLightboxCommands } from "./lightboxCommands";
 import classes from "./LightboxControls.module.css";
 import { LightboxEditButton } from "./LightboxEditButton";
+import { LightboxLabels } from "./LightboxLabels";
 import { LightboxMoreMenu, ShareButton, TrashButton } from "./LightboxPhotoActions";
 import { LightboxRating } from "./LightboxRating";
 import { LightboxToolbarButton, TOOLBAR_ICON_SIZE } from "./LightboxToolbarButton";
@@ -147,6 +148,8 @@ export function LightboxControls({
     const unsubscribers = [
       commands.on("favorite", actions.toggleFavorite),
       commands.on("rate", actions.setRating),
+      commands.on("colorLabel", actions.toggleColorLabel),
+      commands.on("pick", actions.setPick),
       commands.on("hide", actions.toggleHidden),
       commands.on("archive", actions.toggleArchived),
       commands.on("public", actions.openShareLink),
@@ -157,6 +160,8 @@ export function LightboxControls({
     commands,
     actions.toggleFavorite,
     actions.setRating,
+    actions.toggleColorLabel,
+    actions.setPick,
     actions.toggleHidden,
     actions.toggleArchived,
     actions.openShareLink,
@@ -220,6 +225,7 @@ export function LightboxControls({
           {!compact && giveAway}
           {!compact && edit}
           {ownPhoto && <LightboxRating actions={actions} />}
+          {!compact && actions.canLabel && <LightboxLabels actions={actions} />}
           {!compact && info}
           {!compact && trash}
           <LightboxMoreMenu

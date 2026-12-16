@@ -5,7 +5,7 @@ import { listWords } from "../../util/listWords";
 export type WriteMode = "OFF" | "SIDECAR_FILE" | "MEDIA_FILE";
 
 /** The edits a user makes in LibrePhotos that could reach the photo's file. */
-export type EditedField = "rating" | "date" | "rotation" | "caption" | "tags" | "location" | "rights";
+export type EditedField = "rating" | "date" | "rotation" | "caption" | "tags" | "location" | "rights" | "labels";
 
 /**
  * Which edits each mode writes to the file, as the backend does today (`api/metadata/photo_writer.py`):
@@ -20,8 +20,8 @@ export type EditedField = "rating" | "date" | "rotation" | "caption" | "tags" | 
  */
 export const WRITTEN_FIELDS: Readonly<Record<WriteMode, readonly EditedField[]>> = {
   OFF: [],
-  SIDECAR_FILE: ["rating", "date", "rotation", "caption", "tags", "location", "rights"],
-  MEDIA_FILE: ["rating", "date", "rotation", "caption", "tags", "location", "rights"],
+  SIDECAR_FILE: ["rating", "date", "rotation", "caption", "tags", "location", "rights", "labels"],
+  MEDIA_FILE: ["rating", "date", "rotation", "caption", "tags", "location", "rights", "labels"],
 };
 
 const FIELD_NAME_KEYS: Readonly<Record<EditedField, ParseKeys>> = {
@@ -32,6 +32,7 @@ const FIELD_NAME_KEYS: Readonly<Record<EditedField, ParseKeys>> = {
   tags: "settings.writeedits.fields.tags",
   location: "settings.writeedits.fields.location",
   rights: "settings.writeedits.fields.rights",
+  labels: "settings.writeedits.fields.labels",
 };
 
 /** The mode a stored value means; anything the app does not know writes nothing, like the server. */

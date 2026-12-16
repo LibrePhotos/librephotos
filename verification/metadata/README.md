@@ -218,6 +218,28 @@ Every config uses two clients, ratings 0 to 4 and 3 stars for a favorite.
 
 - What the model leaves out: a file that changes away from the rating of the newest edit and later back to it, with a rescan after each. Nothing records the rating in between, so the history looks as if the photo had kept its rating, and the toggle gives the one from before that edit. The regression tests are `FavoriteKeepsTheRatingTest` in `apps/backend/api/tests/photos/test_photo_favorite_endpoint.py` and, for the lock, `apps/backend/api/tests/metadata/test_restore_ratings_postgres.py`.
 
+## LabelFileRead
+
+Promise: a colour label or pick flag the user set stays the photo's label after any rescan, until the user restores the photo from its file (`UserLabelSurvives`). The two fields go the same way; the model has one.
+
+Last confirmed against the code of the PR that added it (#3004).
+
+| Action | Backend |
+|---|---|
+| `Label(v)` | `POST /api/photosedit/color-label/` and `/api/photosedit/pick/` -> `apps/backend/api/metadata/edits.py` `set_label` -> `_label_batch`: the rows under `select_for_update`, the UPDATE and the `MetadataEdit` rows in one transaction |
+| `ScanTake` | with `Locked` (the code): `apps/backend/api/models/photo_metadata.py` `PhotoMetadata._apply_file_labels`: the row under `select_for_update`, the edit history (`_labels_to_take`) and the UPDATE in one transaction |
+| `ScanRead`, `ScanWrite` | without `Locked` (mutation): the history is read first, the UPDATE runs later WHERE the label is still the one the scan loaded |
+| `Restore` | `edits._revert_all`: the `_all` row and the file's label |
+
+The file write of a label goes through `queue_field_write` and the file claim like a caption or copyright write, so `WaitingWrite` and `FileClaim` cover it.
+
+| Config | Locked | Kind | Expected |
+|---|---|---|---|
+| LabelFileRead | TRUE | current code | ok |
+| LabelFileReadUnlocked | FALSE | mutation | UserLabelSurvives |
+
+- The mutation fails on a label set and set back while the scan runs: the WHERE sees the label it loaded and the file's label replaces the user's.
+
 ## RowLostUpdate
 
 Promise: the user's last rating, capture date (with no UTC offset), location and caption stand once nobody is mid-write, a stored generated caption is not wiped by a user caption edit, and the stored place is the place of the stored position. A rescan, the geolocation job, an ML caption job and the user's edits read and write one photo's rows from different processes.

@@ -292,6 +292,8 @@ DETAIL_FIELDS: FieldRules = {
     "image_hash": (ALWAYS, None),
     "image_path": (NEVER, []),
     "rating": (NEVER, 0),
+    "color_label": (NEVER, "none"),
+    "pick": (NEVER, "none"),
     "hidden": (ALWAYS, None),
     "public": (NEVER, False),
     "removed": (ALWAYS, None),

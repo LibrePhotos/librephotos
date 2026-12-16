@@ -498,6 +498,23 @@
           },
           {
             "in": "query",
+            "name": "color_label",
+            "schema": {
+              "enum": [
+                "none",
+                "red",
+                "yellow",
+                "green",
+                "blue",
+                "purple"
+              ],
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Only this colour label\n\n* `none` - none\n* `red` - red\n* `yellow` - yellow\n* `green` - green\n* `blue` - blue\n* `purple` - purple"
+          },
+          {
+            "in": "query",
             "name": "favorite",
             "schema": {
               "type": "boolean"
@@ -636,6 +653,20 @@
           },
           {
             "in": "query",
+            "name": "pick",
+            "schema": {
+              "enum": [
+                "picked",
+                "rejected",
+                "not_rejected"
+              ],
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Only picked or rejected photos, or none of the rejected ones\n\n* `picked` - picked\n* `rejected` - rejected\n* `not_rejected` - not_rejected"
+          },
+          {
+            "in": "query",
             "name": "public",
             "schema": {
               "type": "boolean",
@@ -716,6 +747,23 @@
               "type": "boolean"
             },
             "description": "Only archived photos (false: no archived photos, the timeline); absent: archived or not"
+          },
+          {
+            "in": "query",
+            "name": "color_label",
+            "schema": {
+              "enum": [
+                "none",
+                "red",
+                "yellow",
+                "green",
+                "blue",
+                "purple"
+              ],
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Only this colour label\n\n* `none` - none\n* `red` - red\n* `yellow` - yellow\n* `green` - green\n* `blue` - blue\n* `purple` - purple"
           },
           {
             "in": "query",
@@ -845,6 +893,20 @@
               "type": "boolean"
             },
             "description": "Only photos (false: no photos)"
+          },
+          {
+            "in": "query",
+            "name": "pick",
+            "schema": {
+              "enum": [
+                "picked",
+                "rejected",
+                "not_rejected"
+              ],
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Only picked or rejected photos, or none of the rejected ones\n\n* `picked` - picked\n* `rejected` - rejected\n* `not_rejected` - not_rejected"
           },
           {
             "in": "query",
@@ -3098,6 +3160,23 @@
           },
           {
             "in": "query",
+            "name": "color_label",
+            "schema": {
+              "enum": [
+                "none",
+                "red",
+                "yellow",
+                "green",
+                "blue",
+                "purple"
+              ],
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Only this colour label\n\n* `none` - none\n* `red` - red\n* `yellow` - yellow\n* `green` - green\n* `blue` - blue\n* `purple` - purple"
+          },
+          {
+            "in": "query",
             "name": "favorite",
             "schema": {
               "type": "boolean"
@@ -3218,6 +3297,20 @@
           },
           {
             "in": "query",
+            "name": "pick",
+            "schema": {
+              "enum": [
+                "picked",
+                "rejected",
+                "not_rejected"
+              ],
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Only picked or rejected photos, or none of the rejected ones\n\n* `picked` - picked\n* `rejected` - rejected\n* `not_rejected` - not_rejected"
+          },
+          {
+            "in": "query",
             "name": "public",
             "schema": {
               "type": "boolean",
@@ -3297,6 +3390,23 @@
               "type": "boolean"
             },
             "description": "Only archived photos (false: no archived photos, the timeline); absent: archived or not"
+          },
+          {
+            "in": "query",
+            "name": "color_label",
+            "schema": {
+              "enum": [
+                "none",
+                "red",
+                "yellow",
+                "green",
+                "blue",
+                "purple"
+              ],
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Only this colour label\n\n* `none` - none\n* `red` - red\n* `yellow` - yellow\n* `green` - green\n* `blue` - blue\n* `purple` - purple"
           },
           {
             "in": "query",
@@ -3440,6 +3550,20 @@
           },
           {
             "in": "query",
+            "name": "pick",
+            "schema": {
+              "enum": [
+                "picked",
+                "rejected",
+                "not_rejected"
+              ],
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Only picked or rejected photos, or none of the rejected ones\n\n* `picked` - picked\n* `rejected` - rejected\n* `not_rejected` - not_rejected"
+          },
+          {
+            "in": "query",
             "name": "public",
             "schema": {
               "type": "boolean",
@@ -3529,6 +3653,23 @@
               "type": "boolean"
             },
             "description": "Only archived photos (false: no archived photos, the timeline); absent: archived or not"
+          },
+          {
+            "in": "query",
+            "name": "color_label",
+            "schema": {
+              "enum": [
+                "none",
+                "red",
+                "yellow",
+                "green",
+                "blue",
+                "purple"
+              ],
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Only this colour label\n\n* `none` - none\n* `red` - red\n* `yellow` - yellow\n* `green` - green\n* `blue` - blue\n* `purple` - purple"
           },
           {
             "in": "query",
@@ -3668,6 +3809,20 @@
               "type": "boolean"
             },
             "description": "Only photos (false: no photos)"
+          },
+          {
+            "in": "query",
+            "name": "pick",
+            "schema": {
+              "enum": [
+                "picked",
+                "rejected",
+                "not_rejected"
+              ],
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Only picked or rejected photos, or none of the rejected ones\n\n* `picked` - picked\n* `rejected` - rejected\n* `not_rejected` - not_rejected"
           },
           {
             "in": "query",
@@ -12642,6 +12797,55 @@
         }
       }
     },
+    "/api/photosedit/color-label/": {
+      "post": {
+        "operationId": "api_photosedit_color_label_create",
+        "description": "Set one flag on many of the requester's photos in a single UPDATE.\n\nThe body carries the new value under ``value_field`` and names the photos\neither as ``image_hashes`` or as ``select_all`` with a ``query`` (and\noptional ``excluded_hashes``) for ``build_photo_queryset``. Only photos the\nrequester owns are touched. A subclass declares the field, which photos\nthe value would change (``differs``) and the columns it sets\n(``new_values``, or a ``write`` of its own).\n\nThe answer is ``count`` (photos changed) and, for ``image_hashes``, the\nhashes that changed and those that already had the value. It used to carry\na full ``PhotoSerializer`` payload per photo, whose ``similar_photos`` asks\nthe similarity sidecar over HTTP: one call per photo, inside the request.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPhotosColorLabelRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPhotosColorLabelRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPhotosColorLabelRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkPhotoMutationResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/photosedit/datetime/": {
       "post": {
         "operationId": "api_photosedit_datetime_create",
@@ -12995,6 +13199,55 @@
             "multipart/form-data": {
               "schema": {
                 "$ref": "#/components/schemas/SetPhotosPublicRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkPhotoMutationResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/photosedit/pick/": {
+      "post": {
+        "operationId": "api_photosedit_pick_create",
+        "description": "Set one flag on many of the requester's photos in a single UPDATE.\n\nThe body carries the new value under ``value_field`` and names the photos\neither as ``image_hashes`` or as ``select_all`` with a ``query`` (and\noptional ``excluded_hashes``) for ``build_photo_queryset``. Only photos the\nrequester owns are touched. A subclass declares the field, which photos\nthe value would change (``differs``) and the columns it sets\n(``new_values``, or a ``write`` of its own).\n\nThe answer is ``count`` (photos changed) and, for ``image_hashes``, the\nhashes that changed and those that already had the value. It used to carry\na full ``PhotoSerializer`` payload per photo, whose ``similar_photos`` asks\nthe similarity sidecar over HTTP: one call per photo, inside the request.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPhotosPickRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPhotosPickRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPhotosPickRequestRequest"
               }
             }
           },
@@ -25543,10 +25796,11 @@
           "locations",
           "keywords",
           "rights",
+          "labels",
           "face_tags"
         ],
         "type": "string",
-        "description": "* `ratings` - ratings\n* `dates` - dates\n* `rotations` - rotations\n* `captions` - captions\n* `locations` - locations\n* `keywords` - keywords\n* `rights` - rights\n* `face_tags` - face_tags"
+        "description": "* `ratings` - ratings\n* `dates` - dates\n* `rotations` - rotations\n* `captions` - captions\n* `locations` - locations\n* `keywords` - keywords\n* `rights` - rights\n* `labels` - labels\n* `face_tags` - face_tags"
       },
       "MobileSSOTokenRequestRequest": {
         "type": "object",
@@ -27712,6 +27966,12 @@
             "maximum": 5,
             "minimum": 0
           },
+          "color_label": {
+            "$ref": "#/components/schemas/PhotoColorLabelEnum"
+          },
+          "pick": {
+            "$ref": "#/components/schemas/PhotoPickEnum"
+          },
           "hidden": {
             "type": "boolean"
           },
@@ -28048,6 +28308,9 @@
           },
           "show_memories_in_timeline": {
             "type": "boolean"
+          },
+          "photo_labels": {
+            "$ref": "#/components/schemas/PhotoLabelsEnum"
           },
           "support_prompt_seen": {
             "type": "boolean"
@@ -28584,6 +28847,12 @@
             "maximum": 5,
             "minimum": 0
           },
+          "color_label": {
+            "$ref": "#/components/schemas/PhotoColorLabelEnum"
+          },
+          "pick": {
+            "$ref": "#/components/schemas/PhotoPickEnum"
+          },
           "hidden": {
             "type": "boolean"
           },
@@ -28844,6 +29113,7 @@
           "camera",
           "captions_json",
           "category_source",
+          "color_label",
           "date_set_by_user",
           "digitalZoomRatio",
           "edit",
@@ -28878,6 +29148,7 @@
           "original_mime_type",
           "owner",
           "people",
+          "pick",
           "projection_type",
           "public",
           "rating",
@@ -28915,6 +29186,18 @@
         "required": [
           "image_hash"
         ]
+      },
+      "PhotoColorLabelEnum": {
+        "enum": [
+          "none",
+          "red",
+          "yellow",
+          "green",
+          "blue",
+          "purple"
+        ],
+        "type": "string",
+        "description": "* `none` - None\n* `red` - Red\n* `yellow` - Yellow\n* `green` - Green\n* `blue` - Blue\n* `purple` - Purple"
       },
       "PhotoDayCount": {
         "type": "object",
@@ -29334,6 +29617,15 @@
           "image_hash",
           "video"
         ]
+      },
+      "PhotoLabelsEnum": {
+        "enum": [
+          "auto",
+          "on",
+          "off"
+        ],
+        "type": "string",
+        "description": "* `auto` - Auto\n* `on` - On\n* `off` - Off"
       },
       "PhotoLicenseEnum": {
         "enum": [
@@ -29855,6 +30147,15 @@
         "type": "string",
         "description": "* `newest` - Newest\n* `oldest` - Oldest"
       },
+      "PhotoPickEnum": {
+        "enum": [
+          "none",
+          "picked",
+          "rejected"
+        ],
+        "type": "string",
+        "description": "* `none` - None\n* `picked` - Picked\n* `rejected` - Rejected"
+      },
       "PhotoRequest": {
         "type": "object",
         "properties": {
@@ -29880,6 +30181,12 @@
             "type": "integer",
             "maximum": 5,
             "minimum": 0
+          },
+          "color_label": {
+            "$ref": "#/components/schemas/PhotoColorLabelEnum"
+          },
+          "pick": {
+            "$ref": "#/components/schemas/PhotoPickEnum"
           },
           "hidden": {
             "type": "boolean"
@@ -32892,6 +33199,54 @@
           "category"
         ]
       },
+      "SetPhotosColorLabelRequestColorLabelEnum": {
+        "enum": [
+          "none",
+          "red",
+          "yellow",
+          "green",
+          "blue",
+          "purple"
+        ],
+        "type": "string",
+        "description": "* `none` - none\n* `red` - red\n* `yellow` - yellow\n* `green` - green\n* `blue` - blue\n* `purple` - purple"
+      },
+      "SetPhotosColorLabelRequestRequest": {
+        "type": "object",
+        "description": "The photos a bulk action applies to.\n\nEither ``image_hashes``, or ``select_all`` with a filter ``query`` (see\n``api.photos.selection.build_photo_queryset``) minus ``excluded_hashes``.",
+        "properties": {
+          "select_all": {
+            "type": "boolean",
+            "default": false,
+            "description": "Apply to every photo the query matches"
+          },
+          "query": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "The photo filter, with select_all"
+          },
+          "excluded_hashes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Photos the query matches that are left out, with select_all"
+          },
+          "image_hashes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The photos, without select_all"
+          },
+          "color_label": {
+            "$ref": "#/components/schemas/SetPhotosColorLabelRequestColorLabelEnum"
+          }
+        },
+        "required": [
+          "color_label"
+        ]
+      },
       "SetPhotosDateTimeRequestRequest": {
         "type": "object",
         "description": "The photos (as every bulk photo action names them) and the change: ``{\"mode\": \"shift\", \"seconds\": -3600}``, ``{\"mode\": \"set\", \"datetime\": \"2025-10-11T10:18:00\"}`` or ``{\"mode\": \"convert_timezone\", \"from_timezone\": \"America/New_York\", \"to_timezone\": \"Asia/Tokyo\"}``.",
@@ -33159,6 +33514,51 @@
           "count",
           "geocoded",
           "skipped_with_location"
+        ]
+      },
+      "SetPhotosPickRequestPickEnum": {
+        "enum": [
+          "none",
+          "picked",
+          "rejected"
+        ],
+        "type": "string",
+        "description": "* `none` - none\n* `picked` - picked\n* `rejected` - rejected"
+      },
+      "SetPhotosPickRequestRequest": {
+        "type": "object",
+        "description": "The photos a bulk action applies to.\n\nEither ``image_hashes``, or ``select_all`` with a filter ``query`` (see\n``api.photos.selection.build_photo_queryset``) minus ``excluded_hashes``.",
+        "properties": {
+          "select_all": {
+            "type": "boolean",
+            "default": false,
+            "description": "Apply to every photo the query matches"
+          },
+          "query": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "The photo filter, with select_all"
+          },
+          "excluded_hashes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Photos the query matches that are left out, with select_all"
+          },
+          "image_hashes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The photos, without select_all"
+          },
+          "pick": {
+            "$ref": "#/components/schemas/SetPhotosPickRequestPickEnum"
+          }
+        },
+        "required": [
+          "pick"
         ]
       },
       "SetPhotosPublicRequestRequest": {
@@ -36504,6 +36904,14 @@
           "show_memories_in_timeline": {
             "type": "boolean"
           },
+          "photo_labels": {
+            "$ref": "#/components/schemas/PhotoLabelsEnum"
+          },
+          "shows_photo_labels": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Whether the colour label and pick controls show: photo_labels on, or auto with at least one labelled or flagged photo."
+          },
           "support_prompt_seen": {
             "type": "boolean"
           },
@@ -36549,6 +36957,7 @@
           "nextcloud_server_address",
           "nextcloud_username",
           "photo_count",
+          "photo_labels",
           "photo_order",
           "public_photo_count",
           "public_photo_samples",
@@ -36564,6 +36973,7 @@
           "share_people_names",
           "show_memories_in_timeline",
           "show_whats_new",
+          "shows_photo_labels",
           "shows_sharing",
           "skip_raw_files",
           "slideshow_interval",

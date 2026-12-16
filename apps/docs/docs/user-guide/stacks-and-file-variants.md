@@ -38,7 +38,7 @@ Metadata is read from the main file and from the XMP sidecars of every variant. 
 
 After each scan, a **Repair file variants** job runs automatically. It looks for RAW files that ended up as their own photo and merges them into the matching image photo (same folder, same base name — JPEG, HEIC, PNG or TIFF), and corrects the main display file when a RAW file is still marked as the main one. <Since version="1.9.0" /> It also makes one photo of a Live Photo whose video is a photo of its own, and shows videos that were hidden in a photo of the same name. The same happens after an upload.
 
-<Since version="1.8.0" /> A RAW photo (<Since version="1.9.0" /> or the video of a Live Photo) with something of its own that the image photo lacks (an album, a tag, a rating, a caption you wrote, an edit, a named face, a manual stack, a category you corrected) is left as it is, and so is one that is the cover of an album, an event or a person. Remove that, or give it to the image photo too, and the next scan merges the two.
+<Since version="1.8.0" /> A RAW photo (<Since version="1.9.0" /> or the video of a Live Photo) with something of its own that the image photo lacks (an album, a tag, a rating, <Since version="1.9.0" /> a pick, reject or colour label, a caption you wrote, an edit, a named face, a manual stack, a category you corrected) is left as it is, and so is one that is the cover of an album, an event or a person. Remove that, or give it to the image photo too, and the next scan merges the two.
 
 ### Viewing File Variants {#viewing-file-variants}
 

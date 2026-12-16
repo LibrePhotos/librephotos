@@ -71,6 +71,8 @@ vi.mock("../../api_client/photos/hooks", () => ({
   useSetPhotosHiddenMutation: () => ({ mutate: stubs.setHidden }),
   useSetPhotosArchivedMutation: () => ({ mutate: stubs.setArchived }),
   useSetPhotosRatingMutation: () => ({ mutate: () => {}, isPending: false }),
+  useSetPhotosColorLabelMutation: () => ({ mutate: () => {}, isPending: false }),
+  useSetPhotosPickMutation: () => ({ mutate: () => {}, isPending: false }),
   useUpdatePhotoMutation: () => ({ mutate: () => {}, isPending: false }),
 }));
 vi.mock("../../api_client/photos/hooks/useRotatePhotosMutation", () => ({

@@ -60,6 +60,11 @@
   --app-favorite: var(--mantine-color-yellow-5);
   --app-favorite-light: var(--mantine-color-yellow-light);
   --app-folder: var(--mantine-color-yellow-7);
+  --app-label-red: var(--mantine-color-red-6);
+  --app-label-yellow: var(--mantine-color-yellow-5);
+  --app-label-green: var(--mantine-color-green-6);
+  --app-label-blue: var(--mantine-color-blue-6);
+  --app-label-purple: var(--mantine-color-grape-6);
   --app-channel-blue: var(--mantine-color-blue-6);
   --app-support: var(--mantine-color-pink-9);
   --app-support-hover: color-mix(in srgb, var(--mantine-color-pink-9) 88%, black);

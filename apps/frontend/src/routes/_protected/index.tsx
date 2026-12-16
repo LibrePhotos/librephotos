@@ -39,7 +39,7 @@ function TimestampPhotos() {
   // dead end; point at what others shared instead.
   const hasNoScanDirectory = useHasNoScanDirectory();
   const watched = useWatchedEmptyText("photos");
-  const { filter, ready: filterReady, change, libraryEmpty, failure: filterFailure } = useTimelineFilter();
+  const { filter, ready: filterReady, change, libraryEmpty, failure: filterFailure, showsLabels } = useTimelineFilter();
 
   // Waits for the saved default: fetching before it loaded would show (and
   // cache) the unfiltered library for a moment.
@@ -126,8 +126,8 @@ function TimestampPhotos() {
   const librariesNote = useMemo(() => <TimelineLibrariesNote />, []);
 
   const timelineShows = useMemo(
-    () => (filterReady ? { filter, onChange: change } : undefined),
-    [filterReady, filter, change]
+    () => (filterReady ? { filter, onChange: change, showsLabels } : undefined),
+    [filterReady, filter, change, showsLabels]
   );
 
   const showMemories = user !== undefined && user.show_memories_in_timeline !== false;

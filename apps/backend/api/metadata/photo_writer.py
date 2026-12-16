@@ -74,6 +74,13 @@ from api.metadata.writer import (
 )
 from api.models.file import File
 from api.models.photo_caption import PhotoCaption
+from api.models.photo_labels import (
+    DIGIKAM_COLOR_LABELS,
+    DIGIKAM_PICK_LABELS,
+    ColorLabel,
+    Pick,
+    lightroom_name,
+)
 from api.models.photo_license import PhotoLicense, license_from_url, license_url
 from api.models.photo_metadata import (
     FILE_DESCRIPTION_SOURCES,
@@ -531,6 +538,19 @@ def write_rights(photo: Photo, use_sidecar: bool) -> None:
         use_sidecar,
         options=options,
     )
+
+
+def label_tags(color_label: str, pick: str) -> dict[str, TagValue]:
+    no_color = color_label == ColorLabel.NONE
+    return {
+        Tags.LABEL_WRITE: "" if no_color else lightroom_name(color_label),
+        Tags.COLOR_LABEL_WRITE: "" if no_color else DIGIKAM_COLOR_LABELS[color_label],
+        Tags.PICK_LABEL_WRITE: "" if pick == Pick.NONE else DIGIKAM_PICK_LABELS[pick],
+    }
+
+
+def write_labels(photo: Photo, use_sidecar: bool) -> None:
+    _write_edit(photo, label_tags(photo.color_label, photo.pick), use_sidecar)
 
 
 # --------------------------------------------------------------------- keywords
@@ -1253,6 +1273,7 @@ FIELD_WRITERS: dict[str, Callable[[Photo, bool], None]] = {
     "caption": _holding_file("caption", write_caption),
     "location": _holding_file("location", write_location),
     "rights": _holding_file("rights", write_rights),
+    "labels": _holding_file("labels", write_labels),
     "rotation": _holding_file("rotation", write_rotation),
     FACE_TAGS: _holding_file(FACE_TAGS, _write_face_regions),
 }

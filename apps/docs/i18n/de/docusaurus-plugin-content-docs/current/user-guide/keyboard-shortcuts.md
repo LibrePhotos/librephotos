@@ -17,6 +17,9 @@ Diese Tasten funktionieren, solange ein Foto in der [Fotoansicht](photo-viewer.m
 | `i` | Seitenleiste umschalten |
 | `f` | Favorit umschalten (Favoritenmodus) |
 | `0` - `5` | Die Sternebewertung festlegen, `0` entfernt sie (Sternemodus) |
+| `6` - `9` | <Since version="1.9.0" /> Rote, gelbe, grüne oder blaue [Farbmarkierung](./viewing-photos.md#flags-and-labels); die Taste der aktuellen Farbe entfernt sie |
+| `Shift` + `p` | <Since version="1.9.0" /> Das Foto auswählen |
+| `x` / `u` | <Since version="1.9.0" /> Das Foto ablehnen / zurücksetzen |
 | `h` | Foto ausblenden / einblenden |
 | `a` | Foto archivieren / Archivierung aufheben |
 | `p` | Den Dialog des Freigabelinks des Fotos öffnen |
@@ -29,7 +32,7 @@ Diese Tasten funktionieren, solange ein Foto in der [Fotoansicht](photo-viewer.m
 
 <Since version="1.8.0" /> Wenn du von einem Gesicht auf der Seite Gesichter aus öffnest, gelten `c` und `x` für dieses Gesicht. Siehe [Ein Gesicht auf seinem Foto prüfen](./face-suggestions.md#check-a-face-on-its-photo).
 
-Die Tasten `f`, `0`-`5`, `h`, `a`, `p` und `d` wirken auf das aktuelle Foto. Auf öffentlichen Album-Seiten ohne Anmeldung sind sie deaktiviert. `f` tut im Sternemodus nichts, und `0`-`5` tun im Favoritenmodus nichts.
+Die Tasten `f`, `0`-`9`, `Shift` + `p`, `x`, `u`, `h`, `a`, `p` und `d` wirken auf das aktuelle Foto. Auf öffentlichen Album-Seiten ohne Anmeldung sind sie deaktiviert. `f` tut im Sternemodus nichts, und `0`-`5` tun im Favoritenmodus nichts.
 
 ## Mit der Tastatur zu einer Seite gehen {#going-to-a-page-with-the-keyboard}
 

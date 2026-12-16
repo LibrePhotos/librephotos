@@ -229,6 +229,18 @@ class User(AbstractUser):
     last_seen_release = models.CharField(max_length=32, blank=True, default="")
     show_whats_new = models.BooleanField(default=True)
     show_memories_in_timeline = models.BooleanField(default=True)
+
+    class PhotoLabels(models.TextChoices):
+        AUTO = "auto"
+        ON = "on"
+        OFF = "off"
+
+    photo_labels = models.CharField(
+        max_length=4,
+        choices=PhotoLabels.choices,
+        db_default=PhotoLabels.AUTO,
+        default=PhotoLabels.AUTO,
+    )
     # Support prompts: whether this admin has seen the one-time thank-you
     # dialog after their library was first processed, and the last year whose
     # Rewind (the year in photos, shown around Christmas) this user saw; 0

@@ -162,6 +162,13 @@ class Tags:
     PROJECTION_TYPE = "XMP:ProjectionType"
     USE_PANORAMA_VIEWER = "XMP:UsePanoramaViewer"
 
+    LABEL = "XMP:Label"
+    COLOR_LABEL = "XMP:ColorLabel"
+    PICK_LABEL = "XMP:PickLabel"
+    LABEL_WRITE = "XMP-xmp:Label"
+    COLOR_LABEL_WRITE = "XMP-digiKam:ColorLabel"
+    PICK_LABEL_WRITE = "XMP-digiKam:PickLabel"
+
     # Burst/sequence detection tags
     SUBSEC_TIME_ORIGINAL = "EXIF:SubSecTimeOriginal"
     SUBSEC_TIME = "EXIF:SubSecTime"

@@ -69,6 +69,7 @@ from api.drf.params import JsonBooleanField
 from api.jobs.queue import enqueue_job
 from api.metadata.date_rule_checks import changed_rule_problem
 from api.models import LongRunningJob, Photo, User
+from api.models.labels_shown import labelled_q, labels_shown_for
 from api.models.photo import visible_photo_q
 from api.models.time_zones import ALL_TIME_ZONES, ALL_TIME_ZONES_SET
 from api.models.user import (
@@ -151,6 +152,7 @@ USER_UPDATE_FIELDS = (
     ("last_seen_release", None),
     ("show_whats_new", None),
     ("show_memories_in_timeline", None),
+    ("photo_labels", "Updated photo_labels to {value} for user {username}"),
     ("default_license", None),
     ("default_creator", None),
     ("default_copyright", None),
@@ -364,6 +366,7 @@ def with_user_relations(queryset: QuerySet[User]) -> QuerySet[User]:
     return queryset.annotate(
         photo_count=Count("photo", filter=visible),
         public_photo_count=Count("photo", filter=visible & Q(photo__public=True)),
+        labelled_photo_count=Count("photo", filter=labelled_q("photo__")),
         password_usable=ExpressionWrapper(
             ~Q(password__startswith=UNUSABLE_PASSWORD_PREFIX),
             output_field=BooleanField(),
@@ -415,6 +418,10 @@ class UserSerializer(serializers.ModelSerializer):
     # API lists them.
     default_timezone = serializers.ChoiceField(choices=ALL_TIME_ZONES, required=False)
     has_password = serializers.SerializerMethodField()
+    shows_photo_labels = serializers.SerializerMethodField(
+        help_text="Whether the colour label and pick controls show: photo_labels on,"
+        " or auto with at least one labelled or flagged photo."
+    )
     shows_sharing = serializers.SerializerMethodField(
         help_text="False while sharing your photos leads nowhere: LibrePhotos only"
         " opens on this computer, yours is the only account, and nothing of yours"
@@ -477,6 +484,7 @@ class UserSerializer(serializers.ModelSerializer):
             "last_seen_release": {"required": False},
             "show_whats_new": {"required": False},
             "show_memories_in_timeline": {"required": False},
+            "photo_labels": {"required": False},
             # The thank-you dialog after the first processed library, and the
             # last year whose Rewind the user saw; neither goes back
             # (mark_prompts_seen).
@@ -547,6 +555,8 @@ class UserSerializer(serializers.ModelSerializer):
             "last_seen_release",
             "show_whats_new",
             "show_memories_in_timeline",
+            "photo_labels",
+            "shows_photo_labels",
             "support_prompt_seen",
             "rewind_seen_year",
         )
@@ -730,6 +740,11 @@ class UserSerializer(serializers.ModelSerializer):
 
     def get_has_password(self, obj: User) -> bool:
         return bool(loaded(obj, "password_usable"))
+
+    def get_shows_photo_labels(self, obj: User) -> bool:
+        return labels_shown_for(
+            obj.photo_labels, loaded_count(obj, "labelled_photo_count") > 0
+        )
 
     def get_shows_sharing(self, obj: User) -> bool:
         return shows_sharing(self.context.get("request"), obj)

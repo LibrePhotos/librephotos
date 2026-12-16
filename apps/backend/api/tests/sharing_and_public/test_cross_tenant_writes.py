@@ -508,6 +508,8 @@ class CrossTenantWriteTest(TestCase):
         cases += self._bulk("/api/photosedit/setdeleted", deleted=False)
         cases += self._bulk("/api/photosedit/favorite", favorite=True)
         cases += self._bulk("/api/photosedit/rating", rating=5)
+        cases += self._bulk("/api/photosedit/color-label/", color_label="red")
+        cases += self._bulk("/api/photosedit/pick/", pick="rejected")
         cases.append(
             (
                 "post",

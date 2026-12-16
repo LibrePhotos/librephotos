@@ -24,6 +24,8 @@ WRITTEN_COLUMNS = (
     "exif_timestamp_offset",
     "exif_gps_lat",
     "exif_gps_lon",
+    "color_label",
+    "pick",
 )
 
 

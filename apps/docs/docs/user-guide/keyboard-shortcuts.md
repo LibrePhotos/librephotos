@@ -17,6 +17,9 @@ These keys work while a photo is open in the [photo viewer](photo-viewer.md):
 | `i` | Toggle sidebar |
 | `f` | Toggle favorite (favorites mode) |
 | `0` - `5` | Set the star rating, `0` clears it (stars mode) |
+| `6` - `9` | <Since version="1.9.0" /> Red, yellow, green or blue [colour label](./viewing-photos.md#flags-and-labels); the key of the current label removes it |
+| `Shift` + `p` | <Since version="1.9.0" /> Pick the photo |
+| `x` / `u` | <Since version="1.9.0" /> Reject / unflag the photo |
 | `h` | Hide / unhide photo |
 | `a` | Archive / unarchive photo |
 | `p` | Open the photo's share link dialog |
@@ -29,7 +32,7 @@ These keys work while a photo is open in the [photo viewer](photo-viewer.md):
 
 <Since version="1.8.0" /> Opened from a face on the Faces page, `c` and `x` answer for that face: see [Check a face on its photo](./face-suggestions.md#check-a-face-on-its-photo).
 
-The `f`, `0`-`5`, `h`, `a`, `p` and `d` shortcuts act on the current photo and are disabled on public (unauthenticated) album pages. `f` does nothing in stars mode and `0`-`5` do nothing in favorites mode.
+The `f`, `0`-`9`, `Shift` + `p`, `x`, `u`, `h`, `a`, `p` and `d` shortcuts act on the current photo and are disabled on public (unauthenticated) album pages. `f` does nothing in stars mode and `0`-`5` do nothing in favorites mode.
 
 ## Going to a page with the keyboard {#going-to-a-page-with-the-keyboard}
 

@@ -296,8 +296,9 @@ describe("Settings write edits to files (#2281)", () => {
 
   /** The text of the radio option labelled `label`, its description included. */
   function optionText(label: string): string {
-    const labelElement = Array.from(container.querySelectorAll("label")).find(element => element.textContent === label);
-    const root = labelElement?.closest(".mantine-Radio-root");
+    const root = Array.from(container.querySelectorAll(".mantine-Radio-root")).find(
+      element => element.querySelector("label")?.textContent === label
+    );
     if (!root) throw new Error(`no radio option labelled "${label}"`);
     return root.textContent ?? "";
   }
@@ -312,10 +313,10 @@ describe("Settings write edits to files (#2281)", () => {
   it("says what each option writes, from the one list of written fields", () => {
     expect(optionText("Off")).toContain("Your files are never changed.");
     expect(optionText("Save to sidecar")).toContain(
-      "Writes ratings, dates, rotations, captions, tags, locations, and rights to an .xmp file next to the photo. The photo itself is not changed."
+      "Writes ratings, dates, rotations, captions, tags, locations, rights, and labels to an .xmp file next to the photo. The photo itself is not changed."
     );
     expect(optionText("Save to media file")).toContain(
-      "Writes ratings, dates, rotations, captions, tags, locations, and rights into the photo file itself."
+      "Writes ratings, dates, rotations, captions, tags, locations, rights, and labels into the photo file itself."
     );
   });
 
