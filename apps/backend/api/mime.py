@@ -1,11 +1,5 @@
 """What kind of file is this: the media extension sets and the content sniff.
 
-The sniff (``sniffed_mime_type``) reads the first ``SNIFF_BYTES`` of a file and
-compares them with the signatures in ``_SIGNATURES``, the ones filetype 1.2.0
-knew for images, audio and video (in its order and with its answers), plus
-MPEG transport streams, 3GPs with only 3GPP brands, Canon CR3, BigTIFF and
-JPEG XL. Anything else (documents, archives) sniffs as None.
-
 Every question "is this extension a photo / video / RAW / sidecar?" is
 answered from the sets below, in lower case: compare ``ext.lower()``. The
 named subsets narrow a full set for one consumer and say why;
