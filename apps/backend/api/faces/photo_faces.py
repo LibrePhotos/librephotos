@@ -481,7 +481,7 @@ def _save_new_faces(scan: _FaceScan, faces: list[_FoundFace]) -> None:
                 photo, person, detected.location
             ):
                 scan.labelled.add(person.pk)
-            _give_detection_to_overlapping_face(photo, detected)
+            _give_detection_to_overlapping_face(photo, detected, scan.saved)
             continue
         scan.save(detected, person)
         if person is not None:
@@ -499,7 +499,9 @@ def _index_person_names(photo: Photo) -> None:
     recreate_search_captions([api.models.Photo.objects.get(pk=photo.pk)])
 
 
-def _give_detection_to_overlapping_face(photo: Photo, detected: DetectedFace) -> None:
+def _give_detection_to_overlapping_face(
+    photo: Photo, detected: DetectedFace, saved: list[api.models.face.Face]
+) -> None:
     best_face = _most_overlapping_face(photo, detected.location)
     if best_face is None:
         return
@@ -507,10 +509,12 @@ def _give_detection_to_overlapping_face(photo: Photo, detected: DetectedFace) ->
         best_face.encoding = detected.encoding.tobytes().hex()
         best_face.unmatched_by = ""
         best_face.save(update_fields=["encoding", "unmatched_by"])
-    if detected.det_score is not None:
-        api.models.face.Face.objects.filter(
-            pk=best_face.pk, det_score__isnull=True
-        ).update(det_score=detected.det_score)
+    if detected.det_score is None:
+        return
+    rows = api.models.face.Face.objects.filter(pk=best_face.pk)
+    if any(face.pk == best_face.pk for face in saved):
+        rows = rows.filter(det_score__isnull=True)
+    rows.update(det_score=detected.det_score)
 
 
 def _most_overlapping_face(

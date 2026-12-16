@@ -534,9 +534,25 @@ class ExtractFacesCharacterizationTest(TestCase):
         extract_faces(self.photo)
 
         self.assertEqual(Face.objects.filter(photo=self.photo).count(), 3)
-        for face, det_score in ((before, 0.875), (deleted, 0.75), (scored, 0.5)):
+        for face, det_score in ((before, 0.875), (deleted, 0.75), (scored, 0.625)):
             face.refresh_from_db()
             self.assertEqual(face.det_score, det_score)
+
+    @patch("api.faces.photo_faces.PIL.Image.open", return_value=_thumb_image())
+    @patch("api.faces.photo_faces.extractor")
+    def test_a_face_saved_by_the_scan_keeps_its_own_det_score(self, extractor, _open):
+        import numpy as np
+
+        extractor.extract_from_exif.return_value = None
+        extractor.extract_from_face_service.return_value = [
+            (10, 60, 50, 20, None, np.array([1.0, 0.0]), 0.875),
+            (11, 61, 51, 21, None, np.array([0.0, 1.0]), 0.625),
+        ]
+
+        extract_faces(self.photo)
+
+        face = Face.objects.get(photo=self.photo)
+        self.assertEqual(face.det_score, 0.875)
 
     @patch("api.faces.photo_faces.PIL.Image.open", return_value=_thumb_image())
     @patch("api.faces.photo_faces.extractor")

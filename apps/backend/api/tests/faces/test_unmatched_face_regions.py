@@ -139,6 +139,7 @@ class UnmatchedMarkClearedTest(TestCase):
             photo_faces.DetectedFace(
                 PIL.Image.new("RGB", (8, 8)), location, _encoding()
             ),
+            [],
         )
 
         face.refresh_from_db()
