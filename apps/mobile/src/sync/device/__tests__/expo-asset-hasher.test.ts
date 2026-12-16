@@ -38,12 +38,14 @@ jest.mock("react-native", () => ({
 }));
 const mockStreamed = {
   opened: [] as string[],
+  modes: [] as string[],
   bytes: new Uint8Array(0) as Uint8Array | null,
   reads: [] as number[],
   closed: 0,
   onRead: (): void => undefined,
 };
 jest.mock("expo-file-system", () => ({
+  FileMode: { ReadOnly: "r" },
   File: class {
     exists: boolean;
     constructor(uri: string) {
@@ -53,7 +55,8 @@ jest.mock("expo-file-system", () => ({
     get md5(): never {
       throw new Error("the synchronous md5 blocks the JS thread");
     }
-    open() {
+    open(mode?: string) {
+      mockStreamed.modes.push(mode ?? "rw");
       const bytes = mockStreamed.bytes ?? new Uint8Array(0);
       let offset = 0;
       return {
@@ -82,6 +85,7 @@ beforeEach(() => {
   mockGetInfoAsync.mockReset();
   mockPlatform.OS = "ios";
   mockStreamed.opened = [];
+  mockStreamed.modes = [];
   mockStreamed.bytes = new Uint8Array(0);
   mockStreamed.reads = [];
   mockStreamed.closed = 0;
@@ -175,6 +179,7 @@ describe("createExpoAssetHasher().materialize for a video", () => {
     const result = await createExpoAssetHasher().materialize(video);
 
     expect(mockStreamed.opened).toEqual(["file:///DCIM/v1.mov"]);
+    expect(mockStreamed.modes).toEqual(["r"]);
     expect(mockStreamed.reads).toEqual([MD5_CHUNK_BYTES, MD5_CHUNK_BYTES, MD5_CHUNK_BYTES, MD5_CHUNK_BYTES]);
     expect(mockStreamed.closed).toBe(1);
     expect(mockGetInfoAsync).not.toHaveBeenCalled();

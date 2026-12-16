@@ -516,6 +516,7 @@ export const en = {
     wifiOnly: "Wi‑Fi only",
     chargingOnly: "Charging only",
     limitedAccess: "Limited access: only the photos you picked. Tap to change.",
+    withoutLocation: "Backing up without location. Tap to allow.",
     noAlbums: "No albums yet",
     albumsAfterAccess: "Albums appear after access",
     albums: "Albums",

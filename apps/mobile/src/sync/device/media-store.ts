@@ -178,3 +178,18 @@ export async function getMediaAccess(db: AppDatabase): Promise<"all" | "limited"
   const v = row?.value;
   return v === "all" || v === "limited" || v === "none" ? v : null;
 }
+
+const MEDIA_LOCATION_KEY = "media_location";
+
+export async function setMediaLocation(db: AppDatabase, readable: boolean, now = Date.now()): Promise<void> {
+  await db.run(
+    sql`INSERT INTO app_meta (key, value, updated_at) VALUES (${MEDIA_LOCATION_KEY}, ${readable ? "1" : "0"}, ${now})
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+  );
+}
+
+export async function getMediaLocation(db: AppDatabase): Promise<boolean | null> {
+  const row = await db.get<{ value: string | null } | undefined>(sql`SELECT value FROM app_meta WHERE key = ${MEDIA_LOCATION_KEY}`);
+  if (row?.value === "1") return true;
+  return row?.value === "0" ? false : null;
+}

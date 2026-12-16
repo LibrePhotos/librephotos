@@ -4,7 +4,8 @@ type NativeAsset = { id: string; creationTime: number; modificationTime: number;
 type Page = { assets: NativeAsset[]; endCursor: string; hasNextPage: boolean; totalCount: number };
 type AssetQuery = { album?: string; after?: string; createdAfter?: number; createdBefore?: number };
 
-const mockPlatform = { OS: "ios" };
+const mockPlatform = { OS: "ios", Version: 36 };
+const mockGrantedAndroid = new Set<string>();
 const mockContentUri = jest.fn<Promise<string>, [string]>();
 const mockGetAssets = jest.fn<Promise<Page>, [AssetQuery]>();
 const mockGetAlbums = jest.fn<Promise<{ id: string }[]>, []>();
@@ -19,7 +20,11 @@ jest.mock("react-native", () => ({
     get OS() {
       return mockPlatform.OS;
     },
+    get Version() {
+      return mockPlatform.Version;
+    },
   },
+  PermissionsAndroid: { check: async (permission: string) => mockGrantedAndroid.has(permission) },
 }));
 jest.mock("expo-media-library/legacy", () => ({
   MediaType: { photo: "photo", video: "video" },
@@ -204,5 +209,32 @@ describe("photo access", () => {
     await provider.requestPermissions();
     expect(mockGetPermissions).toHaveBeenCalledWith(false, ["photo", "video"]);
     expect(mockRequestPermissions).toHaveBeenCalledWith(false, ["photo", "video"]);
+  });
+});
+
+describe("photo access on Android without the photos' location", () => {
+  const provider = createExpoMediaProvider(nextObjects);
+  beforeEach(() => {
+    mockPlatform.OS = "android";
+    mockGrantedAndroid.clear();
+    mockGetPermissions.mockResolvedValue({ granted: false, canAskAgain: true, accessPrivileges: "none" });
+  });
+  afterEach(() => {
+    mockPlatform.OS = "ios";
+  });
+
+  it("still has all photos when they are allowed and only the location is not", async () => {
+    mockGrantedAndroid.add("android.permission.READ_MEDIA_IMAGES").add("android.permission.READ_MEDIA_VIDEO");
+    expect(await provider.getPermissions()).toEqual({ granted: true, canAskAgain: true, accessPrivileges: "all", location: false });
+  });
+
+  it("has no access when photos are not allowed either", async () => {
+    expect(await provider.getPermissions()).toEqual({ granted: false, canAskAgain: true, accessPrivileges: "none", location: false });
+  });
+
+  it("takes the phone's answer when the location is allowed", async () => {
+    mockGrantedAndroid.add("android.permission.ACCESS_MEDIA_LOCATION");
+    mockGetPermissions.mockResolvedValue({ granted: true, canAskAgain: true, accessPrivileges: "all" });
+    expect(await provider.getPermissions()).toEqual({ granted: true, canAskAgain: true, accessPrivileges: "all", location: true });
   });
 });

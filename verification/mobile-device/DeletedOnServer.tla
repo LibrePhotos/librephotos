@@ -17,7 +17,7 @@
 (*             without an upload when the hash is the uploaded one         *)
 (*             (Remember), skips what the server has, uploads the rest,    *)
 (*             and stores the hash it sent or found (local_asset.          *)
-(*             uploaded_hash).                                             *)
+(*             uploaded_hash); what it sent is also the hash from then on. *)
 (*   Share     the user shares the photo to LibrePhotos after it was       *)
 (*             deleted on the server: enqueueSharedUploads queues it and   *)
 (*             forgets the uploaded hash (ShareForgets).                   *)
@@ -118,7 +118,7 @@ Send ==
          found == h \in server
          sent == IF unchanged \/ found THEN h ELSE ver
      IN /\ queue' = "done"
-        /\ hash' = h /\ deferred' = FALSE
+        /\ hash' = sent /\ deferred' = FALSE
         /\ uploaded' = IF unchanged THEN uploaded ELSE sent
         /\ server' = IF unchanged THEN server ELSE server \cup {sent}
         /\ cameBack' = (cameBack \/ (~unchanged /\ ~found /\ sent \in removed))

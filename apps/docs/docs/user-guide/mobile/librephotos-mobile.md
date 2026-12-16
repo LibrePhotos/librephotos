@@ -436,6 +436,15 @@ stored in your photos together with access to the photos. Without it, Android
 removes the GPS location from every photo the app reads, and backed-up photos
 showed up on the server without a place.
 
+<Since version="1.9.0" /> Android gives the app the location whenever it gives it
+the photos, with **Always allow all** as with **Allow limited access**. If the
+phone still keeps the location back, the app backs up your photos without it, and
+the Backup screen says **Backing up without location**. Tap it to allow the
+location: the app asks the phone, or opens its settings for the app. Photos sent
+before that stay on the server without a place. The app knows a photo by its
+content and counts them as backed up, so it does not send them again. On iOS the
+app always sends the original file with its location; there is nothing to allow.
+
 Backup needs two things an admin sets up on the server:
 
 - **Uploads must be enabled.** The **Allow uploads** switch in the admin area has

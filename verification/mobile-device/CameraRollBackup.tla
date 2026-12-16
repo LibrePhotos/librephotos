@@ -28,7 +28,7 @@
 (*   skipped_exists when the server has it.                               *)
 (* Send = processItem: the transport reads and checksums the bytes on     *)
 (*   disk now (expo-transport.ts), so the server stores the current       *)
-(*   version; markDone.                                                    *)
+(*   version, which becomes the stored hash when it differs; markDone.    *)
 (***************************************************************************)
 EXTENDS Naturals, FiniteSets
 
@@ -167,9 +167,10 @@ Send(a) ==
   /\ IF present[a]
      THEN /\ server' = server \cup {<<a, ver[a]>>}
           /\ queue' = [queue EXCEPT ![a] = "done"]
+          /\ hash' = [hash EXCEPT ![a] = ver[a]]
      ELSE /\ queue' = [queue EXCEPT ![a] = "pending"]
-          /\ UNCHANGED server
-  /\ UNCHANGED <<mirror, present, born, created, ver, inMirror, mVer, hash, watermark, scanDue, osSteps>>
+          /\ UNCHANGED <<server, hash>>
+  /\ UNCHANGED <<mirror, present, born, created, ver, inMirror, mVer, watermark, scanDue, osSteps>>
 
 \* The photos delta pull: the mirror (remote_photo) catches up with the
 \* server.
