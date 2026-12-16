@@ -11,6 +11,7 @@ socket closed it under gunicorn.
 """
 
 import asyncio
+import logging
 from concurrent.futures import Future, ThreadPoolExecutor
 from typing import cast
 
@@ -27,6 +28,8 @@ from a2wsgi.wsgi_typing import (
 from django.core.handlers.wsgi import WSGIHandler
 
 from librephotos.env import env_int
+
+logger = logging.getLogger(__name__)
 
 
 def _load_wsgi_application() -> WSGIHandler:
@@ -110,7 +113,15 @@ class Middleware(WSGIMiddleware):
             responder = DisconnectAwareResponder(
                 self.app, self.executor, self.send_queue_size
             )
-            return await responder(scope, receive, send)
+            try:
+                return await responder(scope, receive, send)
+            except asyncio.CancelledError:
+                logger.warning(
+                    "%s %s was still answering when the server stopped",
+                    scope["method"],
+                    scope["path"],
+                )
+                raise
         return await super().__call__(scope, receive, send)
 
 

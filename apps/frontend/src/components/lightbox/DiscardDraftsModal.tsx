@@ -1,6 +1,7 @@
 import type { ParseKeys } from "i18next";
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { useFormatLocale } from "../../hooks/useFormatLocale";
 import { ConfirmModal } from "../modals/ConfirmModal";
 import type { DraftField } from "./unsavedDrafts";
 
@@ -36,10 +37,11 @@ type Props = Readonly<{
  * or Escape never discards. There is no Save here: each editor saves with its own button.
  */
 export function DiscardDraftsModal({ opened, onClose, onDiscard, fields }: Props) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const locale = useFormatLocale();
   const names = listDraftFields(
     fields.map(field => t(FIELD_NAME_KEYS[field])),
-    i18n.language
+    locale
   );
   return (
     <ConfirmModal

@@ -203,6 +203,12 @@ If it still does not start, the reason is in a file named `console.log`:
 To ask for help, send the end of that file with your question. Read it first: it can hold names of
 your photos and folders.
 
+### My videos have no thumbnails {#videos-without-thumbnails}
+
+<Since version="1.9.0" /> If Windows blocks ffmpeg, the program LibrePhotos makes video thumbnails with, the log says
+so once: "Windows does not let ffmpeg run". Smart App Control, a company policy or a virus scanner did that.
+Allow `ffmpeg_bin\ffmpeg.exe` in the LibrePhotos folder there, then scan your photos again.
+
 ## Can I see my photos on my phone? {#other-devices}
 
 <Since version="1.8.0" /> LibrePhotos only opens on this PC until you let others in. For a phone, a

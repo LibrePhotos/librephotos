@@ -46,6 +46,7 @@ from django.conf import settings
 from urllib3.exceptions import LocationParseError
 from urllib3.util import parse_url
 
+from api.models.encrypted_fields import UndecryptableText
 from nextcloud.webdav import NextcloudClient, UnexpectedHostError, has_dot_segment
 
 if TYPE_CHECKING:
@@ -67,6 +68,10 @@ class CABundleError(ValueError):
 
 class UnsafeServerAddress(ValueError):
     """The Nextcloud server address must not be contacted."""
+
+
+class AppPasswordUndecryptable(ValueError):
+    pass
 
 
 def private_addresses_allowed() -> bool:
@@ -280,6 +285,14 @@ def guarded_session() -> requests.Session:
     return session
 
 
+def check_app_password(user: User) -> None:
+    if isinstance(user.nextcloud_app_password, UndecryptableText):
+        raise AppPasswordUndecryptable(
+            "The stored Nextcloud app password no longer decrypts (SECRET_KEY "
+            "changed); enter it again in the settings."
+        )
+
+
 class GuardedClient(NextcloudClient):
     """The Nextcloud client on a ``guarded_session``; nothing can swap it."""
 
@@ -298,6 +311,7 @@ def connect(user: User) -> NextcloudClient:
 
     Raises ``UnsafeServerAddress`` or ``CABundleError`` before connecting.
     """
+    check_app_password(user)
     address = (user.nextcloud_server_address or "").strip()
     validate_server_address(address)
     nc = GuardedClient(address)

@@ -264,6 +264,16 @@ manage.py run_workers  (supervisor: one per host or container)
   `own_process_ids` finds every one at shutdown. The web server stays in the launcher's own process
   with one uvicorn worker and `WEB_THREADS` threads: more workers would need the same spawn through
   the binary, and one is enough for a desktop.
+- <Since version="1.9.0" /> **A worker that ends while it starts.** With `spawn` on Windows the child process
+  is created before the supervisor hands it the handles of the stop event. A child that has ended by then
+  (a virus scanner killing it, a failure at its own start) makes `DuplicateHandle` fail with
+  `PermissionError` (WinError 5, "when serializing multiprocessing.synchronize.Event object") in
+  `process.start()`. When `duplicate_for_child` is in its traceback, `Pool.start_worker` logs it as a warning
+  and starts the slot again after 2, 4, 8 ... s, at most 60 s, like a worker that crashes soon after its
+  start; the fifth failure in a row (`START_FAILURES_REPORTED`) is logged as an error, once. Up to 1.8.0 the
+  error left `Pool.run` and stopped every worker until LibrePhotos was started again. Any other
+  `PermissionError` (Windows refusing to start the worker program itself) still leaves the pool, and so does
+  a `FileNotFoundError`, so `standalone.run_manage` can start the workers from the binary.
 - `W` (the effective width) changes at runtime without a restart, from the setting, the capacity check
   and the memory left; at most `N_max` workers run.
 - <Since version="1.7.0" /> **Workers on demand.** The supervisor starts a worker only for work: every

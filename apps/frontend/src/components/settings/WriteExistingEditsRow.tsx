@@ -8,6 +8,7 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { useWriteMetadataToFiles } from "../../api_client/jobs/hooks";
 import { useWriteMetadataPreviewQuery } from "../../api_client/settings";
+import { useFormatLocale } from "../../hooks/useFormatLocale";
 import { DisabledReason } from "../common/DisabledReason";
 import { ACTION_MIN_WIDTH } from "./libraryLayout";
 import { labelledCounts, listWrittenTypes } from "./writeExistingEdits";
@@ -63,7 +64,8 @@ function RunningLine({ job }: Readonly<{ job: Job }>) {
  * holds, as a job. It follows the saved setting, so it waits while the choice has an unsaved change.
  */
 export function WriteExistingEditsRow({ saved, edited }: Props) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const locale = useFormatLocale();
   const [opened, { open, close }] = useDisclosure(false);
   const preview = useWriteMetadataPreviewQuery(saved.save_metadata_to_disk, saved.save_face_tags_to_disk);
   const { start, running, job } = useWriteMetadataToFiles();
@@ -74,7 +76,7 @@ export function WriteExistingEditsRow({ saved, edited }: Props) {
     (data
       ? t(data.target === "media_file" ? "settings.writeexisting.mediafile" : "settings.writeexisting.sidecar", {
           count: data.total,
-          fields: listWrittenTypes(data.counts, t, i18n.language),
+          fields: listWrittenTypes(data.counts, t, locale),
         })
       : "");
 
