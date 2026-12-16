@@ -650,12 +650,21 @@
     },
     {
       "spec": "derived/ThumbnailPublishBusy.tla",
+      "config": "derived/ThumbnailPublishBusyWaitInLock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoSleepUnderLock"
+      },
+      "mutation": "the waits for a held file run inside the transaction (the first version of the fix): every SQLite writer waits with it"
+    },
+    {
+      "spec": "derived/ThumbnailPublishBusy.tla",
       "config": "derived/ThumbnailPublishBusyNoRollback.cfg",
       "expect": {
         "status": "invariant",
         "name": "AllOrNothing"
       },
-      "mutation": "the files already replaced are not put back when a later one stays held: the big thumbnail is new and the square old"
+      "mutation": "the files already replaced are not put back when a later one is opened during the publish: the big thumbnail is new and the square old"
     },
     {
       "spec": "derived/TagCache.tla",

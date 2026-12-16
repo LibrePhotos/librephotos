@@ -455,8 +455,14 @@ class ThumbnailFileBusyError(PermissionError):
 
 
 BLOCKED_BY_POLICY_WINERRORS: Final = frozenset({225, 226, 1260, 4551, 4580, 4581, 4582})
-FILE_IN_USE_WINERRORS: Final = frozenset({5, 32})
-REPLACE_RETRY_SECONDS: Final = (0.05, 0.1, 0.2, 0.4, 0.8)
+SHARING_VIOLATION: Final = 32
+HELD_RETRY_SECONDS: Final = (0.05, 0.1, 0.2, 0.4, 0.8)
+WARNED_MEDIA_FAILURES = (
+    UnreadableVideoError,
+    UnreadableImageError,
+    ThumbnailFileBusyError,
+    VideoToolBlockedError,
+)
 
 
 AVERROR_INVALIDDATA = -0x41444E49
@@ -465,7 +471,6 @@ INVALID_DATA_EXITS = frozenset(
 )
 
 
-UNREADABLE_MEDIA = (UnreadableVideoError, UnreadableImageError)
 _blocked_tools_told: set[str] = set()
 
 
@@ -475,7 +480,7 @@ def log_media_failure(
     if isinstance(error, VideoToolBlockedError):
         _tell_blocked_once(log, error)
         return
-    if isinstance(error, (*UNREADABLE_MEDIA, ThumbnailFileBusyError)):
+    if isinstance(error, WARNED_MEDIA_FAILURES):
         log.warning(message, *args)
         return
     log.exception(message, *args)
@@ -950,7 +955,7 @@ def repair_thumbnails(photo_id: uuid.UUID, version: int) -> None:
         color.record(thumbnail.photo)
     try:
         staged = stage_thumbnails(thumbnail, ticket)
-    except UNREADABLE_MEDIA as error:
+    except WARNED_MEDIA_FAILURES as error:
         logger.warning("could not repair the thumbnails of %s: %s", photo_id, error)
         return
     publish_thumbnails(thumbnail, staged)
@@ -1015,6 +1020,7 @@ def publish_thumbnails(
 ) -> bool:
     photo = thumbnail.photo
     photo_hash = photo.image_hash
+    _wait_until_free(staged)
     with transaction.atomic():
         Photo.objects.select_for_update().filter(pk=photo.pk).first()
         versions = (
@@ -1103,7 +1109,7 @@ def _replace_all(staged: StagedThumbnails) -> None:
             os.makedirs(os.path.dirname(final), exist_ok=True)
             backup = _backup(final, path)
             try:
-                _replace_when_free(path, final)
+                _replace(path, final)
             except OSError:
                 if backup is not None:
                     with contextlib.suppress(OSError):
@@ -1121,19 +1127,48 @@ def _replace_all(staged: StagedThumbnails) -> None:
                 os.remove(backup)
 
 
-def _replace_when_free(source: str, target: str) -> None:
-    for delay in (*REPLACE_RETRY_SECONDS, None):
+def _wait_until_free(staged: StagedThumbnails) -> None:
+    try:
+        for path, final in staged.files:
+            _wait_while_held(path)
+            _wait_while_held(final)
+    except ThumbnailFileBusyError:
+        discard_staged(staged)
+        raise
+
+
+def _wait_while_held(path: str) -> None:
+    for delay in (*HELD_RETRY_SECONDS, None):
         try:
-            os.replace(source, target)
+            os.replace(path, path)
             return
         except PermissionError as error:
-            if getattr(error, "winerror", None) not in FILE_IN_USE_WINERRORS:
-                raise
+            if not _held(error):
+                return
             if delay is None:
-                raise ThumbnailFileBusyError(
-                    error.errno, "another program kept the file open", target
-                ) from error
+                raise _busy(error, path) from error
             time.sleep(delay)
+        except OSError:
+            return
+
+
+def _replace(source: str, target: str) -> None:
+    try:
+        os.replace(source, target)
+    except PermissionError as error:
+        if _held(error):
+            raise _busy(error, target) from error
+        raise
+
+
+def _held(error: PermissionError) -> bool:
+    return getattr(error, "winerror", None) == SHARING_VIOLATION
+
+
+def _busy(error: PermissionError, path: str) -> ThumbnailFileBusyError:
+    return ThumbnailFileBusyError(
+        error.errno, "another program kept the file open", path
+    )
 
 
 def _backup(final: str, staged_path: str) -> str | None:
@@ -1152,7 +1187,7 @@ def _restore(final: str, backup: str | None) -> None:
         if backup is None:
             os.remove(final)
         else:
-            _replace_when_free(backup, final)
+            os.replace(backup, final)
     except OSError:
         logger.error("could not put back thumbnail %s after a failed publish", final)
 
