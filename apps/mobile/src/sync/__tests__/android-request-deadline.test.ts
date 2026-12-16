@@ -37,6 +37,7 @@ describe("the Android request deadline plugin", () => {
     expect(result).toContain("import com.facebook.react.modules.network.OkHttpClientProvider");
     expect(result).toContain("import java.util.concurrent.TimeUnit");
     expect(result).toContain("OkHttpClientProvider.setOkHttpClientFactory");
+    expect(result).toContain(".connectTimeout(2, TimeUnit.MINUTES)");
     expect(result).toContain(".readTimeout(2, TimeUnit.MINUTES)");
     expect(result).toContain(".writeTimeout(2, TimeUnit.MINUTES)");
     expect(result.indexOf("OkHttpClientProvider.setOkHttpClientFactory")).toBeLessThan(result.indexOf("loadReactNative(this)"));

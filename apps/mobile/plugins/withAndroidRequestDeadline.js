@@ -8,6 +8,7 @@ const FACTORY_SOURCE = `    val requestCache = Cache(File(cacheDir, "http-cache"
     OkHttpClientProvider.setOkHttpClientFactory {
       OkHttpClientProvider.createClientBuilder()
         .cache(requestCache)
+        .connectTimeout(${REQUEST_IDLE_MINUTES}, TimeUnit.MINUTES)
         .readTimeout(${REQUEST_IDLE_MINUTES}, TimeUnit.MINUTES)
         .writeTimeout(${REQUEST_IDLE_MINUTES}, TimeUnit.MINUTES)
         .addInterceptor(Interceptor { chain ->
