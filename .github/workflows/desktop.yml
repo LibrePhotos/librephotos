@@ -46,6 +46,10 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_DEV_OPT_LEVEL: 0
+  SAVE_RUST_CACHE: ${{ github.event_name == 'push' }}
 
 jobs:
   check:
@@ -87,6 +91,7 @@ jobs:
         with:
           workspaces: apps/desktop/src-tauri
           shared-key: desktop-check
+          save-if: ${{ env.SAVE_RUST_CACHE == 'true' }}
       - name: Format
         working-directory: apps/desktop/src-tauri
         run: cargo fmt --check
@@ -98,7 +103,7 @@ jobs:
         run: cargo test
 
   installer:
-    needs: check
+    if: github.event_name != 'release' || (!github.event.release.prerelease && !github.event.release.draft)
     runs-on: windows-latest
     timeout-minutes: 90
     defaults:
@@ -113,7 +118,6 @@ jobs:
       REPLACE_ASSET: ${{ inputs.replace_asset && 'true' || 'false' }}
       STABLE_SETUP: librephotos-desktop-windows-x64-setup.exe
       CHECKSUMS: SHA256SUMS-desktop
-      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - name: Resolve the version
         id: version
@@ -159,10 +163,16 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Rust toolchain
         run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Build pull requests and dev without LTO
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        run: |
+          echo "CARGO_PROFILE_RELEASE_LTO=off" >> "$GITHUB_ENV"
+          echo "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           workspaces: apps/desktop/src-tauri
           shared-key: desktop-release
+          save-if: ${{ env.SAVE_RUST_CACHE == 'true' }}
       - name: Generate the third-party notices from the lockfiles
         run: node apps/desktop/scripts/notices/generate.mjs
       - name: Build the installer
@@ -202,8 +212,35 @@ jobs:
           path: dist-desktop/
           if-no-files-found: error
           compression-level: 0
+
+  installer-release:
+    needs: [check, installer]
+    if: always() && (inputs.tag != '' || (github.event_name == 'release' && !github.event.release.prerelease && !github.event.release.draft))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      REPLACE_ASSET: ${{ inputs.replace_asset && 'true' || 'false' }}
+      VERSIONED_SETUP: librephotos-desktop-${{ needs.installer.outputs.version }}-windows-x64-setup.exe
+      STABLE_SETUP: librephotos-desktop-windows-x64-setup.exe
+      CHECKSUMS: SHA256SUMS-desktop
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      CHECK_RESULT: ${{ needs.check.result }}
+      INSTALLER_RESULT: ${{ needs.installer.result }}
+    steps:
+      - name: Require the tests and the installer
+        run: |
+          if [ "$CHECK_RESULT" != success ] || [ "$INSTALLER_RESULT" != success ]; then
+            echo "::error::check ended $CHECK_RESULT and installer $INSTALLER_RESULT, so nothing is attached to $TAG."
+            exit 1
+          fi
+      - uses: actions/download-artifact@v8
+        with:
+          name: librephotos-desktop-windows-x64
+          path: dist-desktop
       - name: Attach to the release
-        if: env.TAG != ''
         working-directory: dist-desktop
         run: |
           if ! gh release view "$TAG" >/dev/null 2>&1; then
@@ -214,10 +251,10 @@ jobs:
           if [ "$REPLACE_ASSET" = "true" ]; then
             clobber=(--clobber)
           fi
-          gh release upload "$TAG" "$VERSIONED_SETUP" "$STABLE_SETUP" "$CHECKSUMS" "${clobber[@]}"
+          gh release upload "$TAG" "$VERSIONED_SETUP" "$STABLE_SETUP" "$CHECKSUMS" ${clobber[@]+"${clobber[@]}"}
           echo "Attached $VERSIONED_SETUP, $STABLE_SETUP and $CHECKSUMS to $TAG." >> "$GITHUB_STEP_SUMMARY"
       - name: Open an issue about the failure
-        if: failure() && env.TAG != ''
+        if: failure()
         run: |
           title="Desktop installer failed for $TAG"
           body="The [desktop run]($RUN_URL) for $TAG failed, so $TAG has no desktop installer yet.
@@ -232,7 +269,7 @@ jobs:
           gh issue create --title "$title" --body "$body"
 
   msix:
-    needs: installer
+    needs: [check, installer]
     runs-on: windows-latest
     timeout-minutes: 60
     defaults:
@@ -332,6 +369,42 @@ jobs:
           msstore publish dist-store -i "dist-store/librephotos-desktop-$VERSION-windows-x64.msixupload" -id "$MSSTORE_PRODUCT_ID" --noCommit
           echo "Uploaded librephotos-desktop-$VERSION-windows-x64.msixupload to a draft Store submission; commit it in Partner Center." >> "$GITHUB_STEP_SUMMARY"
 
+  macos-test:
+    if: github.event_name != 'release' || (!github.event.release.prerelease && !github.event.release.draft)
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || '' }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Install
+        working-directory: apps/desktop
+        run: npm ci --no-audit --no-fund
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: apps/desktop/src-tauri
+          shared-key: desktop-macos-test
+          save-if: ${{ env.SAVE_RUST_CACHE == 'true' }}
+      - name: Build the UI
+        working-directory: apps/desktop
+        run: npx vite build
+      - name: Clippy on macOS
+        working-directory: apps/desktop/src-tauri
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Test on macOS
+        working-directory: apps/desktop/src-tauri
+        run: cargo test
+
   macos:
     if: github.event_name != 'release' || (!github.event.release.prerelease && !github.event.release.draft)
     runs-on: macos-26
@@ -384,22 +457,19 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Rust toolchain
         run: |
-          rustup toolchain install stable --profile minimal --component clippy
+          rustup toolchain install stable --profile minimal
           rustup default stable
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Build pull requests and dev without LTO
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        run: |
+          echo "CARGO_PROFILE_RELEASE_LTO=off" >> "$GITHUB_ENV"
+          echo "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           workspaces: apps/desktop/src-tauri
-          shared-key: desktop-macos
-      - name: Build the UI
-        working-directory: apps/desktop
-        run: npx vite build
-      - name: Clippy on macOS
-        working-directory: apps/desktop/src-tauri
-        run: cargo clippy --all-targets -- -D warnings
-      - name: Test on macOS
-        working-directory: apps/desktop/src-tauri
-        run: cargo test
+          shared-key: desktop-macos-release
+          save-if: ${{ env.SAVE_RUST_CACHE == 'true' }}
       - name: Check the signing settings
         id: signing
         env:
@@ -572,6 +642,10 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || '' }}
+          sparse-checkout: |
+            apps/desktop/scripts
+            apps/desktop/src-tauri
+            deploy/e2e/photos
       - uses: actions/setup-node@v7
         with:
           node-version: '26'
@@ -598,7 +672,7 @@ jobs:
           if-no-files-found: ignore
 
   macos-release:
-    needs: [macos, macos-smoke]
+    needs: [macos-test, macos, macos-smoke]
     if: inputs.tag != '' || github.event_name == 'release'
     runs-on: macos-26
     timeout-minutes: 20
@@ -698,6 +772,7 @@ jobs:
         with:
           workspaces: apps/desktop/src-tauri
           shared-key: desktop-linux-check
+          save-if: ${{ env.SAVE_RUST_CACHE == 'true' }}
       - name: Build the UI
         working-directory: apps/desktop
         run: npx vite build
@@ -752,10 +827,16 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Rust toolchain
         run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Build pull requests and dev without LTO
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        run: |
+          echo "CARGO_PROFILE_RELEASE_LTO=off" >> "$GITHUB_ENV"
+          echo "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           workspaces: apps/desktop/src-tauri
           shared-key: desktop-linux-release
+          save-if: ${{ env.SAVE_RUST_CACHE == 'true' }}
       - name: Build the packages
         run: apps/desktop/scripts/linux/build.sh "$VERSION" dist-linux
       - uses: actions/upload-artifact@v7

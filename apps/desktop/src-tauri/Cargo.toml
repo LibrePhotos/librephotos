@@ -7,7 +7,7 @@ edition = "2024"
 
 [lib]
 name = "librephotos_viewer_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+crate-type = ["rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
