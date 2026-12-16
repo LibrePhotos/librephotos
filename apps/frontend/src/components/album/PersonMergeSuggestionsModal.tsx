@@ -41,8 +41,8 @@ function usePersonName() {
 function SuggestedPerson({ person }: Readonly<{ person: PersonMergeSuggestionPerson }>) {
   const { t } = useTranslation();
   const name = usePersonName()(person);
-  const cover = person.face_url ? person.face_url : person.sample_face_urls?.[0];
-  const samples = (person.sample_face_urls ?? []).filter(url => url !== cover).slice(0, SAMPLES_SHOWN);
+  const cover = person.face_url || person.sample_face_urls[0];
+  const samples = person.sample_face_urls.filter(url => url !== cover).slice(0, SAMPLES_SHOWN);
   return (
     <Stack gap={6} flex={1} miw={0} align="center">
       <Avatar src={cover ? faceImageUrl(cover) : PLACEHOLDER} size={72} radius="md" alt="" />

@@ -42,10 +42,16 @@ describe("person merge suggestions", () => {
     expect(defined(requests[0]).url).toBe(`${API}/persons/merge-suggestions/`);
   });
 
-  it("reads a person without a kind, a face or samples", () => {
-    const bare = { id: 5, name: "Ben", face_count: 2 };
-    expect(PersonMergeSuggestionPerson.parse(bare)).toEqual(bare);
-    expect(PersonMergeSuggestionPerson.safeParse({ ...bare, sample_face_urls: null }).success).toBe(false);
+  it("refuses a person without a kind, a face or samples", () => {
+    const { kind, face_url, sample_face_urls, ...bare } = anna;
+    expect(PersonMergeSuggestionPerson.safeParse(bare).success).toBe(false);
+    expect(PersonMergeSuggestionPerson.safeParse({ ...bare, kind, face_url }).success).toBe(false);
+    expect(PersonMergeSuggestionPerson.safeParse({ ...bare, kind, sample_face_urls }).success).toBe(false);
+    expect(PersonMergeSuggestionPerson.safeParse({ ...bare, face_url, sample_face_urls }).success).toBe(false);
+  });
+
+  it("refuses a kind the server does not send", () => {
+    expect(PersonMergeSuggestionPerson.safeParse({ ...anna, kind: "ROBOT" }).success).toBe(false);
   });
 
   it("refuses an answer without the similarity", async () => {

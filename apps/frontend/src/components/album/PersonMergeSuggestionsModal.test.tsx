@@ -1,4 +1,9 @@
-import type { PersonMergeSuggestion, PersonMergeSuggestionsFilter } from "@librephotos/api-client";
+import type {
+  PersonKind,
+  PersonMergeSuggestion,
+  PersonMergeSuggestionPerson,
+  PersonMergeSuggestionsFilter,
+} from "@librephotos/api-client";
 import { MantineProvider } from "@mantine/core";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -40,10 +45,15 @@ vi.mock("../../api_client/albums/hooks", () => ({
   useMergePersonMutation: () => ({ mutate: stubs.merge, isPending: false }),
 }));
 
-const suggested = (id: number, name: string, faces: number) => ({
+const suggested = (
+  id: number,
+  name: string,
+  faces: number,
+  kind: PersonKind = "USER"
+): PersonMergeSuggestionPerson => ({
   id,
   name,
-  kind: name ? "USER" : "CLUSTER",
+  kind,
   face_count: faces,
   face_url: `/media/faces/${id}.jpg`,
   sample_face_urls: [`/media/faces/${id}.jpg`, `/media/faces/${id}b.jpg`],
@@ -51,7 +61,7 @@ const suggested = (id: number, name: string, faces: number) => ({
 
 const CONFIDENT: PersonMergeSuggestion = {
   person: suggested(1, "Anna", 40),
-  other: suggested(2, "", 5),
+  other: suggested(2, "", 5, "CLUSTER"),
   similarity: 0.95,
 };
 const DOUBTFUL: PersonMergeSuggestion = {

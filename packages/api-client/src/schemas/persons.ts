@@ -59,13 +59,16 @@ export const PersonMergeResponse = z.object({
 });
 export type PersonMergeResponse = z.infer<typeof PersonMergeResponse>;
 
+export const PersonKind = z.enum(["USER", "CLUSTER", "UNKNOWN"]);
+export type PersonKind = z.infer<typeof PersonKind>;
+
 export const PersonMergeSuggestionPerson = z.object({
   id: z.number(),
   name: z.string(),
-  kind: z.string().optional(),
+  kind: PersonKind,
   face_count: z.number(),
-  face_url: z.string().optional(),
-  sample_face_urls: z.string().array().optional(),
+  face_url: z.string(),
+  sample_face_urls: z.string().array(),
 });
 export type PersonMergeSuggestionPerson = z.infer<typeof PersonMergeSuggestionPerson>;
 
