@@ -135,6 +135,14 @@
         "title": "LibrePhotos {version} is available",
         "text": "Right-click the LibrePhotos icon to update."
       },
+      "available_linux": {
+        "title": "LibrePhotos {version} is available",
+        "text": "Open LibrePhotos to update it."
+      },
+      "ready_linux": {
+        "title": "LibrePhotos {version} is ready",
+        "text": "Open LibrePhotos and restart it to update to {version}."
+      },
       "downloading": {
         "title": "Downloading LibrePhotos {version}",
         "text": "LibrePhotos keeps running meanwhile. You are told when the update is ready."
@@ -164,7 +172,7 @@
     "failure": {
       "checksum_mismatch": "The download was damaged and was deleted. Try again.",
       "missing_sha256sums": "This release has no checksums to check the download against. Update by hand instead.",
-      "no_checksum": "This release has no checksum for the Windows download. Update by hand instead.",
+      "no_checksum": "This release has no checksum for the download. Update by hand instead.",
       "bad_signature": "The download is not signed by LibrePhotos, so it was not installed.",
       "disk_full": "There is not enough free disk space next to the program folder: LibrePhotos needs 3 GB.",
       "disk_error": "LibrePhotos could not write next to its program folder.",

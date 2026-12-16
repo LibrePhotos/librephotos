@@ -61,9 +61,11 @@ Klicke in der Zeile **Bibliothek scannen** auf **Scannen**. Dann durchsucht Libr
 
 Der Scan importiert Bilder, Videos, RAW-Dateien und XMP-Begleitdateien. Andere Dateien in deinen Ordnern, etwa eine Begleitdatei eines Bildbearbeitungsprogramms (`.pp3`, `.aae`) oder `Thumbs.db`, werden übersprungen. Sie gelten nicht als Fehler. Die `.json`-Dateien eines Google-Takeout-Exports werden für Datum, Ort und Beschreibung ihres Fotos gelesen. Sie sind selbst keine Fotos (siehe [Einen Google-Takeout-Export importieren](./google-takeout.md)). <Since version="1.4.0" /> Bis 1.3.0 wurden auch sie übersprungen. Eine Datei, die wie ein Foto oder Video aussieht, aber nicht gelesen werden kann, etwa eine leere `.jpg` oder eine mit beschädigtem Kopfteil, steht weiterhin in den Fehlern des Scan-Jobs (siehe [Job-System](./job-system.md)). <Since version="1.7.0" /> Eine EPS-Datei (`.eps`, Encapsulated PostScript) wird übersprungen wie jede andere Datei, die kein Foto ist. Nur [Ghostscript](https://www.ghostscript.com) kann sie zeichnen, und weder die Docker-Images noch die Windows-App enthalten es. Bis 1.6.0 wurde eine EPS-Datei als Foto genommen und scheiterte bei jedem Scan bei ihren Vorschaubildern. Ein Server, den du aus dem Quellcode mit Ghostscript im `PATH` betreibst, importiert sie weiterhin.
 
-<Since version="1.8.0" /> Eine Windows-Metadatei (`.wmf`, `.emf`) wird unter Linux genauso übersprungen, weil dort nichts sie zeichnen kann; die Windows-App importiert sie weiterhin. Ein Foto, das LibrePhotos gar nicht dekodieren kann, etwa eines, das schon aus einer solchen Datei importiert wurde, oder ein beschädigtes HEIC, erzeugt bei jedem Versuch, sein Vorschaubild zu erstellen, eine Warnung im Protokoll statt eines Fehlerberichts, ebenso ein Vorschaubild, das sich beim Suchen nach Gesichtern oder beim Messen des Seitenverhältnisses nicht lesen lässt. Bis 1.7.0 speicherte jeder Versuch einen Fehlerbericht. Eine Windows-Metadatei, die 1.7.0 oder älter unter Linux importiert hat, bleibt als Kachel ohne Bild in der Bibliothek: Lösche sie in LibrePhotos, und ein späterer Scan nimmt sie nicht wieder auf.
+<Since version="1.8.0" /> Eine Windows-Metadatei (`.wmf`, `.emf`) wird unter Linux genauso übersprungen, weil dort nichts sie zeichnen kann; die Windows-App importiert sie weiterhin. Ein Foto, das LibrePhotos gar nicht dekodieren kann, etwa eines, das schon aus einer solchen Datei importiert wurde, oder ein beschädigtes HEIC, erzeugt bei jedem Versuch, sein Vorschaubild zu erstellen, eine Warnung im Protokoll statt eines Fehlerberichts, ebenso ein Vorschaubild, das sich beim Suchen nach Gesichtern oder beim Messen des Seitenverhältnisses nicht lesen lässt. Bis 1.7.0 speicherte jeder Versuch einen Fehlerbericht. <Since version="1.9.0" /> Eine RAW-Datei, die der RAW-Decoder nicht lesen kann (eine Kamera, die er noch nicht kennt, eine beschädigte Datei), bekommt dieselbe Warnung mit dem Grund des Decoders statt eines Fehlerberichts. Eine Windows-Metadatei, die 1.7.0 oder älter unter Linux importiert hat, bleibt als Kachel ohne Bild in der Bibliothek: Lösche sie in LibrePhotos, und ein späterer Scan nimmt sie nicht wieder auf.
 
 <Since version="1.8.0" /> Eine leere Datei (0 Byte) wird nie importiert, egal welche Endung sie hat. Eine Datei, die wie ein Foto, ein Video oder eine Begleitdatei aussieht, etwa eine leere `.dng`, `.cr3` oder `.xmp`, wird abgelehnt. Sie steht wie eine leere `.jpg` in den Fehlern des Scan-Jobs. Bis 1.7.0 wurde eine leere RAW-Datei oder XMP-Begleitdatei allein wegen ihrer Endung importiert.
+
+<Since version="1.9.0" /> Ein QuickTime-Video (`.mov`) im klassischen Aufbau, mit den Mediendaten zuerst, der Filmbeschreibung am Ende und ohne Dateityp-Kopf am Anfang, wie ältere Digitalkameras es schreiben, wird als Video importiert. LibrePhotos folgt dem Aufbau der Datei bis zur Filmbeschreibung. Eine beschädigte Datei, die nur die Endung `.mov` hat, oder eine QuickTime-Datei mit nur einer Tonspur gilt deshalb weiterhin nicht als Video. Ein paar Bytes oder Nullen nach der Filmbeschreibung, wie manche Kameras und Kopierprogramme sie hinterlassen, sind erlaubt. Bis 1.8.0 wurde ein solches Video nicht importiert: Der Scan-Job führte es mit dem Fehler "No valid files in group" auf.
 
 Ein Scan verarbeitet neue und geänderte Dateien. Außerdem verarbeitet er jedes Foto, dessen Metadaten beim letzten Mal nicht gelesen werden konnten. Das passiert zum Beispiel, wenn der EXIF-Dienst gerade neu startete oder eine Zeitüberschreitung hatte. Ein solches Foto steht in den Fehlern des Jobs. Der nächste Scan liest es erneut, auch wenn sich die Datei nicht geändert hat. <Since version="1.4.0" /> Bis 1.3.0 hat nur ein **Erneutes Scannen** diese Fotos erneut gelesen. Nach dem Update liest der erste Scan auch die Fotos, die frühere Scans ohne Metadaten gelassen haben.
 
@@ -345,7 +347,7 @@ LibrePhotos läuft mit mehreren Hintergrunddiensten für maschinelles Lernen. Ad
 | **image_captioning** | Erstellung von Bildbeschreibungen |
 | **exif** | Auslesen der EXIF-Metadaten |
 | **tags** | Dinge und Sucheinbettungen (OpenCLIP). Er läuft immer, weil die Suche ihn braucht |
-| **ocr** | [Texterkennung](./text-recognition.md). Er startet nur, wenn in den Seiteneinstellungen ein Modell für die Texterkennung (OCR) gewählt ist |
+| **ocr** | [Texterkennung](./text-recognition.md). Er startet nicht, solange das Modell für die Texterkennung (OCR) in den Seiteneinstellungen auf **Keine** steht |
 
 Für jeden Dienst kannst du:
 
@@ -437,6 +439,11 @@ python manage.py rehash_files
 # wrongly ("0" for anything faster than about 1/2000 s, "1/1000" for 1/1250 to
 # 1/2000 s, "5/2" for 2.5 s); only that tag is read (--dry-run only counts)
 python manage.py refresh_exposure_time
+
+# Measure the sharpness and the relative size of the faces found before 1.9.0,
+# from their thumbnails and boxes, without the face service; --user <name> for
+# one library. The Measure Faces upgrade task does it once after the update
+python manage.py measure_faces
 
 # Queue the automatic tasks an update left (the Admin Area's Finish the
 # upgrade card), each once; the Docker image and the Windows app run it at start

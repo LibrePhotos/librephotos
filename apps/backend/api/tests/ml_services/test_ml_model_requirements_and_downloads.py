@@ -72,6 +72,7 @@ def _create_captioner(model_root: Path):
         (model_root / "lfm2_vl_450m" / filename).write_bytes(b"model")
 
 
+@override_config(OCR_MODEL="None")
 class MlModelsTest(TestCase):
     def _create_required_models(self, model_root: Path):
         _create_openclip(model_root)
@@ -390,7 +391,9 @@ class DownloadModelsJobTest(TestCase):
         job = LongRunningJob.objects.get(job_type=LongRunningJob.JOB_DOWNLOAD_MODELS)
         self.assertEqual(len(ML_MODELS), job.progress_current)
 
-    @override_config(FACE_RECOGNITION_MODEL="buffalo_sc")
+    @override_config(
+        FACE_RECOGNITION_MODEL="buffalo_sc", CAPTIONS_ASKED_FOR=True, OCR_MODEL="None"
+    )
     def test_a_model_picked_while_it_runs_is_fetched_by_the_same_job(self):
         """Site Settings queue no second job while this one runs."""
         fetched = []
@@ -572,6 +575,7 @@ class DownloadModelChecksumTest(TestCase):
             self.assertFalse(_model_target_exists(model_folder, model))
 
 
+@override_config(OCR_MODEL="None", CAPTIONS_ASKED_FOR=True)
 class MlModelSelectionTest(TestCase):
     def _selected_model_names(self):
         return [model["name"] for model in _iter_required_models()]
@@ -646,6 +650,7 @@ class MlModelSelectionTest(TestCase):
                 self.assertFalse(do_all_models_exist())
 
 
+@override_config(OCR_MODEL="None", CAPTIONS_ASKED_FOR=True)
 class DisabledFeatureModelSelectionTest(TestCase):
     """A feature that is turned off downloads no model (#2218).
 

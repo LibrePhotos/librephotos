@@ -164,6 +164,13 @@ describe("only this computer", () => {
     shows("Your Mac may ask about incoming connections next.");
     showsNot("Windows");
   });
+
+  it("promises no question on Linux", async () => {
+    stubs.installation = "linux";
+    await render(CLOSED);
+
+    showsNot("may ask");
+  });
 });
 
 describe("other devices too", () => {
@@ -177,6 +184,14 @@ describe("other devices too", () => {
     await press("Only this computer again");
 
     expect(stubs.save).toHaveBeenCalledExactlyOnceWith({ allow: false });
+  });
+
+  it("names the port a firewall on Linux has to let through", async () => {
+    stubs.installation = "linux";
+    await render(OPEN);
+
+    shows(`If this computer has a firewall, open port ${window.location.port} in it.`);
+    showsNot("Windows");
   });
 
   it("asks an admin of a single sign-on for no password", async () => {

@@ -17,7 +17,11 @@
   },
   "viewer-linux": {
     "title": "LibrePhotos Viewer für Linux",
-    "body": "Die Desktop-App läuft unter Windows und macOS. Linux-Pakete kommen als Nächstes."
+    "body": "Die Desktop-App als .deb, .rpm und AppImage, neben Windows und macOS."
+  },
+  "server-linux-app": {
+    "title": "LibrePhotos für Linux ohne Docker",
+    "body": "Ein Befehl installiert den ganzen Server auf einem Linux-Desktop, mit Eintrag im Anwendungsmenü und eingebautem Updater."
   },
   "scheduled-backups": {
     "title": "Datenbanksicherungen nach Zeitplan",

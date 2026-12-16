@@ -91,7 +91,7 @@ A photo can say in several places when it was taken. These rules decide which on
 
 #### Photos taken in quick succession {#set-burst-detection-rules}
 
-This is the ordered list of rules used when [stack detection](../stacks-and-file-variants.md) looks for burst sequences — photos taken in rapid succession.
+This is the ordered list of rules used when [stack detection](../stacks-and-file-variants.md) looks for burst sequences — photos taken in rapid succession. <Since version="1.9.0" /> It looks for them after every scan and upload; with every rule off, it does not.
 
 Rules fall into two categories, shown as a **Reliable** or **Guess** badge:
 

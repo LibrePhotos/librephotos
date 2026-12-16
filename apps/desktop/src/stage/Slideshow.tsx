@@ -11,7 +11,9 @@ import {
   watchVideo,
   type VideoWatch,
 } from "./slideshowClock";
+import { playConverted } from "./convertedVideo";
 import { useStageSize } from "./Stage";
+import { useVideoPlayback } from "./useVideoPlayback";
 import "./Slideshow.css";
 
 const FADE_MS = 150;
@@ -24,6 +26,7 @@ const sameFile = (a: FileEntry, b: FileEntry) => a.path === b.path && a.modified
 const isNotAllowed = (error: unknown) => error instanceof DOMException && error.name === "NotAllowedError";
 
 function SlideVideo({
+  file,
   url,
   className,
   playing,
@@ -33,6 +36,7 @@ function SlideVideo({
   onEnded,
   onFailed,
 }: {
+  file: FileEntry;
   url: string;
   className: string;
   playing: boolean;
@@ -48,6 +52,18 @@ function SlideVideo({
   const ended = useRef(onEnded);
   ended.current = onEnded;
   const watch = useRef<VideoWatch>(VIDEO_WATCH_START);
+  const { playback, onError, onLoadedMetadata, onConversionFailed } = useVideoPlayback(file);
+  const { state } = playback;
+  const conversion = state === "converted" ? playback.conversion : null;
+  const shown = state === "native" || state === "converted";
+
+  useEffect(() => {
+    if (!shown && state !== "looking") failed.current();
+  }, [shown, state]);
+  useEffect(() => {
+    const video = ref.current;
+    return conversion && video ? playConverted(video, conversion, onConversionFailed) : undefined;
+  }, [conversion, onConversionFailed]);
 
   useEffect(() => {
     const video = ref.current;
@@ -65,12 +81,12 @@ function SlideVideo({
         return video.play();
       })
       .catch(() => {
-        if (!cancelled) failed.current();
+        if (!cancelled && !video.error) failed.current();
       });
     return () => {
       cancelled = true;
     };
-  }, [playing]);
+  }, [playing, state]);
 
   useEffect(() => {
     if (!playing) return;
@@ -87,11 +103,16 @@ function SlideVideo({
     return () => window.clearInterval(timer);
   }, [playing, seconds]);
 
+  if (!shown) return null;
   return (
     <video
+      key={state}
       ref={ref}
       className={className}
-      src={url}
+      src={conversion ? undefined : url}
+      onLoadedMetadata={e => {
+        if (!conversion) onLoadedMetadata(e.currentTarget);
+      }}
       playsInline
       onTimeUpdate={e => {
         const v = e.currentTarget;
@@ -100,8 +121,8 @@ function SlideVideo({
         }
       }}
       onEnded={onEnded}
-      onError={onFailed}
-      onAbort={onFailed}
+      onError={conversion ? onConversionFailed : onError}
+      onAbort={conversion ? undefined : onFailed}
     />
   );
 }
@@ -224,6 +245,7 @@ export function Slideshow({
         return s.file.kind === "video" ? (
           <SlideVideo
             key={s.id}
+            file={s.file}
             url={s.url}
             className={className}
             playing={isTop && !paused}

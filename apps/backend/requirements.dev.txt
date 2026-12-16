@@ -4,6 +4,8 @@ Pygments==2.21.0
 prompt-toolkit==3.0.53
 pre-commit==4.7.0
 coverage==7.18.0
+# manage.py test --parallel sends a failing test's traceback back from its worker with it.
+tblib==3.2.2
 Faker==40.69.0
 setuptools==84.2.1
 # Indirect dependencies, pinned to releases without known vulnerabilities:

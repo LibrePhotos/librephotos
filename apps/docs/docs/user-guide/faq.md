@@ -4,8 +4,8 @@ description: "Answers in plain words: why you do not see your photos, photos on 
 sidebar_position: 1.2
 ---
 
-Most answers here are for [LibrePhotos for Windows](../installation/windows-standalone.md) and [LibrePhotos for
-Mac](../installation/macos.md). Answers for Docker and servers are under [For administrators](#administrators).
+Most answers here are for LibrePhotos for [Windows](../installation/windows-standalone.md), [Mac](../installation/macos.md) and
+[Linux](../installation/linux.md). Answers for Docker and servers are under [For administrators](#administrators).
 
 ## Why don't I see my photos? {#no-photos}
 
@@ -134,7 +134,7 @@ phone in](other-devices.md).
 
 LibrePhotos uses the internet for a few things, and none of them sends your photos:
 
-- It downloads what it needs to recognise what is in your photos, once, about 1 GB.
+- It downloads what it needs to recognise what is in your photos, once, about 650 MB.
 - It asks GitHub once a day whether there is a new version. Nothing about you is sent.
 - Maps load their background from the internet when you look at a map.
 - Error reports stay on your computer unless you choose to share them. See [Error

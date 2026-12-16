@@ -13,6 +13,7 @@ from django.test import TestCase
 
 from api.models import PhotoCaption, PhotoSearch
 from api.models.photo_metadata import PhotoMetadata
+from api.models.photo_search import place_label, set_search_locations
 from api.tests.utils import (
     create_test_face,
     create_test_person,
@@ -134,7 +135,8 @@ class PhotoSearchModelTest(TestCase):
 
         geolocation_data = {"features": [{"text": "New York"}, {"text": "USA"}]}
 
-        search.update_search_location(geolocation_data)
+        set_search_locations([self.photo.pk], place_label(geolocation_data))
+        search.refresh_from_db()
 
         self.assertIn("New York", search.search_location)
         self.assertIn("USA", search.search_location)
@@ -143,7 +145,8 @@ class PhotoSearchModelTest(TestCase):
         """Test updating search location with empty data"""
         search = PhotoSearch.objects.create(photo=self.photo)
 
-        search.update_search_location({})
+        set_search_locations([self.photo.pk], place_label({}))
+        search.refresh_from_db()
 
         self.assertEqual(search.search_location, "")
 
@@ -284,7 +287,6 @@ class PhotoSearchDirectAccessTest(TestCase):
         self.user = create_test_user()
 
     def test_geolocate_updates_search_location(self):
-        """update_search_location joins every feature into one comma string."""
         photo = create_test_photo(owner=self.user)
 
         geolocation_data = {
@@ -298,8 +300,8 @@ class PhotoSearchDirectAccessTest(TestCase):
         }
 
         search_instance, _ = PhotoSearch.objects.get_or_create(photo=photo)
-        search_instance.update_search_location(geolocation_data)
-        search_instance.save()
+        set_search_locations([photo.pk], place_label(geolocation_data))
+        search_instance.refresh_from_db()
 
         self.assertEqual(
             search_instance.search_location, "Central Park, New York, NY, USA"

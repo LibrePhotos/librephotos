@@ -77,6 +77,7 @@ import { syncLocalFlags } from "../edits/serverSync";
 import { t } from "../i18n";
 import { inTauri, placesLookup, placesVersion, smartEmbed, smartInfo, textModel, textRead, type EmbedReply, type Place, type SmartInfo, type TextReply } from "../ipc";
 import { errorText } from "../lib/infoCache";
+import { isMac, isWindows } from "../os";
 import { planStackLayout } from "../organize/stackLayout";
 import { createReadGuard } from "./readGuard";
 import { smartFeature, textFeature, type PackFeature } from "../smart/state";
@@ -117,7 +118,6 @@ export type LibraryProgress = {
   text: number;
 };
 
-const isWindows = navigator.userAgent.includes("Windows");
 const SEP = isWindows ? "\\" : "/";
 
 export function normalizeDir(path: string): string {
@@ -887,7 +887,7 @@ export function startLibrary(): void {
     nudgeEvents();
     for (const r of all) await scan(r);
   })();
-  if (isWindows) {
+  if (!isMac) {
     window.setInterval(() => {
       void roots().then(async all => {
         for (const r of all) {

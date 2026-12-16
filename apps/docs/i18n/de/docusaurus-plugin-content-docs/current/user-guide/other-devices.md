@@ -4,13 +4,13 @@ description: "LibrePhotos auf deinem Handy öffnen, mit oder ohne Passwort auf d
 sidebar_position: 1.5
 ---
 
-Diese Seite ist für die [Windows-App](../installation/windows-standalone.md) und die [Mac-App](../installation/macos.md). Mit Docker ist LibrePhotos von Anfang an für andere Geräte offen: Öffne dort seine Adresse und melde dich an.
+Diese Seite ist für die Programme für [Windows](../installation/windows-standalone.md), [Mac](../installation/macos.md) und <Since version="1.9.0" /> [Linux](../installation/linux.md). Mit Docker ist LibrePhotos von Anfang an für andere Geräte offen: Öffne dort seine Adresse und melde dich an.
 
 <Since version="1.8.0" /> Die Windows- und Mac-Apps öffnen sich nur auf dem Computer, auf dem sie laufen, bis du etwas anderes einstellst. Bis 1.7.0 brauchte man dafür einen Befehl, und ein Start beim Anmelden ignorierte ihn.
 
 ## Brauche ich ein Passwort? {#without-a-password}
 
-Nein, solange sich LibrePhotos nur auf deinem Computer öffnen lässt. Öffne LibrePhotos, und du siehst deine Fotos.
+<Since version="1.9.0" /> Unter Linux ja: Du wählst eins, wenn LibrePhotos nach deinem Namen fragt. Unter Windows und auf einem Mac nein, solange sich LibrePhotos nur auf deinem Computer öffnen lässt. Öffne LibrePhotos, und du siehst deine Fotos.
 
 Jeder, der dein Konto auf diesem Computer benutzt, kann deine Fotos sehen. Andere Konten auf demselben Computer können das nicht: LibrePhotos lässt nur das Fenster herein, das es selbst geöffnet hat.
 
@@ -82,6 +82,7 @@ Die Fotos kommen in deinen [Upload-Ordner](./upload.md#where-are-the-files-saved
 - **Windows, das Netzwerk**: Öffne **Einstellungen > Netzwerk und Internet**, dann **WLAN** oder **Ethernet** und dein Netzwerk. Wähle **Privates Netzwerk**. Bei **Öffentliches Netzwerk** lässt Windows niemanden herein.
 - **Windows, die Firewall**: Hast du auf **Abbrechen** geklickt, als Windows gefragt hat, öffne **Windows-Sicherheit > Firewall- & Netzwerkschutz > Zugriff von App durch Firewall zulassen** und setze bei LibrePhotos ein Häkchen. Windows möchte vielleicht das Passwort eines Administrators des PCs.
 - **Mac**: Öffne **Systemeinstellungen > Netzwerk > Firewall > Optionen** und erlaube **LibrePhotos Server**.
+- <Since version="1.9.0" /> **Linux**: Hat dein Computer eine Firewall, [öffne darin den Port von LibrePhotos](../installation/linux.md#other-devices).
 - **LibrePhotos sagt, dass andere Geräte sich nicht verbinden können**: Ein anderes Programm steht vielleicht im Weg. Starte den Computer neu und versuche es noch einmal. Dein Passwort ist bereits gespeichert.
 
 Das ist für dein Heimnetzwerk gedacht. LibrePhotos antwortet über normales HTTP. Verwende es deshalb nicht in einem Café oder Hotel, und öffne den Port nicht für das Internet.
@@ -98,6 +99,7 @@ Tu das, bevor du den Computer in ein anderes Netzwerk mitnimmst, zum Beispiel in
 
 - **Windows** fragt nach deiner PIN, deinem Gesicht oder deinem Fingerabdruck oder nach dem Passwort, das du für Windows nutzt.
 - **Mac**: Nutze Touch ID oder tippe das Passwort deines Macs ein.
+- <Since version="1.9.0" /> **Linux**: Dort kann LibrePhotos nicht fragen. Die Seite nennt stattdessen [den Befehl](../installation/linux.md#forgotten-password).
 
 Danach öffnet sich ein neues Fenster. Tippe dort innerhalb einer Stunde ein neues Passwort ein. Alle anderen Geräte müssen sich danach neu anmelden.
 

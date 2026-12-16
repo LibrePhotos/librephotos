@@ -5,7 +5,7 @@ from typing import Any, TypedDict
 from django.conf import settings
 from django.db import models
 
-from api.models.encrypted_fields import EncryptedTextField
+from api.models.encrypted_fields import EncryptedTextField, UndecryptableText
 
 
 class SmtpKwargs(TypedDict):
@@ -156,9 +156,13 @@ class EmailConfig(models.Model):
         }
 
     @property
+    def secret_undecryptable(self) -> bool:
+        return isinstance(self.secret, UndecryptableText)
+
+    @property
     def is_configured(self) -> bool:
         """True when this instance can actually send mail."""
-        if self.provider == "disabled":
+        if self.provider == "disabled" or self.secret_undecryptable:
             return False
         kwargs = self.resolve_smtp_kwargs()
         return bool(kwargs["host"]) and bool(self.effective_from_email)

@@ -19,9 +19,21 @@ export function numberFormatter(locale: string, style: string, options?: Intl.Nu
   return formatter;
 }
 
+const intlLocales = new Map<string, string>();
+
 /** An i18next language code as an Intl locale tag: `pt_BR` -> `pt-BR`, `zh_Hans` -> `zh-Hans`. */
 export function intlLocale(language: string | undefined): string {
-  return language ? language.replace("_", "-") : "en";
+  if (!language) return "en";
+  let tag = intlLocales.get(language);
+  if (tag === undefined) {
+    try {
+      tag = Intl.getCanonicalLocales(language.replaceAll("_", "-"))[0] ?? "en";
+    } catch {
+      tag = "en";
+    }
+    intlLocales.set(language, tag);
+  }
+  return tag;
 }
 
 /** Exact count with locale-aware digit grouping, e.g. 25123 -> "25,123" (en) or "25.123" (de). */

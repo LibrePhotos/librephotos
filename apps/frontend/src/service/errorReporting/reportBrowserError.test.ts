@@ -63,6 +63,21 @@ describe("installErrorReporting", () => {
     await vi.waitFor(() => expect(stubs.capture).toHaveBeenCalledWith(reason));
   });
 
+  it("leaves out a rejection or a throw that carries no value", async () => {
+    const { installErrorReporting, reportBrowserError } = await freshModule();
+    onTestFinished(installErrorReporting());
+    for (const reason of [undefined, null]) {
+      const event = new Event("unhandledrejection");
+      Object.assign(event, { reason });
+      window.dispatchEvent(event);
+      reportBrowserError(reason);
+    }
+    const error = new Error("after");
+    reportBrowserError(error);
+    await vi.waitFor(() => expect(stubs.capture).toHaveBeenCalledWith(error));
+    expect(stubs.capture).toHaveBeenCalledOnce();
+  });
+
   it("leaves out browser noise and extensions", async () => {
     const { installErrorReporting } = await freshModule();
     onTestFinished(installErrorReporting());

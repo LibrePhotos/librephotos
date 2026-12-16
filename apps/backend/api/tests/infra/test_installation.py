@@ -40,10 +40,10 @@ class FakeRegistry:
         self.values[name] = value
 
 
-def make_program(root, name="librephotos", version="1.7.0"):
+def make_program(root, name="librephotos", version="1.7.0", binary="librephotos.exe"):
     program = Path(root) / name
     program.mkdir(parents=True)
-    (program / "librephotos.exe").write_bytes(b"MZ")
+    (program / binary).write_bytes(b"MZ")
     (program / "build_info.json").write_text(f'{{"version": "{version}"}}')
     return program
 

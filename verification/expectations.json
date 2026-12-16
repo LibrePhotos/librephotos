@@ -1,6 +1,29 @@
 {
   "checks": [
     {
+      "spec": "derived/SearchTextRebuild.tla",
+      "config": "derived/SearchTextRebuild.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/SearchTextRebuild.tla",
+      "config": "derived/SearchTextRebuildEarlyRead.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SearchTextMatchesSources"
+      },
+      "mutation": "a rebuild captures its input before taking the search-row lock and overwrites another writer's indexed values"
+    },
+    {
+      "spec": "derived/SearchTextRebuild.tla",
+      "config": "derived/SearchTextRebuildUnlockedLocation.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SearchTextMatchesSources"
+      },
+      "mutation": "a location write reads the search row without the lock and writes back the captions it read"
+    },
+    {
       "spec": "derived/RotateRegen.tla",
       "config": "derived/RotateRegen.cfg",
       "expect": "ok"
@@ -631,6 +654,42 @@
       "mutation": "The code before 1.8.0: the placeholder job stores what it sampled over the placeholder of a newer picture"
     },
     {
+      "spec": "derived/ThumbnailPublishBusy.tla",
+      "config": "derived/ThumbnailPublishBusy.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/ThumbnailPublishBusy.tla",
+      "config": "derived/ThumbnailPublishBusyLongHolds.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/ThumbnailPublishBusy.tla",
+      "config": "derived/ThumbnailPublishBusyNoRetry.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "no retry (the code up to 1.8.0): a thumbnail another program holds open for a moment fails the publish"
+    },
+    {
+      "spec": "derived/ThumbnailPublishBusy.tla",
+      "config": "derived/ThumbnailPublishBusyWaitInLock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoSleepUnderLock"
+      },
+      "mutation": "the waits for a held file run inside the transaction (the first version of the fix): every SQLite writer waits with it"
+    },
+    {
+      "spec": "derived/ThumbnailPublishBusy.tla",
+      "config": "derived/ThumbnailPublishBusyNoRollback.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AllOrNothing"
+      },
+      "mutation": "the files already replaced are not put back when a later one is opened during the publish: the big thumbnail is new and the square old"
+    },
+    {
       "spec": "derived/TagCache.tla",
       "config": "derived/TagCache.cfg",
       "expect": "ok"
@@ -979,6 +1038,43 @@
       "mutation": "Reading then writing next_at grants two callers in one window"
     },
     {
+      "spec": "jobs/WorkerStart.tla",
+      "config": "jobs/WorkerStart.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/WorkerStart.tla",
+      "config": "jobs/WorkerStartRefused.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/WorkerStart.tla",
+      "config": "jobs/WorkerStartUnhandled.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PoolKeepsRunning"
+      },
+      "mutation": "a worker that ends while it is started raises out of Pool.run (the code up to 1.8.0): the whole job pool stops"
+    },
+    {
+      "spec": "jobs/WorkerStart.tla",
+      "config": "jobs/WorkerStartUnhandledLiveness.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AWorkerRuns"
+      },
+      "mutation": "the same, checked for the slot: no worker runs again until the app restarts"
+    },
+    {
+      "spec": "jobs/WorkerStart.tla",
+      "config": "jobs/WorkerStartSilent.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "KeptEndingIsReported"
+      },
+      "mutation": "every failed start is only a warning (the first version of the fix): a worker that never starts is retried every minute and nobody hears of it"
+    },
+    {
       "spec": "scanning/DriveSwitch.tla",
       "config": "scanning/DriveSwitch.cfg",
       "expect": "ok"
@@ -1248,6 +1344,89 @@
         "name": "NoStuckPhoto"
       },
       "mutation": "The code before the fix: a kill between the Photo insert and the main_file save leaves a Photo the retry adopts without a main file"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPair.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairFailed.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "TwoItems"
+      },
+      "mutation": "A video that could not be shown is marked as looked at"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairFilm.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairFilmOld.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairFirstUser.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "TwoItems"
+      },
+      "mutation": "The first user whose video is shown marks the file for all: it stays hidden for the others"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairMarked.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "OnePhoto"
+      },
+      "mutation": "The scan marks a video as looked at that its own photo still holds too: the repair never joins the two"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairName.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "TwoItems"
+      },
+      "mutation": "Every video with the name of a photo belongs to it (the code before 1.9.0)"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairNoRepair.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "OnePhoto"
+      },
+      "mutation": "Nothing joins a video that came before its photo (the code before 1.9.0)"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairOld.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairOrphan.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "TwoItems"
+      },
+      "mutation": "The video leaves the photo before it has one of its own: a failure in between leaves it in no photo"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairSplit.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "OnePhoto"
+      },
+      "mutation": "A scan that cannot read the video leaves the mark another user's scan set: this user's two halves stay apart"
     },
     {
       "spec": "scanning/PhotoLinks.tla",
@@ -2949,6 +3128,20 @@
       "mutation": "A cluster rebuild that locks the suggested faces in delete_clustered_people and the clustered faces only in delete_clusters deadlocks with a merge locking both in pk order (the code before 1.8.0)"
     },
     {
+      "spec": "faces/PersonLocks.tla",
+      "config": "faces/PersonLocksClusterPlanned.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/PersonLocks.tla",
+      "config": "faces/PersonLocksClusterPlannedUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoSuggestionOnLabelled"
+      },
+      "mutation": "A cluster rebuild that reads a planned face no longer recognised without a lock files it under a cluster person after a label committed in between"
+    },
+    {
       "spec": "faces/FaceScan.tla",
       "config": "faces/FaceScanReplaced.cfg",
       "expect": "ok"
@@ -3209,6 +3402,42 @@
         "name": "JobGoesOn"
       },
       "mutation": "A crop saved on a face deleted meanwhile fails the whole Scan Faces job"
+    },
+    {
+      "spec": "faces/FaceCrops.tla",
+      "config": "faces/FaceCropsMeasureByPk.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "MeasuredOnItsFace"
+      },
+      "mutation": "measure_faces updates the face by pk only: a size read before the thumbnails are made again in another shape is stored with the box the face keeps on the new one"
+    },
+    {
+      "spec": "faces/FaceCrops.tla",
+      "config": "faces/FaceCropsMeasurePictureUnchecked.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "MeasuredOnItsFace"
+      },
+      "mutation": "measure_faces checks the box and the crop but not the thumbnail: the size of the thumbnail before it is made again in another shape is stored with the box the face keeps on the new one"
+    },
+    {
+      "spec": "faces/FaceCrops.tla",
+      "config": "faces/FaceCropsMeasureFaceUnchecked.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "MeasuredOnItsFace"
+      },
+      "mutation": "measure_faces checks the thumbnail but not the box and the crop: the turned-face repair moves the box and replaces the crop on the same thumbnail, and the old box's size and the old crop's sharpness are stored"
+    },
+    {
+      "spec": "faces/FaceCrops.tla",
+      "config": "faces/FaceCropsMeasuresEmptied.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "MeasuresKept"
+      },
+      "mutation": "A turn, an edit and the turned-face repair empty the relative size and the sharpness they could take from the box and the crop they write"
     },
     {
       "spec": "faces/FaceLockOrder.tla",
@@ -5527,6 +5756,91 @@
       "mutation": "a stopped page takes the viewer's kept load out of the table, so forget() misses it, and the load does not check the account: the viewer merges the old account's whole list after a switch"
     },
     {
+      "spec": "desktop-io/SignInKept.tla",
+      "config": "desktop-io/SignInKept.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/SignInKept.tla",
+      "config": "desktop-io/SignInKeptBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NamedIsSignedIn"
+      },
+      "mutation": "the code before: a keychain that refuses the token (no Secret Service on Linux) makes signed_in give up after the settings already name the account, so the app shows an account it holds no token of"
+    },
+    {
+      "spec": "desktop-io/SignInKept.tla",
+      "config": "desktop-io/SignInKeptSilent.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Told"
+      },
+      "mutation": "the refusal is only written to the log, so the person is asked to sign in again at the next start without having been told"
+    },
+    {
+      "spec": "desktop-io/ConvertedVideo.tla",
+      "config": "desktop-io/ConvertedVideo.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/ConvertedVideo.tla",
+      "config": "desktop-io/ConvertedVideoUnguarded.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneTurnShown"
+      },
+      "mutation": "a piece of the request before a seek is appended when its read ends late, so the video shows two places at once"
+    },
+    {
+      "spec": "desktop-io/ConvertedVideo.tla",
+      "config": "desktop-io/ConvertedVideoUnwatched.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "the closed connection is noticed only by a write, which an ffmpeg that waits for the page never makes: it outlives its video"
+    },
+    {
+      "spec": "desktop-io/ConvertedVideo.tla",
+      "config": "desktop-io/ConvertedVideoNoWait.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Bounded"
+      },
+      "mutation": "ffmpeg writes as fast as it can; WebKit reads the response into memory without end and its page process crashes"
+    },
+    {
+      "spec": "desktop-io/ConvertedVideo.tla",
+      "config": "desktop-io/ConvertedVideoUntold.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "a lost report of how far the page is goes unnoticed, and the video stops while both sides wait"
+    },
+    {
+      "spec": "desktop-io/VideoPlayer.tla",
+      "config": "desktop-io/VideoPlayer.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/VideoPlayer.tla",
+      "config": "desktop-io/VideoPlayerUnnumbered.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LastLook"
+      },
+      "mutation": "an older look for ffmpeg that ends last replaces the answer of the younger one"
+    },
+    {
+      "spec": "desktop-io/VideoPlayer.tla",
+      "config": "desktop-io/VideoPlayerEndless.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "GivesUp"
+      },
+      "mutation": "a video whose conversion fails every time is converted again for ever"
+    },
+    {
       "spec": "desktop-io/DesktopSessionRenewal.tla",
       "config": "desktop-io/DesktopSessionRenewal.cfg",
       "expect": "ok"
@@ -5645,6 +5959,15 @@
         "name": "OnlyOwnCode"
       },
       "mutation": "neither the state nor PKCE is checked, so another program's request to the loopback port signs the app in with someone else's code"
+    },
+    {
+      "spec": "desktop-io/DesktopSso.tla",
+      "config": "desktop-io/DesktopSsoRequestLineOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TheBrowserShowsTheAnswer"
+      },
+      "mutation": "read_target answers after the request line and the close resets the connection while the browser's headers are still on their way, so the browser shows a network error instead of the signed-in page"
     },
     {
       "spec": "desktop-io/DesktopSession.tla",
@@ -7454,6 +7777,15 @@
       "mutation": "the reload latch is set for good (the code before 1.8.0): after the user stayed on the page, every later error is held back and no later stale chunk reloads"
     },
     {
+      "spec": "web-core/NewBuildReload.tla",
+      "config": "web-core/NewBuildReloadEmptyError.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "EmptyValueNeverReported"
+      },
+      "mutation": "a rejection without a reason is reported (the code before 1.9.0): the tracker gets \"Error: undefined\" with no line to point at"
+    },
+    {
       "spec": "web-core/SessionPhase.tla",
       "config": "web-core/SessionPhase.cfg",
       "expect": "ok"
@@ -7821,6 +8153,15 @@
       "spec": "mobile-sync/HungRequest.tla",
       "config": "mobile-sync/HungRequest.cfg",
       "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/HungRequest.tla",
+      "config": "mobile-sync/HungRequestNoNative.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoPassLost"
+      },
+      "mutation": "no native idle timeout, as on Android before 1.9.0: the request limit depends on a JavaScript timer or a later trigger, so the system can end the pass while the request holds it"
     },
     {
       "spec": "mobile-sync/HungRequest.tla",
@@ -8498,6 +8839,57 @@
         "name": "PickKept"
       },
       "mutation": "Only the job's second save narrowed; _generate_title's own save stays a full save"
+    },
+    {
+      "spec": "organize/BurstAuto.tla",
+      "config": "organize/BurstAuto.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/BurstAuto.tla",
+      "config": "organize/BurstAutoCover.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "CoverShown"
+      },
+      "mutation": "A cover stays although the user put it in the trash: the burst is gone from the timeline"
+    },
+    {
+      "spec": "organize/BurstAuto.tla",
+      "config": "organize/BurstAutoJoins.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/BurstAuto.tla",
+      "config": "organize/BurstAutoMarkFirst.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "BurstIsStacked"
+      },
+      "mutation": "The run marks the new photos as looked at before it stacks them: a worker that dies in between leaves the burst loose"
+    },
+    {
+      "spec": "organize/BurstAuto.tla",
+      "config": "organize/BurstAutoNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ApartStaysApart"
+      },
+      "mutation": "The run does not look again at who was taken apart while it read"
+    },
+    {
+      "spec": "organize/BurstAuto.tla",
+      "config": "organize/BurstAutoOlder.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/BurstAuto.tla",
+      "config": "organize/BurstAutoOlderToo.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OldAlone"
+      },
+      "mutation": "A burst of older photos is stacked because a new photo was taken right after it"
     },
     {
       "spec": "organize/CommentThread.tla",
@@ -11251,6 +11643,23 @@
       "mutation": "The filter drops every OperationalError, not only one raised while connecting: a failing query is never reported"
     },
     {
+      "spec": "platform/ReportNoise.tla",
+      "config": "platform/ReportNoiseShutdownReported.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoEnvironmentReport"
+      },
+      "mutation": "uvicorn's graceful-shutdown cancellation of a request still streaming to a viewer is reported (the code before 1.9.0)"
+    },
+    {
+      "spec": "platform/ReportNoise.tla",
+      "config": "platform/ReportNoiseDropsServerErrors.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The filter drops every uvicorn.error record, not only the shutdown cancellation: an error of a request is never reported"
+    },
+    {
       "spec": "platform/ErrorRepeat.tla",
       "config": "platform/ErrorRepeatCode.cfg",
       "expect": "ok"
@@ -11298,6 +11707,46 @@
       "spec": "platform/FolderSwap.tla",
       "config": "platform/FolderSwapFixed.cfg",
       "expect": "ok"
+    },
+    {
+      "spec": "platform/FolderSwap.tla",
+      "config": "platform/FolderSwapLock.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/FolderSwap.tla",
+      "config": "platform/FolderSwapLockLong.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/FolderSwap.tla",
+      "config": "platform/FolderSwapLockOutlasts.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StartsARelease"
+      },
+      "bug": {
+        "finding": 5,
+        "description": "Open: a file held in the folders for longer than both the swap's and the undo's wait leaves no program folder to start; the same launcher outside the swapped folder fixes it"
+      }
+    },
+    {
+      "spec": "platform/FolderSwap.tla",
+      "config": "platform/FolderSwapLockBrokenNoRetry.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UpdatesDespiteLock"
+      },
+      "mutation": "each rename is tried once, so a file held for a moment fails the update"
+    },
+    {
+      "spec": "platform/FolderSwap.tla",
+      "config": "platform/FolderSwapLockLongBrokenNoUndoRetry.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "GaveUpRunsOld"
+      },
+      "mutation": "the undo of a rename is tried once, so a hold that outlasts the swap's wait leaves the program folder missing"
     },
     {
       "spec": "platform/SelfInstall.tla",
@@ -11637,6 +12086,61 @@
       "mutation": "The sweep deletes every temporary path whatever its age, also a running download's"
     },
     {
+      "spec": "platform/CaptionModelOnDemand.tla",
+      "config": "platform/CaptionModelOnDemand.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/CaptionModelOnDemand.tla",
+      "config": "platform/CaptionModelOnDemandAlways.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NotUnasked"
+      },
+      "mutation": "Every server fetches the captioning model with the others (the code before 1.9.0)"
+    },
+    {
+      "spec": "platform/CaptionModelOnDemand.tla",
+      "config": "platform/CaptionModelOnDemandStartFirst.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "CaptionArrives"
+      },
+      "mutation": "The download is queued before the wish is stored: a job that ends in between fetches nothing, and nobody asks again"
+    },
+    {
+      "spec": "platform/TextModelRetry.tla",
+      "config": "platform/TextModelRetry.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/TextModelRetry.tla",
+      "config": "platform/TextModelRetryEveryScan.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "QuietAfterAFailure"
+      },
+      "mutation": "Every scan queues the download again: an offline server gets two failed jobs per scan"
+    },
+    {
+      "spec": "platform/TextModelRetry.tla",
+      "config": "platform/TextModelRetryNever.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "TextArrives"
+      },
+      "mutation": "A failed download is never tried again"
+    },
+    {
+      "spec": "platform/TextModelRetry.tla",
+      "config": "platform/TextModelRetryOneChain.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OthersGoOn"
+      },
+      "mutation": "Tags, search and faces wait behind the download of the text recognition model"
+    },
+    {
       "spec": "platform/ModelPick.tla",
       "config": "platform/ModelPick.cfg",
       "expect": "ok"
@@ -11787,6 +12291,29 @@
         "name": "NoUnreadable"
       },
       "mutation": "The reverse migration leaves Fernet tokens, so 1.6.0 cannot read them"
+    },
+    {
+      "spec": "platform/UndecryptableField.tla",
+      "config": "platform/UndecryptableField.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/UndecryptableField.tla",
+      "config": "platform/UndecryptableFieldBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LoadsNeverFail"
+      },
+      "mutation": "Loading a value SECRET_KEY does not decrypt raises (the code before 1.9.0): after a key change every user row fails, sign-in included"
+    },
+    {
+      "spec": "platform/UndecryptableField.tla",
+      "config": "platform/UndecryptableFieldBrokenSavesEmpty.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoSilentLoss"
+      },
+      "mutation": "The empty value read for an undecryptable secret is encrypted again on save, so the secret is gone even when the old key comes back"
     },
     {
       "spec": "platform/SidecarSupervisor.tla",
@@ -12192,6 +12719,75 @@
         "name": "NotStuck"
       },
       "mutation": "The Python signal handler quits too: it runs on the main thread while the click handler holds the lock, and the menu bar hangs for ever"
+    },
+    {
+      "spec": "platform/PortShare.tla",
+      "config": "platform/PortShare.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/PortShare.tla",
+      "config": "platform/PortShareBrokenClaim.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneProgramPerPort"
+      },
+      "mutation": "The claim itself has SO_REUSEPORT: a second LibrePhotos gets the same port and Linux hands each of them some of the connections"
+    },
+    {
+      "spec": "platform/PortShare.tla",
+      "config": "platform/PortShareBrokenNotHeld.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OthersGetIn"
+      },
+      "mutation": "The claimed socket never gets SO_REUSEPORT: Linux refuses the address for other devices next to this computer's own"
+    },
+    {
+      "spec": "platform/LinuxTray.tla",
+      "config": "platform/LinuxTray.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/LinuxTray.tla",
+      "config": "platform/LinuxTrayBrokenRegisterFirst.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "IconShows"
+      },
+      "mutation": "The icon registers before it listens for panels: one that starts in between never shows it"
+    },
+    {
+      "spec": "platform/LinuxTray.tla",
+      "config": "platform/LinuxTrayBrokenOnlyFlag.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "QuitEnds"
+      },
+      "mutation": "Stop only sets its flag: the icon keeps waiting for the next D-Bus message"
+    },
+    {
+      "spec": "platform/LinuxInstall.tla",
+      "config": "platform/LinuxInstall.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/LinuxInstall.tla",
+      "config": "platform/LinuxInstallBrokenNoPutBack.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SignalKeepsProgram"
+      },
+      "mutation": "Ctrl+C between the two renames leaves no program folder"
+    },
+    {
+      "spec": "platform/LinuxInstall.tla",
+      "config": "platform/LinuxInstallBrokenClears.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AlwaysARelease"
+      },
+      "mutation": "The kept release is removed although a power cut left no program folder: the next cut leaves none"
     },
     {
       "spec": "platform/AppWindowMac.tla",

@@ -74,6 +74,7 @@ from api.photos.trash_snapshot import digest_of, one_read, snapshot_of, trashed_
 from api.photos.turn_state import TurnMovedOnError, current_turn
 from api.runtime.features import feature_enabled
 from api.runtime.ml_models import (
+    ask_for_captioning_model,
     captioning_model_exists,
     captioning_model_selected,
     start_model_download,
@@ -1078,6 +1079,7 @@ class GeneratePhotoCaption(APIView):
             # The captioner is fetched with the other models, but a fresh
             # install (or a model switch) can be asked for a caption before
             # the download ran. Start it and tell the client to try again.
+            ask_for_captioning_model()
             start_model_download(request_user(request))
             raise ServiceUnavailable(
                 "The captioning model is being downloaded. Try again in a few minutes.",

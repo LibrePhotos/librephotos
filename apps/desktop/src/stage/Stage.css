@@ -128,6 +128,23 @@
   font-size: var(--lp-font-size-sm);
 }
 
+.stage-command {
+  max-width: min(640px, 100%);
+  margin-top: var(--lp-space-3);
+  padding: var(--lp-space-2) var(--lp-space-3);
+  border-radius: var(--lp-radius-md);
+  background: var(--lp-scrim-white-8);
+  color: var(--lp-color-text);
+  font-size: var(--lp-font-size-sm);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.stage-message-actions {
+  display: flex;
+  gap: var(--lp-space-2);
+  margin-top: var(--lp-space-3);
+}
+
 .stage-spinner {
   position: absolute;
   left: 50%;
