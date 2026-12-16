@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from collections import Counter, defaultdict
-from collections.abc import Collection, Iterable, Mapping
+from collections import defaultdict
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
@@ -9,7 +9,7 @@ from django.db.models import Count, F, Q, QuerySet, Subquery, Window
 from django.db.models.expressions import OuterRef
 from django.db.models.functions import RowNumber
 
-from api.faces.similarity import MAX_CHAINED_GROUPS, person_centroids
+from api.faces.similarity import MAX_CHAINED_GROUPS, _usual_length, person_centroids
 from api.lazy_import import LazyModule
 from api.models.cluster import unit_length
 from api.models.different_people import DifferentPeople, ordered_pair
@@ -129,9 +129,7 @@ def labelled_centroids(
     encodings: dict[int, list[npt.NDArray[float64]]] = defaultdict(list)
     for person_id, encoding in rows:
         encodings[person_id].append(unit_length(np.frombuffer(bytes.fromhex(encoding))))
-    usual = _usual_length(
-        len(vector) for vectors in encodings.values() for vector in vectors
-    )
+    usual = _usual_length(encodings.values())
     return {
         person_id: unit_length(np.mean(kept, axis=0))
         for person_id, vectors in encodings.items()
@@ -139,15 +137,10 @@ def labelled_centroids(
     }
 
 
-def _usual_length(lengths: Iterable[int]) -> int:
-    counted = Counter(lengths)
-    return counted.most_common(1)[0][0] if counted else 0
-
-
 def _stacked(
     centroids: Mapping[int, npt.NDArray[float64]],
 ) -> tuple[list[int], npt.NDArray[np.float32]]:
-    usual = _usual_length(len(vector) for vector in centroids.values())
+    usual = _usual_length([vector] for vector in centroids.values())
     ids = sorted(pk for pk, vector in centroids.items() if len(vector) == usual)
     if not ids:
         return [], np.zeros((0, 0), dtype=np.float32)
