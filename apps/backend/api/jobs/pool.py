@@ -252,10 +252,26 @@ class Pool:
             name=f"librephotos-worker-{slot}",
             daemon=False,
         )
-        process.start()
+        try:
+            process.start()
+        except PermissionError as error:
+            self._start_failed(slot, error)
+            return
         self.processes[slot] = process
         self.started[slot] = time.monotonic()
         logger.info("worker %s started (pid %s)", slot, process.pid)
+
+    def _start_failed(self, slot: int, error: OSError) -> None:
+        failures = self.quick_exits.get(slot, 0) + 1
+        self.quick_exits[slot] = failures
+        delay = min(MAX_RESTART_DELAY_SECONDS, 2.0**failures)
+        logger.warning(
+            "worker %s ended before it could be started (%s); trying again in %.0f s",
+            slot,
+            error,
+            delay,
+        )
+        self.restart_at[slot] = time.monotonic() + delay
 
     def run(self) -> None:
         legacy_import.import_waiting_tasks()

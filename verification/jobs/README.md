@@ -166,3 +166,24 @@ Constants: `Rebuilds`, `MaxFaces`; `Locked = FALSE` is the mutation; `SkipStale`
 | ClusteringGateWatermarkUnfenced | {r1, r2} | 3 | TRUE | FALSE | `WatermarkMonotone`, `ClustersNeverOlder` | mutation: the code before 1.8.0 | WatermarkMonotone | #22 |
 
 - #22 (fixed in 1.8.0): two rebuilds could move the face-cluster watermark backwards, because `record_clustering` wrote the planned watermark unconditionally; the older rebuild committing last also replaced the newer clusters with its older ones. Since 1.8.0 it changes nothing (`apps/docs/docs/development/contribution/backend/people.md`).
+
+## WorkerStart
+
+Promise: a worker that ends while the pool starts it never stops the job pool, and the slot gets a running worker again. On Windows a worker is spawned: the child process is created, then the pool hands it the handles of its stop event, and a child that has ended by then (a virus scanner killing it, a failure at its own start) makes `DuplicateHandle` fail with WinError 5 inside `process.start()` (issue 74 of the error tracker). Up to 1.8.0 that error left `Pool.run` and stopped the whole job pool.
+
+| Action | Backend |
+|---|---|
+| `StartOk` | `apps/backend/api/jobs/pool.py` `Pool.start_worker`: the worker starts |
+| `StartEnds` | `Pool.start_worker` -> `_start_failed`: `process.start()` raised `PermissionError`; the slot waits `2^n` s (at most 60) in `restart_at` and is logged as a warning. A `FileNotFoundError` (the worker link gone) still leaves the pool for `standalone.run_manage` to start from the binary. |
+| `Due` | `Pool.tick`: the restart time has passed and `start_missing` may start the slot again |
+| `Exit` | a running worker exits and `Pool.replace` frees its slot |
+
+Constants: `MaxEnds` (children that end at start), `MaxExits`, `Handled` (FALSE is the code up to 1.8.0). Invariants: `TypeOK`, `PoolKeepsRunning`; property: `AWorkerRuns`.
+
+| Config | Changed constants | Kind | Expected |
+|---|---|---|---|
+| WorkerStart | `MaxEnds` 3, `MaxExits` 2 | current code | ok |
+| WorkerStartUnhandled | `Handled` FALSE | mutation (the code up to 1.8.0) | PoolKeepsRunning |
+| WorkerStartUnhandledLiveness | `Handled` FALSE, without `PoolKeepsRunning` | mutation (the code up to 1.8.0) | AWorkerRuns |
+
+Left out: the other slots (each slot starts on its own) and the width and demand that decide whether a slot is wanted (`Pool.wanted`, see the tests of `api/tests/jobs/test_parallel_workers.py`). Last confirmed against the code at the commit that added it (1.9.0).
