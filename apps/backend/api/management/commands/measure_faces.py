@@ -11,8 +11,8 @@ class Command(BaseCommand):
         "Measure the faces found before LibrePhotos stored how sharp a face's "
         "crop is and how large the face is in its photo: the sharpness comes "
         "from the stored crop, the relative size from the face's box and the "
-        "big thumbnail. Scan Faces does the same for the faces of the user it "
-        "scans for. The face service is not needed, and the detector's "
+        "big thumbnail. The Measure Faces upgrade task does the same once after "
+        "the update. The face service is not needed, and the detector's "
         "confidence stays empty until the photo's faces are scanned again. "
         "Every user's faces, or one user's with --user."
     )

@@ -7,7 +7,7 @@
    crop of a face that has none again (cut_crop).  Files are not part of the
    transaction.  The row also keeps how sharp its crop is and how large its
    box is on the big thumbnail; api/faces/measures.py measure_faces measures
-   the faces that have none, at the start of every Scan Faces and from the
+   the faces that have none, in the measure_faces upgrade task and from the
    measure_faces command, reading without a lock and storing under the
    photo's lock, as cut_crop does.
 

@@ -1,3 +1,4 @@
+import importlib
 import os
 import uuid
 from io import BytesIO, StringIO
@@ -6,6 +7,7 @@ from unittest.mock import patch
 import PIL.Image
 import PIL.ImageFilter
 import requests
+from django.apps import apps as global_apps
 from django.core.management import CommandError, call_command
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
@@ -20,15 +22,19 @@ from api.faces.measures import measure_faces
 from api.faces.photo_faces import DetectedFace, save_detected_face, write_crop
 from api.faces.picture import FacePicture
 from api.faces.sharpness import sharpness_of
-from api.models import Face, Photo, Thumbnail, User
+from api.models import Face, LongRunningJob, Photo, Thumbnail, UpgradeTaskState, User
+from api.models.long_running_job import JobCancelledError
 from api.runtime import sidecars
 from api.thumbnails.face_turns import turn_face_boxes
 from api.tests.utils import (
     create_test_face,
+    create_test_job,
     create_test_person,
     create_test_photo,
     create_test_user,
 )
+
+migration_0286 = importlib.import_module("api.migrations.0286_face_quality_signals")
 
 WIDTH, HEIGHT = 160, 120
 BOX = (20, 90, 80, 30)
@@ -284,6 +290,14 @@ class MeasureFacesTest(MeasureFacesTestCase):
 
         self.assertEqual((None, 0.5), self.measures(face))
 
+    def test_a_missing_crop_file_is_skipped_without_a_warning(self) -> None:
+        face = self._face(crop=False, image="faces/gone.jpg")
+
+        with self.assertNoLogs(measures.logger, "WARNING"):
+            measure_faces(Face.objects.all())
+
+        self.assertEqual((None, 0.5), self.measures(face))
+
     def test_a_photo_being_rendered_is_left_for_the_next_run(self) -> None:
         face = self._face()
 
@@ -331,14 +345,16 @@ class MeasureFacesTest(MeasureFacesTestCase):
         self.assertEqual(0, measured)
         self.assertFalse(Face.objects.filter(pk=face.pk).exists())
 
-    def test_progress_is_reported_after_the_last_photo(self) -> None:
+    def test_progress_is_reported_before_the_first_and_after_the_last_photo(
+        self,
+    ) -> None:
         self._face()
         self._face(self._photo(self.user))
         reported: list[tuple[int, int]] = []
 
         measure_faces(Face.objects.all(), progress=lambda *done: reported.append(done))
 
-        self.assertEqual([(2, 2)], reported)
+        self.assertEqual([(0, 2), (2, 2)], reported)
 
 
 def _no_faces(url: str, **kwargs: object) -> requests.Response:
@@ -362,16 +378,73 @@ class ScanFacesMeasuresTest(MeasureFacesTestCase):
             tail.start()
             self.addCleanup(tail.stop)
 
-    def test_scan_faces_measures_the_faces_of_its_user(self) -> None:
+    def test_scan_faces_leaves_the_measures_to_the_upgrade_task(self) -> None:
         Photo.objects.filter(pk=self.photo.pk).update(faces_scanned_at=timezone.now())
         face = self._face()
-        others = self._face(self._photo(create_test_user()))
 
         with patch.object(sidecars.http, "post", side_effect=_no_faces):
             scan_faces(self.user, uuid.uuid4())
 
+        self.assertEqual((None, None), self.measures(face))
+
+
+class MeasureFacesJobTest(MeasureFacesTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.admin = create_test_user(is_admin=True)
+        self.job = create_test_job(self.admin, LongRunningJob.JOB_MEASURE_FACES)
+
+    def test_the_job_measures_every_users_faces_and_counts_them(self) -> None:
+        face = self._face()
+        others = self._face(self._photo(create_test_user()))
+        self._face(crop=False, image="faces/gone.jpg", video_time=3.0)
+
+        measures.measure_faces_job(self.admin, self.job.job_id)
+
+        self.job.refresh_from_db()
+        self.assertTrue(self.job.finished)
+        self.assertFalse(self.job.failed)
+        self.assertEqual((2, 1), (self.job.result["measured"], self.job.result["left"]))
+        self.assertEqual((2, 2), (self.job.progress_current, self.job.progress_target))
         self.assertEqual((sharpness_of(self.crop), 0.5), self.measures(face))
-        self.assertEqual((None, None), self.measures(others))
+        self.assertEqual((sharpness_of(self.crop), 0.5), self.measures(others))
+
+    def test_a_cancelled_job_stops(self) -> None:
+        face = self._face()
+
+        with patch.object(
+            LongRunningJob, "stop_if_cancelled", side_effect=JobCancelledError("job")
+        ):
+            measures.measure_faces_job(self.admin, self.job.job_id)
+
+        self.job.refresh_from_db()
+        self.assertFalse(self.job.failed)
+        self.assertIsNone(self.job.result)
+        self.assertEqual((None, None), self.measures(face))
+
+    def test_an_unexpected_error_fails_the_job(self) -> None:
+        with patch.object(
+            measures, "measure_faces", side_effect=RuntimeError("database gone")
+        ):
+            measures.measure_faces_job(self.admin, self.job.job_id)
+
+        self.job.refresh_from_db()
+        self.assertTrue(self.job.failed)
+
+
+class MeasureFacesSeedingTest(TestCase):
+    def seed(self) -> set[str]:
+        migration_0286.seed_upgrade_task(global_apps, None)
+        return set(UpgradeTaskState.objects.values_list("key", flat=True))
+
+    def test_a_database_without_faces_gets_no_row(self) -> None:
+        self.assertEqual(set(), self.seed())
+
+    def test_faces_seed_the_measures(self) -> None:
+        create_test_face(photo=create_test_photo(owner=create_test_user()))
+
+        self.assertEqual({"measure_faces"}, self.seed())
+        self.assertEqual({"measure_faces"}, self.seed())
 
 
 class MeasureFacesCommandTest(MeasureFacesTestCase):

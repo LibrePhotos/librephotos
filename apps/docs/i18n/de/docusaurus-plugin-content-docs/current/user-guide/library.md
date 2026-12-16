@@ -440,7 +440,7 @@ python manage.py refresh_exposure_time
 
 # Measure the sharpness and the relative size of the faces found before 1.9.0,
 # from their thumbnails and boxes, without the face service; --user <name> for
-# one library. Every Scan Faces does it first for the faces of its user
+# one library. The Measure Faces upgrade task does it once after the update
 python manage.py measure_faces
 
 # Queue the automatic tasks an update left (the Admin Area's Finish the

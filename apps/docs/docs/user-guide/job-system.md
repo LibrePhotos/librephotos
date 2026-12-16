@@ -60,8 +60,6 @@ Looks for faces in your photos and saves them. It runs automatically after each 
 
 <Since version="1.8.0" /> You can go on using your library while it runs. A photo whose file is replaced, or that you rotate or edit, while its faces are looked for is read again, so faces of the old picture never end up on the new one. If it changes again meanwhile, the next **Scan faces** takes it. A photo LibrePhotos cannot make a new thumbnail of any more (a damaged file, for example) is read as its last thumbnail shows it.
 
-<Since version="1.9.0" /> Before it looks for faces, it measures your faces that have no sharpness or relative size yet (see [Measure Faces](#measure-faces)).
-
 ### Generate Face Embeddings {#generate-face-embeddings}
 
 Computes the numeric encoding for faces that have been detected but not yet encoded, so they can be grouped and matched. It runs automatically as part of **Scan faces**. If no faces are waiting to be encoded it finishes immediately, so you may not always see a row for it.
@@ -186,9 +184,9 @@ docker compose exec backend python manage.py repair_turned_faces
 
 ### Measure Faces {#measure-faces}
 
-<Since version="1.9.0" /> Gives the faces found before 1.9.0 the sharpness of their thumbnail and their relative size in the photo (see [Face Quality](./how-face-recognition-works.md#face-quality)). It is not a job of its own: every **Scan faces** does it first, for the faces of the user it scans for, before it looks for new faces. The sharpness comes from each face's thumbnail and the relative size from its box on the photo's big thumbnail, so it needs no face service and changes no file. A face that already has both is skipped, so only the first face scan after updating to 1.9.0 takes noticeably longer before it starts on the photos. A face without a thumbnail gets only its relative size, and a face from a later frame of a video only its sharpness. A face whose thumbnail or photo cannot be read, or whose photo is rotated or edited meanwhile, is left for the next run. The detector's confidence cannot be measured this way; [Re-scan faces](./face-recognition.md#re-scan-faces) gives it to the faces it finds again.
+<Since version="1.9.0" /> Gives the faces found before 1.9.0 the sharpness of their thumbnail and their relative size in the photo (see [Face Quality](./how-face-recognition-works.md#face-quality)), across every user's library. It runs by itself once after the update and shows its progress on the [Finish the upgrade card](../installation/upgrading.md#finish-the-upgrade); face scans do not wait for it. The sharpness comes from each face's thumbnail and the relative size from its box on the photo's big thumbnail, so it needs no face service and changes no file. A face that already has both is skipped. A face without a thumbnail gets only its relative size, and a face from a later frame of a video only its sharpness. A face whose thumbnail or photo cannot be read, or whose photo is rotated or edited meanwhile, is left as it is; the job ends with how many faces it measured and how many it left. The detector's confidence cannot be measured this way; [Re-scan faces](./face-recognition.md#re-scan-faces) gives it to the faces it finds again.
 
-An admin can also measure every user's faces at once from the command line, or one user's with `--user`. It ends with how many faces it measured and how many it could not:
+An admin can run the same from the command line, for every user's faces or one user's with `--user`, for example to try the faces left again. It ends with how many faces it measured and how many it could not:
 
 ```bash
 docker compose exec backend python manage.py measure_faces
