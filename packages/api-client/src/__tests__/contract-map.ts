@@ -343,6 +343,7 @@ export const CONTRACT_MAP: Readonly<Record<string, ContractEntry>> = {
   SearchExamplesResponse: { schema: S.SearchExamplesResponse, components: ["SearchTermExamples"] },
   GeocodeResult: { schema: S.GeocodeResult, components: ["GeocodeSearchResult"] },
   Memory: { schema: S.Memory, components: ["Memory"] },
+  MemoryPerson: { schema: S.MemoryPerson, components: ["MemoryPerson"] },
   FetchMemoriesResponse: { schema: S.FetchMemoriesResponse, components: ["Memories"] },
   Rewind: { schema: S.Rewind, components: ["Rewind"] },
   RewindDay: { schema: S.RewindDay, components: ["RewindDay"] },

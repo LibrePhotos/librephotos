@@ -41,6 +41,8 @@ Mit einem Geburtsdatum zeigt die Seite der Person unter ihrem Namen „Geboren a
 
 <Since version="1.8.0" /> Dasselbe Alter steht auch im Bereich **Personen** eines Fotos, unter dem Namen jedes Gesichts, so wie es am Tag der Aufnahme war („6 Jahre“, „4 Monate“, „Neugeboren“). Es gelten dieselben Regeln: kein Alter bei einer Person ohne Geburtsdatum, bei einem Foto ohne Datum oder bei einem Foto von vor der Geburt. Öffentliche Links, geteilte Alben und Fotos, die ein anderer Benutzer mit dir teilt, zeigen es nie.
 
+<Since version="1.9.0" /> Während eine [Diashow](./photo-viewer.md#toolbar) läuft, zeigt die linke untere Ecke die Personen auf dem Foto, die ein Geburtsdatum haben, jede mit ihrem Alter auf diesem Foto („Emma · 3 Jahre“), nach denselben Regeln. Rund um den Geburtstag einer Person holen [Erinnerungen](./memories.md#birthdays) außerdem ihre Fotos von jedem früheren Geburtstag zurück.
+
 Nur du siehst ein Geburtsdatum. Es gehört nicht zu geteilten Alben, öffentlichen Links oder dem, was andere Benutzer an einem Foto sehen. Auch das [Training der Gesichter](./face-suggestions.md) nutzt es: Eine Person wird nie für ein Gesicht auf einem Foto vorgeschlagen, das vor ihrem Geburtsdatum aufgenommen wurde.
 
 #### Gruppen von Personen {#groups-of-people}

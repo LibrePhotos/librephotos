@@ -29,9 +29,11 @@ from rest_framework.views import APIView
 
 from api.drf.params import parse_query
 from api.drf.request_user import request_user
-from api.models import Photo, User
+from api.models import Face, Person, Photo, User
 from api.photos.selection import build_photo_queryset
 from api.serializers.memories import (
+    BIRTHDAY_WINDOW_DAYS,
+    TYPE_BIRTHDAY,
     TYPE_MONTH_YEARS_AGO,
     TYPE_YEARS_AGO,
     MemoriesQuery,
@@ -121,6 +123,51 @@ def month_windows(reference: datetime.date, first_year: int) -> list[Window]:
     return windows
 
 
+def birthday_occasion(
+    reference: datetime.date, born: datetime.date, window_days: int
+) -> datetime.date | None:
+    for year in (reference.year - 1, reference.year, reference.year + 1):
+        birthday = anniversary(year, born.month, born.day)
+        if abs((birthday - reference).days) <= window_days:
+            return birthday
+    return None
+
+
+def birthday_windows(
+    reference: datetime.date, born: datetime.date, window_days: int
+) -> list[Window]:
+    occasion = birthday_occasion(reference, born, window_days)
+    if occasion is None:
+        return []
+    delta = datetime.timedelta(days=window_days)
+    windows = []
+    for year in range(born.year, occasion.year):
+        anchor = anniversary(year, born.month, born.day)
+        windows.append(
+            (occasion.year - year, anchor, max(anchor - delta, born), anchor + delta)
+        )
+    windows.reverse()
+    return windows
+
+
+def memory_identity(
+    memory_type: str, anchor: datetime.date, person: Person | None
+) -> dict[str, object]:
+    if person is None or person.birth_date is None:
+        return {
+            "id": f"{memory_type}-{anchor.year}",
+            "type": memory_type,
+            "person": None,
+            "age": None,
+        }
+    return {
+        "id": f"{memory_type}-{person.pk}-{anchor.year}",
+        "type": memory_type,
+        "person": {"id": person.pk, "name": person.name},
+        "age": anchor.year - person.birth_date.year,
+    }
+
+
 def pick_cover(photos: list[Photo]) -> Photo:
     """The photo that best represents a memory.
 
@@ -176,18 +223,21 @@ class MemoriesView(APIView):
         results: list[dict[str, object]] = []
         if first_date is not None:
             results = self.memories(
-                user,
+                memory_candidates(user),
                 day_windows(reference, first_date.year, window_days),
                 size,
                 TYPE_YEARS_AGO,
             )
             if not results and fallback:
                 results = self.memories(
-                    user,
+                    memory_candidates(user),
                     month_windows(reference, first_date.year),
                     size,
                     TYPE_MONTH_YEARS_AGO,
                 )
+
+        if first_date is not None and params["birthdays"]:
+            results = self.birthdays(user, reference, size) + results
 
         return Response(
             {
@@ -197,8 +247,34 @@ class MemoriesView(APIView):
             }
         )
 
+    def birthdays(
+        self, user: User, reference: datetime.date, size: int
+    ) -> list[dict[str, object]]:
+        results: list[dict[str, object]] = []
+        people = (
+            Person.objects.owned_by(user)
+            .filter(birth_date__isnull=False)
+            .order_by("name", "pk")
+        )
+        for person in people:
+            assert person.birth_date is not None
+            windows = birthday_windows(
+                reference, person.birth_date, BIRTHDAY_WINDOW_DAYS
+            )
+            if not windows:
+                continue
+            faces = Face.objects.filter(person=person, deleted=False)
+            photos = memory_candidates(user).filter(id__in=faces.values("photo"))
+            results += self.memories(photos, windows, size, TYPE_BIRTHDAY, person)
+        return results
+
     def memories(
-        self, user: User, windows: list[Window], size: int, memory_type: str
+        self,
+        pool: QuerySet[Photo],
+        windows: list[Window],
+        size: int,
+        memory_type: str,
+        person: Person | None = None,
     ) -> list[dict[str, object]]:
         """Build one memory per window that has any photos in it."""
         if not windows:
@@ -208,7 +284,7 @@ class MemoriesView(APIView):
         in_windows = Q()
         for _, _, start, end in windows:
             in_windows |= dates_q(start, end)
-        candidates = memory_candidates(user).filter(in_windows)
+        candidates = pool.filter(in_windows)
 
         # How big each candidate day is, grouped in the database rather than
         # counted in Python: a day of 2000 burst frames costs the same here as a
@@ -278,13 +354,11 @@ class MemoriesView(APIView):
             representative = min(
                 days_in_window, key=lambda day: (abs(day - memory["anchor"]), day)
             )
-            year = memory["anchor"].year
             results.append(
                 {
-                    "id": f"{memory_type}-{year}",
-                    "type": memory_type,
+                    **memory_identity(memory_type, memory["anchor"], person),
                     "years_ago": memory["years_ago"],
-                    "year": year,
+                    "year": memory["anchor"].year,
                     "date": representative.isoformat(),
                     "start_date": days_in_window[0].isoformat(),
                     "end_date": days_in_window[-1].isoformat(),

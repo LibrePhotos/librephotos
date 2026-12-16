@@ -58,6 +58,8 @@ function memoryWithCover(type: Media): Memory {
     start_date: "2024-10-09",
     end_date: "2024-10-09",
     location: "",
+    person: null,
+    age: null,
     numberOfItems: 1,
     cover,
     items: [cover],
@@ -84,6 +86,19 @@ describe("MemoryCard", () => {
 
     expect(container.querySelector("video")?.getAttribute("src")).toBe("/media/square_thumbnails/cover#t=0.001");
     expect(container.querySelector("img")).toBeNull();
+  });
+
+  it("names a birthday memory after the person, with the age they turned and the year", async () => {
+    await renderCard({
+      ...memoryWithCover(Media.IMAGE),
+      type: MemoryType.BIRTHDAY,
+      person: { id: 7, name: "Emma" },
+      age: 5,
+    });
+
+    expect(container.textContent).toContain("Emma's birthday");
+    expect(container.textContent).toContain("Age 5 · 2024");
+    expect(container.textContent).not.toContain("years ago");
   });
 
   it("shows a photo cover as an image", async () => {

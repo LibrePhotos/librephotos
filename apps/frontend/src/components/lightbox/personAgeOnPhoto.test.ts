@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageOnPhoto } from "./personAgeOnPhoto";
+import { ageOnPhoto, agesOnPhoto } from "./personAgeOnPhoto";
 
 describe("ageOnPhoto", () => {
   it("counts the years, months and days from the birth to the day of the photo", () => {
@@ -26,5 +26,25 @@ describe("ageOnPhoto", () => {
     ["a photo older than the birth", "2019-05-03", "2018-12-31T10:00:00Z"],
   ])("gives no age for %s", (_name, birthDate, takenAt) => {
     expect(ageOnPhoto(birthDate, takenAt)).toBeNull();
+  });
+});
+
+describe("agesOnPhoto", () => {
+  const birthDates = new Map([
+    ["Emma", "2019-05-03"],
+    ["Mia", "2022-03-10"],
+  ]);
+
+  it("gives each named person with a birth date once, in the order of the faces", () => {
+    const people = [{ name: "Mia" }, { name: "Jonas" }, { name: "Emma" }, { name: "Mia" }, { name: "" }];
+    const ages = agesOnPhoto(people, birthDates, "2022-07-20T14:00:00Z");
+    expect(ages.map(({ name, age }) => [name, age.years, age.months])).toEqual([
+      ["Mia", 0, 4],
+      ["Emma", 3, 38],
+    ]);
+  });
+
+  it("gives nothing for a photo without a date", () => {
+    expect(agesOnPhoto([{ name: "Emma" }], birthDates, null)).toEqual([]);
   });
 });

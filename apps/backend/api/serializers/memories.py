@@ -6,17 +6,17 @@ from api.drf.params import ClampedIntegerField, QueryFlagField
 from api.serializers.fields import declare_fields
 from api.serializers.photos import PhotoSummarySerializer
 
-# What a memory is about (its ``type``). Only date-based memories exist so
-# far; the field is there so that place- or person-based ones can be added
-# without the frontend having to guess what a memory is about.
 TYPE_YEARS_AGO = "years_ago"
 TYPE_MONTH_YEARS_AGO = "month_years_ago"
-MEMORY_TYPES = (TYPE_YEARS_AGO, TYPE_MONTH_YEARS_AGO)
+TYPE_BIRTHDAY = "birthday"
+MEMORY_TYPES = (TYPE_YEARS_AGO, TYPE_MONTH_YEARS_AGO, TYPE_BIRTHDAY)
 
 # Days either side of the anniversary that still count as the same memory. Three
 # days keeps a weekend trip together without pulling in an unrelated week.
 DEFAULT_WINDOW_DAYS = 3
 MAX_WINDOW_DAYS = 30
+
+BIRTHDAY_WINDOW_DAYS = 3
 
 # Items returned per memory. The whole page is a single request, so this bounds
 # the work: a memory reports its true size in ``numberOfItems`` and returns at
@@ -51,16 +51,37 @@ class MemoriesQuery(serializers.Serializer[None]):
         f"{DEFAULT_ITEMS_PER_MEMORY}, max {MAX_ITEMS_PER_MEMORY}). "
         "``numberOfItems`` always reports the full count.",
     )
+    birthdays = QueryFlagField(
+        true_values={"true", "1", "t", "yes", "on"},
+        help_text="Whether to add birthday memories of the user's people with a "
+        f"birth date, within {BIRTHDAY_WINDOW_DAYS} days of their birthday "
+        "(default false, so an older client never sees the birthday type).",
+    )
+
+
+class MemoryPersonSerializer(serializers.Serializer[None]):
+    id = serializers.IntegerField()
+    name = serializers.CharField()
 
 
 class MemorySerializer(serializers.Serializer[None]):
     """One earlier year with photos around the day."""
 
-    id = serializers.CharField(help_text="{type}-{year}")
+    id = serializers.CharField(
+        help_text="{type}-{year}, or birthday-{person id}-{year}"
+    )
     type = serializers.ChoiceField(
         choices=MEMORY_TYPES,
         help_text="years_ago: around the anniversary; month_years_ago: the "
-        "whole month, when no year had photos around the day",
+        "whole month, when no year had photos around the day; birthday: one "
+        "person around their birthday that year",
+    )
+    person = MemoryPersonSerializer(
+        allow_null=True, help_text="The person of a birthday memory, else null"
+    )
+    age = serializers.IntegerField(
+        allow_null=True,
+        help_text="How old the person turned that year, else null",
     )
     years_ago = serializers.IntegerField()
     year = serializers.IntegerField()

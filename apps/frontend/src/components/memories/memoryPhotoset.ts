@@ -1,5 +1,16 @@
 import type { Memory, PigPhoto } from "@librephotos/api-client";
 
+function withoutRepeats(memories: Memory[]): Memory[] {
+  const seen = new Set<string>();
+  return memories
+    .map(memory => {
+      const items = memory.items.filter(item => !seen.has(item.id));
+      items.forEach(item => seen.add(item.id));
+      return { ...memory, items };
+    })
+    .filter(memory => memory.items.length > 0);
+}
+
 /**
  * Turning memories into the shapes the shared photo list wants.
  *
@@ -7,7 +18,7 @@ import type { Memory, PigPhoto } from "@librephotos/api-client";
  * is one such group, in the order the tiles show them (nearest year first).
  */
 export function memoriesToPhotoGroups(memories: Memory[]) {
-  return memories.map(memory => ({
+  return withoutRepeats(memories).map(memory => ({
     id: memory.id,
     date: memory.date,
     location: memory.location,
@@ -22,12 +33,14 @@ export function memoriesToPhotoGroups(memories: Memory[]) {
 
 /** Every photo on show, in memory order -- what "play all" plays. */
 export function memoriesToFlatItems(memories: Memory[]): PigPhoto[] {
-  return memories.flatMap(memory => memory.items);
+  return withoutRepeats(memories).flatMap(memory => memory.items);
 }
 
 /** How many photos the day holds, which is not always how many were sent. */
 export function memoriesPhotoCount(memories: Memory[]): number {
-  return memories.reduce((total, memory) => total + memory.numberOfItems, 0);
+  const sent = memories.reduce((total, memory) => total + memory.items.length, 0);
+  const repeated = sent - memoriesToFlatItems(memories).length;
+  return memories.reduce((total, memory) => total + memory.numberOfItems, 0) - repeated;
 }
 
 /** True when a memory holds more photos than the backend returned. */

@@ -19,6 +19,8 @@ function memory(overrides: Partial<Memory> = {}): Memory {
     start_date: "2024-08-24",
     end_date: "2024-08-24",
     location: "",
+    person: null,
+    age: null,
     numberOfItems: 1,
     cover: photo("a"),
     items: [photo("a")],
@@ -30,7 +32,7 @@ describe("memoriesToPhotoGroups", () => {
   test("makes one timeline group per memory, in memory order", () => {
     const groups = memoriesToPhotoGroups([
       memory({ id: "years_ago-2024", date: "2024-08-24" }),
-      memory({ id: "years_ago-2021", date: "2021-08-25", location: "Rome, Italy" }),
+      memory({ id: "years_ago-2021", date: "2021-08-25", location: "Rome, Italy", items: [photo("b")] }),
     ]);
 
     expect(groups.map(group => group.id)).toEqual(["years_ago-2024", "years_ago-2021"]);
@@ -64,8 +66,37 @@ describe("memoriesToFlatItems", () => {
 
 describe("memoriesPhotoCount", () => {
   test("adds up what the day holds, not what was sent", () => {
-    const memories = [memory({ numberOfItems: 400, items: [photo("a")] }), memory({ numberOfItems: 2 })];
+    const memories = [
+      memory({ numberOfItems: 400, items: [photo("a")] }),
+      memory({ numberOfItems: 2, items: [photo("b")] }),
+    ];
     expect(memoriesPhotoCount(memories)).toBe(402);
+  });
+
+  test("counts a photo in a birthday and a day memory once", () => {
+    const memories = [
+      memory({ id: "birthday-7-2024", numberOfItems: 1, items: [photo("a")] }),
+      memory({ numberOfItems: 2, items: [photo("a"), photo("b")] }),
+    ];
+    expect(memoriesPhotoCount(memories)).toBe(2);
+  });
+});
+
+describe("a photo in more than one memory", () => {
+  const memories = [
+    memory({ id: "birthday-7-2024", items: [photo("a")] }),
+    memory({ id: "years_ago-2024", items: [photo("a"), photo("b")] }),
+    memory({ id: "years_ago-2023", items: [photo("b")] }),
+  ];
+
+  test("plays once, in the first memory that has it", () => {
+    expect(memoriesToFlatItems(memories).map(item => item.id)).toEqual(["a", "b"]);
+  });
+
+  test("shows once in the gallery, which drops a group left empty", () => {
+    const groups = memoriesToPhotoGroups(memories);
+    expect(groups.map(group => group.id)).toEqual(["birthday-7-2024", "years_ago-2024"]);
+    expect(groups.map(group => group.items.map(item => item.id))).toEqual([["a"], ["b"]]);
   });
 });
 

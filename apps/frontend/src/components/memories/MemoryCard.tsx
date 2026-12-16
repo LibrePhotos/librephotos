@@ -6,7 +6,7 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { Tile } from "../Tile";
 import classes from "./MemoryCard.module.css";
-import { memoryDayLabel, memoryMonthLabel } from "./memoryLabels";
+import { memoryBirthdayLabels, memoryDayLabel, memoryMonthLabel } from "./memoryLabels";
 
 type Props = {
   memory: Memory;
@@ -24,8 +24,9 @@ type Props = {
  */
 export function MemoryCard({ memory, size, onPlay, compact = false }: Props) {
   const { t } = useTranslation();
-  const title = memoryMonthLabel(memory) ?? t("memories.yearsago", { count: memory.years_ago });
-  const details = [memory.location || null, memoryDayLabel(memory)].filter(Boolean).join(" · ");
+  const birthday = memoryBirthdayLabels(t, memory);
+  const title = birthday?.title ?? memoryMonthLabel(memory) ?? t("memories.yearsago", { count: memory.years_ago });
+  const details = birthday?.details ?? [memory.location || null, memoryDayLabel(memory)].filter(Boolean).join(" · ");
 
   return (
     <button
