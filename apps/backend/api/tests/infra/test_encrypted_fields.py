@@ -16,6 +16,7 @@ from django.core.exceptions import FieldError
 from django.core.signing import BadSignature
 from django.db import connection
 from django.test import SimpleTestCase, TestCase, override_settings
+from rest_framework.test import APIClient
 
 from api.models import EmailConfig, User
 from api.models.encrypted_fields import (
@@ -349,3 +350,63 @@ class ReencryptMigrationTest(TestCase):
             "EmailConfig.objects.filter(pk=1).update(secret='')\"",
             migration_0277.recovery_command("EmailConfig", "secret", 1),
         )
+
+
+class UndecryptableColumnTest(TestCase):
+    PASSWORD = "correct horse battery staple"
+
+    def setUp(self):
+        warned = patch("api.models.encrypted_fields._warned_fields", set())
+        warned.start()
+        self.addCleanup(warned.stop)
+        self.user = create_test_user(password=self.PASSWORD)
+        self.foreign = _fernet_token("the-key-it-was-encrypted-with", "app-password")
+        _store("api_user", "nextcloud_app_password", self.user.pk, self.foreign)
+
+    def test_sign_in_works_when_a_value_does_not_decrypt(self):
+        response = APIClient().post(
+            "/api/auth/token/obtain/",
+            {"username": self.user.username, "password": self.PASSWORD},
+            format="json",
+        )
+
+        self.assertEqual(200, response.status_code)
+
+    def test_the_value_reads_empty_with_a_warning_naming_the_field(self):
+        with self.assertLogs("api.models.encrypted_fields", "WARNING") as logs:
+            users = list(User.objects.all())
+
+        self.assertIn(self.user, users)
+        self.assertEqual("", User.objects.get(pk=self.user.pk).nextcloud_app_password)
+        (message,) = logs.output
+        self.assertIn("api.User.nextcloud_app_password", message)
+        self.assertIn("SECRET_KEY", message)
+
+    def test_the_warning_is_logged_once_per_field(self):
+        with self.assertLogs("api.models.encrypted_fields", "WARNING") as logs:
+            for _ in range(3):
+                User.objects.get(pk=self.user.pk)
+
+        self.assertEqual(1, len(logs.output))
+
+    def test_saving_the_row_keeps_the_stored_value(self):
+        user = User.objects.get(pk=self.user.pk)
+        user.first_name = "Renamed"
+        user.save()
+
+        self.assertEqual(
+            self.foreign, _stored("api_user", "nextcloud_app_password", user.pk)
+        )
+
+    def test_a_new_value_replaces_it(self):
+        user = User.objects.get(pk=self.user.pk)
+        user.nextcloud_app_password = "new-password"
+        user.save()
+
+        self.assertEqual(
+            "new-password", User.objects.get(pk=user.pk).nextcloud_app_password
+        )
+
+    def test_decrypting_directly_still_refuses(self):
+        with self.assertRaises(UndecryptableValueError):
+            decrypt_text(self.foreign)

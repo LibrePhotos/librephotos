@@ -489,6 +489,29 @@ Constants: `Route` (`"from17"`, `"from16"` through 1.7.0, `"skip17"` from 1.6.0 
 - 1.8.0 has to keep reading django-cryptography's format (`EncryptedFieldFormatBrokenNoLegacyRead`): a 1.7.0 container that still runs after the migration writes that format again, and nothing converts it later. A release that drops the old reader has to convert again first. Migration 0277 also imports that reader.
 - Left out: a Fernet token under a key in `SECRET_KEY_FALLBACKS` stays under that key (0277 converts only django-cryptography's format), as every other value Django signs with a fallback does; and a value no key decrypts, which stops the migration with the command that empties it (`api/tests/infra/test_encrypted_fields.py`).
 
+## UndecryptableField
+
+Promises (`apps/backend/api/models/encrypted_fields.py` `_from_database`, `_to_database`): loading a row whose stored secret `SECRET_KEY` does not decrypt never fails, so sign-in and lists keep working after the key changed (`LoadsNeverFail`); until someone enters a new value, the stored secret stays the one saved, so starting with the key it was saved with brings it back (`NoSilentLoss`). One stored value, two keys.
+
+| Action | Code |
+|---|---|
+| `ChangeKey` | LibrePhotos restarts with another `SECRET_KEY` (a lost `secret.key`, a new `SECRET_KEY` variable) or the old one again |
+| `Load` | `from_db_value` -> `_from_database`: the plaintext, or for a value no key decrypts an empty `UndecryptableText` holding the stored bytes and one warning per field (`_warn_undecryptable`) |
+| `Save` | a save that does not assign the field: `_to_database` writes an `UndecryptableText`'s stored bytes back, anything else encrypted under `SECRET_KEY` |
+| `Drop` | the request or task ends without saving |
+| `Assign` | a new value entered and saved |
+
+| Configuration | Kind | Expected |
+|---|---|---|
+| UndecryptableField | code | ok |
+| UndecryptableFieldBefore | mutation: loading raises (the code before 1.9.0) | LoadsNeverFail |
+| UndecryptableFieldBrokenSavesEmpty | mutation: the empty value is encrypted again on save | NoSilentLoss |
+
+- `EmailConfig.is_configured` is False while its secret is an `UndecryptableText`, so no mail is sent with an empty password; `email_is_configured` logs the warning it logged before for the `BadSignature`. Likewise `nextcloud.server_address.connect` raises `AppPasswordUndecryptable` before contacting Nextcloud, and the scan job fails with that message as a warning. Both only refuse to use the value; neither writes it, so no step of the model changes.
+- Left out: a full save that races an `Assign` (Django's usual last-save-wins for every field) and migration 0277, which reads the column itself and still stops on such a value (`EncryptedFieldFormat`).
+
+Last confirmed against the code at 403458d0c plus the PR that added it.
+
 ## SidecarSupervisor
 
 Promise (`apps/backend/api/runtime/supervisor.py`): one process serves a sidecar's port however many were started (`OneServes`), and once nobody switches, clicks or crashes any more, the sidecar runs when its feature is on and no process of it is left when it is off (`FollowsSwitch`).
