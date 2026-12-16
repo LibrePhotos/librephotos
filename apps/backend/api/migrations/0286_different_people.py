@@ -5,7 +5,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("api", "0281_sign_in_family"),
+        ("api", "0285_photo_burst_state"),
     ]
 
     operations = [
