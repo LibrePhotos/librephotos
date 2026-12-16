@@ -2467,7 +2467,22 @@
     "numberofpeople_one": "{{count}} person",
     "numberofpeople_other": "{{count}} people",
     "numberingroup_one": "{{count}} person in {{name}}",
-    "numberingroup_other": "{{count}} people in {{name}}"
+    "numberingroup_other": "{{count}} people in {{name}}",
+    "filter": "Filter",
+    "filtershown": "Shown",
+    "filterhidden": "Hidden",
+    "minphotos": "At least this many photos",
+    "numberhidden_one": "{{count}} hidden person",
+    "numberhidden_other": "{{count}} hidden people",
+    "filteremptytitle": "No one matches",
+    "filteremptydescription": "Hidden people and people on fewer photos are left out.",
+    "clearfilter": "Clear filter",
+    "hide": "Hide",
+    "unhide": "Show again",
+    "selectperson": "Select {{name}}",
+    "selectedcount_one": "{{count}} person selected",
+    "selectedcount_other": "{{count}} people selected",
+    "selectall": "Select all"
   },
   "mergesuggestions": {
     "open": "Suggested merges",
@@ -3232,7 +3247,11 @@
     "deletealbumsbulk_other": "Deleted {{count}} albums",
     "deletealbumsbulktitle": "Albums deleted",
     "confirmallfailed": "Could not load all faces of {{name}}. Nothing was confirmed. Try again.",
-    "selectallfailed": "Could not load all faces of {{name}}. Nothing was selected. Try again."
+    "selectallfailed": "Could not load all faces of {{name}}. Nothing was selected. Try again.",
+    "peoplehidden_one": "{{count}} person hidden",
+    "peoplehidden_other": "{{count}} people hidden",
+    "peopleshown_one": "{{count}} person shown again",
+    "peopleshown_other": "{{count}} people shown again"
   },
   "rules": {
     "1": "Local time from DATE_TIME_ORIGINAL Exif tag",

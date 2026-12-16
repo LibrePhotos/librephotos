@@ -83,6 +83,13 @@ class FreePersonName:
             raise _name_taken_error(value)
 
 
+PERSON_VISIBILITY: dict[str, bool | None] = {
+    "shown": False,
+    "hidden": True,
+    "all": None,
+}
+
+
 class PersonListQuery(serializers.Serializer[None]):
     """People: all of them, or the ones in one group (#1126)."""
 
@@ -90,6 +97,17 @@ class PersonListQuery(serializers.Serializer[None]):
         required=False,
         min_value=1,
         help_text="Only the people in this group of yours",
+    )
+    visibility = serializers.ChoiceField(
+        choices=list(PERSON_VISIBILITY),
+        default="shown",
+        help_text="shown (the default): the people you did not hide; hidden: "
+        "only the ones you hid; all: both",
+    )
+    min_photos = serializers.IntegerField(
+        required=False,
+        min_value=1,
+        help_text="Only the people on at least this many of your photos",
     )
 
 
@@ -112,6 +130,11 @@ class PersonSerializer(serializers.ModelSerializer):
             "no photo's people and no shared or public payload"
         ),
     )
+    hidden = serializers.BooleanField(
+        required=False,
+        help_text="Whether the owner hid the person from the People list, "
+        "search suggestions and the yearly Rewind",
+    )
 
     class Meta:
         model = Person
@@ -126,6 +149,7 @@ class PersonSerializer(serializers.ModelSerializer):
             "cover_photo",
             "group_ids",
             "birth_date",
+            "hidden",
         )
 
     def _first_face_value(
@@ -213,6 +237,9 @@ class PersonSerializer(serializers.ModelSerializer):
         date came. A request with none of them changes nothing.
         """
         fields: list[str] = []
+        if "hidden" in validated_data:
+            instance.hidden = validated_data["hidden"]
+            fields.append("hidden")
         if "birth_date" in validated_data:
             instance.birth_date = validated_data["birth_date"]
             fields.append("birth_date")
@@ -283,6 +310,27 @@ class PersonRemovePhotosResponseSerializer(serializers.Serializer[None]):
     write_error = serializers.CharField(
         allow_null=True,
         help_text="Why some face tags were not written to their files, or null",
+    )
+
+
+MAX_HIDE_PEOPLE = 10000
+
+
+class PersonHiddenRequest(serializers.Serializer[None]):
+    person_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1),
+        allow_empty=False,
+        max_length=MAX_HIDE_PEOPLE,
+        help_text="Ids of your people to hide or show again",
+    )
+    hidden = serializers.BooleanField(
+        help_text="true hides them, false shows them again"
+    )
+
+
+class PersonHiddenResponseSerializer(serializers.Serializer[None]):
+    people = serializers.IntegerField(
+        help_text="How many of the ids are your people, now all hidden or shown"
     )
 
 

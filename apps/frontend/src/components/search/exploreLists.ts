@@ -1,5 +1,5 @@
 import { UNKNOWN_PERSON_NAME, type PlaceAlbumInfo, type ThingAlbumInfo } from "@librephotos/api-client";
-import type { Person } from "../../api_client/albums/hooks/useFetchPeopleAlbumsQuery";
+import { shownPeople, type Person } from "../../api_client/albums/hooks/useFetchPeopleAlbumsQuery";
 
 /** How many places and things the Explore page shows before "View all". */
 const EXPLORE_TILES = 6;
@@ -8,7 +8,7 @@ const EXPLORE_PEOPLE = 24;
 
 /** The named people with the most faces first: the unknown-person group is no one to explore. */
 export function explorePeople(people: readonly Person[]): Person[] {
-  return people
+  return shownPeople(people)
     .filter(person => person.name !== UNKNOWN_PERSON_NAME && person.face_count > 0)
     .sort((a, b) => b.face_count - a.face_count)
     .slice(0, EXPLORE_PEOPLE);

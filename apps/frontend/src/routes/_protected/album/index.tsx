@@ -5,6 +5,7 @@ import clsx from "clsx";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import {
+  shownPeople,
   useAllFolderSubfolders,
   useFetchAutoAlbumsQuery,
   useFetchPeopleAlbumsQuery,
@@ -144,7 +145,11 @@ function AlbumExplore() {
           </div>
 
           {/* People: the People page's portrait cards, in one row */}
-          <HubPeopleRow people={peopleAlbums} isLoading={isLoadingPeople} error={peopleFailure} />
+          <HubPeopleRow
+            people={peopleAlbums && shownPeople(peopleAlbums)}
+            isLoading={isLoadingPeople}
+            error={peopleFailure}
+          />
 
           {/* Category cards: five of them, so one row on large screens, in My Albums' grid */}
           <div className={classes.section}>

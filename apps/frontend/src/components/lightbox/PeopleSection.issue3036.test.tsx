@@ -40,6 +40,7 @@ const person = (id: string, name: string, birth_date: string | null): Person => 
   face_url: "",
   group_ids: [],
   birth_date,
+  hidden: false,
 });
 
 const face = (face_id: number, name: string, type = "user"): PhotoPerson => ({

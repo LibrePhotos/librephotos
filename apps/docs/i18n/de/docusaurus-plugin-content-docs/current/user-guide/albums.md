@@ -80,6 +80,17 @@ Für jedes Paar gibt es zwei Schaltflächen:
 
 Um mehrere Paare auf einmal zusammenzuführen, hake sie an und wähle **_N_ ausgewählte zusammenführen**, oder wähle **Alle _N_ sicheren Paare zusammenführen** für jedes Paar der Liste, das sich zu 90 % oder mehr ähnelt. Ein Dialog fragt vorher nach. Auch diese Zusammenführungen können nicht rückgängig gemacht werden. Die Paare werden nacheinander zusammengeführt. Ein Paar, dessen Person schon zusammengeführt oder gelöscht wurde, auch durch ein früheres Paar derselben Auswahl, wird übersprungen. Ein Paar, das sich nicht zusammenführen ließ, etwa weil jemand währenddessen dieselben Personen geändert hat, hält die anderen nicht auf. Die Meldung danach sagt, wie viele Paare zusammengeführt, übersprungen und nicht zusammengeführt wurden. Versuche die nicht zusammengeführten noch einmal.
 
+#### Personen ausblenden und die Seite Personen filtern {#hiding-people}
+
+<Since version="1.9.0" /> Blende die Personen aus, die du auf der Seite **Personen** nicht sehen willst, etwa eine fremde Person, die du einmal benannt hast, oder jemanden von früher ([#3038](https://github.com/LibrePhotos/librephotos/issues/3038)). Eine ausgeblendete Person verschwindet von der Seite **Personen**, aus der Personenreihe der Seiten **Alben** und **Entdecken**, aus den Suchvorschlägen, aus der Personenliste des Suchfilters und aus dem Jahresrückblick **Rewind**. Sonst ändert sich nichts: Ihre Gesichter behalten ihren Namen, ihre Fotos bleiben in der Zeitleiste, in Alben und auf ihrer eigenen Seite, und eine Suche nach ihrem Namen findet sie weiterhin.
+
+- Um eine Person auszublenden, öffne das **⋮** auf ihrer Kachel und wähle **Ausblenden**.
+- Um mehrere auszublenden, hake das runde Kästchen in der Ecke jeder Kachel an. Eine Leiste über den Personen sagt, wie viele ausgewählt sind, und bietet **Ausblenden**, **Alle auswählen** (alle, die die Seite zeigt) und **Auswahl aufheben**. Eine Meldung bestätigt, wie viele Personen ausgeblendet wurden, und bietet **Rückgängig**.
+- Um die ausgeblendeten Personen zu sehen, öffne **Filter** in der Kopfzeile der Seite **Personen** und wähle **Ausgeblendet**. Dort holt **Wieder zeigen** (im **⋮** einer Kachel oder für eine Auswahl) Personen zurück.
+- **Mindestens so viele Fotos** im selben **Filter** lässt die Personen weg, die auf weniger deiner Fotos sind. Es zählt Fotos, nicht Gesichter, und nur die Fotos, die die Zeitleiste zeigt.
+
+Die Seite behält den Filter in ihrer Adresse, sodass **Zurück** von einer Person zur selben Liste führt. Ein Punkt auf der Schaltfläche **Filter** zeigt, dass die Liste eingeschränkt ist. Ausblenden geht für die Personen, die du benannt hast. Die unbenannten Gruppen der [Seite Gesichter](./face-recognition.md) stehen nicht auf der Seite **Personen**. Die Mobil-App zeigt ausgeblendete Personen weiterhin.
+
 ### Ereignisse {#events}
 
 <Screenshot id="events" />

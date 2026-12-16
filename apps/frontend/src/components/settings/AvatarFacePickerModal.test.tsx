@@ -38,6 +38,7 @@ const person = (id: string, name: string, face_url: string): Person => ({
   face_url,
   group_ids: [],
   birth_date: null,
+  hidden: false,
 });
 
 let container: HTMLDivElement;

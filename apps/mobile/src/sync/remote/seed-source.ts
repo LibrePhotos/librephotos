@@ -13,7 +13,7 @@ export function createApiSeedSource(client: ApiClient): SeedSource {
     days: (filter) => endpoints.fetchDays(client, filter),
     dayPhotos: (id, after, filter) => endpoints.fetchDayPhotos(client, id, after, filter),
     photosWithoutTimestamp: (page) => endpoints.fetchPhotosWithoutTimestamp(client, page),
-    people: () => endpoints.fetchPeopleAlbums(client),
+    people: () => endpoints.fetchPeopleAlbums(client, { visibility: "all" }),
     userAlbumsList: () => endpoints.fetchUserAlbumsList(client),
     userAlbum: (id) => endpoints.fetchUserAlbum(client, id),
     autoAlbumsList: () => endpoints.fetchAutoAlbumsList(client),

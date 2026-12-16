@@ -236,6 +236,8 @@ export const albumKeys = {
   peopleAlbums: () => [...albumRoot, "people"] as const,
   /** The people list as the server sends it. */
   peopleAlbumsRaw: () => [...albumKeys.peopleAlbums(), "raw"] as const,
+  peopleList: (filter: { visibility: string; minPhotos?: number }) =>
+    [...albumKeys.peopleAlbums(), "list", filter.visibility, filter.minPhotos ?? 0] as const,
   /** Who one person is shared with (#668), under the people list. */
   personSharing: (id: number) => [...albumKeys.peopleAlbums(), "sharing", id] as const,
   /** The photos of a shared person that wait for review (#668). */

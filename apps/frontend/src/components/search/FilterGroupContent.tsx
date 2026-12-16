@@ -38,8 +38,9 @@ function PeopleContent(props: FilterContentProps) {
     () =>
       (query.data ?? [])
         .filter(person => person.name !== UNKNOWN_PERSON_NAME)
+        .filter(person => !person.hidden || picked.includes(Number(person.id)))
         .sort((a, b) => b.face_count - a.face_count),
-    [query.data]
+    [query.data, picked]
   );
   const toggled = (id: number): number[] | undefined => {
     const next = picked.includes(id) ? picked.filter(other => other !== id) : [...picked, id];

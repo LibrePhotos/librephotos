@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import React, { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  shownPeople,
   useFetchPeopleAlbumsQuery,
   useFetchPlacesAlbumsQuery,
   useFetchThingsAlbumsQuery,
@@ -38,7 +39,14 @@ function PeopleRow() {
   const failure = useListFailure(query);
   const people = useMemo(() => explorePeople(query.data ?? []), [query.data]);
   if (!query.isLoading && !failure && people.length === 0) return null;
-  return <HubPeopleRow people={people} isLoading={query.isLoading} error={failure} total={query.data?.length ?? 0} />;
+  return (
+    <HubPeopleRow
+      people={people}
+      isLoading={query.isLoading}
+      error={failure}
+      total={shownPeople(query.data ?? []).length}
+    />
+  );
 }
 
 function PlacesTiles() {

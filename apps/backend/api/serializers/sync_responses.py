@@ -96,6 +96,9 @@ class SyncPersonItemSerializer(serializers.Serializer[None]):
     name = serializers.CharField()
     kind = serializers.CharField(help_text='Always "USER"')
     face_count = serializers.IntegerField()
+    hidden = serializers.BooleanField(
+        help_text="Whether the owner hid the person from the People list"
+    )
     cover_photo_hash = serializers.CharField(
         allow_null=True, help_text="The cover the user chose; null without one"
     )

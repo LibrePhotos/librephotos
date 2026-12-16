@@ -71,6 +71,7 @@ const anna: Person = {
   face_url: "/media/faces/1.jpg",
   group_ids: [],
   birth_date: null,
+  hidden: false,
 };
 
 beforeAll(async () => {

@@ -70,6 +70,7 @@ export const SyncPersonItem = z.looseObject({
   name: z.string(),
   kind: z.string(),
   face_count: z.number(),
+  hidden: z.boolean().optional(),
   /** The cover the user chose, else null. */
   cover_photo_hash: z.string().nullable(),
   /**

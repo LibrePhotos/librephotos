@@ -24,6 +24,7 @@ export const useFetchPersonQuery = (id: number) =>
           face_url: person.face_url ?? "",
           group_ids: person.group_ids ?? [],
           birth_date: person.birth_date ?? null,
+          hidden: person.hidden ?? false,
         };
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) return null;

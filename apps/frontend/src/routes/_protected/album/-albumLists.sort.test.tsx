@@ -82,6 +82,8 @@ vi.mock("../../../api_client/albums/hooks", () => ({
   useFetchAutoAlbumsQuery: () => ({ data: stubs.events, isFetching: false }),
   useDeleteAutoAlbumMutation: () => ({ mutate: () => {} }),
   useFetchPeopleAlbumsQuery: () => ({ data: stubs.people, isFetching: false }),
+  usePeopleListQuery: () => ({ data: stubs.people, isFetching: false }),
+  useSetPeopleHiddenMutation: () => ({ mutate: () => {}, isPending: false }),
   useRenamePersonAlbumMutation: () => ({ mutate: () => {} }),
   useDeletePersonAlbumMutation: () => ({ mutate: () => {} }),
   useFetchPersonGroupsQuery: () => ({ data: [], isLoading: false }),

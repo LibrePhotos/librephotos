@@ -1,4 +1,4 @@
-import { Image } from "@mantine/core";
+import { Box, Checkbox, Image } from "@mantine/core";
 import { Link } from "@tanstack/react-router";
 import React from "react";
 import type { ReactNode } from "react";
@@ -7,6 +7,7 @@ import type { Person } from "../../api_client/albums/hooks";
 import { CollectionCard, collectionCardImageClass } from "../common/CollectionCard";
 import { faceImageUrl } from "../facedashboard/personCover";
 import { Tile } from "../Tile";
+import classes from "./PersonCard.module.css";
 
 type PersonShown = Pick<Person, "id" | "name" | "video" | "face_count" | "face_photo_url" | "face_url">;
 
@@ -17,6 +18,8 @@ type Props = Readonly<{
   /** The ⋮ menu's items. */
   menuItems?: ReactNode;
   onMenuOpen?: (trigger: HTMLButtonElement) => void;
+  selected?: boolean;
+  onToggleSelected?: (id: string) => void;
 }>;
 
 const PLACEHOLDER = "/unknown_user.jpg";
@@ -62,9 +65,9 @@ function PersonPicture({ person, size }: Readonly<{ person: PersonShown; size: n
  * covers (CollectionCard). No count, as Apple: the card's face_count counts faces, not the photos
  * the person page counts, and two numbers for one person read as a contradiction. It opens the person unless they have no faces to show.
  */
-export function PersonCard({ person, size, menuItems, onMenuOpen }: Props) {
+export function PersonCard({ person, size, menuItems, onMenuOpen, selected = false, onToggleSelected }: Props) {
   const { t } = useTranslation();
-  return (
+  const card = (
     <CollectionCard
       shape="portrait"
       size={size}
@@ -79,5 +82,22 @@ export function PersonCard({ person, size, menuItems, onMenuOpen }: Props) {
       menuItems={menuItems}
       onMenuOpen={onMenuOpen}
     />
+  );
+  if (!onToggleSelected) return card;
+  return (
+    <Box pos="relative">
+      <Checkbox
+        aria-label={t("personalbum.selectperson", { name: person.name })}
+        checked={selected}
+        onChange={() => onToggleSelected(person.id)}
+        pos="absolute"
+        top={8}
+        left={8}
+        className={classes.selectionCheckbox}
+        radius="xl"
+        size="md"
+      />
+      {card}
+    </Box>
   );
 }

@@ -52,6 +52,7 @@ const stubs = vi.hoisted(() => ({
       face_url: "/alice",
       group_ids: [],
       birth_date: null,
+      hidden: false,
     },
     {
       id: "2",
@@ -62,6 +63,7 @@ const stubs = vi.hoisted(() => ({
       face_url: "/bob",
       group_ids: [],
       birth_date: null,
+      hidden: false,
     },
     {
       id: "3",
@@ -72,6 +74,7 @@ const stubs = vi.hoisted(() => ({
       face_url: "/charlie",
       group_ids: [],
       birth_date: null,
+      hidden: false,
     },
   ],
   setFacesPersonLabel: vi.fn<ReturnType<typeof useSetFacesPersonLabelMutation>["mutate"]>(),
