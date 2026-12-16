@@ -259,6 +259,14 @@ class NuitkaCommandTest(SimpleTestCase):
             build.nuitka_command(Path("out"), None, "0.0.0", cache=False),
         )
 
+    def test_every_time_zone_folder_ships_as_a_package(self):
+        build = load_build_script()
+
+        command = build.nuitka_command(Path("out"), None, "0.0.0")
+
+        self.assertIn("--include-package=tzdata", command)
+        self.assertIn("--include-package-data=tzdata", command)
+
     def test_optional_bloat_is_not_followed(self):
         build = load_build_script()
 
