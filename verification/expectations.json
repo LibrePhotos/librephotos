@@ -11470,6 +11470,42 @@
       "mutation": "The filter drops every OperationalError, not only one raised while connecting: a failing query is never reported"
     },
     {
+      "spec": "platform/ReportRelease.tla",
+      "config": "platform/ReportRelease.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/ReportRelease.tla",
+      "config": "platform/ReportReleaseFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/ReportRelease.tla",
+      "config": "platform/ReportReleaseBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FixedReleaseQuiet"
+      },
+      "mutation": "The code before 1.9.0: the tracker reopens a resolved issue on any event, so a release from before the fix reopens it"
+    },
+    {
+      "spec": "platform/ReportRelease.tla",
+      "config": "platform/ReportReleaseSharedRepeat.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "save_event counts a repeat whatever its release: after an update, the new release's error is counted on the old build's report and never sent, so a fix that did not help stays resolved"
+    },
+    {
+      "spec": "platform/ReportRelease.tla",
+      "config": "platform/ReportReleaseReopenOnAny.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStaleReopen"
+      },
+      "mutation": "The tracker reopens on any event, ignoring the release the resolve names"
+    },
+    {
       "spec": "platform/ErrorRepeat.tla",
       "config": "platform/ErrorRepeatCode.cfg",
       "expect": "ok"

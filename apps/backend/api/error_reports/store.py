@@ -92,12 +92,15 @@ def save_event(event: Mapping[str, Json], source: str) -> tuple[ErrorReport, boo
     """Scrub ``event`` and save it; True when it is a new report, not a repeat."""
     scrubbed = fit(scrub_event(event, scrub_context(), source=source))
     digest = fingerprint(scrubbed)
+    build = str(scrubbed.get("release") or "")
     with transaction.atomic():
         hold_fingerprint(digest)
         now = timezone.now()
         repeat = (
             ErrorReport.objects.filter(
-                fingerprint=digest, last_seen__gte=now - REPEAT_WINDOW
+                fingerprint=digest,
+                release=build,
+                last_seen__gte=now - REPEAT_WINDOW,
             )
             .order_by("-last_seen")
             .first()
@@ -114,7 +117,7 @@ def save_event(event: Mapping[str, Json], source: str) -> tuple[ErrorReport, boo
             fingerprint=digest,
             title=title(scrubbed),
             level=level if isinstance(level, str) else "error",
-            release=str(scrubbed.get("release") or ""),
+            release=build,
             event=scrubbed,
             first_seen=now,
             last_seen=now,
