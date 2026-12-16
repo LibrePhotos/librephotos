@@ -10,8 +10,8 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.6662916b.css">
-<script src="/assets/js/runtime~main.ccf74faa.js" defer="defer"></script>
-<script src="/assets/js/main.fd3a493e.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.3b86717d.js" defer="defer"></script>
+<script src="/assets/js/main.acd70517.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -65,6 +65,13 @@ the drive with the old folder is not connected.</li>
 <li class=""><strong>Favorites</strong>: one star toggle. Adding a favorite gives the photo the number of stars set under <strong>Stars that make a favorite</strong>. <span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> Removing it gives the photo back the rating it had before, or 0 if it had none. See <a class="" href="/docs/user-guide/viewing-photos#favorites">Favorites</a>. With <strong>Write edits to files</strong> on, the new rating is written to the file too.</li>
 <li class=""><strong>Stars</strong>: rate photos with 1 to 5 stars in the photo viewer (keys <code>0</code> to <code>5</code>) and on the photo page, see their stars on the grid, and set them for a selection with <strong>Set rating</strong>. The favorite toggle is gone in this mode, so a rating only changes when you set it. See <a class="" href="/docs/user-guide/viewing-photos#rating-photos-with-stars">Rating photos with stars</a>.</li>
 </ul>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> <strong>Picks and colour labels</strong> decides when the photo viewer, the selection menu and the timeline&#x27;s view options offer <a class="" href="/docs/user-guide/viewing-photos#flags-and-labels">picks, rejects and colour labels</a>, and when their keys work. Default <strong>Auto</strong>.</p>
+<ul>
+<li class=""><strong>Auto</strong>: they appear once a photo in your library has one, for example from Lightroom or digiKam.</li>
+<li class=""><strong>On</strong>: always.</li>
+<li class=""><strong>Off</strong>: never. Flags and labels in your files are still read and kept, so turning this on later shows them all. A saved timeline view that shows only picks or one colour shows everything while they are hidden.</li>
+</ul>
+<p><img decoding="async" loading="lazy" alt="The Photos settings: How you mark your best photos, and below it Picks and colour labels with Auto, On and Off." src="/assets/images/settings-photo-labels-744482950b71d3b6fca7bdaaa1d0ad54.webp" width="788" height="409" class="img_ev3q"></p>
 <p>The rest of this part is under <strong>Advanced</strong>.</p>
 <h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="metadata-options">Files, favorites and time zone<a href="#metadata-options" class="hash-link" aria-label="Direct link to Files, favorites and time zone" title="Direct link to Files, favorites and time zone" translate="no">​</a></h4>
 <ul>
