@@ -6,7 +6,7 @@ import { MantineProvider } from "@mantine/core";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import "../../i18n";
+import i18n from "../../i18n";
 import { defined } from "../../util/defined.test-utils";
 import { FacesReviewLink } from "./FacesReviewLink";
 
@@ -74,6 +74,15 @@ describe("FacesReviewLink", () => {
 
   it("says a backlog over 999 without the exact number", () => {
     expect(render(1500).textContent).toBe("999+ faces to name or check");
+  });
+
+  it("formats the capped number in a language whose code Intl does not take as it is", async () => {
+    await act(() => i18n.changeLanguage("zh_Hans"));
+    try {
+      expect(render(1500).textContent).toBe("待检查 999+ 张人脸");
+    } finally {
+      await act(() => i18n.changeLanguage("en"));
+    }
   });
 
   it("stays as a quiet link with nothing waiting or while the count loads", () => {

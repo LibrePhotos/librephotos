@@ -1,11 +1,5 @@
 """What kind of file is this: the media extension sets and the content sniff.
 
-The sniff (``sniffed_mime_type``) reads the first ``SNIFF_BYTES`` of a file and
-compares them with the signatures in ``_SIGNATURES``, the ones filetype 1.2.0
-knew for images, audio and video (in its order and with its answers), plus
-MPEG transport streams, 3GPs with only 3GPP brands, Canon CR3, BigTIFF and
-JPEG XL. Anything else (documents, archives) sniffs as None.
-
 Every question "is this extension a photo / video / RAW / sidecar?" is
 answered from the sets below, in lower case: compare ``ext.lower()``. The
 named subsets narrow a full set for one consumer and say why;
@@ -16,7 +10,8 @@ here reaches every consumer that should know about it.
 
 import mimetypes
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from typing import BinaryIO
 
 # Image formats the scanner indexes: what image_decoding's libvips and Pillow
 # plugins load.
@@ -402,15 +397,124 @@ def sniff(head: bytes) -> str | None:
     return _3gpp_mime_type(head)
 
 
+_QUICKTIME_TOP_LEVEL_ATOMS = frozenset(
+    {b"mdat", b"moov", b"free", b"skip", b"wide", b"pnot", b"PICT", b"uuid"}
+)
+_QUICKTIME_MAX_TOP_LEVEL_ATOMS = 64
+
+
+def _atom_header(
+    handle: BinaryIO, offset: int, end: int
+) -> tuple[bytes, int, int] | None:
+    handle.seek(offset)
+    header = handle.read(16)
+    if len(header) < 8:
+        return None
+    size = int.from_bytes(header[:4], "big")
+    header_size = 8
+    if size == 1:
+        if len(header) < 16:
+            return None
+        size = int.from_bytes(header[8:16], "big")
+        header_size = 16
+    elif size == 0:
+        size = end - offset
+    if size < header_size or offset + size > end:
+        return None
+    return header[4:8], size, header_size
+
+
+_QUICKTIME_MAX_PADDING = 1 << 20
+
+
+def _child_atoms(
+    handle: BinaryIO, offset: int, end: int
+) -> Iterator[tuple[bytes, int, int]]:
+    for _ in range(_QUICKTIME_MAX_TOP_LEVEL_ATOMS):
+        if offset >= end:
+            return
+        atom = _atom_header(handle, offset, end)
+        if atom is None:
+            return
+        kind, size, header_size = atom
+        yield kind, offset + header_size, offset + size
+        offset += size
+
+
+def _child(
+    handle: BinaryIO, offset: int, end: int, wanted: bytes
+) -> tuple[int, int] | None:
+    for kind, start, stop in _child_atoms(handle, offset, end):
+        if kind == wanted:
+            return start, stop
+    return None
+
+
+def _is_video_track(handle: BinaryIO, offset: int, end: int) -> bool:
+    media = _child(handle, offset, end, b"mdia")
+    if media is None:
+        return False
+    handler = _child(handle, *media, b"hdlr")
+    if handler is None or handler[1] - handler[0] < 12:
+        return False
+    handle.seek(handler[0] + 8)
+    return handle.read(4) == b"vide"
+
+
+def _has_video_movie(handle: BinaryIO, offset: int, end: int) -> bool:
+    has_header = False
+    has_video = False
+    for kind, start, stop in _child_atoms(handle, offset, end):
+        has_header = has_header or kind == b"mvhd"
+        if kind == b"trak" and not has_video:
+            has_video = _is_video_track(handle, start, stop)
+    return has_header and has_video
+
+
+def _is_padding(handle: BinaryIO, offset: int, end: int) -> bool:
+    if end - offset < 8:
+        return True
+    if end - offset > _QUICKTIME_MAX_PADDING:
+        return False
+    handle.seek(offset)
+    return not handle.read(end - offset).strip(b"\x00")
+
+
+def _is_classic_quicktime(handle: BinaryIO, head: bytes) -> bool:
+    if head[4:8] not in _QUICKTIME_TOP_LEVEL_ATOMS:
+        return False
+    end = os.fstat(handle.fileno()).st_size
+    offset = 0
+    has_movie = False
+    for _ in range(_QUICKTIME_MAX_TOP_LEVEL_ATOMS):
+        if offset == end:
+            return has_movie
+        atom = _atom_header(handle, offset, end)
+        if atom is None or atom[0] not in _QUICKTIME_TOP_LEVEL_ATOMS:
+            return has_movie and _is_padding(handle, offset, end)
+        kind, size, header_size = atom
+        if kind == b"moov":
+            if has_movie or not _has_video_movie(
+                handle, offset + header_size, offset + size
+            ):
+                return False
+            has_movie = True
+        offset += size
+    return False
+
+
 def sniffed_mime_type(path: str) -> str | None:
     """MIME type from the file's magic bytes, or None when nothing recognises
     them or the file cannot be read."""
     try:
         with open(path, "rb") as handle:
             head = handle.read(SNIFF_BYTES)
+            found = sniff(head)
+            if found is None and _is_classic_quicktime(handle, head):
+                return "video/quicktime"
     except OSError:
         return None
-    return sniff(head)
+    return found
 
 
 def mime_type(path: str) -> str:

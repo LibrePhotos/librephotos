@@ -3,6 +3,7 @@ import { Flex, Group, Radio, Select, Stack, Title } from "@mantine/core";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { useFetchTimezonesQuery } from "../../api_client/settings";
+import { useFormatLocale } from "../../hooks/useFormatLocale";
 import { listFields, WRITTEN_FIELDS, type WriteMode } from "./metadataWrite";
 import { SettingsPart } from "./SettingsPart";
 import { SectionLink } from "./SettingsSection";
@@ -11,8 +12,9 @@ import { WriteExistingEditsRow } from "./WriteExistingEditsRow";
 
 /** "Write edits to files": each option says which edits it writes, from WRITTEN_FIELDS (#2281). */
 function WriteEditsChoice({ user, onChange }: UserSettingsCardProps) {
-  const { t, i18n } = useTranslation();
-  const fields = (mode: WriteMode) => listFields(WRITTEN_FIELDS[mode], t, i18n.language);
+  const { t } = useTranslation();
+  const locale = useFormatLocale();
+  const fields = (mode: WriteMode) => listFields(WRITTEN_FIELDS[mode], t, locale);
 
   return (
     <Radio.Group

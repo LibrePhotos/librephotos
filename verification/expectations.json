@@ -1,6 +1,29 @@
 {
   "checks": [
     {
+      "spec": "derived/SearchTextRebuild.tla",
+      "config": "derived/SearchTextRebuild.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/SearchTextRebuild.tla",
+      "config": "derived/SearchTextRebuildEarlyRead.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SearchTextMatchesSources"
+      },
+      "mutation": "a rebuild captures its input before taking the search-row lock and overwrites another writer's indexed values"
+    },
+    {
+      "spec": "derived/SearchTextRebuild.tla",
+      "config": "derived/SearchTextRebuildUnlockedLocation.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SearchTextMatchesSources"
+      },
+      "mutation": "a location write reads the search row without the lock and writes back the captions it read"
+    },
+    {
       "spec": "derived/RotateRegen.tla",
       "config": "derived/RotateRegen.cfg",
       "expect": "ok"
@@ -631,6 +654,42 @@
       "mutation": "The code before 1.8.0: the placeholder job stores what it sampled over the placeholder of a newer picture"
     },
     {
+      "spec": "derived/ThumbnailPublishBusy.tla",
+      "config": "derived/ThumbnailPublishBusy.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/ThumbnailPublishBusy.tla",
+      "config": "derived/ThumbnailPublishBusyLongHolds.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/ThumbnailPublishBusy.tla",
+      "config": "derived/ThumbnailPublishBusyNoRetry.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "no retry (the code up to 1.8.0): a thumbnail another program holds open for a moment fails the publish"
+    },
+    {
+      "spec": "derived/ThumbnailPublishBusy.tla",
+      "config": "derived/ThumbnailPublishBusyWaitInLock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoSleepUnderLock"
+      },
+      "mutation": "the waits for a held file run inside the transaction (the first version of the fix): every SQLite writer waits with it"
+    },
+    {
+      "spec": "derived/ThumbnailPublishBusy.tla",
+      "config": "derived/ThumbnailPublishBusyNoRollback.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AllOrNothing"
+      },
+      "mutation": "the files already replaced are not put back when a later one is opened during the publish: the big thumbnail is new and the square old"
+    },
+    {
       "spec": "derived/TagCache.tla",
       "config": "derived/TagCache.cfg",
       "expect": "ok"
@@ -977,6 +1036,43 @@
         "name": "AtMostOnePerWindow"
       },
       "mutation": "Reading then writing next_at grants two callers in one window"
+    },
+    {
+      "spec": "jobs/WorkerStart.tla",
+      "config": "jobs/WorkerStart.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/WorkerStart.tla",
+      "config": "jobs/WorkerStartRefused.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/WorkerStart.tla",
+      "config": "jobs/WorkerStartUnhandled.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PoolKeepsRunning"
+      },
+      "mutation": "a worker that ends while it is started raises out of Pool.run (the code up to 1.8.0): the whole job pool stops"
+    },
+    {
+      "spec": "jobs/WorkerStart.tla",
+      "config": "jobs/WorkerStartUnhandledLiveness.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AWorkerRuns"
+      },
+      "mutation": "the same, checked for the slot: no worker runs again until the app restarts"
+    },
+    {
+      "spec": "jobs/WorkerStart.tla",
+      "config": "jobs/WorkerStartSilent.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "KeptEndingIsReported"
+      },
+      "mutation": "every failed start is only a warning (the first version of the fix): a worker that never starts is retried every minute and nobody hears of it"
     },
     {
       "spec": "scanning/DriveSwitch.tla",
@@ -3032,6 +3128,20 @@
       "mutation": "A cluster rebuild that locks the suggested faces in delete_clustered_people and the clustered faces only in delete_clusters deadlocks with a merge locking both in pk order (the code before 1.8.0)"
     },
     {
+      "spec": "faces/PersonLocks.tla",
+      "config": "faces/PersonLocksClusterPlanned.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/PersonLocks.tla",
+      "config": "faces/PersonLocksClusterPlannedUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoSuggestionOnLabelled"
+      },
+      "mutation": "A cluster rebuild that reads a planned face no longer recognised without a lock files it under a cluster person after a label committed in between"
+    },
+    {
       "spec": "faces/FaceScan.tla",
       "config": "faces/FaceScanReplaced.cfg",
       "expect": "ok"
@@ -3292,6 +3402,42 @@
         "name": "JobGoesOn"
       },
       "mutation": "A crop saved on a face deleted meanwhile fails the whole Scan Faces job"
+    },
+    {
+      "spec": "faces/FaceCrops.tla",
+      "config": "faces/FaceCropsMeasureByPk.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "MeasuredOnItsFace"
+      },
+      "mutation": "measure_faces updates the face by pk only: a size read before the thumbnails are made again in another shape is stored with the box the face keeps on the new one"
+    },
+    {
+      "spec": "faces/FaceCrops.tla",
+      "config": "faces/FaceCropsMeasurePictureUnchecked.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "MeasuredOnItsFace"
+      },
+      "mutation": "measure_faces checks the box and the crop but not the thumbnail: the size of the thumbnail before it is made again in another shape is stored with the box the face keeps on the new one"
+    },
+    {
+      "spec": "faces/FaceCrops.tla",
+      "config": "faces/FaceCropsMeasureFaceUnchecked.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "MeasuredOnItsFace"
+      },
+      "mutation": "measure_faces checks the thumbnail but not the box and the crop: the turned-face repair moves the box and replaces the crop on the same thumbnail, and the old box's size and the old crop's sharpness are stored"
+    },
+    {
+      "spec": "faces/FaceCrops.tla",
+      "config": "faces/FaceCropsMeasuresEmptied.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "MeasuresKept"
+      },
+      "mutation": "A turn, an edit and the turned-face repair empty the relative size and the sharpness they could take from the box and the crop they write"
     },
     {
       "spec": "faces/FaceLockOrder.tla",
@@ -5815,6 +5961,15 @@
       "mutation": "neither the state nor PKCE is checked, so another program's request to the loopback port signs the app in with someone else's code"
     },
     {
+      "spec": "desktop-io/DesktopSso.tla",
+      "config": "desktop-io/DesktopSsoRequestLineOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TheBrowserShowsTheAnswer"
+      },
+      "mutation": "read_target answers after the request line and the close resets the connection while the browser's headers are still on their way, so the browser shows a network error instead of the signed-in page"
+    },
+    {
       "spec": "desktop-io/DesktopSession.tla",
       "config": "desktop-io/DesktopSession.cfg",
       "expect": "ok"
@@ -7622,6 +7777,15 @@
       "mutation": "the reload latch is set for good (the code before 1.8.0): after the user stayed on the page, every later error is held back and no later stale chunk reloads"
     },
     {
+      "spec": "web-core/NewBuildReload.tla",
+      "config": "web-core/NewBuildReloadEmptyError.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "EmptyValueNeverReported"
+      },
+      "mutation": "a rejection without a reason is reported (the code before 1.9.0): the tracker gets \"Error: undefined\" with no line to point at"
+    },
+    {
       "spec": "web-core/SessionPhase.tla",
       "config": "web-core/SessionPhase.cfg",
       "expect": "ok"
@@ -7989,6 +8153,15 @@
       "spec": "mobile-sync/HungRequest.tla",
       "config": "mobile-sync/HungRequest.cfg",
       "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/HungRequest.tla",
+      "config": "mobile-sync/HungRequestNoNative.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoPassLost"
+      },
+      "mutation": "no native idle timeout, as on Android before 1.9.0: the request limit depends on a JavaScript timer or a later trigger, so the system can end the pass while the request holds it"
     },
     {
       "spec": "mobile-sync/HungRequest.tla",
@@ -11470,6 +11643,23 @@
       "mutation": "The filter drops every OperationalError, not only one raised while connecting: a failing query is never reported"
     },
     {
+      "spec": "platform/ReportNoise.tla",
+      "config": "platform/ReportNoiseShutdownReported.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoEnvironmentReport"
+      },
+      "mutation": "uvicorn's graceful-shutdown cancellation of a request still streaming to a viewer is reported (the code before 1.9.0)"
+    },
+    {
+      "spec": "platform/ReportNoise.tla",
+      "config": "platform/ReportNoiseDropsServerErrors.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The filter drops every uvicorn.error record, not only the shutdown cancellation: an error of a request is never reported"
+    },
+    {
       "spec": "platform/ReportRelease.tla",
       "config": "platform/ReportRelease.cfg",
       "expect": "ok"
@@ -12137,6 +12327,29 @@
         "name": "NoUnreadable"
       },
       "mutation": "The reverse migration leaves Fernet tokens, so 1.6.0 cannot read them"
+    },
+    {
+      "spec": "platform/UndecryptableField.tla",
+      "config": "platform/UndecryptableField.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/UndecryptableField.tla",
+      "config": "platform/UndecryptableFieldBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LoadsNeverFail"
+      },
+      "mutation": "Loading a value SECRET_KEY does not decrypt raises (the code before 1.9.0): after a key change every user row fails, sign-in included"
+    },
+    {
+      "spec": "platform/UndecryptableField.tla",
+      "config": "platform/UndecryptableFieldBrokenSavesEmpty.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoSilentLoss"
+      },
+      "mutation": "The empty value read for an undecryptable secret is encrypted again on save, so the secret is gone even when the old key comes back"
     },
     {
       "spec": "platform/SidecarSupervisor.tla",

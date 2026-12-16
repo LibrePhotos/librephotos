@@ -23,18 +23,25 @@
    Pkce: the code. FALSE: a code works without its verifier.
    TurnCheck: the code. FALSE: finishSignIn keeps a session whatever happened
    since the flow began.
-   Recheck: the code. FALSE: no check after the save, as before review 1.    *)
+   Recheck: the code. FALSE: no check after the save, as before review 1.
+   The browser's callback request can reach the port in parts: the request
+   line first, its headers later. Sso::wait answers it and closes the
+   connection; a close with part of the request still unread or still on its
+   way resets the connection, and the browser shows a network error instead of
+   the page that says the sign-in finished.
+   WholeRequest: the code (read_target reads up to the blank line that ends
+   the headers). FALSE: it answers after the request line.                   *)
 EXTENDS Naturals
 
-CONSTANTS StateCheck, Pkce, TurnCheck, Recheck, MaxTurns
+CONSTANTS StateCheck, Pkce, TurnCheck, Recheck, WholeRequest, MaxTurns
 
 None == 0
 NoWait == [flow |-> None, turn |-> None, st |-> "idle", forged |-> FALSE]
 Nobody == [kind |-> "none", turn |-> 0]
 
-VARIABLES turn, rustFlow, listening, wait, intent, signedIn, minted, revoked, rust, password
+VARIABLES turn, rustFlow, listening, wait, intent, signedIn, minted, revoked, rust, password, request, page
 
-vars == <<turn, rustFlow, listening, wait, intent, signedIn, minted, revoked, rust, password>>
+vars == <<turn, rustFlow, listening, wait, intent, signedIn, minted, revoked, rust, password, request, page>>
 
 Init ==
   /\ turn = 0 /\ rustFlow = 0 /\ listening = None
@@ -43,6 +50,7 @@ Init ==
   /\ signedIn = [kind |-> "none", turn |-> 0]
   /\ minted = {} /\ revoked = {}
   /\ rust = Nobody /\ password = None
+  /\ request = "none" /\ page = "none"
 
 \* The user clicks a provider: a turn, server_sso_begin, server_sso_wait.
 Begin ==
@@ -50,6 +58,7 @@ Begin ==
   /\ turn' = turn + 1 /\ rustFlow' = rustFlow + 1 /\ listening' = rustFlow + 1
   /\ wait' = [flow |-> rustFlow + 1, turn |-> turn + 1, st |-> "waiting", forged |-> FALSE]
   /\ intent' = [kind |-> "sso", turn |-> turn + 1]
+  /\ request' = "none" /\ page' = "none"
   /\ UNCHANGED <<signedIn, minted, revoked, rust, password>>
 
 \* A password sign-in or Cancel (the form shows only while signed out), or Log
@@ -64,7 +73,7 @@ OtherIntent(kind) ==
   /\ signedIn' = IF kind = "signOut" THEN [kind |-> "none", turn |-> turn + 1] ELSE signedIn
   /\ rust' = IF kind = "signOut" THEN [kind |-> "none", turn |-> turn + 1] ELSE rust
   /\ revoked' = IF kind = "signOut" THEN revoked \cup {signedIn.turn} ELSE revoked
-  /\ UNCHANGED <<wait, minted>>
+  /\ UNCHANGED <<wait, minted, request, page>>
 
 \* The password sign-in's commitSignIn, after the commit in progress.
 PasswordCommit ==
@@ -74,19 +83,34 @@ PasswordCommit ==
             /\ rust' = [kind |-> "password", turn |-> password]
        ELSE UNCHANGED <<signedIn, rust>>
   /\ password' = None
-  /\ UNCHANGED <<turn, rustFlow, listening, wait, intent, minted, revoked>>
+  /\ UNCHANGED <<turn, rustFlow, listening, wait, intent, minted, revoked, request, page>>
 
 \* Sso::wait ends when its flow is no longer Rust's current one.
 WaitCancelled ==
   /\ wait.st = "waiting" /\ wait.flow # rustFlow
   /\ wait' = NoWait
-  /\ UNCHANGED <<turn, rustFlow, listening, intent, signedIn, minted, revoked, rust, password>>
+  /\ UNCHANGED <<turn, rustFlow, listening, intent, signedIn, minted, revoked, rust, password, request, page>>
 
-\* The provider sends the browser back with the flow's own state and code.
+\* The provider sends the browser back with the flow's own state and code:
+\* the request line reaches the port, then the rest of the request.
+RequestLine ==
+  /\ wait.st = "waiting" /\ listening = wait.flow /\ request = "none"
+  /\ request' = "line"
+  /\ UNCHANGED <<turn, rustFlow, listening, wait, intent, signedIn, minted, revoked, rust, password, page>>
+
+RequestRest ==
+  /\ listening = wait.flow /\ request = "line"
+  /\ request' = "whole"
+  /\ UNCHANGED <<turn, rustFlow, listening, wait, intent, signedIn, minted, revoked, rust, password, page>>
+
+\* read_target, respond and the close: the answer ends the flow.
 Callback ==
   /\ wait.st = "waiting" /\ listening = wait.flow
+  /\ (request = "whole" \/ (~WholeRequest /\ request = "line"))
   /\ listening' = None /\ rustFlow' = rustFlow + 1
   /\ wait' = [wait EXCEPT !.st = "code"]
+  /\ page' = IF request = "whole" THEN "shown" ELSE "reset"
+  /\ request' = "none"
   /\ UNCHANGED <<turn, intent, signedIn, minted, revoked, rust, password>>
 
 \* Someone else's request to the port, with a guessed state and a foreign code.
@@ -94,7 +118,7 @@ Forge ==
   /\ wait.st = "waiting" /\ listening = wait.flow /\ ~StateCheck
   /\ listening' = None /\ rustFlow' = rustFlow + 1
   /\ wait' = [wait EXCEPT !.st = "code", !.forged = TRUE]
-  /\ UNCHANGED <<turn, intent, signedIn, minted, revoked, rust, password>>
+  /\ UNCHANGED <<turn, intent, signedIn, minted, revoked, rust, password, request, page>>
 
 \* redeem_code: a foreign code is refused without its own verifier.
 Exchange ==
@@ -103,7 +127,7 @@ Exchange ==
        THEN /\ wait' = NoWait /\ UNCHANGED minted
        ELSE /\ wait' = [wait EXCEPT !.st = "minted"]
             /\ minted' = minted \cup {wait.turn}
-  /\ UNCHANGED <<turn, rustFlow, listening, intent, signedIn, revoked, rust, password>>
+  /\ UNCHANGED <<turn, rustFlow, listening, intent, signedIn, revoked, rust, password, request, page>>
 
 Kept == [kind |-> IF wait.forged THEN "forged" ELSE "sso", turn |-> wait.turn]
 
@@ -118,7 +142,7 @@ Save ==
        ELSE /\ revoked' = revoked \cup {wait.turn}
             /\ wait' = NoWait
             /\ UNCHANGED rust
-  /\ UNCHANGED <<turn, rustFlow, listening, intent, signedIn, minted, password>>
+  /\ UNCHANGED <<turn, rustFlow, listening, intent, signedIn, minted, password, request, page>>
 
 \* After the await: check the turn again; one that passed during the save
 \* signs Rust out and logs the session out.
@@ -131,10 +155,10 @@ Finish ==
             /\ rust' = [kind |-> "none", turn |-> turn]
             /\ UNCHANGED signedIn
   /\ wait' = NoWait
-  /\ UNCHANGED <<turn, rustFlow, listening, intent, minted, password>>
+  /\ UNCHANGED <<turn, rustFlow, listening, intent, minted, password, request, page>>
 
 Next ==
-  \/ Begin \/ WaitCancelled \/ Callback \/ Forge \/ Exchange \/ Save \/ Finish \/ PasswordCommit
+  \/ Begin \/ WaitCancelled \/ RequestLine \/ RequestRest \/ Callback \/ Forge \/ Exchange \/ Save \/ Finish \/ PasswordCommit
   \/ \E k \in {"password", "cancel", "signOut"} : OtherIntent(k)
 
 Spec == Init /\ [][Next]_vars
@@ -145,6 +169,7 @@ TypeOK == /\ turn \in 0..MaxTurns /\ rustFlow \in Nat /\ listening \in Nat
           /\ intent.kind \in {"none", "sso", "password", "cancel", "signOut"}
           /\ signedIn.kind \in {"none", "sso", "password", "forged"}
           /\ minted \subseteq 1..MaxTurns /\ revoked \subseteq 1..MaxTurns
+          /\ request \in {"none", "line", "whole"} /\ page \in {"none", "shown", "reset"}
 
 \* A request that is not the provider's answer to this flow never signs anyone in.
 OnlyOwnCode == signedIn.kind # "forged"
@@ -160,4 +185,7 @@ NoStraySession == \A t \in minted : t = signedIn.turn \/ t \in revoked \/ (wait.
 
 \* Once no commit is in progress, Rust holds the session JS holds.
 RustHoldsTheSession == (wait.st # "saving" /\ password = None) => rust.kind = signedIn.kind
+
+\* The browser that brought the code back shows the page the answer sent.
+TheBrowserShowsTheAnswer == page # "reset"
 =============================================================================

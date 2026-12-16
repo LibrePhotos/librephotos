@@ -28,7 +28,7 @@ function loadClient(): Promise<SentryClient> {
 
 /** Report one error; it is dropped silently when it cannot be forwarded. */
 export function reportBrowserError(error: unknown): void {
-  if (reloadsForNewBuild(error) || reported >= MAX_REPORTS_PER_PAGE) {
+  if (error === undefined || error === null || reloadsForNewBuild(error) || reported >= MAX_REPORTS_PER_PAGE) {
     return;
   }
   reported += 1;

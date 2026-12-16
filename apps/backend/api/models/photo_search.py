@@ -1,10 +1,13 @@
 import logging
 import re
 import unicodedata
+from collections.abc import Iterable
 from typing import Any
+from uuid import UUID
 
 from django.core.exceptions import ObjectDoesNotExist
-from django.db import models
+from django.db import models, transaction
+from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
@@ -148,17 +151,6 @@ class PhotoSearch(models.Model):
 
         logger.debug("Recreated search captions for image %s.", self.photo.image_hash)
 
-    def update_search_location(self, geolocation_json: dict[str, Any] | None) -> None:
-        """Update search location from geolocation data"""
-        self.search_location = place_label(geolocation_json)
-        self.refresh_search_folded()
-
-        logger.debug(
-            "Updated search location for image %s: %s",
-            self.photo.image_hash,
-            self.search_location,
-        )
-
     def refresh_search_folded(self) -> None:
         """Fold the captions and the location into ``search_folded``."""
         self.search_folded = fold(
@@ -166,3 +158,91 @@ class PhotoSearch(models.Model):
                 part for part in (self.search_captions, self.search_location) if part
             )
         )
+
+
+def rebuild_search_text(photo_id: UUID, *, create: bool = True) -> PhotoSearch | None:
+    rebuilt = rebuild_search_texts([photo_id], create=create)
+    return rebuilt[0] if rebuilt else None
+
+
+def rebuild_search_texts(
+    photo_ids: Iterable[UUID], *, create: bool = True
+) -> list[PhotoSearch]:
+    from api.models.photo import Photo
+
+    ordered_ids = sorted(set(photo_ids))
+    if not ordered_ids:
+        return []
+
+    with transaction.atomic():
+        if create:
+            _create_missing_rows(ordered_ids)
+        locked = _locked_rows(ordered_ids)
+        if not locked:
+            return []
+
+        fresh_photos = {
+            p.pk: p
+            for p in Photo.objects.filter(pk__in=[row.photo_id for row in locked])
+            .select_related("caption_instance", "main_file", "metadata")
+            .prefetch_related("faces__person", "files")
+        }
+
+        now = timezone.now()
+        to_update: list[PhotoSearch] = []
+        for search_instance in locked:
+            photo = fresh_photos.get(search_instance.photo_id)
+            if photo is None:
+                continue
+            search_instance.photo = photo
+            search_instance.recreate_search_captions()
+            search_instance.updated_at = now
+            to_update.append(search_instance)
+
+        if to_update:
+            PhotoSearch.objects.bulk_update(
+                to_update, ["search_captions", "search_folded", "updated_at"]
+            )
+        return to_update
+
+
+def set_search_locations(photo_ids: Iterable[UUID], label: str) -> None:
+    ordered_ids = sorted(set(photo_ids))
+    if not ordered_ids:
+        return
+
+    with transaction.atomic():
+        _create_missing_rows(ordered_ids)
+        locked = _locked_rows(ordered_ids)
+        now = timezone.now()
+        for search_instance in locked:
+            search_instance.search_location = label
+            search_instance.refresh_search_folded()
+            search_instance.updated_at = now
+        PhotoSearch.objects.bulk_update(
+            locked,
+            ["search_location", "search_folded", "updated_at"],
+            batch_size=500,
+        )
+
+
+def _create_missing_rows(ordered_ids: list[UUID]) -> None:
+    existing_ids = set(
+        PhotoSearch.objects.filter(photo_id__in=ordered_ids).values_list(
+            "photo_id", flat=True
+        )
+    )
+    missing = [pid for pid in ordered_ids if pid not in existing_ids]
+    if missing:
+        PhotoSearch.objects.bulk_create(
+            [PhotoSearch(photo_id=pid) for pid in missing],
+            ignore_conflicts=True,
+        )
+
+
+def _locked_rows(ordered_ids: list[UUID]) -> list[PhotoSearch]:
+    return list(
+        PhotoSearch.objects.select_for_update()
+        .filter(photo_id__in=ordered_ids)
+        .order_by("photo_id")
+    )
