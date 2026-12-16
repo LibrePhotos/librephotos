@@ -18,14 +18,17 @@
 (* RetryClientLoad: the code since 1.8.0 -- a failed client load is not     *)
 (* kept, so the next report loads it again (before, every later report     *)
 (* reused the failure).                                                    *)
+(* DropEmpty: the code since 1.9.0 -- a rejection or throw without a value *)
+(* (undefined, null) is dropped before anything else: it said nothing but  *)
+(* "Error: undefined" (tracker issue 66). Before, it was reported.          *)
 (***************************************************************************)
 EXTENDS Naturals
 
-CONSTANTS LatchExpires, RetryClientLoad, MaxLoadFailures
+CONSTANTS LatchExpires, RetryClientLoad, DropEmpty, MaxLoadFailures
 
-VARIABLES latch, guard, reload, client, loadFailures, heldForGood, droppedForGood
+VARIABLES latch, guard, reload, client, loadFailures, heldForGood, droppedForGood, emptyReported
 
-vars == <<latch, guard, reload, client, loadFailures, heldForGood, droppedForGood>>
+vars == <<latch, guard, reload, client, loadFailures, heldForGood, droppedForGood, emptyReported>>
 
 TypeOK ==
   /\ latch \in {"off", "fresh", "old"}
@@ -35,6 +38,7 @@ TypeOK ==
   /\ loadFailures \in 0..MaxLoadFailures
   /\ heldForGood \in BOOLEAN
   /\ droppedForGood \in BOOLEAN
+  /\ emptyReported \in BOOLEAN
 
 Init ==
   /\ latch = "off"
@@ -44,6 +48,7 @@ Init ==
   /\ loadFailures = 0
   /\ heldForGood = FALSE
   /\ droppedForGood = FALSE
+  /\ emptyReported = FALSE
 
 Alive == reload # "gone"
 
@@ -74,39 +79,48 @@ Hold ==
 OtherError ==
   /\ Alive
   /\ IF Holding THEN Hold ELSE Report
-  /\ UNCHANGED <<latch, guard, reload>>
+  /\ UNCHANGED <<latch, guard, reload, emptyReported>>
+
+(* reportBrowserError(undefined): an unhandled rejection without a reason. *)
+EmptyError ==
+  /\ Alive
+  /\ IF DropEmpty
+     THEN UNCHANGED vars
+     ELSE /\ IF Holding THEN Hold ELSE Report
+          /\ emptyReported' = (emptyReported \/ ~Holding)
+          /\ UNCHANGED <<latch, guard, reload>>
 
 (* reportBrowserError / vite:preloadError for a stale chunk: reloadOnce. *)
 StaleChunkError ==
   /\ Alive
   /\ IF Holding
-     THEN /\ Hold /\ UNCHANGED <<latch, guard, reload>>
+     THEN /\ Hold /\ UNCHANGED <<latch, guard, reload, emptyReported>>
      ELSE IF guard = "fresh"
-     THEN /\ Report /\ UNCHANGED <<latch, guard, reload>>
+     THEN /\ Report /\ UNCHANGED <<latch, guard, reload, emptyReported>>
      ELSE /\ latch' = "fresh" /\ guard' = "fresh" /\ reload' = "pending"
-          /\ UNCHANGED <<client, loadFailures, heldForGood, droppedForGood>>
+          /\ UNCHANGED <<client, loadFailures, heldForGood, droppedForGood, emptyReported>>
 
 (* "Leave site?": the user stays, the page outlives location.reload(). *)
 BeforeUnload_stay ==
   /\ reload = "pending"
   /\ reload' = "none"
-  /\ UNCHANGED <<latch, guard, client, loadFailures, heldForGood, droppedForGood>>
+  /\ UNCHANGED <<latch, guard, client, loadFailures, heldForGood, droppedForGood, emptyReported>>
 
 (* The reload happens: the next page starts these modules over. *)
 Reload_commit ==
   /\ reload = "pending"
   /\ reload' = "gone"
-  /\ UNCHANGED <<latch, guard, client, loadFailures, heldForGood, droppedForGood>>
+  /\ UNCHANGED <<latch, guard, client, loadFailures, heldForGood, droppedForGood, emptyReported>>
 
 (* The guard time passes. *)
 Tick ==
   /\ Alive /\ (latch = "fresh" \/ guard = "fresh")
   /\ latch' = IF latch = "fresh" THEN "old" ELSE latch
   /\ guard' = IF guard = "fresh" THEN "old" ELSE guard
-  /\ UNCHANGED <<reload, client, loadFailures, heldForGood, droppedForGood>>
+  /\ UNCHANGED <<reload, client, loadFailures, heldForGood, droppedForGood, emptyReported>>
 
 Next ==
-  \/ OtherError \/ StaleChunkError \/ BeforeUnload_stay \/ Reload_commit \/ Tick
+  \/ OtherError \/ EmptyError \/ StaleChunkError \/ BeforeUnload_stay \/ Reload_commit \/ Tick
 
 Spec == Init /\ [][Next]_vars
 
@@ -115,4 +129,7 @@ ReportsResumeAfterRefusedReload == ~heldForGood
 
 (* A report is never dropped only because an earlier client load failed. *)
 FailedClientLoadIsRetried == ~droppedForGood
+
+(* A value that says nothing (undefined, null) never reaches the tracker. *)
+EmptyValueNeverReported == ~emptyReported
 =============================================================================

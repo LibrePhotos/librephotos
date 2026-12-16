@@ -608,7 +608,8 @@
       "repair_turned_faces": "Repair turned faces",
       "make_thumbhashes": "Make photo placeholders",
       "remove_small_thumbnails": "Remove small thumbnails",
-      "embed_nature_photos": "Look at animal and plant photos"
+      "embed_nature_photos": "Look at animal and plant photos",
+      "measure_faces": "Measure faces"
     },
     "queuebusy": {
       "reason": "A job is running. Start this one when it has finished.",
@@ -4258,6 +4259,10 @@
     "remove_small_thumbnails": {
       "title": "Remove the small thumbnails",
       "description": "LibrePhotos 1.6 and older kept a second, smaller thumbnail of every photo, which nothing shows any more. This deletes them to free disk space. Your photos are not changed."
+    },
+    "measure_faces": {
+      "title": "Measure older faces",
+      "description": "Each face now keeps how sharp its thumbnail is and how large it is in the photo. Faces found before this update get both now, from their thumbnails. Your photos are not changed."
     }
   },
   "movephotos": {

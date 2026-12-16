@@ -82,6 +82,19 @@ class EmailConfigModelTest(TestCase):
             response = APIClient().get("/api/sitesettings/")
         self.assertEqual(200, response.status_code)
 
+    def test_mail_is_not_sent_with_an_empty_password_after_a_key_change(self):
+        with override_settings(SECRET_KEY="the-key-it-was-saved-with"):
+            c = EmailConfig.load()
+            c.provider = "custom"
+            c.host = "smtp.example.com"
+            c.from_email = "photos@example.com"
+            c.secret = "smtp-password"
+            c.save()
+        with override_settings(SECRET_KEY="a-changed-key"):
+            config = EmailConfig.load()
+            self.assertEqual("", config.secret)
+            self.assertFalse(config.is_configured)
+
     def test_any_other_error_is_not_swallowed(self):
         with (
             patch.object(EmailConfig, "load", side_effect=RuntimeError("bug")),

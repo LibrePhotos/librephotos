@@ -182,6 +182,17 @@ docker compose exec backend python manage.py repair_turned_faces --dry-run
 docker compose exec backend python manage.py repair_turned_faces
 ```
 
+### Gesichter vermessen {#measure-faces}
+
+<Since version="1.9.0" /> Gibt den Gesichtern, die vor 1.9.0 gefunden wurden, die Schärfe ihres Vorschaubilds und ihre relative Größe im Foto (siehe [Gesichtsqualität](./how-face-recognition-works.md#face-quality)). Das gilt für die Bibliotheken aller Benutzer. Der Job läuft nach dem Update einmal von selbst und zeigt seinen Fortschritt auf der [Karte „Upgrade abschließen“](../installation/upgrading.md#finish-the-upgrade). Gesichtsscans warten nicht auf ihn. Die Schärfe kommt aus dem Vorschaubild jedes Gesichts, die relative Größe aus seinem Rahmen auf der großen Vorschau des Fotos. Deshalb braucht es keinen Gesichtsdienst und ändert keine Datei. Ein Gesicht, das schon beide Werte hat, wird übersprungen. Ein Gesicht ohne Vorschaubild bekommt nur seine relative Größe, ein Gesicht aus einem späteren Bild eines Videos nur seine Schärfe. Ein Gesicht, dessen Vorschaubild oder Foto sich nicht lesen lässt oder dessen Foto währenddessen gedreht oder bearbeitet wird, bleibt, wie es ist. Am Ende steht, wie viele Gesichter der Job vermessen hat und wie viele er gelassen hat. Die Sicherheit des Detektors lässt sich so nicht messen. [Gesichter erneut scannen](./face-recognition.md#re-scan-faces) gibt sie den Gesichtern, die es wiederfindet.
+
+Ein Admin kann dasselbe über die Befehlszeile starten, für die Gesichter aller Benutzer oder mit `--user` für die eines Benutzers, etwa um die gelassenen Gesichter noch einmal zu versuchen. Am Ende steht, wie viele Gesichter vermessen wurden und wie viele nicht:
+
+```bash
+docker compose exec backend python manage.py measure_faces
+docker compose exec backend python manage.py measure_faces --user anna
+```
+
 ## Wo du Informationen über früher gelaufene Jobs bekommst {#where-to-get-information-about-previous-run-jobs}
 
 Wenn du als Admin angemeldet bist, klicke oben rechts auf das Profilbild und gehe dann zur **Administration**. Die Jobs siehst du unten auf der Seite in einer Tabelle namens **Worker-Protokolle**.

@@ -128,6 +128,17 @@ what an ordinary person changes. Everything else goes into its `advanced` part, 
 - **Search**: add the card to `components/spotlight/settingsActions.ts`, with the same section.
 - **"Different from the standard"**: add the field to `UserSettingDefaultsSerializer` (`GET /api/user-setting-defaults/`), to `UserSettingDefaults` in the API client and to `changedSettings.ts`. The server's model defaults are the only list of standards, so the line cannot disagree with them.
 
+## Numbers and lists in the UI language {#ui-language-tags}
+
+i18next names some languages with an underscore (`pt_BR`, `nb_NO`, `zh_Hans`, `zh_Hant`), and `Intl` throws a
+`RangeError` on such a code, so `new Intl.NumberFormat(i18n.language)` broke the support dialog and the People page
+for those languages. Hand `Intl` and the format helpers the UI language as a BCP 47 tag instead: `useFormatLocale()`
+in a component, `i18nResolvedLanguage()` elsewhere. Both go through `intlLocale` in `src/util/formatCount.ts`, which
+turns `zh_Hans` into `zh-Hans` and gives English for a code `Intl` rejects. The ESLint ban `i18n-language-tag` flags
+`i18n.language` and `i18n.resolvedLanguage` outside the few places that need the i18next code itself (the language
+picker, translation lookups, the search request). Dates need nothing: luxon's default locale is set from the same tag
+in `src/i18n.ts`.
+
 ## 🧪 End-to-end tests {#end-to-end-tests}
 
 `apps/frontend/e2e` holds a [Playwright](https://playwright.dev/) smoke suite: log in, the timeline

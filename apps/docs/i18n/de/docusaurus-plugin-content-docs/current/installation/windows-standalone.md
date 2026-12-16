@@ -215,6 +215,13 @@ Wenn es immer noch nicht startet, steht der Grund in einer Datei namens `console
 Wenn du um Hilfe bittest, schicke das Ende dieser Datei mit deiner Frage. Lies es vorher: Es kann Namen deiner Fotos
 und Ordner enthalten.
 
+### Meine Videos haben keine Vorschaubilder {#videos-without-thumbnails}
+
+<Since version="1.9.0" /> Wenn Windows ffmpeg blockiert, das Programm, mit dem LibrePhotos Vorschaubilder von Videos
+macht, steht das einmal im Log: "Windows does not let ffmpeg run". Das war die intelligente App-Steuerung, eine
+Richtlinie deiner Firma oder ein Virenscanner. Erlaube dort `ffmpeg_bin\ffmpeg.exe` im LibrePhotos-Ordner und
+durchsuche deine Fotos dann noch einmal.
+
 ## Kann ich meine Fotos auf meinem Handy sehen? {#other-devices}
 
 <Since version="1.8.0" /> LibrePhotos öffnet sich nur auf diesem PC, bis du andere hereinlässt. Für ein Handy, ein

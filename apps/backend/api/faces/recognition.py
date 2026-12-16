@@ -143,26 +143,30 @@ def get_face_encodings(
 
 def detect_faces(
     image_path: str,
-) -> list[tuple[list[int], npt.NDArray[float64] | None]]:
-    """Every face in the picture: [(location, encoding)], encoding None if not sent.
-
-    The sidecar computes the encodings while detecting; a sidecar from before
-    it sent them leaves them to ``api.faces.photo_faces.generate_face_encoding``.
-    """
+) -> list[tuple[list[int], npt.NDArray[float64] | None, float | None]]:
     payload: dict[str, object] = {
         "source": image_path,
         "model_name": face_model_name(),
     }
     response = _post_to_face_service("/face-locations", payload)
     locations = response["face_locations"]
-    encodings = response.get("encodings") or []
-    if len(encodings) != len(locations):
-        encodings = [None] * len(locations)
+    encodings = _one_per_face(response.get("encodings"), len(locations))
+    det_scores = _one_per_face(response.get("det_scores"), len(locations))
     return [
-        (location, None if encoding is None else np.array(encoding))
-        for location, encoding in zip(locations, encodings)
+        (
+            location,
+            None if encoding is None else np.array(encoding),
+            float(det_score) if isinstance(det_score, int | float) else None,
+        )
+        for location, encoding, det_score in zip(locations, encodings, det_scores)
     ]
 
 
+def _one_per_face(values: object, faces: int) -> list[object]:
+    if not isinstance(values, list) or len(values) != faces:
+        return [None] * faces
+    return values
+
+
 def get_face_locations(image_path: str) -> list[list[int]]:
-    return [location for location, _ in detect_faces(image_path)]
+    return [location for location, _, _ in detect_faces(image_path)]

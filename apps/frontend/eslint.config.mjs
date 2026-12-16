@@ -204,6 +204,20 @@ export const syntaxBans = [
     message:
       "keepMounted={false} on Tabs.Panel does nothing: <Tabs> keeps panels mounted by default and wins. Hidden panels render under React <Activity mode='hidden'> (no effects, no fetches, state kept); to unmount them set keepMounted={false} on <Tabs>.",
   },
+  {
+    id: "i18n-language-tag",
+    selector: "MemberExpression[object.name='i18n'][property.name=/^(language|resolvedLanguage)$/]",
+    message:
+      "i18next codes like zh_Hans and pt_BR are not BCP 47 tags, and Intl throws a RangeError on them. Format with useFormatLocale() or i18nResolvedLanguage().",
+    allowIn: [
+      "src/i18n.ts",
+      "src/hooks/useFormatLocale.ts",
+      "src/components/settings/LanguageSelect.tsx",
+      "src/components/charts/LocationLink.tsx",
+      "src/api_client/search/hooks/useSearchPhotosQuery.ts",
+      ...TEST_FILES,
+    ],
+  },
   // Dates: util/dateUtils is the one module that parses and formats them (AGENTS.md).
   {
     // Parsing a wall-clock exif_timestamp as an instant shifts it by the viewer's offset; the
