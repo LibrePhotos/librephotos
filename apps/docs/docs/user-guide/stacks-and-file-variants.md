@@ -68,6 +68,8 @@ Once photos are stacked, only the stack's cover photo appears in your timeline �
 
 ### Automatic Stack Detection {#automatic-stack-detection}
 
+<Since version="1.9.0" /> Bursts among new photos are stacked by themselves after a scan or an upload. LibrePhotos looks at the new photos and at the ones taken right before and after them, so a burst that arrives in several uploads ends in one stack. A cover you picked stays the cover, and photos in a stack you made yourself stay there. Archived photos are left out. Photos that were in the library before the update are stacked only when you click **Detect photo stacks**, or when a new photo belongs to the same burst. To stop automatic stacking, turn every rule off in the settings. The **Visual Similarity** rule runs only with the button.
+
 Burst detection runs a list of rules stored per user. Enabled by default (hard criteria):
 
 - **EXIF Burst Mode Tag** — camera burst / continuous-drive flags
@@ -89,7 +91,7 @@ Available but **disabled by default** (soft criteria — these estimate, and can
 
 Open **Settings** and open **Advanced** under **Photos**, then use **Photos taken in quick succession** to enable, disable, reorder, add or remove these rules (including extra presets such as a looser 5-second timestamp rule or a custom filename pattern). Changes apply the next time you run **Detect stacks**.
 
-You can trigger stack detection from the **Organizing → Photo stacks** page by clicking **"Detect photo stacks"** and choosing which types to detect.
+You can also trigger stack detection from the **Organizing → Photo stacks** page by clicking **"Detect photo stacks"** and choosing which types to detect. This builds all burst stacks of your library anew, also the ones you unstacked.
 
 ### The Organizing Page {#the-organizing-page}
 
@@ -101,7 +103,7 @@ The **Organizing** page is your central hub for managing stacks and duplicates. 
 - Filter by stack type — the dropdown offers **All types** plus each type you actually have stacks of
 - Click a stack to open the **Stack Modal** showing all photos in the group with details (resolution, file size, camera, date)
 - **Set as cover** — Choose which photo represents the stack in the timeline
-- **Unstack photos** — Remove the grouping. It asks first: the photos stay in your library, a burst or bracket stack comes back with the next detection, but a manual stack has to be built again by hand
+- **Unstack photos** — Remove the grouping. It asks first: the photos stay in your library, a burst stack comes back only when you click **Detect photo stacks** (up to 1.8.0 that was the only detection), but a manual stack has to be built again by hand
 - **View full size** — Browse stack photos in the full lightbox viewer
 
 #### Creating Manual Stacks {#creating-manual-stacks}

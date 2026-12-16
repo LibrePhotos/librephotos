@@ -408,6 +408,10 @@ pub(crate) fn image_dims(path: &Path, ext: &str) -> Option<(u32, u32)> {
     if let Some(dims) = crate::decode::imageio::oriented_dims(path) {
         return Some(dims);
     }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    if crate::decode::libheif::reads(path) {
+        return crate::decode::libheif::oriented_dims(path);
+    }
     let (w, h) = image::image_dimensions(path).ok()?;
     let o = if matches!(ext, "tif" | "tiff") {
         std::fs::read(path)

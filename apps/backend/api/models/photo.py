@@ -277,6 +277,7 @@ def visible_photo_q(prefix: str = "") -> Q:
 # ``Photo.save()`` writes one of them only when that instance changed it.
 LIFECYCLE_FIELDS = frozenset(
     {
+        "burst_state",
         "in_trashcan",
         "trashed_at",
         "removed",
@@ -323,6 +324,11 @@ class VisiblePhotoManager(_PhotoManagerBase["Photo"]):
         return PhotoQuerySet(self.model, using=self._db).filter(visible_photo_q())
 
 
+class BurstState(models.IntegerChoices):
+    NEW = 1, "Not looked at yet"
+    KEPT_APART = 2, "Unstacked by the user"
+
+
 class Photo(SyncedModel):
     # What ``GET /api/sync/photos/`` sends of the row (``PHOTO_VALUES``); its
     # ``has_motion`` comes from the main file.
@@ -366,6 +372,9 @@ class Photo(SyncedModel):
     )
 
     shares_main_file = models.BooleanField(default=False, db_default=False)
+    burst_state = models.PositiveSmallIntegerField(
+        choices=BurstState.choices, default=BurstState.NEW, blank=True, null=True
+    )
 
     added_on = models.DateTimeField(null=False, blank=False, db_index=True)
     # When a scan or upload last read the file's metadata (EXIF and date) in

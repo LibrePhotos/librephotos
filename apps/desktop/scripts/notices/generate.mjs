@@ -11,6 +11,7 @@ export const NOTICES_PATH = join(desktopRoot, "public", "THIRD-PARTY-NOTICES.txt
 
 export const WINDOWS_TARGET = "x86_64-pc-windows-msvc";
 export const MACOS_TARGETS = ["aarch64-apple-darwin", "x86_64-apple-darwin"];
+export const LINUX_TARGET = "x86_64-unknown-linux-gnu";
 
 const COMMON_HEADER = [
   "LibrePhotos Viewer: third-party notices",
@@ -59,6 +60,24 @@ const PLATFORM_CODECS = [
       "On a Mac with Apple silicon the app contains ONNX Runtime (https://github.com/microsoft/onnxruntime),",
       "Copyright (c) Microsoft Corporation, under the MIT License. Its third-party notices are at",
       "https://github.com/microsoft/onnxruntime/blob/v1.31.0/ThirdPartyNotices.txt.",
+    ],
+  },
+  {
+    matches: (target) => target.endsWith("-linux-gnu"),
+    lines: [
+      "On Linux, the app itself contains no decoder for HEIC, HEIF and AVIF: it loads the library libheif",
+      "(https://github.com/strukturag/libheif, GNU Lesser General Public License 3.0 or later) when a",
+      "picture needs it. The deb and rpm packages use the libheif of the system, the WebKitGTK of the system",
+      "for the window, and its GStreamer for videos.",
+      "Videos the system cannot play are converted by the program ffmpeg if it is installed; the app neither",
+      "contains nor downloads it.",
+      "The AppImage brings copies of libheif and libde265 (https://github.com/strukturag/libde265,",
+      "GNU Lesser General Public License 3.0 or later) and dav1d (https://code.videolan.org/videolan/dav1d,",
+      "BSD 2-Clause License) in usr/lib, and of WebKitGTK, GTK, GStreamer and the libraries they need, taken from",
+      "Ubuntu 22.04. Their licenses are in usr/share/doc inside the AppImage, which also says where the sources are.",
+      "Start the AppImage with --appimage-extract to unpack it and replace any of these libraries.",
+      "Smart search and text in pictures download ONNX Runtime from Microsoft's releases (MIT License)",
+      "with its license and third-party notices.",
     ],
   },
 ];
