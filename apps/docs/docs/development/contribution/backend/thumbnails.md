@@ -37,6 +37,12 @@ As a powerful and versatile multimedia framework, FFmpeg equips users with a com
 
 <Since version="1.8.0" /> A run that writes no frame (ffmpeg 8 and newer say "received no packets" after "Cannot determine format of input", older ones "Output file is empty") is tried once more with `-ignore_editlist 1` and then raises `UnreadableVideoError`, as does an input without a video stream ("Output file does not contain any stream"); `log_media_failure` logs both as warnings. "Received no packets" alone is not enough: ffmpeg prints it after any failure before the first packet, a filter graph that fails on a good video included, and that stays a `VideoThumbnailError`, reported. `is_video`, `looks_like_media` and `is_valid_media` (for an upload, by the client's file name) answer no for `AUDIO_EXTENSIONS` (`api/mime.py`), whatever the sniff says, because an `.m4a` with the `mp42` brand sniffs as `video/mp4`.
 
+<Since version="1.9.0" /> When Windows does not let ffmpeg start because Smart App Control, an Application Control policy or a virus scanner blocks it (`WinError` 225, 226, 1260, 4551, 4580–4582), the video gets no thumbnail and `VideoToolBlockedError` is raised. `log_media_failure` logs it once per process as a warning that names the cause, and at info level after that, instead of an error report per video. A missing ffmpeg is still reported.
+
+### Publishing on Windows
+
+<Since version="1.9.0" /> `publish_thumbnails` moves the staged files over the published ones with `os.replace`. On Windows that fails with `WinError` 5 or 32 while another program has either file open without delete sharing: the web server sending the old thumbnail, a virus scanner reading the new one, the search indexer. `_replace_when_free` tries again after 0.05, 0.1, 0.2, 0.4 and 0.8 s; a file still held after that raises `ThumbnailFileBusyError`, which keeps the old thumbnail, removes the staged one and is logged as a warning, and the next scan makes the thumbnail again. Up to 1.8.0 the first refusal failed the thumbnail with an error report. Any other `PermissionError` is raised at once.
+
 ### Source of truth for processing
 
 Big thumbnails act as a source of truth for all subsequent processing like finding faces, calculating similarity, finding objects etc. The reason for that is twofold: First, we know that all files will be compatible with the machine learning pipelines, because it's only one format, second all file dimensions are limited to a certain format, which will prevent a possible explosion of resource use.

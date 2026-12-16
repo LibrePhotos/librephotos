@@ -414,6 +414,29 @@ Promise: the tags service only uses embeddings made for its tag list (`Embedding
 
 - Fixed in 1.8.0: after a kill between the two files, and the old tag list put back, the old hash vouched for the new array, and every photo got the tags of another list with as many tags. An array cut short kept the service from tagging until someone deleted it.
 
+## ThumbnailPublishBusy
+
+Promise: a thumbnail another program holds open for a moment (the web server sending it, a virus scanner, the search indexer) delays a publish but does not fail it, and a publish that fails leaves all the photo's thumbnails new or all old. On Windows `os.replace` onto or from a file held open without delete sharing fails with WinError 5 or 32 (issue 67 of the error tracker, 1.8.0).
+
+| Action | Backend |
+|---|---|
+| `Open`, `Close` | another program opens one thumbnail and lets it go again, after at most `Hold` of the publisher's waits |
+| `Replace` | `api/thumbnails/render.py` `_replace_all` -> `_replace_when_free`: `os.replace` of the next staged file; refused while the file is held, then a sleep (0.05, 0.1, 0.2, 0.4, 0.8 s) and another try, `Retries` tries after the first; out of tries, `ThumbnailFileBusyError` and the roll back |
+| `Restore` | `_restore` -> `_replace_when_free`: the backup of every file already replaced goes back, with the same retries; out of tries the publish ends mixed (`mixed`, logged as an error) |
+
+Constants: `Files` (2: the big thumbnail and the square), `Retries`, `Hold`, `Opens`, `Rollback`. Invariants: `TypeOK`, `AllOrNothing`; properties: `Ends`, `PublishedThroughAShortHold`.
+
+| Config | Changed constants | Kind | Expected |
+|---|---|---|---|
+| ThumbnailPublishBusy | `Retries` 5, `Hold` 5, `Opens` 1 | current code | ok |
+| ThumbnailPublishBusyLongHolds | `Opens` 3 (holds one after another, longer than the retries together) | current code, without `PublishedThroughAShortHold` | ok |
+| ThumbnailPublishBusyNoRetry | `Retries` 0 | mutation (the code up to 1.8.0) | liveness |
+| ThumbnailPublishBusyNoRollback | `Retries` 0, `Rollback` FALSE | mutation | AllOrNothing |
+
+Left out: the rows `_record_published` writes after the files (the publish holds the Photo and Thumbnail row locks the whole time, see RotateRegen) and the time a sleep takes. A hold longer than the 1.55 s of retries ends in `ThumbnailFileBusyError`, logged as a warning, and the next scan renders the photo again.
+
+Last confirmed against the code at the commit that added it (1.9.0). VideoRebuild was compared again when a video whose ffmpeg Windows does not let start became a `VideoToolBlockedError`, logged once as a warning (1.9.0): a subclass of `VideoThumbnailError` raised where the render failed before, so no step changed.
+
 ## Not modelled
 
 - The memory-mapped copies of the ONNX models (`_write_mapped` in `apps/backend/service/onnx_session.py`) are staged in a folder named after the process id and put in place by two renames, the weights and then the model. Two processes write the same bytes; two containers on one data folder can have the same process id and then share the staging folder, which is not covered.

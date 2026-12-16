@@ -631,6 +631,33 @@
       "mutation": "The code before 1.8.0: the placeholder job stores what it sampled over the placeholder of a newer picture"
     },
     {
+      "spec": "derived/ThumbnailPublishBusy.tla",
+      "config": "derived/ThumbnailPublishBusy.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/ThumbnailPublishBusy.tla",
+      "config": "derived/ThumbnailPublishBusyLongHolds.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/ThumbnailPublishBusy.tla",
+      "config": "derived/ThumbnailPublishBusyNoRetry.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "no retry (the code up to 1.8.0): a thumbnail another program holds open for a moment fails the publish"
+    },
+    {
+      "spec": "derived/ThumbnailPublishBusy.tla",
+      "config": "derived/ThumbnailPublishBusyNoRollback.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AllOrNothing"
+      },
+      "mutation": "the files already replaced are not put back when a later one stays held: the big thumbnail is new and the square old"
+    },
+    {
       "spec": "derived/TagCache.tla",
       "config": "derived/TagCache.cfg",
       "expect": "ok"
