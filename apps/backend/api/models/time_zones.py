@@ -19,10 +19,6 @@ ALL_TIME_ZONES_SET = frozenset(ALL_TIME_ZONES)
 _BY_LOWER_NAME = {name.lower(): name for name in ALL_TIME_ZONES}
 
 
-class TimeZoneDataMissingError(ZoneInfoNotFoundError):
-    pass
-
-
 def time_zone(name: object) -> tzinfo:
     """The zone ``name`` names, in any letter case (``"europe/berlin"``).
 
@@ -40,20 +36,22 @@ def time_zone(name: object) -> tzinfo:
     canonical = _BY_LOWER_NAME.get(key)
     if canonical is None:
         raise ZoneInfoNotFoundError(name)
+    return ZoneInfo(canonical)
+
+
+def loads_from_tzdata(name: str) -> bool:
+    *folders, file_name = name.split("/")
+    package = ".".join(["tzdata", "zoneinfo", *folders])
     try:
-        return ZoneInfo(canonical)
-    except ZoneInfoNotFoundError as error:
-        raise TimeZoneDataMissingError(canonical) from error
+        with files(package).joinpath(file_name).open("rb") as data:
+            ZoneInfo.from_file(data, key=name)
+    except ImportError, OSError, ValueError:
+        return False
+    return True
 
 
-def unloadable_time_zones() -> list[str]:
-    unloadable = []
-    for name in ALL_TIME_ZONES:
-        try:
-            time_zone(name)
-        except TimeZoneDataMissingError:
-            unloadable.append(name)
-    return unloadable
+def zones_missing_from_tzdata() -> list[str]:
+    return [name for name in ALL_TIME_ZONES if not loads_from_tzdata(name)]
 
 
 def localize(wall_clock: datetime, zone: tzinfo) -> datetime:

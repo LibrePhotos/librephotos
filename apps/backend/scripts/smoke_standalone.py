@@ -387,14 +387,14 @@ def check_perceptual_hash(app: App) -> None:
 
 
 ZONE_PROBE = (
-    "from api.models.time_zones import ALL_TIME_ZONES, unloadable_time_zones; "
+    "from api.models.time_zones import ALL_TIME_ZONES, zones_missing_from_tzdata; "
     "print('zones=%d unloadable=%s' % "
-    "(len(ALL_TIME_ZONES), ','.join(unloadable_time_zones())))"
+    "(len(ALL_TIME_ZONES), ','.join(zones_missing_from_tzdata())))"
 )
 
 
 def check_time_zones(app: App) -> None:
-    step("loading every time zone")
+    step("loading every time zone from the bundled tzdata")
     output = app.manage("shell", "-c", ZONE_PROBE)
     found = re.search(r"^zones=(\d+) unloadable=(.*)$", output, re.MULTILINE)
     if found is None or int(found.group(1)) == 0:

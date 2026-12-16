@@ -1,5 +1,4 @@
-import datetime
-from datetime import UTC
+from importlib.resources import files
 from unittest.mock import patch
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -9,105 +8,73 @@ from api.metadata.datetime_rules import (
     RuleContext,
     RuleTypes,
     TimeExtractionRule,
-    _warn_zone_data_missing,
     extract_local_date_time,
 )
 from api.models.time_zones import (
-    TimeZoneDataMissingError,
-    time_zone,
-    unloadable_time_zones,
+    ALL_TIME_ZONES,
+    loads_from_tzdata,
+    zones_missing_from_tzdata,
 )
 
 CORDOBA = "America/Argentina/Cordoba"
-CORDOBA_LAT, CORDOBA_LON = -31.42, -64.18
+
+
+def _without_nested_zone_packages(package: str):
+    if package.count(".") > 2:
+        raise ModuleNotFoundError(f"No module named '{package}'")
+    return files(package)
 
 
 def _zone_without_nested_packages(key: str) -> ZoneInfo:
-    if key.startswith("America/Argentina/"):
+    if key.count("/") > 1:
         raise ZoneInfoNotFoundError(f"No time zone found with key {key}")
     return ZoneInfo(key)
 
 
-class MissingZoneDataTest(SimpleTestCase):
-    def setUp(self):
-        patcher = patch(
-            "api.models.time_zones.ZoneInfo", side_effect=_zone_without_nested_packages
-        )
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        _warn_zone_data_missing.cache_clear()
+class BundledTzdataTest(SimpleTestCase):
+    def test_every_zone_loads_from_the_installed_tzdata(self):
+        self.assertEqual(zones_missing_from_tzdata(), [])
 
-    def _scan(self, rule_params, user_default_tz="UTC", lat=None, lon=None):
-        rule = TimeExtractionRule({"rule_type": RuleTypes.EXIF, **rule_params})
-        tags = {"EXIF:DateTimeOriginal": "2024:03:10 12:00:00"}
-        context = RuleContext(lat, lon, user_default_tz)
-        return extract_local_date_time(
-            "photo.jpg", [rule], lambda names: [tags.get(n) for n in names], context
-        )
-
-    def test_a_known_name_whose_data_cannot_load_is_told_apart(self):
-        with self.assertRaises(TimeZoneDataMissingError) as caught:
-            time_zone(CORDOBA)
-        self.assertIsInstance(caught.exception, ZoneInfoNotFoundError)
-        with self.assertRaises(ZoneInfoNotFoundError) as unknown:
-            time_zone("Mars/Olympus_Mons")
-        self.assertNotIsInstance(unknown.exception, TimeZoneDataMissingError)
-
-    def test_the_gps_zone_falls_back_to_the_nautical_offset(self):
-        with (
-            patch(
-                "api.metadata.datetime_rules.time_zone_name_at", return_value=CORDOBA
-            ),
-            self.assertLogs("api.metadata.datetime_rules", "WARNING") as logs,
+    def test_a_build_without_the_nested_zone_packages_is_caught(self):
+        with patch(
+            "api.models.time_zones.files", side_effect=_without_nested_zone_packages
         ):
-            found = self._scan(
-                {
-                    "exif_tag": "EXIF:DateTimeOriginal",
-                    "transform_tz": 1,
-                    "source_tz": "utc",
-                    "report_tz": "gps_timezonefinder",
-                },
-                lat=CORDOBA_LAT,
-                lon=CORDOBA_LON,
-            )
-        self.assertEqual(
-            found.local_time, datetime.datetime(2024, 3, 10, 8, 0, tzinfo=UTC)
-        )
-        self.assertEqual(found.utc_offset, -240)
-        self.assertIn(CORDOBA, logs.output[0])
+            missing = zones_missing_from_tzdata()
 
-    def test_the_default_zone_falls_back_to_utc(self):
-        found = self._scan(
+        self.assertIn(CORDOBA, missing)
+        self.assertEqual(
+            missing, [name for name in ALL_TIME_ZONES if name.count("/") > 1]
+        )
+        self.assertNotIn("Europe/Berlin", missing)
+
+    def test_a_name_without_a_file_does_not_load(self):
+        self.assertTrue(loads_from_tzdata(CORDOBA))
+        self.assertFalse(loads_from_tzdata("America/Argentina/Atlantis"))
+
+
+class ScanWithoutZoneDataTest(SimpleTestCase):
+    def test_the_file_fails_rather_than_being_dated_in_another_zone(self):
+        rule = TimeExtractionRule(
             {
+                "rule_type": RuleTypes.EXIF,
                 "exif_tag": "EXIF:DateTimeOriginal",
                 "transform_tz": 1,
                 "source_tz": "user_default",
                 "report_tz": "utc",
-            },
-            user_default_tz=CORDOBA,
+            }
         )
-        self.assertEqual(
-            found.local_time, datetime.datetime(2024, 3, 10, 12, 0, tzinfo=UTC)
-        )
+        tags = {"EXIF:DateTimeOriginal": "2024:03:10 12:00:00"}
 
-    def test_the_warning_is_logged_once_per_zone(self):
-        rule = TimeExtractionRule({"rule_type": RuleTypes.EXIF})
-        with patch("api.metadata.datetime_rules.logger") as logger:
-            for _ in range(3):
-                ok, zone = rule._get_tz(
-                    "name:America/Argentina/Salta", None, None, "UTC"
-                )
-                self.assertEqual((ok, zone), (True, UTC))
-        self.assertEqual(logger.warning.call_count, 1)
-
-    def test_the_zones_without_data_are_listed(self):
-        unloadable = unloadable_time_zones()
-        self.assertIn(CORDOBA, unloadable)
-        self.assertTrue(all(n.startswith("America/Argentina/") for n in unloadable))
-
-    def test_a_zone_that_loads_is_unchanged(self):
-        rule = TimeExtractionRule({"rule_type": RuleTypes.EXIF})
-        self.assertEqual(
-            rule._get_tz("name:Europe/Berlin", None, None, "UTC"),
-            (True, ZoneInfo("Europe/Berlin")),
-        )
+        with (
+            patch(
+                "api.models.time_zones.ZoneInfo",
+                side_effect=_zone_without_nested_packages,
+            ),
+            self.assertRaises(ZoneInfoNotFoundError),
+        ):
+            extract_local_date_time(
+                "photo.jpg",
+                [rule],
+                lambda names: [tags.get(n) for n in names],
+                RuleContext(None, None, CORDOBA),
+            )
