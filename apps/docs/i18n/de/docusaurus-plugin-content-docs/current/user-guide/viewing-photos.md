@@ -54,6 +54,8 @@ Klicke auf eine Jahres- oder Monatsbezeichnung, um dorthin zu springen.
 
 Die Wahl wird in deinem Konto gespeichert, sobald du sie änderst, und gilt auch in deinen anderen Browsern. Sie gilt nur für die Hauptzeitleiste. Favoriten, Ausgeblendet, Papierkorb, Alben, Ordner, Personen, Orte und öffentliche Seiten zeigen weiterhin alles, und die Suche findet weiterhin alles.
 
+<Since version="1.9.0" /> Darunter zeigt **Picks only** (Nur ausgewählte) nur deine [ausgewählten Fotos](#flags-and-labels), **Rejected** (Abgelehnt) ausgeschaltet blendet deine abgelehnten aus, und eine Farbe zeigt nur die Fotos mit dieser Markierung (klicke sie noch einmal, um alle zu zeigen). Fotos aus Bibliotheken, die andere mit dir teilen, haben keine deiner Markierungen: **Picks only** und eine Farbe lassen sie weg.
+
 Wenn du in der Zeitleiste alle Fotos auswählst, werden nur die angezeigten ausgewählt. **Alle auswählen** und danach **In den Papierkorb verschieben** trifft also nie die Screenshots oder Dokumente, die du ausgeschaltet hast.
 
 Suchst du bestimmte Fotos, zum Beispiel nur die Favoriten oder die eines Objektivs, nimm die [Suchfilter](./search.md#filter-without-words).
@@ -77,6 +79,16 @@ Die Meldung nach einer Änderung (Favoriten, Ausblenden, Archivieren, **Öffentl
 - Um mehrere Fotos zu bewerten, wähle sie aus und klicke im Menü der Auswahlaktionen auf **Bewertung festlegen**. **Bewertung festlegen** ist nach **Alle auswählen** nicht verfügbar. Wähle die Fotos dann einzeln aus.
 
 Die Bewertung von 0 bis 5 ist dieselbe, die aus den Metadaten der Datei gelesen und in sie geschrieben wird. So stimmt sie mit der Handy-App und anderen Fotoprogrammen überein. Fotos mit mindestens so vielen Sternen, wie bei **Sterne für einen Favoriten** eingestellt sind, erscheinen weiterhin auf der Seite Favoriten.
+
+#### Auswählen, ablehnen und Farbmarkierungen {#flags-and-labels}
+
+<Since version="1.9.0" /> Damit du eine Fotoserie so aussortieren kannst wie in Lightroom, digiKam oder darktable, kann jedes Foto **ausgewählt** oder **abgelehnt** sein und eine Farbmarkierung tragen: Rot, Gelb, Grün, Blau oder Lila. Sie kommen zur Bewertung hinzu und ersetzen sie nicht.
+
+- In der Fotoansicht setzt du sie mit der Fahnen-Schaltfläche neben der Bewertung. Oder drücke `Shift` + `P` zum Auswählen, `x` zum Ablehnen und `u` zum Zurücksetzen, und `6` bis `9` für Rot, Gelb, Grün und Blau. Drückst du die Taste der aktuellen Farbe noch einmal, wird sie entfernt.
+- Um mehrere Fotos zu markieren, wähle sie aus und klicke im Menü der Auswahlaktionen auf **Flag and label** (Markieren). Das geht auch nach **Alle auswählen**.
+- Ein abgelehntes Foto bleibt, wo es ist, und kommt nicht in den Papierkorb. Willst du abgelehnte Fotos nicht sehen, schalte **Rejected** (Abgelehnt) unter [Was die Zeitleiste zeigt](#filtering-the-timeline) aus.
+
+Auswahl, Ablehnung und Farbmarkierung werden wie die Bewertung aus der Datei des Fotos gelesen und in sie geschrieben (siehe [EXIF- und XMP-Metadaten](./exif-data.md#what-librephotos-writes)). Nur du siehst sie, nicht die Personen, mit denen du Fotos teilst.
 
 ### Ausgeblendet {#hidden}
 

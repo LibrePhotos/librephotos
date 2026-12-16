@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ColorLabel, PickFilter } from "./photos";
 
 export const PublicPhotoSample = z.object({
   image_hash: z.string(),
@@ -31,6 +32,8 @@ export const TimelineFilterDefault = z
     hide_screenshots: z.boolean().optional().catch(undefined),
     hide_documents: z.boolean().optional().catch(undefined),
     favorites: z.boolean().optional().catch(undefined),
+    color_label: ColorLabel.optional().catch(undefined),
+    pick: PickFilter.optional().catch(undefined),
   })
   .catch({});
 export type TimelineFilterDefault = z.infer<typeof TimelineFilterDefault>;

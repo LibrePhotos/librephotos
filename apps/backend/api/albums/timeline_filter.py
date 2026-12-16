@@ -37,12 +37,14 @@ screenshots.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Collection, Mapping
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from django.conf import settings
 from django.db.models import Q
+
+from api.models.photo_labels import ColorLabel, Pick
 
 if TYPE_CHECKING:
     from django.contrib.auth.models import AnonymousUser
@@ -50,6 +52,12 @@ if TYPE_CHECKING:
     from api.models import User
 
 MEDIA_CHOICES = ("all", "photos", "videos")
+NOT_REJECTED = "not_rejected"
+PICK_FILTERS: dict[str, tuple[str, ...]] = {
+    Pick.PICKED: (Pick.PICKED,),
+    Pick.REJECTED: (Pick.REJECTED,),
+    NOT_REJECTED: (Pick.NONE, Pick.PICKED),
+}
 
 #: The keys a saved ``User.default_timeline_filter`` may hold, and their type.
 DEFAULT_FILTER_KEYS = {
@@ -57,6 +65,8 @@ DEFAULT_FILTER_KEYS = {
     "hide_screenshots": bool,
     "hide_documents": bool,
     "favorites": bool,
+    "color_label": str,
+    "pick": str,
 }
 
 _FALSE_WORDS = {"false", "0", "no", "off"}
@@ -93,6 +103,18 @@ class TimelineFilter:
     #: ``True``: only archived photos (the Archive page); ``False``: none of
     #: them (the timeline); ``None``: archived or not.
     archived: bool | None = None
+    color_label: str | None = None
+    pick: str | None = None
+
+    @property
+    def keeps_unlabelled(self) -> bool:
+        color_kept = self.color_label in (None, ColorLabel.NONE)
+        return color_kept and (
+            self.pick is None or Pick.NONE in PICK_FILTERS[self.pick]
+        )
+
+    def without_labels(self) -> TimelineFilter:
+        return replace(self, color_label=None, pick=None)
 
     def q(self, user: User | AnonymousUser, prefix: str = "") -> list[Q]:
         """Positive ``Q`` objects for this filter on ``<prefix>`` photo fields.
@@ -123,6 +145,10 @@ class TimelineFilter:
             filters.append(Q(**{f"{prefix}rating__gte": min_rating}))
         if self.archived is not None:
             filters.append(Q(**{f"{prefix}archived": self.archived}))
+        if self.color_label is not None:
+            filters.append(Q(**{f"{prefix}color_label": self.color_label}))
+        if self.pick is not None:
+            filters.append(Q(**{f"{prefix}pick__in": PICK_FILTERS[self.pick]}))
         return filters
 
 
@@ -141,6 +167,8 @@ def saved_default(user: User | AnonymousUser) -> TimelineFilter:
         screenshots="hide" if saved.get("hide_screenshots") is True else "any",
         documents="hide" if saved.get("hide_documents") is True else "any",
         favorites=saved.get("favorites") is True,
+        color_label=_choice(saved.get("color_label"), ColorLabel.values),
+        pick=_choice(saved.get("pick"), PICK_FILTERS),
     )
 
 
@@ -174,6 +202,10 @@ def _category_override(
     return None
 
 
+def _choice(value: object, choices: Collection[str]) -> str | None:
+    return value if isinstance(value, str) and value in choices else None
+
+
 def resolve_timeline_filter(
     user: User | AnonymousUser, params: Mapping[str, object]
 ) -> TimelineFilter:
@@ -191,12 +223,16 @@ def resolve_timeline_filter(
     screenshots = _category_override(params, "is_screenshot", "hide_screenshots")
     documents = _category_override(params, "is_document", "hide_documents")
     favorites = parse_tristate(params.get("favorite"))
+    color_label = _choice(params.get("color_label"), ColorLabel.values)
+    pick = _choice(params.get("pick"), PICK_FILTERS)
     return TimelineFilter(
         media=base.media if media is None else media,
         screenshots=base.screenshots if screenshots is None else screenshots,
         documents=base.documents if documents is None else documents,
         favorites=base.favorites if favorites is None else favorites,
         archived=parse_tristate(params.get("archived")),
+        color_label=base.color_label if color_label is None else color_label,
+        pick=base.pick if pick is None else pick,
     )
 
 
@@ -221,6 +257,11 @@ def validate_default_timeline_filter(value: object) -> dict[str, object]:
     for key, expected in DEFAULT_FILTER_KEYS.items():
         if key in value and type(value[key]) is not expected:
             raise ValueError(f"{key} must be a {expected.__name__}")
-    if "media" in value and value["media"] not in MEDIA_CHOICES:
-        raise ValueError(f"media must be one of {', '.join(MEDIA_CHOICES)}")
+    for key, choices in (
+        ("media", MEDIA_CHOICES),
+        ("color_label", ColorLabel.values),
+        ("pick", tuple(PICK_FILTERS)),
+    ):
+        if key in value and value[key] not in choices:
+            raise ValueError(f"{key} must be one of {', '.join(choices)}")
     return value

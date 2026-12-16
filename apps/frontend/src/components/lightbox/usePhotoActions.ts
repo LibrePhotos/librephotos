@@ -1,13 +1,16 @@
-import type { Photo, User } from "@librephotos/api-client";
+import type { ColorLabel, Photo, Pick, User } from "@librephotos/api-client";
 import { useCallback, useState } from "react";
 import {
   useFetchPhotoSharesQuery,
   useMarkPhotosDeletedMutation,
   useSetFavoritePhotosMutation,
   useSetPhotosArchivedMutation,
+  useSetPhotosColorLabelMutation,
   useSetPhotosHiddenMutation,
+  useSetPhotosPickMutation,
   useSetPhotosRatingMutation,
 } from "../../api_client/photos/hooks";
+import type { PhotoSelection } from "../../api_client/photos/photoSelection";
 import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks/useCurrentUserSelfDetailsQuery";
 import { useSettleEach } from "../../api_client/useSettleEach";
 import { isFavorite as isFavoriteFor, ratesWithStars } from "../../util/rating";
@@ -56,6 +59,7 @@ export function usePhotoActions({ photoDetail, isPublic, onAfterTrashToggle, bef
   const isShared = !!photoDetail && !!photoShares?.some(share => share.photo_id === photoDetail.id);
   // Rescan and face detection touch the files, so only the owner gets them (#2214, #524).
   const isOwner = ownsPhoto(photo, userDetails);
+  const labels = usePhotoLabels(isOwner ? photo : null);
 
   const favoriteMode = userDetails !== undefined && !rating.ratesWithStars;
   const toggleFavorite = useCallback(() => {
@@ -95,6 +99,7 @@ export function usePhotoActions({ photoDetail, isPublic, onAfterTrashToggle, bef
     isFavorite,
     toggleFavorite,
     ...rating,
+    ...labels,
     isHidden,
     toggleHidden,
     isArchived,
@@ -114,6 +119,46 @@ export type PhotoActions = ReturnType<typeof usePhotoActions>;
 
 function ownsPhoto(photo: Photo | null, user: User | undefined): photo is Photo {
   return photo !== null && user !== undefined && photo.owner.id === user.id;
+}
+
+function pendingFor<T>(
+  imageHash: string | undefined,
+  isPending: boolean,
+  variables: PhotoSelection | undefined,
+  value: T | undefined
+) {
+  if (!isPending || variables === undefined || variables.select_all) return undefined;
+  return variables.image_hashes[0] === imageHash ? value : undefined;
+}
+
+function usePhotoLabels(photo: Photo | null) {
+  const colorMutation = useSetPhotosColorLabelMutation();
+  const pickMutation = useSetPhotosPickMutation();
+  const imageHash = photo?.image_hash;
+  const colorLabel: ColorLabel =
+    pendingFor(imageHash, colorMutation.isPending, colorMutation.variables, colorMutation.variables?.color_label) ??
+    photo?.color_label ??
+    "none";
+  const pick: Pick =
+    pendingFor(imageHash, pickMutation.isPending, pickMutation.variables, pickMutation.variables?.pick) ??
+    photo?.pick ??
+    "none";
+  const { mutate: mutateColor } = colorMutation;
+  const { mutate: mutatePick } = pickMutation;
+  const toggleColorLabel = useCallback(
+    (label: ColorLabel) => {
+      if (imageHash === undefined) return;
+      mutateColor({ image_hashes: [imageHash], color_label: label === colorLabel ? "none" : label });
+    },
+    [imageHash, colorLabel, mutateColor]
+  );
+  const setPick = useCallback(
+    (value: Pick) => {
+      if (imageHash !== undefined && value !== pick) mutatePick({ image_hashes: [imageHash], pick: value });
+    },
+    [imageHash, pick, mutatePick]
+  );
+  return { canLabel: photo !== null, colorLabel, pick, toggleColorLabel, setPick };
 }
 
 /**

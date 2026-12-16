@@ -75,4 +75,26 @@ describe("helpers", () => {
     expect(timelineFilterShows({ ...SHOW_EVERYTHING, favorites: true }, { ...screenshot, favorite: true })).toBe(true);
     expect(timelineFilterShows({ ...SHOW_EVERYTHING, media: "videos" }, screenshot)).toBe(false);
   });
+
+  test("colour labels and picks filter the way the backend does", () => {
+    const photo = { video: false, is_screenshot: false, is_document: false, favorite: false };
+    const notRejected = { ...SHOW_EVERYTHING, pick: "not_rejected" as const };
+    expect(timelineFilterShows(notRejected, photo)).toBe(true);
+    expect(timelineFilterShows(notRejected, { ...photo, pick: "picked" })).toBe(true);
+    expect(timelineFilterShows(notRejected, { ...photo, pick: "rejected" })).toBe(false);
+    expect(timelineFilterShows({ ...SHOW_EVERYTHING, pick: "picked" }, photo)).toBe(false);
+    expect(timelineFilterShows({ ...SHOW_EVERYTHING, color_label: "red" }, { ...photo, color_label: "red" })).toBe(
+      true
+    );
+    expect(timelineFilterShows({ ...SHOW_EVERYTHING, color_label: "red" }, photo)).toBe(false);
+  });
+
+  test("labels travel in the params, the select-all query and the key", () => {
+    const labelled = { ...SHOW_EVERYTHING, color_label: "blue" as const, pick: "not_rejected" as const };
+    expect(timelineFilterToParams(labelled)).toEqual({ color_label: "blue", pick: "not_rejected" });
+    expect(timelineFilterToBulkQuery(labelled)).toEqual({ archived: false, color_label: "blue", pick: "not_rejected" });
+    expect(timelineFilterKey(labelled)).toBe("color_label=blue&pick=not_rejected");
+    expect(savedTimelineFilter({ color_label: "blue", pick: "not_rejected" })).toEqual(labelled);
+    expect(hidesFromTimeline(labelled)).toBe(true);
+  });
 });

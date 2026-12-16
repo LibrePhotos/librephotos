@@ -35,6 +35,7 @@ import type { Selected } from "./photoListSelection";
 import { SelectionEditDialogs } from "./SelectionEditDialogs";
 import { SelectionEditItems, SelectionMarkAsItems } from "./SelectionEditItems";
 import { selectionLabel } from "./selectionLabel";
+import { SelectionLabelItems } from "./SelectionLabelItems";
 import { SelectionQuickActions } from "./SelectionQuickActions";
 import { SelectionRatingItems } from "./SelectionRatingItems";
 import { pairFor, SelectionPublicItems, SelectionVisibilityItems, type Pair } from "./SelectionVisibilityItems";
@@ -193,6 +194,7 @@ export function SelectionActions(props: Readonly<Props>) {
             selection={photoSelection}
             onDone={resetSelection}
           />
+          <SelectionLabelItems disabledReason={noSelection} selection={photoSelection} onDone={resetSelection} />
           <SelectionVisibilityItems
             disabledReason={noSelection}
             selection={photoSelection}

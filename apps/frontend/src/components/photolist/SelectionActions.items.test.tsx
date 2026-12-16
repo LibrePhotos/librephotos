@@ -23,6 +23,8 @@ const stubs = vi.hoisted(() => ({
   public: vi.fn<Call>(),
   deleted: vi.fn<Call>(),
   category: vi.fn<Call>(),
+  colorLabel: vi.fn<Call>(),
+  pickFlag: vi.fn<Call>(),
   download: vi.fn<Call>(),
   createStack: vi.fn<Call>(),
   mergeStacks: vi.fn<Call>(),
@@ -59,6 +61,8 @@ vi.mock("../../api_client/photos/hooks", () => ({
   useSetPhotosArchivedMutation: () => ({ mutate: stubs.archived }),
   useSetPhotosPublicMutation: () => ({ mutate: stubs.public }),
   useSetPhotosCategoryMutation: () => ({ mutate: stubs.category }),
+  useSetPhotosColorLabelMutation: () => ({ mutate: stubs.colorLabel }),
+  useSetPhotosPickMutation: () => ({ mutate: stubs.pickFlag }),
 }));
 vi.mock("../../api_client/stacks", () => ({
   useCreateManualStackMutation: () => ({ mutate: stubs.createStack }),
@@ -209,6 +213,10 @@ const items: [string, Call, object, string?][] = [
   ["Make private", stubs.public, { val_public: false }],
   ["Move to trash", stubs.deleted, { deleted: true }],
   ["Screenshot", stubs.category, { category: "screenshot" }],
+  ["Pick", stubs.pickFlag, { pick: "picked" }],
+  ["Reject", stubs.pickFlag, { pick: "rejected" }],
+  ["Red", stubs.colorLabel, { color_label: "red" }],
+  ["No label", stubs.colorLabel, { color_label: "none" }],
 ];
 
 describe("where sharing leads nowhere", () => {
@@ -428,13 +436,16 @@ const SELECT_FIRST = "Select at least one photo first";
 const NOT_WITH_SELECT_ALL = "Not available with Select all: select the photos one by one";
 const stackActions = ["Create stack", "Merge stacks", "Break apart stacks"];
 
+const SUBMENU_ITEMS = ["Unhide", "Screenshot", "Pick", "Reject", "Red", "No label"];
+
 // #2608: these items were plain `disabled`: greyed out with no reason, and skipped by the arrow keys.
 describe("a disabled item says why", () => {
   it.each([
     // Without a selection the submenus do not open: Edit info and Mark as say why instead
-    ...items.filter(([label]) => label !== "Unhide" && label !== "Screenshot").map(([label]) => label),
+    ...items.filter(([label]) => !SUBMENU_ITEMS.includes(label)).map(([label]) => label),
     "Edit info",
     "Mark as",
+    "Flag and label",
     "Download",
     "Sharing",
     ...stackActions,

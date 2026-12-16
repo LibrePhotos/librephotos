@@ -194,7 +194,8 @@
         "caption": "captions",
         "tags": "tags",
         "location": "locations",
-        "rights": "rights"
+        "rights": "rights",
+        "labels": "flags and labels"
       }
     },
     "writeexisting": {
@@ -216,7 +217,8 @@
         "locations": "locations",
         "keywords": "tags",
         "face_tags": "face tags",
-        "rights": "rights"
+        "rights": "rights",
+        "labels": "flags and labels"
       },
       "typecounts": {
         "ratings": "Ratings",
@@ -226,7 +228,8 @@
         "locations": "Locations you set",
         "keywords": "Tags, as keywords",
         "face_tags": "Face tags",
-        "rights": "Rights you set"
+        "rights": "Rights you set",
+        "labels": "Flags and labels"
       },
       "photos_one": "{{count}} photo",
       "photos_other": "{{count}} photos",
@@ -3251,7 +3254,9 @@
     "peoplehidden_one": "{{count}} person hidden",
     "peoplehidden_other": "{{count}} people hidden",
     "peopleshown_one": "{{count}} person shown again",
-    "peopleshown_other": "{{count}} people shown again"
+    "peopleshown_other": "{{count}} people shown again",
+    "labelled_one": "{{count}} photo labelled.",
+    "labelled_other": "{{count}} photos labelled."
   },
   "rules": {
     "1": "Local time from DATE_TIME_ORIGINAL Exif tag",
@@ -3665,7 +3670,10 @@
   "timelineshows": {
     "title": "In my timeline",
     "favorites": "Favorites only",
-    "last": "The timeline needs photos or videos."
+    "last": "The timeline needs photos or videos.",
+    "rejected": "Rejected",
+    "picksonly": "Picks only",
+    "colorlabel": "Label"
   },
   "numberofphotos_one": "{{count}} photo",
   "numberofphotos_other": "{{count}} photos",
@@ -5506,5 +5514,17 @@
       "balanced": "Balanced",
       "loose": "Loose"
     }
+  },
+  "labels": {
+    "title": "Flag and label",
+    "pick": "Pick",
+    "reject": "Reject",
+    "unflag": "Unflag",
+    "none": "No label",
+    "red": "Red",
+    "yellow": "Yellow",
+    "green": "Green",
+    "blue": "Blue",
+    "purple": "Purple"
   }
 }

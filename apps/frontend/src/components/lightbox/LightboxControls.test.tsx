@@ -28,6 +28,8 @@ const stubs = vi.hoisted(() => ({
   setFavorite: vi.fn<(variables: { image_hashes: string[]; favorite: boolean }) => void>(),
   setRating: vi.fn<(variables: { image_hashes: string[]; rating: number }) => void>(),
   setArchived: vi.fn<(variables: { image_hashes: string[]; archived: boolean }) => void>(),
+  setColorLabel: vi.fn<(variables: { image_hashes: string[]; color_label: string }) => void>(),
+  setPick: vi.fn<(variables: { image_hashes: string[]; pick: string }) => void>(),
   navigate: vi.fn<(options: { to: string; search: Record<string, string> }) => Promise<void>>(),
   user: undefined as StubUser | undefined,
   demo: null as DemoSite | null,
@@ -54,6 +56,8 @@ vi.mock("../../api_client/photos/hooks", () => ({
   useSetPhotosRatingMutation: () => ({ mutate: stubs.setRating, isPending: false }),
   useSetPhotosHiddenMutation: () => ({ mutate: () => {} }),
   useSetPhotosArchivedMutation: () => ({ mutate: stubs.setArchived }),
+  useSetPhotosColorLabelMutation: () => ({ mutate: stubs.setColorLabel, isPending: false }),
+  useSetPhotosPickMutation: () => ({ mutate: stubs.setPick, isPending: false }),
 }));
 vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({
   useCurrentUserSelfDetailsQuery: () => ({ data: stubs.user }),
@@ -173,7 +177,7 @@ const menuItem = (container: HTMLElement, label: string) =>
   );
 
 describe("LightboxControls", () => {
-  it("names every button, and keeps the row to back, share, favorite, info, trash and ⋮", async () => {
+  it("names every button, and keeps the row to back, share, favorite, flag, info, trash and ⋮", async () => {
     const container = await renderControls();
 
     expect(labels(container).every(Boolean)).toBe(true);
@@ -181,6 +185,7 @@ describe("LightboxControls", () => {
       "lightbox.controls.close",
       "sharing.shareLinkShortcut",
       "lightbox.toolbar.addToFavorites",
+      "labels.title",
       "lightbox.toolbar.showInfoPanel",
       "lightbox.toolbar.deletePhoto",
       "lightbox.toolbar.moreActions",
@@ -290,6 +295,28 @@ describe("LightboxControls", () => {
     await openMenu(archived);
     await act(async () => menuItem(archived, "lightbox.toolbar.unarchivePhoto").click());
     expect(stubs.setArchived).toHaveBeenLastCalledWith({ image_hashes: ["h1"], archived: false });
+  });
+
+  it("flags and labels the photo from its menu and by its keys (#3004)", async () => {
+    const container = await renderControls({ photo: { color_label: "green" } });
+    await act(async () => {
+      lightbox.emit("pick", "rejected");
+      lightbox.emit("colorLabel", "green");
+      lightbox.emit("colorLabel", "red");
+    });
+    await act(async () => defined(container.querySelector<HTMLButtonElement>('[aria-label="labels.title"]')).click());
+    const item = [...container.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(entry =>
+      entry.textContent?.startsWith("labels.pick")
+    );
+    await act(async () => defined(item, "labels.pick").click());
+    expect(stubs.setPick.mock.calls).toEqual([
+      [{ image_hashes: ["h1"], pick: "rejected" }],
+      [{ image_hashes: ["h1"], pick: "picked" }],
+    ]);
+    expect(stubs.setColorLabel.mock.calls).toEqual([
+      [{ image_hashes: ["h1"], color_label: "none" }],
+      [{ image_hashes: ["h1"], color_label: "red" }],
+    ]);
   });
 
   it("offers no rotation for a video, which the server refuses to rotate", async () => {

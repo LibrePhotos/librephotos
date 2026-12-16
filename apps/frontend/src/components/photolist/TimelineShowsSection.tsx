@@ -1,5 +1,6 @@
-import { Box, Divider, Stack, Switch, Text } from "@mantine/core";
+import { Box, CheckIcon, ColorSwatch, Divider, Group, Stack, Switch, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
+import { COLOR_LABEL_CHOICES, LABEL_COLOR_NAME, LABEL_COLOR_VALUE } from "../../util/photoLabels";
 import { DisabledReason } from "../common/DisabledReason";
 import type { TimelineFilter } from "./timelineFilter";
 
@@ -7,6 +8,55 @@ type Props = Readonly<{
   filter: TimelineFilter;
   onChange: (change: (filter: TimelineFilter) => TimelineFilter) => void;
 }>;
+
+function LabelFilter({ filter, onChange }: Props) {
+  const { t } = useTranslation();
+  const picksOnly = filter.pick === "picked";
+  return (
+    <>
+      <Switch
+        size="sm"
+        label={t("timelineshows.picksonly")}
+        checked={picksOnly}
+        onChange={event => {
+          const pick = event.currentTarget.checked ? "picked" : undefined;
+          onChange(current => ({ ...current, pick }));
+        }}
+      />
+      {!picksOnly && (
+        <Switch
+          size="sm"
+          label={t("timelineshows.rejected")}
+          checked={filter.pick !== "not_rejected"}
+          onChange={event => {
+            const pick = event.currentTarget.checked ? undefined : "not_rejected";
+            onChange(current => ({ ...current, pick }));
+          }}
+        />
+      )}
+      <Group gap={6} role="group" aria-label={t("timelineshows.colorlabel")}>
+        {COLOR_LABEL_CHOICES.map(label => {
+          const chosen = filter.color_label === label;
+          return (
+            <ColorSwatch
+              key={label}
+              component="button"
+              type="button"
+              size={20}
+              color={LABEL_COLOR_VALUE[label]}
+              aria-label={t(LABEL_COLOR_NAME[label])}
+              aria-pressed={chosen}
+              style={{ cursor: "pointer" }}
+              onClick={() => onChange(current => ({ ...current, color_label: chosen ? undefined : label }))}
+            >
+              {chosen && <CheckIcon size={10} />}
+            </ColorSwatch>
+          );
+        })}
+      </Group>
+    </>
+  );
+}
 
 export function TimelineShowsSection({ filter, onChange }: Props) {
   const { t } = useTranslation();
@@ -67,6 +117,7 @@ export function TimelineShowsSection({ filter, onChange }: Props) {
               onChange={() => onChange(current => ({ ...current, favorites: false }))}
             />
           )}
+          <LabelFilter filter={filter} onChange={onChange} />
         </Stack>
       </Box>
       <Divider my={4} />

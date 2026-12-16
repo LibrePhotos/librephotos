@@ -59,6 +59,9 @@ EXIF_FIELDS: tuple[tuple[str, str], ...] = (
     ("digital_zoom_ratio", Tags.DIGITAL_ZOOM_RATIO),
     ("video_length", Tags.QUICKTIME_DURATION),
     ("rating", Tags.RATING),
+    ("xmp_label", Tags.LABEL),
+    ("digikam_color_label", Tags.COLOR_LABEL),
+    ("digikam_pick_label", Tags.PICK_LABEL),
     ("subsec_time_original", Tags.SUBSEC_TIME_ORIGINAL),
     # The UTC offset of the capture time, as the file states it (#2766).
     ("offset_time_original", Tags.OFFSET_TIME_ORIGINAL),

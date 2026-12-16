@@ -54,6 +54,8 @@ Click a year or month label to jump there.
 
 The choice is saved to your account as you change it, and your other browsers follow it. It applies to the main timeline only. Favorites, Hidden, Trash, albums, folders, people, places and public pages still show everything, and search still finds everything.
 
+<Since version="1.9.0" /> Below them, **Picks only** shows only your [picks](#flags-and-labels), switching off **Rejected** hides your rejects, and a colour shows only the photos with that label (click it again to show all). Photos from libraries others share with you have none of your flags and labels: **Picks only** and a colour leave them out.
+
 Selecting all photos on the timeline selects only what it shows, so **Select all** followed by **Move to trash** never reaches the screenshots or documents you switched off.
 
 To look for particular photos, for example only the favorites or those of one lens, use the [search filters](./search.md#filter-without-words).
@@ -77,6 +79,16 @@ The message after a change (favorites, hiding, archiving, making photos public) 
 - To rate several photos, select them and choose **Set rating** from the selection actions menu. **Set rating** is not available after **Select all**: select the photos one by one instead.
 
 The rating is the same 0-5 rating that is read from and written to the file's metadata, so it matches what the mobile app and other photo tools show. Photos at or above **Stars that make a favorite** still appear on the Favorites page.
+
+#### Picks, rejects and colour labels {#flags-and-labels}
+
+<Since version="1.9.0" /> For sorting out a shoot the way Lightroom, digiKam or darktable do it, every photo can be a **pick** or a **reject**, and can carry one colour label: red, yellow, green, blue or purple. They come next to the rating, not instead of it.
+
+- In the photo viewer, the flag button next to the rating sets them. Or press `Shift` + `P` to pick, `x` to reject and `u` to unflag, and `6` to `9` for red, yellow, green and blue; pressing the key of the current label again removes it.
+- To flag or label several photos, select them and choose **Flag and label** from the selection actions menu. It also works after **Select all**.
+- A rejected photo stays where it is, and is not moved to the trash. To keep rejects out of sight, switch off **Rejected** in [what the timeline shows](#filtering-the-timeline).
+
+Flags and labels are read from the photo's file and written back to it like the rating (see [EXIF and XMP metadata](./exif-data.md#what-librephotos-writes)). Only you see them: people you share photos with do not.
 
 ### Hidden {#hidden}
 

@@ -1,4 +1,5 @@
 import type { HotkeyItem } from "@mantine/hooks";
+import { COLOR_LABEL_CHOICES, COLOR_LABEL_KEYS, PICK_KEYS, PICKS } from "../../util/photoLabels";
 import { RATINGS_HIGHEST_FIRST } from "../../util/rating";
 import type { LightboxCommands } from "./lightboxCommands";
 
@@ -23,5 +24,10 @@ export function photoActionHotkeys(commands: LightboxCommands, enabled: boolean)
       String(rating),
       whenEnabled(() => commands.emit("rate", rating)),
     ]),
+    ...COLOR_LABEL_CHOICES.flatMap((label): HotkeyItem[] => {
+      const key = COLOR_LABEL_KEYS[label];
+      return key ? [[key, whenEnabled(() => commands.emit("colorLabel", label))]] : [];
+    }),
+    ...PICKS.map((pick): HotkeyItem => [PICK_KEYS[pick], whenEnabled(() => commands.emit("pick", pick))]),
   ];
 }

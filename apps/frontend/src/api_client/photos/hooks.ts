@@ -18,6 +18,7 @@ export * from "./hooks/useFollowEmptyTrashJob";
 export * from "./hooks/useTrashCountQuery";
 export * from "./hooks/useSetFavoritePhotosMutation";
 export * from "./hooks/useSetPhotosRatingMutation";
+export * from "./hooks/useSetPhotosLabelMutations";
 export * from "./hooks/useSetPhotosHiddenMutation";
 export * from "./hooks/useSetPhotosArchivedMutation";
 export * from "./hooks/useSetPhotosPublicMutation";

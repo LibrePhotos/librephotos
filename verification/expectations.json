@@ -2718,6 +2718,20 @@
       "mutation": "Rejected fix, remembering the written rating: a stale job write plus a rescan still reverts it"
     },
     {
+      "spec": "metadata/LabelFileRead.tla",
+      "config": "metadata/LabelFileRead.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/LabelFileRead.tla",
+      "config": "metadata/LabelFileReadUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UserLabelSurvives"
+      },
+      "mutation": "Unlocked scan read of the edit history: a label set between the read and the write is replaced by the file's"
+    },
+    {
       "spec": "metadata/FavoriteToggle.tla",
       "config": "metadata/FavoriteToggle.cfg",
       "expect": "ok"

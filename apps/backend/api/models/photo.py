@@ -16,6 +16,7 @@ from django.utils.dateparse import parse_datetime
 from api.models.duplicate import Duplicate
 from api.models.file import File
 from api.models.library_share import LibraryShare, received_library_shares
+from api.models.photo_labels import ColorLabel, Pick
 from api.models.photo_stack import PhotoStack
 from api.models.place_names import town_name
 from api.models.scopes import SharedOwnedQuerySet
@@ -289,6 +290,8 @@ LIFECYCLE_FIELDS = frozenset(
         "rating_edits",
         "rating_edits_written",
         "rating_write_failures",
+        "color_label",
+        "pick",
         "file_writer",
         "file_writer_until",
         "unwritten_keywords",
@@ -429,6 +432,20 @@ class Photo(SyncedModel):
     rating_edits = models.PositiveIntegerField(db_default=0, default=0)
     rating_edits_written = models.PositiveIntegerField(db_default=0, default=0)
     rating_write_failures = models.PositiveSmallIntegerField(db_default=0, default=0)
+    color_label = models.CharField(
+        max_length=6,
+        choices=ColorLabel.choices,
+        db_default=ColorLabel.NONE,
+        default=ColorLabel.NONE,
+        db_index=True,
+    )
+    pick = models.CharField(
+        max_length=8,
+        choices=Pick.choices,
+        db_default=Pick.NONE,
+        default=Pick.NONE,
+        db_index=True,
+    )
     file_writer = models.UUIDField(blank=True, null=True)
     file_writer_until = models.DateTimeField(blank=True, null=True)
     unwritten_keywords = models.JSONField(blank=True, null=True)

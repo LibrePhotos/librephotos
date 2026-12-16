@@ -105,9 +105,11 @@ from api.serializers.photos import (
     SetMainFileResponse,
     SetPhotosArchivedRequest,
     SetPhotosCategoryRequest,
+    SetPhotosColorLabelRequest,
     SetPhotosDeletedRequest,
     SetPhotosFavoriteRequest,
     SetPhotosHiddenRequest,
+    SetPhotosPickRequest,
     SetPhotosPublicRequest,
     SetPhotosRatingRequest,
     SetPhotosSharedRequest,
@@ -581,6 +583,30 @@ class SetPhotosRating(BulkPhotoMutationView):
     def apply(self, user: User, photos: QuerySet[Photo], value: object) -> int:
         assert isinstance(value, int)
         return edits.set_rating(photos, value, user)
+
+
+class SetPhotosLabel(BulkPhotoMutationView):
+    past_tense = {True: "labelled", False: "labelled"}
+    select_all_only_changed = True
+
+    def differs(self, user: User, value: object) -> Q:
+        return ~Q(**{self.value_field: value})
+
+    def apply(self, user: User, photos: QuerySet[Photo], value: object) -> int:
+        assert isinstance(value, str)
+        return edits.set_label(photos, self.value_field, value, user)
+
+
+class SetPhotosColorLabel(SetPhotosLabel):
+    serializer_class = SetPhotosColorLabelRequest
+    value_field = edits.COLOR_LABEL
+    flag_name = "color label"
+
+
+class SetPhotosPick(SetPhotosLabel):
+    serializer_class = SetPhotosPickRequest
+    value_field = edits.PICK
+    flag_name = "pick"
 
 
 class SetPhotosHidden(BulkPhotoMutationView):

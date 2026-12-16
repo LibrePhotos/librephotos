@@ -185,6 +185,8 @@ export type DateAlbumFilter = {
   media?: "all" | "photos" | "videos";
   hide_screenshots?: boolean;
   hide_documents?: boolean;
+  color_label?: S.ColorLabel;
+  pick?: S.PickFilter;
   person?: number;
   username?: string;
   folder?: string;
@@ -229,6 +231,8 @@ function dateAlbumParams(filter: DateAlbumFilter) {
     media: filter.media === "all" ? undefined : filter.media,
     hide_screenshots: filter.hide_screenshots ? "true" : undefined,
     hide_documents: filter.hide_documents ? "true" : undefined,
+    color_label: filter.color_label,
+    pick: filter.pick,
     person: filter.person,
     username: filter.username,
     folder: filter.folder,
@@ -3150,6 +3154,32 @@ export async function setPhotosRating(
     rating,
   });
   return parseResponse(S.BulkPhotoMutationResponse, res, "set rating");
+}
+
+export async function setPhotosColorLabel(
+  client: ApiClient,
+  imageHashes: string[],
+  colorLabel: S.ColorLabel,
+  selectAll?: SelectAllPhotos
+): Promise<S.BulkPhotoMutationResponse> {
+  const res = await client.post<unknown>("/photosedit/color-label/", {
+    ...photoSelection(imageHashes, selectAll),
+    color_label: colorLabel,
+  });
+  return parseResponse(S.BulkPhotoMutationResponse, res, "set color label");
+}
+
+export async function setPhotosPick(
+  client: ApiClient,
+  imageHashes: string[],
+  pick: S.Pick,
+  selectAll?: SelectAllPhotos
+): Promise<S.BulkPhotoMutationResponse> {
+  const res = await client.post<unknown>("/photosedit/pick/", {
+    ...photoSelection(imageHashes, selectAll),
+    pick,
+  });
+  return parseResponse(S.BulkPhotoMutationResponse, res, "set pick");
 }
 
 export async function restorePhotoRatings(

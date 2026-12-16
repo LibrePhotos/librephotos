@@ -36,6 +36,7 @@ from api.models import Face, File, Person, Photo, User
 from api.models.photo import CategorySource
 from api.models.photo_caption import PhotoCaption
 from api.models.photo_edit import PhotoEdit
+from api.models.photo_labels import ColorLabel, Pick
 from api.models.photo_metadata import PhotoMetadata
 from api.models.photo_ocr import PhotoOcr
 from api.models.photo_search import PhotoSearch
@@ -789,6 +790,8 @@ class PhotoSerializer(serializers.ModelSerializer):
             "image_hash",
             "image_path",
             "rating",
+            "color_label",
+            "pick",
             "hidden",
             "public",
             "removed",
@@ -1644,6 +1647,14 @@ class SetPhotosPublicRequest(PhotoSelectionRequest):
 
 class SetPhotosRatingRequest(PhotoSelectionRequest):
     rating = JsonIntegerField(min_value=0, max_value=5, help_text="0 (none) to 5")
+
+
+class SetPhotosColorLabelRequest(PhotoSelectionRequest):
+    color_label = serializers.ChoiceField(choices=ColorLabel.values)
+
+
+class SetPhotosPickRequest(PhotoSelectionRequest):
+    pick = serializers.ChoiceField(choices=Pick.values)
 
 
 class RestorePhotoRatingsRequest(serializers.Serializer[None]):

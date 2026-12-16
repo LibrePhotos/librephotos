@@ -1,5 +1,5 @@
 import { NO_TIMELINE_FILTER, type BulkPhotoQuery } from "@librephotos/api-client";
-import type { User } from "@librephotos/api-client";
+import type { ColorLabel, Pick, PickFilter, User } from "@librephotos/api-client";
 
 // The main timeline's filter (issue #2130). The same four keys are saved as
 // the user's default (User.default_timeline_filter) and resolved by the
@@ -11,6 +11,8 @@ export type TimelineFilter = {
   hide_screenshots: boolean;
   hide_documents: boolean;
   favorites: boolean;
+  color_label?: ColorLabel;
+  pick?: PickFilter;
 };
 
 export type SavedTimelineFilter = User["default_timeline_filter"];
@@ -22,7 +24,7 @@ export const SHOW_EVERYTHING: TimelineFilter = {
   favorites: false,
 };
 
-const KEYS = ["media", "hide_screenshots", "hide_documents", "favorites"] as const;
+const KEYS = ["media", "hide_screenshots", "hide_documents", "favorites", "color_label", "pick"] as const;
 
 function isTimelineMedia(value: unknown): value is TimelineMedia {
   return value === "all" || value === "photos" || value === "videos";
@@ -35,6 +37,8 @@ export function savedTimelineFilter(saved: SavedTimelineFilter | undefined): Tim
     hide_screenshots: saved?.hide_screenshots === true,
     hide_documents: saved?.hide_documents === true,
     favorites: saved?.favorites === true,
+    color_label: saved?.color_label,
+    pick: saved?.pick,
   };
 }
 
@@ -55,6 +59,8 @@ export function timelineFilterToParams(filter: TimelineFilter | undefined): Reco
   if (filter.hide_screenshots) params.hide_screenshots = "true";
   if (filter.hide_documents) params.hide_documents = "true";
   if (filter.favorites) params.favorite = "true";
+  if (filter.color_label) params.color_label = filter.color_label;
+  if (filter.pick) params.pick = filter.pick;
   return params;
 }
 
@@ -69,6 +75,8 @@ export function timelineFilterToBulkQuery(filter: TimelineFilter): BulkPhotoQuer
   if (filter.hide_screenshots) query.hide_screenshots = true;
   if (filter.hide_documents) query.hide_documents = true;
   if (filter.favorites) query.favorite = true;
+  if (filter.color_label) query.color_label = filter.color_label;
+  if (filter.pick) query.pick = filter.pick;
   return query;
 }
 
@@ -86,7 +94,20 @@ export type TimelineItem = {
   is_document: boolean;
   /** At or above the owner's favorite threshold (`isFavorite`). */
   favorite: boolean;
+  color_label?: ColorLabel;
+  pick?: Pick;
 };
+
+const PICKS_SHOWN: Readonly<Record<PickFilter, readonly Pick[]>> = {
+  picked: ["picked"],
+  rejected: ["rejected"],
+  not_rejected: ["none", "picked"],
+};
+
+function labelsShow(filter: TimelineFilter, item: TimelineItem) {
+  if (filter.color_label && filter.color_label !== (item.color_label ?? "none")) return false;
+  return !filter.pick || PICKS_SHOWN[filter.pick].includes(item.pick ?? "none");
+}
 
 // Whether `filter` lets `item` into the timeline, for the lightbox's
 // "where does this appear" line. Mirrors TimelineFilter.q in the backend.
@@ -96,5 +117,5 @@ export function timelineFilterShows(filter: TimelineFilter, item: TimelineItem) 
   if (filter.hide_screenshots && item.is_screenshot) return false;
   if (filter.hide_documents && item.is_document) return false;
   if (filter.favorites && !item.favorite) return false;
-  return true;
+  return labelsShow(filter, item);
 }

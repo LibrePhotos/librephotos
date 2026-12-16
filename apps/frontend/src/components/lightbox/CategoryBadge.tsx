@@ -119,6 +119,8 @@ export function CategoryBadge({ photoDetail, look = "badge" }: Props) {
     is_screenshot: state.is_screenshot,
     is_document: state.is_document,
     favorite: isFavorite(photoDetail.rating, user),
+    color_label: photoDetail.color_label,
+    pick: photoDetail.pick,
   });
 
   // `next` is what the photo becomes; `undo` is what the toast's Undo puts
