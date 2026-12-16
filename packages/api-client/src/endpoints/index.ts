@@ -885,10 +885,29 @@ export async function reviewSmartTag(
 
 /* ---- persons ----------------------------------------------------------- */
 
-/** Every person, all pages; `pageSize` asks for bigger pages (the server allows up to 1000). */
-export async function fetchPeopleAlbums(client: ApiClient, options: { pageSize?: number } = {}): Promise<S.PersonList> {
-  const results = await fetchAllPages(client, `/persons/${buildQuery({ page_size: options.pageSize })}`);
+export type PeopleListOptions = {
+  pageSize?: number;
+  visibility?: S.PersonVisibility;
+  minPhotos?: number;
+};
+
+export async function fetchPeopleAlbums(client: ApiClient, options: PeopleListOptions = {}): Promise<S.PersonList> {
+  const query = buildQuery({
+    page_size: options.pageSize,
+    visibility: options.visibility,
+    min_photos: options.minPhotos,
+  });
+  const results = await fetchAllPages(client, `/persons/${query}`);
   return parseResponse(S.FetchPeopleAlbumsResponse, { results }, "people albums").results;
+}
+
+export async function setPeopleHidden(
+  client: ApiClient,
+  personIds: readonly (number | string)[],
+  hidden: boolean
+): Promise<S.PeopleHiddenResponse> {
+  const res = await client.post<unknown>("/persons/hidden/", { person_ids: personIds.map(Number), hidden });
+  return parseResponse(S.PeopleHiddenResponse, res, "hide people");
 }
 
 /** One person: the person page's title (ApiError 404 for an unknown id or another user's person). */

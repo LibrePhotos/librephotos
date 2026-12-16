@@ -64,11 +64,21 @@ function deletePersonGroup(name: string) {
   toast.success(i18n.t("toasts.deletepersongroup", { name }), { title: i18n.t("toasts.persongrouptitle") });
 }
 
+function hidePeople(count: number, hidden: boolean, undo: () => Promise<unknown>) {
+  toast.successCounted(
+    hidden ? "people-hidden" : "people-shown",
+    count,
+    total => i18n.t(hidden ? "toasts.peoplehidden" : "toasts.peopleshown", { count: total }),
+    { undo }
+  );
+}
+
 export const people = {
   createPersonGroup,
   deletePerson,
   deletePersonGroup,
   faceTagsNotWritten,
+  hidePeople,
   mergePerson,
   mergeSuggestedPeople,
   personBirthDate,

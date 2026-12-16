@@ -59,6 +59,7 @@ const people: Person[] = Array.from({ length: 20 }, (_, i) => ({
   video: false,
   group_ids: [],
   birth_date: null,
+  hidden: false,
 }));
 
 function render() {

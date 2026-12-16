@@ -2,6 +2,7 @@ import type { PersonGroup } from "@librephotos/api-client";
 import { ActionIcon, Button, Group, Indicator, Menu, Tooltip, useMantineTheme } from "@mantine/core";
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import { IconArrowMerge, IconDots } from "@tabler/icons-react";
+import type { TFunction } from "i18next";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { ICON_SIZE, TOOLBAR_ACTION_SIZE, TOOLBAR_CONTROL_HEIGHT } from "../../uiConstants";
@@ -12,6 +13,8 @@ import { sameSort } from "./albumSort";
 import { AlbumSortMenu, AlbumSortMenuItems } from "./AlbumSortMenu";
 import { FacesReviewLink } from "./FacesReviewLink";
 import { ManagePersonGroupsModal } from "./ManagePersonGroupsModal";
+import { PeopleFilter } from "./PeopleFilter";
+import { isPeopleFiltered, type PeopleFilterValue } from "./peopleFilterState";
 import classes from "./PeopleHeader.module.css";
 import { PersonGroupFilter, PersonGroupMenuItems } from "./PersonGroupFilter";
 import { PersonMergeSuggestionsModal } from "./PersonMergeSuggestionsModal";
@@ -28,9 +31,11 @@ type Props = Readonly<{
   onGroupChange: (group: number | undefined) => void;
   /** The sort menu's state (#620); it shows while there are people to sort. */
   sort: AlbumSortMenuState;
+  filter: PeopleFilterValue;
+  onFilterChange: (next: PeopleFilterValue) => void;
 }>;
 
-type ControlsProps = Omit<Props, "loading" | "shown">;
+type ControlsProps = Omit<Props, "loading" | "shown" | "filter" | "onFilterChange">;
 
 /** A phone's header holds one ⋮ beside the title: the sort and the group filter in one menu. */
 function PeopleOverflowMenu({ groups, group, onGroupChange, sort }: ControlsProps) {
@@ -107,7 +112,16 @@ function PeopleToolbar({ groups, group, onGroupChange, sort }: ControlsProps) {
  * ("25 faces to review ›"), then the sort and the group filter, folded into one ⋮ beside the title
  * on a phone. With no people yet there is nothing to sort: the page's empty state leads to the faces.
  */
-export function PeopleHeader({ loading, shown, ...controls }: Props) {
+function peopleCount(
+  t: TFunction,
+  { shown, total, group, filter }: Pick<Props, "shown" | "total" | "group" | "filter">
+) {
+  if (group) return t("personalbum.numberingroup", { count: shown, name: group.name });
+  if (filter.hidden) return t("personalbum.numberhidden", { count: total });
+  return t("personalbum.numberofpeople", { count: total, peoplelength: total });
+}
+
+export function PeopleHeader({ loading, shown, filter, onFilterChange, ...controls }: Props) {
   const { t } = useTranslation();
   const theme = useMantineTheme();
   // Read at once rather than after mounting, so a phone never shows the wide toolbar first
@@ -119,10 +133,8 @@ export function PeopleHeader({ loading, shown, ...controls }: Props) {
       loading={loading}
       subtitle={
         <span className={classes.subtitle}>
-          {group
-            ? t("personalbum.numberingroup", { count: shown, name: group.name })
-            : t("personalbum.numberofpeople", { count: total, peoplelength: total })}
-          {total > 0 && (
+          {peopleCount(t, { shown, total, group, filter })}
+          {total > 0 && !filter.hidden && (
             <>
               <span aria-hidden>·</span>
               <FacesReviewLink group={group?.id} />
@@ -130,7 +142,14 @@ export function PeopleHeader({ loading, shown, ...controls }: Props) {
           )}
         </span>
       }
-      actions={total === 0 ? null : isPhone ? <PeopleOverflowMenu {...controls} /> : <PeopleToolbar {...controls} />}
+      actions={
+        total === 0 && !isPeopleFiltered(filter) ? null : (
+          <Group gap={4} wrap="nowrap">
+            <PeopleFilter value={filter} onChange={onFilterChange} />
+            {isPhone ? <PeopleOverflowMenu {...controls} /> : <PeopleToolbar {...controls} />}
+          </Group>
+        )
+      }
     />
   );
 }

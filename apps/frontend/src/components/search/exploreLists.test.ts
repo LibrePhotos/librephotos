@@ -17,6 +17,7 @@ const person = (id: string, name: string, face_count: number): Person => ({
   face_url: "",
   group_ids: [],
   birth_date: null,
+  hidden: false,
 });
 
 const place = (id: number, title: string, level: number, count: number, cover: string): PlaceAlbumInfo => ({
@@ -36,6 +37,11 @@ const thing = (id: number, title: string, count: number): ThingAlbumInfo => ({
 });
 
 describe("explorePeople", () => {
+  it("leaves out the people the user hid (#3038)", () => {
+    const people = [person("1", "Ada", 3), { ...person("2", "Bo", 12), hidden: true }];
+    expect(explorePeople(people).map(p => p.name)).toEqual(["Ada"]);
+  });
+
   it("leaves out the unknown group and people without faces, most faces first", () => {
     const people = [
       person("1", "Ada", 3),

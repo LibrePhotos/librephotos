@@ -191,6 +191,7 @@ PERSON_VALUES = (
     "name",
     "kind",
     "face_count",
+    "hidden",
     "cover_photo__image_hash",
     "last_modified",
 )
@@ -203,6 +204,7 @@ def serialize_person_row(row: dict[str, Any]) -> dict[str, Any]:
         "name": row["name"],
         "kind": row["kind"],
         "face_count": row["face_count"],
+        "hidden": row["hidden"],
         # The cover the user chose, else null. Kept as is for older apps.
         "cover_photo_hash": cover,
         # The cover the People list shows (PersonSerializer.face_photo_url):

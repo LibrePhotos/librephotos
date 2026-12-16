@@ -159,6 +159,7 @@ describe("useFetchPersonQuery", () => {
       face_url: "",
       group_ids: [2],
       birth_date: "2019-05-03",
+      hidden: false,
     });
   });
 

@@ -47,7 +47,7 @@ class PersonQuerySet(OwnedQuerySet["Person"]):
 
 
 class Person(SyncedModel):
-    SYNCED_FIELDS = frozenset({"name", "kind", "face_count", "cover_photo"})
+    SYNCED_FIELDS = frozenset({"name", "kind", "face_count", "cover_photo", "hidden"})
     UNKNOWN_PERSON_NAME = "Unknown - Other"
     KIND_USER = "USER"
     KIND_CLUSTER = "CLUSTER"
@@ -99,6 +99,7 @@ class Person(SyncedModel):
     # were approved at once; every later one waits for review, also after
     # the person was unshared and shared again.
     first_shared_at = models.DateTimeField(null=True, blank=True)
+    hidden = models.BooleanField(default=False)
     # Delta-sync ordering key (mobile v2, doc 04). Bumped on every save.
     last_modified = models.DateTimeField(auto_now=True, db_index=True)
 

@@ -66,6 +66,7 @@ from api.tests.utils import (
     create_test_face,
     create_test_person,
     create_test_person_group,
+    create_test_person_share,
     create_test_photo,
     create_test_stack,
     create_test_tag,
@@ -493,6 +494,12 @@ class CrossTenantWriteTest(TestCase):
         )
         self.a_group = create_test_person_group(name="Loot Group", owner=self.attacker)
 
+    def _hide_cases(self):
+        return [
+            ("post", "/api/persons/hidden/", {"person_ids": ids, "hidden": True})
+            for ids in ([self.v_person.pk], [self.a_person.pk, self.v_person.pk])
+        ] + [("patch", f"/api/persons/{self.v_person.pk}/", {"hidden": True})]
+
     def cases(self):
         public_query = {"public": True, "username": self.victim.username}
         edit = "/api/albums/user/edit/"
@@ -902,6 +909,7 @@ class CrossTenantWriteTest(TestCase):
                 "/api/persons/merge-suggestions/dismiss/",
                 {"person": self.a_person.pk, "other": self.v_person.pk},
             ),
+            *self._hide_cases(),
             # your places (#1365): another user's place is not there, and the
             # attacker's own place never takes the victim's photos inside it
             (
@@ -1083,6 +1091,17 @@ class CrossTenantWriteTest(TestCase):
                     self.assertEqual(
                         [p for p in queued if p.owner_id == self.victim.id], []
                     )
+
+    def test_a_share_recipient_cannot_hide_the_shared_person(self):
+        create_test_person_share(self.v_person, self.attacker)
+        before = self._snapshot()
+
+        for method, url, data in self._hide_cases():
+            with self.subTest(f"{method.upper()} {url} {data}"):
+                response = self._request(method, url, data)
+
+                self.assertIn(response.status_code, (200, 404), response.content)
+                self.assertEqual(self._snapshot(), before)
 
     def test_every_mutating_api_route_is_covered_or_exempted(self):
         covered = set()

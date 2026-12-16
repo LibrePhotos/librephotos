@@ -90,6 +90,7 @@ const anna: Person = {
   face_url: "",
   group_ids: [3],
   birth_date: null,
+  hidden: false,
 };
 
 const tile = (id: string, isTemp = false): PigPhoto => ({

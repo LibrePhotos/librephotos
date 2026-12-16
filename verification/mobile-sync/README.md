@@ -1,6 +1,6 @@
 # mobile-sync
 
-TLA+ models of the mobile app's sync: the switch of accounts against a running drain, the delta pull against the server's 410 rule, the local database migrations at boot, the offline outbox replay and what starts it, answers that did not come from LibrePhotos, requests that are never answered, album edits and captions against what the server sends, a person rename the server refuses, the single-flight sync drain, Restore all and Empty trash with large selections, the remap of an album made on the phone, and the Sharing screen's list after the phone shares or stops sharing photos.
+TLA+ models of the mobile app's sync: the switch of accounts against a running drain, the delta pull against the server's 410 rule, the local database migrations at boot, the offline outbox replay and what starts it, answers that did not come from LibrePhotos, requests that are never answered, album edits and captions against what the server sends, a person rename the server refuses, the people the owner hides, the single-flight sync drain, Restore all and Empty trash with large selections, the remap of an album made on the phone, and the Sharing screen's list after the phone shares or stops sharing photos.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 94bd69a5e (AccountSwitch, MigrationBoot, OutboxReplay with the session-end fix of #3177); DeltaHorizon also against the 1.8.0 cursor (`SyncCursor` in `apps/backend/api/views/sync.py`, `remote_delta` in `apps/mobile/src/sync/jobs/handlers.ts`); AlbumEdits, CaptionDetail, OutboxWake and SyncDrain against e0729769b with verify/mobile-actions-settings applied; ForeignAnswer against d01d7ec55 with fix/foreign-answers applied; HungRequest against 94487a40d with the Android idle timeouts of #3468 applied. PersonRename against 93ceba4b9 with feat/mobile-people-faces applied; SharedListRefresh against the code of feat/mobile-sharing-parity (on top of 97bb9d648), and again against d2bc624b23 with design/mobile-polish-2026-12 applied: the screen also reads the public links, the library shares and the groups shared with the user, and shows the empty line only when nothing is shared; none of these reads or the empty line touches the list the model follows. Again against dcf723fd84 with design/mobile-polish-2026-12 applied: the screen can open on the Shared with me tab (`initialTab`) and groups its rows in cards, and the Sync screen counts problems from the same grouped failures it lists (`jobQueueSnapshot` with a higher limit, a read); neither writes or refreshes anything the models follow.
+Last confirmed against the code at 94bd69a5e (AccountSwitch, MigrationBoot, OutboxReplay with the session-end fix of #3177); DeltaHorizon also against the 1.8.0 cursor (`SyncCursor` in `apps/backend/api/views/sync.py`, `remote_delta` in `apps/mobile/src/sync/jobs/handlers.ts`); AlbumEdits, CaptionDetail, OutboxWake and SyncDrain against e0729769b with verify/mobile-actions-settings applied; ForeignAnswer against d01d7ec55 with fix/foreign-answers applied; HungRequest against 94487a40d with the Android idle timeouts of #3468 applied. PersonRename against 93ceba4b9 with feat/mobile-people-faces applied; SharedListRefresh against the code of feat/mobile-sharing-parity (on top of 97bb9d648), and again against d2bc624b23 with design/mobile-polish-2026-12 applied: the screen also reads the public links, the library shares and the groups shared with the user, and shows the empty line only when nothing is shared; none of these reads or the empty line touches the list the model follows. Again against dcf723fd84 with design/mobile-polish-2026-12 applied: the screen can open on the Shared with me tab (`initialTab`) and groups its rows in cards, and the Sync screen counts problems from the same grouped failures it lists (`jobQueueSnapshot` with a higher limit, a read); neither writes or refreshes anything the models follow. PersonHidden against dff7b5e772 with feat/hide-people applied.
 
 The findings are numbered as in the maintainers' mobile-sync verification report. #1 is fixed; #2, #3, #4, #5 and #7 are fixed in 1.8.0 (MigrationBoot, OutboxReplay and SyncDrain last confirmed against the code of those fixes), and every configuration that recorded one of them is now a mutation of the code before it.
 
@@ -129,6 +129,25 @@ Assumption, not a promise: the server stores a person's new name only when no ot
 | PersonRenameNoReread | `Reread = FALSE` | mutation: the refused name stays until the next full sync | RefusedNameLeaves |
 
 Bounds: three names, one of them taken by another person, three renames of people or albums, the codes `unique` and `other`. Left out: the web renaming either person meanwhile (AlbumEdits models that rule for album titles), and the server's comparison of names, which is exact (the case-insensitive half of #3228 is a server change).
+
+## PersonHidden
+
+People the owner hides on the web (#3038) while the phone mirrors them. The People list (`GET /api/persons/`) leaves hidden people out unless asked for them, but the delta feed and `/api/sync/counts/` keep every named person. After a sync, the integrity check compares the phone's count of people with the server's and reseeds on a difference.
+
+Promise: `NoDrift`: once the phone has seeded and pulled everything the server changed, it has as many people as the server counts.
+
+| Action | Code |
+|---|---|
+| `SetHidden` | `apps/backend/api/faces/hidden_people.py` `set_people_hidden` (`POST /api/persons/hidden/`) and `PATCH /api/persons/<id>/`: one UPDATE that moves `last_modified`, `hidden` being in `Person.SYNCED_FIELDS` |
+| `Seed` | `sync/remote/seed.ts` `seedPeople` through `seed-source.ts` `people`, which asks for `visibility: "all"` |
+| `Pull` | the `person` step of `remote_delta`: `SyncPersonsView` sends every named person changed past the cursor, hidden or not |
+
+| Config | Differs from the code | Kind | Expected |
+|---|---|---|---|
+| PersonHidden | | current code | ok |
+| PersonHiddenSeedShown | `SeedAll = FALSE` | mutation: the seed reads the list as the web does, without hidden people | NoDrift |
+
+Bounds: two people, hidden or not at the start, three hides or unhides. Left out: deletes and renames (tombstones and the rename rule are DeltaHorizon's and PersonRename's), and the phone's own People screen, which stores no `hidden` and still lists hidden people. The seed is one read and the integrity check runs after a pull, as in the code.
 
 ## CaptionDetail
 

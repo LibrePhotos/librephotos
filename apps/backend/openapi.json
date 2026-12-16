@@ -8091,6 +8091,15 @@
             "description": "Only the people in this group of yours"
           },
           {
+            "in": "query",
+            "name": "min_photos",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Only the people on at least this many of your photos"
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -8116,6 +8125,21 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "visibility",
+            "schema": {
+              "enum": [
+                "shown",
+                "hidden",
+                "all"
+              ],
+              "type": "string",
+              "default": "shown",
+              "minLength": 1
+            },
+            "description": "shown (the default): the people you did not hide; hidden: only the ones you hid; all: both\n\n* `shown` - shown\n* `hidden` - hidden\n* `all` - all"
           }
         ],
         "tags": [
@@ -8658,6 +8682,55 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PersonRemovePhotosResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/persons/hidden/": {
+      "post": {
+        "operationId": "api_persons_hidden_create",
+        "description": "Hide the requester's people from the People list, search suggestions and the yearly Rewind, or show them again. Their faces, labels and photos stay. Ids that are not the requester's people are ignored.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonHiddenRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonHiddenRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonHiddenRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonHiddenResponse"
                 }
               }
             },
@@ -27454,6 +27527,10 @@
             "format": "date",
             "nullable": true,
             "description": "The person's birth date, or null. Only the owner sees it: it is in no photo's people and no shared or public payload"
+          },
+          "hidden": {
+            "type": "boolean",
+            "description": "Whether the owner hid the person from the People list, search suggestions and the yearly Rewind"
           }
         }
       },
@@ -27984,6 +28061,10 @@
             "format": "date",
             "nullable": true,
             "description": "The person's birth date, or null. Only the owner sees it: it is in no photo's people and no shared or public payload"
+          },
+          "hidden": {
+            "type": "boolean",
+            "description": "Whether the owner hid the person from the People list, search suggestions and the yearly Rewind"
           }
         },
         "required": [
@@ -27992,6 +28073,7 @@
           "face_photo_url",
           "face_url",
           "group_ids",
+          "hidden",
           "id",
           "name",
           "video"
@@ -28138,6 +28220,40 @@
         },
         "required": [
           "group_ids"
+        ]
+      },
+      "PersonHiddenRequestRequest": {
+        "type": "object",
+        "properties": {
+          "person_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Ids of your people to hide or show again",
+            "maxItems": 10000
+          },
+          "hidden": {
+            "type": "boolean",
+            "description": "true hides them, false shows them again"
+          }
+        },
+        "required": [
+          "hidden",
+          "person_ids"
+        ]
+      },
+      "PersonHiddenResponse": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "integer",
+            "description": "How many of the ids are your people, now all hidden or shown"
+          }
+        },
+        "required": [
+          "people"
         ]
       },
       "PersonMergeRequestRequest": {
@@ -34941,6 +35057,10 @@
           "face_count": {
             "type": "integer"
           },
+          "hidden": {
+            "type": "boolean",
+            "description": "Whether the owner hid the person from the People list"
+          },
           "cover_photo_hash": {
             "type": "string",
             "nullable": true,
@@ -34960,6 +35080,7 @@
           "cover_photo_hash",
           "effective_cover_hash",
           "face_count",
+          "hidden",
           "id",
           "kind",
           "last_modified",

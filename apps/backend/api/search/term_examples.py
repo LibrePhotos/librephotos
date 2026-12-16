@@ -87,8 +87,9 @@ def _photo_terms(photo: Photo) -> dict[str, list[str]]:
         "time": [str(photo.exif_timestamp.year)] if photo.exif_timestamp else [],
         "things": tags,
         "people": [
-            face.person.name.split(" ")[0] if face.person else ""
+            face.person.name.split(" ")[0]
             for face in photo.faces.all()
+            if face.person and not face.person.hidden
         ],
     }
 

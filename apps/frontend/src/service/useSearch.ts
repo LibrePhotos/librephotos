@@ -2,6 +2,7 @@ import { UNKNOWN_PERSON_NAME } from "@librephotos/api-client";
 import type { PlaceAlbumInfo, ThingAlbumInfo, UserAlbumInfo } from "@librephotos/api-client";
 import { useMemo, useState } from "react";
 import {
+  shownPeople,
   useFetchPeopleAlbumsQuery,
   useFetchPlacesAlbumsQuery,
   useFetchThingsAlbumsQuery,
@@ -177,7 +178,7 @@ export function useSearch(text?: string) {
         .filter(item => fuzzyMatch(query, item.title))
         .slice(0, 2)
         .map(toUserAlbumOption),
-      ...(people ?? [])
+      ...shownPeople(people ?? [])
         .filter(item => item.name !== UNKNOWN_PERSON_NAME && fuzzyMatch(query, item.name))
         .slice(0, 9)
         .map(toPersonOption),

@@ -32,6 +32,7 @@ from api.drf.pagination import (
 from api.drf.params import parse_body, parse_query
 from api.drf.request_user import request_user
 from api.faces.groups import set_person_groups
+from api.faces.hidden_people import listed_people, set_people_hidden
 from api.faces.labels import PersonGoneError, relabel_faces
 from api.faces.merge import MergeRaceError, merge_people
 from api.faces.merge_suggestions import merge_suggestions
@@ -79,10 +80,13 @@ from api.serializers.album_user import (
 )
 from api.serializers.days import PublicViewQuery
 from api.serializers.person import (
+    PERSON_VISIBILITY,
     DifferentPeopleRequest,
     MergeSuggestionSerializer,
     MergeSuggestionsQuery,
     MergeSuggestionsResponseSerializer,
+    PersonHiddenRequest,
+    PersonHiddenResponseSerializer,
     PersonListQuery,
     PersonMergeRequest,
     PersonMergeResponseSerializer,
@@ -137,6 +141,7 @@ class PersonViewSet(
                 "cover_face",
                 "cover_photo",
                 "birth_date",
+                "hidden",
             )
             .annotate(
                 first_face_image=Subquery(first_face.values("image")[:1]),
@@ -149,10 +154,16 @@ class PersonViewSet(
             .order_by("name")
         )
         if self.action == "list":
-            group = parse_query(self.request, PersonListQuery).get("group")
-            if group is not None:
-                qs = qs.in_group(user, group)
+            return self._listed(qs, user)
         return qs
+
+    def _listed(self, qs: PersonQuerySet, user: User) -> PersonQuerySet:
+        query = parse_query(self.request, PersonListQuery)
+        group = query.get("group")
+        if group is not None:
+            qs = qs.in_group(user, group)
+        hidden = PERSON_VISIBILITY[query["visibility"]]
+        return listed_people(qs, user, hidden, query.get("min_photos"))
 
     def perform_destroy(self, instance: Person) -> None:
         delete_people(Person.objects.filter(pk=instance.pk))
@@ -170,6 +181,24 @@ class PersonViewSet(
         person = self.get_object()
         chosen = parse_body(request, PersonGroupsRequest)["group_ids"]
         return Response({"group_ids": set_person_groups(person, chosen)})
+
+    @extend_schema(
+        description=(
+            "Hide the requester's people from the People list, search "
+            "suggestions and the yearly Rewind, or show them again. Their faces, "
+            "labels and photos stay. Ids that are not the requester's people "
+            "are ignored."
+        ),
+        request=PersonHiddenRequest,
+        responses={200: PersonHiddenResponseSerializer},
+    )
+    @action(detail=False, methods=["post"], url_path="hidden")
+    def set_hidden(self, request: Request) -> Response:
+        data = parse_body(request, PersonHiddenRequest)
+        people = set_people_hidden(
+            request_user(request), data["person_ids"], data["hidden"]
+        )
+        return Response({"people": people})
 
     @extend_schema(
         description=(

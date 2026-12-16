@@ -229,6 +229,7 @@ export const CONTRACT_MAP: Readonly<Record<string, ContractEntry>> = {
   PersonEditResponse: { schema: S.PersonEditResponse, components: ["Person"] },
   PersonRemovePhotosResponse: { schema: S.PersonRemovePhotosResponse, components: ["PersonRemovePhotosResponse"] },
   PersonMergeResponse: { schema: S.PersonMergeResponse, components: ["PersonMergeResponse"] },
+  PeopleHiddenResponse: { schema: S.PeopleHiddenResponse, components: ["PersonHiddenResponse"] },
   PersonMergeSuggestionPerson: { schema: S.PersonMergeSuggestionPerson, components: ["MergeSuggestionPerson"] },
   PersonMergeSuggestion: { schema: S.PersonMergeSuggestion, components: ["MergeSuggestion"] },
   PersonMergeSuggestionsResponse: {

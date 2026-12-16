@@ -80,6 +80,17 @@ For each pair:
 
 To merge several pairs at once, tick them and choose **Merge _N_ selected**, or choose **Merge all _N_ confident pairs** for every listed pair that is 90% alike or more. A dialog asks first; these merges cannot be undone either. The pairs are merged one after the other. A pair whose person was already merged or deleted, also by an earlier pair of the same batch, is skipped. A pair that could not be merged, for example because someone changed the same people while it ran, does not stop the others. The message after the merge says how many pairs were merged, skipped and not merged; try the ones not merged again.
 
+#### Hiding people and filtering the People page {#hiding-people}
+
+<Since version="1.9.0" /> Hide the people you do not want to see on the People page, for example a stranger you once named or someone from long ago ([#3038](https://github.com/LibrePhotos/librephotos/issues/3038)). A hidden person leaves the People page, the people row of the Albums and Explore pages, the search suggestions, the people list of the search filter and your yearly **Rewind**. Nothing else changes: their faces keep their name, their photos stay in the timeline, in albums and on their own page, and a search for their name still finds them.
+
+- To hide one person, open the **⋮** on their tile and choose **Hide**.
+- To hide several, tick the round box in the corner of each tile. A bar above the people says how many are selected and offers **Hide**, **Select all** (everyone the page shows) and **Clear selection**. A message confirms how many people were hidden and has **Undo**.
+- To see the hidden people, open **Filter** in the People header and choose **Hidden**. There, **Show again** (in a tile's **⋮** or for a selection) brings people back.
+- **At least this many photos** in the same **Filter** leaves out the people on fewer of your photos. It counts photos, not faces, and only the photos the timeline shows.
+
+The page keeps the filter in its address, so **Back** from a person returns to the same list. A dot on the **Filter** button shows that the list is narrowed. Hiding works for the people you named; the unnamed groups of the [Faces page](./face-recognition.md) are not on the People page. The mobile app still lists hidden people.
+
 ### Events {#events}
 
 <Screenshot id="events" />

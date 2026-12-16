@@ -7777,6 +7777,20 @@
       "mutation": "a refused rename queues no read of the people: the phone keeps the refused name until the next full sync"
     },
     {
+      "spec": "mobile-sync/PersonHidden.tla",
+      "config": "mobile-sync/PersonHidden.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/PersonHidden.tla",
+      "config": "mobile-sync/PersonHiddenSeedShown.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoDrift"
+      },
+      "mutation": "the seed reads the People list as the web does, without hidden people: the phone counts fewer people than /api/sync/counts/ and reseeds after every sync"
+    },
+    {
       "spec": "mobile-sync/CaptionDetail.tla",
       "config": "mobile-sync/CaptionDetail.cfg",
       "expect": "ok"

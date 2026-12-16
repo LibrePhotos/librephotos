@@ -100,6 +100,7 @@ def _people(photos: QuerySet[Photo]) -> list[RewindPerson]:
         Face.objects.filter(
             photo__in=photos.values("id"),
             person__kind=Person.KIND_USER,
+            person__hidden=False,
             deleted=False,
         )
         .order_by()
