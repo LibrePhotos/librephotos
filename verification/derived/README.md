@@ -454,3 +454,32 @@ Last confirmed against the code at the commit that added it (1.9.0). VideoRebuil
 - Decoding an original through Pillow now shrinks it to the thumbnail's height first and raises `UnreadableImageError` when nothing can decode it (`api/thumbnails/decoding.py`, 1.8.0). Both happen inside one render, before anything is staged or published, so no step of RotateRegen or VideoRebuild changed. A WebP save that libvips refuses raises the same `pyvips.Error` with libvips' detail in its message (`_write_webp`), and a perceptual hash that cannot be made returns None as before, with a traceback unless Pillow could not decode the picture.
 
 - A RAW file LibRaw cannot decode (unsupported, damaged, cut short) now makes the RAW thumbnail service answer 422 instead of 500, and `_request_raw_thumbnail` raises `UnreadableImageError` for it, logged as a warning that names the LibRaw error (1.9.0). The request fails inside one render, before anything is staged or published, as the 500 did, so no step of RotateRegen or VideoRebuild changed; a repair of such a photo's thumbnails ends with the same warning as one of an undecodable JPEG. A file the service cannot open or read (`LibRawIOError` from a missing file, a denied permission or a dropped share) stays a 500 and a reported error, and the rescan's change check (`_rendered_perceptual_hash`) only changes how it logs: it returns None as before.
+
+### SearchTextRebuild
+
+One existing photo receives a caption write, a file-path change and a new
+place. Each writer can see its own uncommitted edit and the other writer's
+committed inputs. This model covers the single search-row lock and its READ
+COMMITTED input reads; it does not model row creation, file-system journalling
+or multi-photo ordering. Every writer locks its rows in photo ID order, so a
+multi-photo write cannot wait on another in a cycle.
+
+| Action | Code |
+| --- | --- |
+| `Begin` | `PhotoCaption.set_captions` or `record_new_paths` stages its source change |
+| `Lock` | `rebuild_search_texts` locks the `PhotoSearch` row |
+| `Read` | `rebuild_search_texts` fetches the current photo, caption, and files |
+| `Commit` | the search-row update and its caller's source write commit together |
+| `Rollback` | an interrupted transaction releases its lock and leaves committed source and index unchanged |
+| `PlaceLock` | `set_search_locations` locks the `PhotoSearch` row (the geocoder's `_update_search_location`, a location edit's `_set_search_locations`) |
+| `PlaceRead` | `set_search_locations` reads the row's captions to fold them with the new place |
+| `PlaceCommit` | the place and its folded text are written; `placed` records the new place |
+| `PlaceRollback` | an interrupted location write releases its lock |
+
+The fixed model keeps the indexed text in step with the committed sources.
+The early-read mutation can let both writers capture the old value of the other
+source, then overwrite the first rebuild with the stale copy. The
+unlocked-location mutation (`LocationLocks = FALSE`, the geocoder's
+`get_or_create` and `save()` did) reads the captions before a caption
+write commits and writes them back after it, so the new caption is no longer
+searchable (#3197).

@@ -33,13 +33,13 @@ from api.faces.geometry import (
     calculate_iou,
     min_face_height,
 )
-from api.faces.labels import recreate_search_captions
 from api.faces.picture import FacePicture, load_photo, lock_picture, picture_of
 from api.faces.recognition import get_face_encodings
 from api.lazy_import import LazyModule
 from api.metadata.file_claim import file_free
 from api.metadata.reader import MetadataReadError, sidecar_files_for_photo
 from api.models.face import FaceQuerySet
+from api.models.photo_search import rebuild_search_text
 from api.photos.right_drive import on_wrong_drive
 from api.runtime.features import feature_enabled
 from api.thumbnails.face_turns import turn_frame
@@ -482,7 +482,7 @@ def _index_person_names(photo: Photo) -> None:
     file, where the names came from, and the follow-ups' clustering is not
     held back (``record_face_label``): no user labelled anything.
     """
-    recreate_search_captions([api.models.Photo.objects.get(pk=photo.pk)])
+    rebuild_search_text(photo.pk)
 
 
 def _give_encoding_to_overlapping_face(
