@@ -143,7 +143,18 @@ jobs:
           python -c "import ffmpeg_bin, exiftool_bin, jeepney; print('build dependencies import')"
       - name: Build
         working-directory: apps/backend
-        run: python scripts/build_standalone.py --skip-frontend --zip --no-cache --version "$VERSION"
+        env:
+          CCFLAGS: ${{ github.event_name == 'pull_request' && '-O0' || '' }}
+        run: |
+          python scripts/build_standalone.py --skip-frontend --zip --no-cache --version "$VERSION" \
+            --report "$GITHUB_WORKSPACE/nuitka-report.xml"
+      - name: Upload the compilation report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuitka-report-linux-${{ matrix.architecture }}
+          path: nuitka-report.xml
+          if-no-files-found: warn
       - name: Check the checksums
         working-directory: apps/backend/build/standalone
         run: sha256sum -c SHA256SUMS-linux-${{ matrix.architecture }}

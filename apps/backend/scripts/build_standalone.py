@@ -142,7 +142,44 @@ BYTECODE_MODULES = [
     "psycopg",  # 83, the PostgreSQL driver (the standalone build runs SQLite)
     "rest_framework",  # 73
     "drf_spectacular",  # 36
+    "numpy",
+    "sentry_sdk",
+    "PIL",
+    "cryptography",
+    "uvicorn",
+    "oauthlib",
+    "urllib3",
+    "click",
+    "geopy",
+    "watchdog",
+    "yaml",
+    "requests",
+    "sqlparse",
+    "cffi",
+    "pyvips",
+    "constance",
+    "rest_framework_simplejwt",
+    "jsonschema",
+    "attr",
+    "portalocker",
+    "jwt",
+    "geographiclib",
+    "h11",
+    "whitenoise",
+    "charset_normalizer",
+    "referencing",
+    "a2wsgi",
+    "idna",
+    "asgiref",
+    "uritemplate",
+    "corsheaders",
+    "argon2",
+    "concurrent_log_handler",
+    "pillow_heif",
+    "tokenizers",
+    "six",
 ]
+MIGRATION_BYTECODE_MODULES = ["api.migrations", "chunked_upload.migrations"]
 MACOS_BYTECODE_MODULES = [
     "AppKit",
     "Foundation",
@@ -239,7 +276,7 @@ def lazy_module_targets():
     return sorted(targets)
 
 
-def nuitka_command(output_dir, jobs, version, cache=True):
+def nuitka_command(output_dir, jobs, version, cache=True, report=None):
     command = [
         sys.executable,
         "-m",
@@ -252,12 +289,15 @@ def nuitka_command(output_dir, jobs, version, cache=True):
         # `manage shell -c` passes -c through argv, which Nuitka's guard against
         # a program re-running itself otherwise refuses.
         "--no-deployment-flag=self-execution",
+        "--lto=no",
     ]
     command += platform_options(version)
     if jobs:
         command.append(f"--jobs={jobs}")
     if not cache:
         command.append("--disable-cache=all")
+    if report:
+        command.append(f"--report={report}")
     icon = BACKEND / "installer" / "librephotos.ico"
     if sys.platform == "win32" and icon.exists():
         command.append(f"--windows-icon-from-ico={icon}")
@@ -269,8 +309,10 @@ def nuitka_command(output_dir, jobs, version, cache=True):
     command += [f"--nofollow-import-to={name}" for name in NOFOLLOW]
     if sys.platform == "linux":
         command += [f"--nofollow-import-to={name}" for name in LINUX_NOFOLLOW]
-    bytecode = BYTECODE_MODULES + (
-        MACOS_BYTECODE_MODULES if sys.platform == "darwin" else []
+    bytecode = (
+        BYTECODE_MODULES
+        + MIGRATION_BYTECODE_MODULES
+        + (MACOS_BYTECODE_MODULES if sys.platform == "darwin" else [])
     )
     command += [f"--noinclude-custom-mode={name}:bytecode" for name in bytecode]
     for directory in SIDECAR_DIRS:
@@ -317,7 +359,7 @@ def built_folder(output_dir):
     return bundles[0] / "Contents" / "MacOS"
 
 
-def compile_binary(output_dir, jobs, version, cache=True):
+def compile_binary(output_dir, jobs, version, cache=True, report=None):
     env = {
         **os.environ,
         "PYTHONPATH": os.pathsep.join(
@@ -325,7 +367,7 @@ def compile_binary(output_dir, jobs, version, cache=True):
             + [p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p]
         ),
     }
-    run(nuitka_command(output_dir, jobs, version, cache), cwd=BACKEND, env=env)
+    run(nuitka_command(output_dir, jobs, version, cache, report), cwd=BACKEND, env=env)
     built = built_folder(output_dir)
     dist = output_dir / DIST_NAME
     shutil.rmtree(dist, ignore_errors=True)
@@ -578,6 +620,9 @@ def main():
         action="store_true",
         help="build without Nuitka's caches; CI uses it, see standalone-windows.yml",
     )
+    parser.add_argument(
+        "--report", type=Path, help="write Nuitka's compilation report (XML) here"
+    )
     args = parser.parse_args()
 
     if not args.skip_frontend:
@@ -586,7 +631,13 @@ def main():
     static = collect_static()
     output_dir = args.output_dir.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
-    dist = compile_binary(output_dir, args.jobs, args.version, cache=not args.no_cache)
+    dist = compile_binary(
+        output_dir,
+        args.jobs,
+        args.version,
+        cache=not args.no_cache,
+        report=args.report.resolve() if args.report else None,
+    )
     stage_runtime_files(dist, frontend_build, static, args.version)
     if sys.platform == "darwin":
         package_macos(dist, output_dir, args.version)

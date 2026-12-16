@@ -59,7 +59,9 @@ The external libraries of the old build that decode something were checked one b
    SHA-256 (tarballs) or commit (git).
 2. `scripts/ffmpeg/build.sh <target>` builds zlib, x264, dav1d, zimg, libwebp and FFmpeg: `linux-x86_64` and
    `linux-aarch64` in `quay.io/pypa/manylinux_2_28_*` on native runners, `win64` with mingw-w64 (win32 threads)
-   on Ubuntu. It writes `LICENSE.txt`, `licenses/` and `BUILD.txt` (versions, toolchain, the configure line) into the
+   on Ubuntu, <Since version="1.9.0" /> `macos-arm64` natively on a Mac (Homebrew's bash, autoconf, automake,
+   libtool and pkgconf; `--install-name-dir=@rpath`). There is no reference wheel for the Mac, so its compat job
+   runs `compat check` but not the matrix. It writes `LICENSE.txt`, `licenses/` and `BUILD.txt` (versions, toolchain, the configure line) into the
    staged folder.
 3. `scripts/build_ffmpeg_wheel.py` packages that folder as `ffmpeg_bin-<version>-py3-none-<platform>.whl`.
 4. `python -m scripts.ffmpeg.compat corpus` (run from `apps/backend`) makes a corpus of clips with the reference
@@ -100,8 +102,8 @@ The release is made by hand, from a run whose matrix passed:
 gh workflow run ffmpeg-wheel.yml --ref dev -f publish=true
 ```
 
-The `publish` job creates the `ffmpeg-bin-<version>` release and attaches the three wheels and the source bundle.
-Then point the three `ffmpeg-bin @` lines in `apps/backend/requirements.txt` at the new release, in a pull request
+The `publish` job creates the `ffmpeg-bin-<version>` release and attaches the four wheels and the source bundle.
+Then point the four `ffmpeg-bin @` lines in `apps/backend/requirements.txt` at the new release, in a pull request
 of their own.
 
 <Since version="1.7.0" /> `requirements.txt` installs the first of these releases,

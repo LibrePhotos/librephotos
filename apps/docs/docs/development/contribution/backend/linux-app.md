@@ -99,6 +99,10 @@ the same port, and sets it on the socket once the port is its own
 | `distributions` | `linux/check_distribution.sh` installs, starts and removes it on Ubuntu 22.04, Debian 12, Fedora, openSUSE Tumbleweed and Arch |
 | `release` | attaches the files to the release |
 
+<Since version="1.9.0" /> A pull request builds the C with `CCFLAGS=-O0`, which gcc compiles several times faster than
+the `-O3` of `dev` and releases; the smoke and distribution jobs test that build. Nuitka's compilation report is uploaded
+as `nuitka-report-linux-<processor>`.
+
 To run the smoke test yourself, with a D-Bus session and the packages of `requirements.standalone.txt`:
 
 ```bash

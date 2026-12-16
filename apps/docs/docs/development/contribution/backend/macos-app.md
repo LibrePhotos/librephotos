@@ -14,19 +14,19 @@ attaches the Mac assets. It never marks a release Latest; `standalone-windows.ym
 ```bash
 cd apps/backend
 python3.14 -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt -r requirements.standalone.txt ffmpeg_bin-*-macosx_14_0_arm64.whl
+pip install -r requirements.txt -r requirements.standalone.txt
 pip install --no-deps -r requirements.nodeps.txt
 python scripts/build_standalone.py --zip
 ```
 
-Xcode's command line tools provide `clang`, `codesign`, `hdiutil`, `iconutil` and `sips`. There is no
-published macOS wheel of ffmpeg yet: `scripts/ffmpeg/build.sh macos-arm64` builds it with the same sources
-and switches as the Linux and Windows wheels ([The ffmpeg build](ffmpeg-build.md)), with
-`--install-name-dir=@rpath` and `@loader_path` run paths so the libraries load from the app, and
-`scripts/build_ffmpeg_wheel.py ... macos-arm64` packs it. The workflow's `ffmpeg` job does that once and
-caches the wheel by the hash of the build scripts. `ffmpeg-wheel.yml` does not build the Mac wheel yet;
-once it does and the release has it, `requirements.txt` can name it with a `sys_platform == "darwin"`
-marker like the other platforms.
+Xcode's command line tools provide `clang`, `codesign`, `hdiutil`, `iconutil` and `sips`.
+<Since version="1.9.0" /> ffmpeg comes from `requirements.txt` like on Linux and Windows: the
+[`ffmpeg-bin-9.0.2`](https://github.com/LibrePhotos/librephotos/releases/tag/ffmpeg-bin-9.0.2) release has a
+`macosx_14_0_arm64` wheel, which `scripts/ffmpeg/build.sh macos-arm64` builds with the same sources and switches as
+the other wheels ([The ffmpeg build](ffmpeg-build.md)), with `--install-name-dir=@rpath` and `@loader_path` run
+paths so the libraries load from the app. `ffmpeg-wheel.yml` builds it with the others, so the workflow here no
+longer builds ffmpeg and no job waits for a Mac runner to do it. The release also carries the Mac's build scripts
+(`ffmpeg-bin-9.0.2-build-scripts-macos-arm64.tar.xz`), since the first build-scripts bundle predates the Mac target.
 
 On macOS, `build_standalone.py` hands the Nuitka folder to `scripts/macos_bundle.py`, which writes into
 `build/standalone/`:
@@ -309,6 +309,13 @@ Chromium). The `from-source` job runs `smoke_standalone.py --from-source` on mac
 same code without the two-hour build. `REUSE_BUILD_FROM_RUN` at the top of the workflow, set to a run ID,
 skips the build and tests that run's app, to iterate on packaging and the smoke test; it must stay empty
 on `dev` (`api/tests/infra/test_macos_app.py` checks).
+
+<Since version="1.9.0" /> A pull request builds the C with `CCFLAGS=-O0` and runs the same smoke test; `dev`, manual
+runs and releases build it optimized. With the libraries that ship as bytecode (see the [Windows app](windows-installer.md#ci)),
+the C compile of a pull request takes about two minutes instead of ten. Both write Nuitka's
+compilation report (`--report`), uploaded as `nuitka-report-macos-arm64`, which lists every module and whether it is
+C or bytecode. The cask step lets Homebrew read its formulae from its API; with `HOMEBREW_NO_INSTALL_FROM_API` it
+cloned all of `homebrew/core` (1.5 GB, six minutes) to uninstall the cask.
 
 ## What is not done
 

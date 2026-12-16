@@ -1061,7 +1061,6 @@ def brew(*args: str) -> str:
     environment = {
         **os.environ,
         "HOMEBREW_NO_AUTO_UPDATE": "1",
-        "HOMEBREW_NO_INSTALL_FROM_API": "1",
         "HOMEBREW_NO_ANALYTICS": "1",
     }
     printable = " ".join(args)

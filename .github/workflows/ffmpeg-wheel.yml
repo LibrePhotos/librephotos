@@ -74,6 +74,7 @@ jobs:
           - { target: linux-x86_64, runner: ubuntu-24.04, image: manylinux_2_28_x86_64 }
           - { target: linux-aarch64, runner: ubuntu-24.04-arm, image: manylinux_2_28_aarch64 }
           - { target: win64, runner: ubuntu-24.04, image: "" }
+          - { target: macos-arm64, runner: macos-26, image: "" }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
@@ -103,7 +104,7 @@ jobs:
         with:
           python-version: "3.14"
       - name: Cross-compile with mingw-w64
-        if: matrix.image == ''
+        if: matrix.target == 'win64'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq gcc-mingw-w64-x86-64-win32 g++-mingw-w64-x86-64-win32 binutils-mingw-w64-x86-64 \
@@ -113,6 +114,18 @@ jobs:
           export PATH="$RUNNER_TEMP/venv/bin:$PATH" PYTHON="$RUNNER_TEMP/venv/bin/python"
           python apps/backend/scripts/ffmpeg/sources.py fetch "$RUNNER_TEMP/src" "$RUNNER_TEMP/archives"
           bash apps/backend/scripts/ffmpeg/build.sh "$TARGET" "$RUNNER_TEMP/src" out/stage "$SOURCE_URL" "$RUNNER_TEMP/work"
+          python apps/backend/scripts/build_ffmpeg_wheel.py out/stage "$TARGET" "$VERSION" "$SOURCE_URL" out/wheels
+      - name: Build natively on macOS
+        if: matrix.target == 'macos-arm64'
+        env:
+          LIBTOOLIZE: glibtoolize
+        run: |
+          brew install bash autoconf automake libtool pkgconf
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet -r apps/backend/scripts/ffmpeg/requirements.build.txt
+          export PATH="$RUNNER_TEMP/venv/bin:$PATH" PYTHON="$RUNNER_TEMP/venv/bin/python"
+          python apps/backend/scripts/ffmpeg/sources.py fetch "$RUNNER_TEMP/src" "$RUNNER_TEMP/archives"
+          "$(brew --prefix)/bin/bash" apps/backend/scripts/ffmpeg/build.sh "$TARGET" "$RUNNER_TEMP/src" out/stage "$SOURCE_URL" "$RUNNER_TEMP/work"
           python apps/backend/scripts/build_ffmpeg_wheel.py out/stage "$TARGET" "$VERSION" "$SOURCE_URL" out/wheels
       - name: Sizes
         run: |
@@ -159,6 +172,7 @@ jobs:
           - { target: linux-x86_64, runner: ubuntu-24.04, wheel: manylinux_2_28_x86_64 }
           - { target: linux-aarch64, runner: ubuntu-24.04-arm, wheel: manylinux_2_28_aarch64 }
           - { target: win64, runner: windows-latest, wheel: win_amd64 }
+          - { target: macos-arm64, runner: macos-26, wheel: "" }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     defaults:
@@ -179,13 +193,19 @@ jobs:
         with:
           name: ffmpeg-corpus
           path: ${{ runner.temp }}/corpus
-      - name: Unpack the reference and the new build
+      - name: Unpack the new build
+        run: |
+          python -m zipfile -e "$RUNNER_TEMP"/new-wheel/*.whl "$RUNNER_TEMP/new"
+          if [ "$RUNNER_OS" != Windows ]; then
+            chmod +x "$RUNNER_TEMP"/new/ffmpeg_bin/bin/*
+          fi
+      - name: Unpack the reference build
+        if: matrix.wheel != ''
         run: |
           curl -fsSL -o "$RUNNER_TEMP/reference.whl" "$REFERENCE_RELEASE/ffmpeg_bin-$REFERENCE_VERSION-py3-none-${{ matrix.wheel }}.whl"
           python -m zipfile -e "$RUNNER_TEMP/reference.whl" "$RUNNER_TEMP/reference"
-          python -m zipfile -e "$RUNNER_TEMP"/new-wheel/*.whl "$RUNNER_TEMP/new"
           if [ "$RUNNER_OS" != Windows ]; then
-            chmod +x "$RUNNER_TEMP"/reference/ffmpeg_bin/bin/* "$RUNNER_TEMP"/new/ffmpeg_bin/bin/*
+            chmod +x "$RUNNER_TEMP"/reference/ffmpeg_bin/bin/*
           fi
           {
             echo "### ${{ matrix.target }} installed size (bytes)"
@@ -198,6 +218,7 @@ jobs:
         working-directory: apps/backend
         run: python -m scripts.ffmpeg.compat check "$RUNNER_TEMP/new/ffmpeg_bin/bin"
       - name: Compatibility matrix against the reference build
+        if: matrix.wheel != ''
         working-directory: apps/backend
         run: |
           status=0
