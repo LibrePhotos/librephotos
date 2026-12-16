@@ -2986,6 +2986,8 @@
     "mergesuggestedpeople_other": "{{count}} pairs of people merged.",
     "mergesuggestedpeopleskipped_one": "{{count}} pair was skipped: one of its people was already merged or deleted.",
     "mergesuggestedpeopleskipped_other": "{{count}} pairs were skipped: one of their people was already merged or deleted.",
+    "mergesuggestedpeoplefailed_one": "{{count}} pair could not be merged. Try it again.",
+    "mergesuggestedpeoplefailed_other": "{{count}} pairs could not be merged. Try them again.",
     "facetagsnotwritten": "The faces are saved, but their tags did not reach every file: {{error}}",
     "facetagsnotwrittentitle": "Face tags not written",
     "setcoverphoto": "Cover photo set",

@@ -157,6 +157,24 @@ describe("routine photo changes", () => {
   });
 });
 
+describe("merging suggested people", () => {
+  it("says how many pairs merged and how many were skipped", () => {
+    notification.mergeSuggestedPeople(2, 1, 0);
+    expect(lastShown()).toMatchObject({
+      message: "2 pairs of people merged. 1 pair was skipped: one of its people was already merged or deleted.",
+      color: "green",
+    });
+  });
+
+  it("warns about the pairs that could not be merged", () => {
+    notification.mergeSuggestedPeople(1, 0, 2);
+    expect(lastShown()).toMatchObject({
+      message: "1 pair of people merged. 2 pairs could not be merged. Try them again.",
+      color: "orange",
+    });
+  });
+});
+
 describe("notification primitives", () => {
   it.each([
     ["success", "green"],

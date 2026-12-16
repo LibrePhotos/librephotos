@@ -22,7 +22,7 @@ const stubs = vi.hoisted(() => ({
   fetchPersonMergeSuggestions: vi.fn<(client: unknown, options: unknown) => Promise<PersonMergeSuggestion[]>>(),
   dismissPersonMergeSuggestion: vi.fn<(client: unknown, person: number, other: number) => Promise<void>>(),
   mergePerson: vi.fn<(client: unknown, target: number, source: number) => Promise<PersonMergeResponse>>(),
-  mergeSuggestedPeopleToast: vi.fn<(merged: number, skipped: number) => void>(),
+  mergeSuggestedPeopleToast: vi.fn<(merged: number, skipped: number, failed: number) => void>(),
 }));
 
 vi.mock("@librephotos/api-client", async importOriginal => {
@@ -92,7 +92,7 @@ async function render<T>(useHook: () => T, action: (value: T) => Promise<unknown
 describe("mergeSuggestedPairs", () => {
   it("merges each pair in turn, the other person into the suggested one", async () => {
     stubs.mergePerson.mockResolvedValue(MERGED);
-    expect(await mergeSuggestedPairs([pair(1, 2), pair(3, 4)])).toEqual({ merged: 2, skipped: 0 });
+    expect(await mergeSuggestedPairs([pair(1, 2), pair(3, 4)])).toEqual({ merged: 2, skipped: 0, failed: 0 });
     expect(stubs.mergePerson.mock.calls.map(([, target, source]) => [target, source])).toEqual([
       [1, 2],
       [3, 4],
@@ -101,7 +101,11 @@ describe("mergeSuggestedPairs", () => {
 
   it("skips a pair whose person is already merged away", async () => {
     stubs.mergePerson.mockResolvedValue(MERGED);
-    expect(await mergeSuggestedPairs([pair(1, 2), pair(2, 5), pair(6, 2)])).toEqual({ merged: 1, skipped: 2 });
+    expect(await mergeSuggestedPairs([pair(1, 2), pair(2, 5), pair(6, 2)])).toEqual({
+      merged: 1,
+      skipped: 2,
+      failed: 0,
+    });
     expect(stubs.mergePerson).toHaveBeenCalledTimes(1);
   });
 
@@ -109,14 +113,29 @@ describe("mergeSuggestedPairs", () => {
     stubs.mergePerson
       .mockRejectedValueOnce(new ApiError(404, "/persons/1/merge/", "Not found"))
       .mockResolvedValueOnce(MERGED);
-    expect(await mergeSuggestedPairs([pair(1, 2), pair(3, 4)])).toEqual({ merged: 1, skipped: 1 });
+    expect(await mergeSuggestedPairs([pair(1, 2), pair(3, 4)])).toEqual({ merged: 1, skipped: 1, failed: 0 });
     expect(stubs.mergePerson).toHaveBeenCalledTimes(2);
   });
 
-  it("stops at any other failure", async () => {
-    stubs.mergePerson.mockRejectedValueOnce(new ApiError(500, "/persons/1/merge/", "Server error"));
-    await expect(mergeSuggestedPairs([pair(1, 2), pair(3, 4)])).rejects.toBeInstanceOf(ApiError);
-    expect(stubs.mergePerson).toHaveBeenCalledTimes(1);
+  it("counts a pair that fails and goes on", async () => {
+    stubs.mergePerson
+      .mockRejectedValueOnce(new ApiError(409, "/persons/1/merge/", "Conflict"))
+      .mockRejectedValueOnce(new ApiError(500, "/persons/3/merge/", "Server error"))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(MERGED);
+    expect(await mergeSuggestedPairs([pair(1, 2), pair(3, 4), pair(5, 6), pair(7, 8)])).toEqual({
+      merged: 1,
+      skipped: 0,
+      failed: 3,
+    });
+    expect(stubs.mergePerson).toHaveBeenCalledTimes(4);
+  });
+
+  it("does not skip the partner of a pair that failed", async () => {
+    stubs.mergePerson
+      .mockRejectedValueOnce(new ApiError(409, "/persons/1/merge/", "Conflict"))
+      .mockResolvedValue(MERGED);
+    expect(await mergeSuggestedPairs([pair(1, 2), pair(3, 2)])).toEqual({ merged: 1, skipped: 0, failed: 1 });
   });
 });
 
@@ -151,7 +170,7 @@ describe("person merge suggestion hooks", () => {
       mutation.mutateAsync([pair(1, 2), pair(2, 3)])
     );
 
-    expect(stubs.mergeSuggestedPeopleToast).toHaveBeenCalledWith(1, 1);
+    expect(stubs.mergeSuggestedPeopleToast).toHaveBeenCalledWith(1, 1, 0);
     expect(calls).toContainEqual({ queryKey: albumKeys.peopleAlbums() });
     expect(calls).toContainEqual({ queryKey: faceKeys.personFaces() });
     expect(albumKeys.personMergeSuggestions("all").slice(0, albumKeys.peopleAlbums().length)).toEqual(

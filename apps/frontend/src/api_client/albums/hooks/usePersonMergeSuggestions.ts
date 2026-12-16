@@ -20,7 +20,7 @@ export const CONFIDENT_SIMILARITY = 0.9;
 
 export type MergeSuggestionPair = Pick<PersonMergeSuggestion, "person" | "other">;
 
-export type BulkMergeResult = { merged: number; skipped: number };
+export type BulkMergeResult = { merged: number; skipped: number; failed: number };
 
 export const mergeSuggestionKey = ({ person, other }: MergeSuggestionPair) => `${person.id}-${other.id}`;
 
@@ -64,6 +64,7 @@ export async function mergeSuggestedPairs(pairs: readonly MergeSuggestionPair[])
   const gone = new Set<number>();
   let merged = 0;
   let skipped = 0;
+  let failed = 0;
   for (const { person, other } of pairs) {
     if (gone.has(person.id) || gone.has(other.id) || person.id === other.id) {
       skipped += 1;
@@ -74,18 +75,18 @@ export async function mergeSuggestedPairs(pairs: readonly MergeSuggestionPair[])
       gone.add(other.id);
       merged += 1;
     } catch (error) {
-      if (!(error instanceof ApiError && error.status === 404)) throw error;
-      skipped += 1;
+      if (error instanceof ApiError && error.status === 404) skipped += 1;
+      else failed += 1;
     }
   }
-  return { merged, skipped };
+  return { merged, skipped, failed };
 }
 
 export const useMergeSuggestedPeopleMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (pairs: readonly MergeSuggestionPair[]) => mergeSuggestedPairs(pairs),
-    onSuccess: ({ merged, skipped }) => notification.mergeSuggestedPeople(merged, skipped),
+    onSuccess: ({ merged, skipped, failed }) => notification.mergeSuggestedPeople(merged, skipped, failed),
     onSettled: () => invalidateMergedPeople(queryClient),
   });
 };
