@@ -24,6 +24,7 @@ import PIL.Image
 from django.db.utils import IntegrityError
 from django.test import TestCase, override_settings
 
+from api.faces import photo_faces
 from api.faces.photo_faces import extract_faces
 from api.faces.sharpness import sharpness_of
 from api.geocode.photo_location import geolocate_photo, needs_geocoding
@@ -553,6 +554,30 @@ class ExtractFacesCharacterizationTest(TestCase):
 
         face = Face.objects.get(photo=self.photo)
         self.assertEqual(face.person.name, "Ada Lovelace")
+        self.assertEqual(face.det_score, 0.875)
+
+    @patch("api.faces.photo_faces.PIL.Image.open", return_value=_thumb_image())
+    @patch("api.faces.photo_faces.extractor")
+    def test_a_detection_on_a_face_region_looks_the_face_up_once(
+        self, extractor, _open
+    ):
+        import numpy as np
+
+        extractor.extract_from_exif.return_value = [(10, 60, 50, 20, "Ada Lovelace")]
+        extractor.extract_from_face_service.return_value = [
+            (11, 61, 51, 21, None, np.array([1.0, 0.0]), 0.875)
+        ]
+
+        with patch.object(
+            photo_faces,
+            "_most_overlapping_face",
+            wraps=photo_faces._most_overlapping_face,
+        ) as lookup:
+            extract_faces(self.photo)
+
+        self.assertEqual(1, lookup.call_count)
+        face = Face.objects.get(photo=self.photo)
+        self.assertEqual(face.encoding, np.array([1.0, 0.0]).tobytes().hex())
         self.assertEqual(face.det_score, 0.875)
 
     @patch("api.faces.photo_faces.PIL.Image.open", return_value=_thumb_image())

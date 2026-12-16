@@ -481,14 +481,7 @@ def _save_new_faces(scan: _FaceScan, faces: list[_FoundFace]) -> None:
                 photo, person, detected.location
             ):
                 scan.labelled.add(person.pk)
-            if detected.encoding is not None:
-                _give_encoding_to_overlapping_face(
-                    photo, detected.location, detected.encoding
-                )
-            if detected.det_score is not None:
-                _give_det_score_to_overlapping_face(
-                    photo, detected.location, detected.det_score
-                )
+            _give_detection_to_overlapping_face(photo, detected)
             continue
         scan.save(detected, person)
         if person is not None:
@@ -506,32 +499,18 @@ def _index_person_names(photo: Photo) -> None:
     recreate_search_captions([api.models.Photo.objects.get(pk=photo.pk)])
 
 
-def _give_encoding_to_overlapping_face(
-    photo: Photo,
-    location: tuple[int, int, int, int],
-    encoding: npt.NDArray[float64],
-) -> None:
-    """Store a detection's encoding on the face it overlaps most, if it has none.
-
-    That face came from an XMP region, which has no encoding of its own.
-    """
-    best_face = _most_overlapping_face(photo, location)
-    if best_face is None or best_face.encoding:
+def _give_detection_to_overlapping_face(photo: Photo, detected: DetectedFace) -> None:
+    best_face = _most_overlapping_face(photo, detected.location)
+    if best_face is None:
         return
-    # As save_detected_face and generate_face_encoding store it.
-    best_face.encoding = encoding.tobytes().hex()
-    best_face.unmatched_by = ""
-    best_face.save(update_fields=["encoding", "unmatched_by"])
-
-
-def _give_det_score_to_overlapping_face(
-    photo: Photo, location: FaceBox, det_score: float
-) -> None:
-    best_face = _most_overlapping_face(photo, location)
-    if best_face is not None:
+    if detected.encoding is not None and not best_face.encoding:
+        best_face.encoding = detected.encoding.tobytes().hex()
+        best_face.unmatched_by = ""
+        best_face.save(update_fields=["encoding", "unmatched_by"])
+    if detected.det_score is not None:
         api.models.face.Face.objects.filter(
             pk=best_face.pk, det_score__isnull=True
-        ).update(det_score=det_score)
+        ).update(det_score=detected.det_score)
 
 
 def _most_overlapping_face(

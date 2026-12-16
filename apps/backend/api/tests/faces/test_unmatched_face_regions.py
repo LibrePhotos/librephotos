@@ -12,6 +12,7 @@ import uuid
 from unittest.mock import patch
 
 import numpy as np
+import PIL.Image
 from constance.test import override_config
 from django.test import TestCase
 
@@ -133,8 +134,11 @@ class UnmatchedMarkClearedTest(TestCase):
             face.location_bottom,
             face.location_left,
         )
-        photo_faces._give_encoding_to_overlapping_face(
-            face.photo, location, _encoding()
+        photo_faces._give_detection_to_overlapping_face(
+            face.photo,
+            photo_faces.DetectedFace(
+                PIL.Image.new("RGB", (8, 8)), location, _encoding()
+            ),
         )
 
         face.refresh_from_db()
