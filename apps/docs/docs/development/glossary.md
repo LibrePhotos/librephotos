@@ -52,7 +52,7 @@ Backend paths are relative to `apps/backend`.
 | Album comment, like | `AlbumComment`, `AlbumLike` (`api/models/album_comment.py`): a comment or heart on one photo in one My album, seen only by its owner and members (#262); `api/albums/comments.py` | `api/albums/user/<id>/photos/<photo_id>/comments/`, `.../likes/`, `comments_enabled` on an album | |
 | Person share | `PersonShare`, `PersonSharePhoto` (`api/models/person_share.py`): a named Person shared with users, who see only the photos with a face labelled with it that its owner approved (#668); `api/faces/person_shares.py` | `api/persons/<person_id>/sharing/`, `.../pending/`, `.../review/`; listed under `api/photos/shared/tome/people/` | |
 | Collection | `AlbumCollection` (`api/models/album_collection.py`), the user's own grouping of their albums ("Travel", "Family"); an album can be in several, and only its owner sees them. Not a Tag, which labels photos | `api/albums/collections/`, `PUT api/albums/user/<id>/collections/`, `collection_ids` on an album, `?collection=` on `api/albums/user/list/` | album tags, album folders (#1009, #871) |
-| Memory | Computed in `api/views/memories.py`, no model | `api/memories/` | |
+| Memory | Computed in `api/views/memories.py`, no model; its `type` is `years_ago`, `month_years_ago` or `birthday` (one Person around their birthday, with `person` and `age`) | `api/memories/`; `?birthdays=true` adds the birthday memories, so a client whose `MemoryType` does not know `birthday` never gets one | |
 | Job | `LongRunningJob` (`api/models/long_running_job.py`) | `api/jobs/` | |
 | Image tag | The backend image's tag (`IMAGE_TAG`), not a Tag | `api/imagetag/` | |
 

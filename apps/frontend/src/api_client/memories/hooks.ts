@@ -11,6 +11,6 @@ import { apiClient } from "../api";
 export const useFetchMemoriesQuery = (options?: { size?: number; enabled?: boolean }) =>
   useQuery({
     queryKey: memoryKeys.list(options?.size),
-    queryFn: () => endpoints.fetchMemories(apiClient, options?.size),
+    queryFn: () => endpoints.fetchMemories(apiClient, options?.size, { birthdays: true }),
     enabled: options?.enabled ?? true,
   });

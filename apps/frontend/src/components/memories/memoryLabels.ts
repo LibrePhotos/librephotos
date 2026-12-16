@@ -1,9 +1,24 @@
 import type { Memory } from "@librephotos/api-client";
 import { MemoryType } from "@librephotos/api-client";
+import type { TFunction } from "i18next";
 import { parseInstant } from "../../util/dateUtils";
 
 /** What the labels read off a memory. */
 type DatedMemory = Readonly<Pick<Memory, "type" | "date">>;
+
+type BirthdayMemory = Readonly<Pick<Memory, "type" | "year" | "person" | "age">>;
+
+export function memoryBirthdayLabels(
+  t: TFunction,
+  memory: BirthdayMemory
+): Readonly<{ title: string; details: string }> | null {
+  if (memory.type !== MemoryType.BIRTHDAY || !memory.person || memory.age === null) {
+    return null;
+  }
+  const age =
+    memory.age > 0 ? t("personbirthdate.note.years", { count: memory.age }) : t("personbirthdate.note.newborn");
+  return { title: t("memories.birthday", { name: memory.person.name }), details: `${age} · ${memory.year}` };
+}
 
 /**
  * A month memory names itself by its month ("August 2019"); a day memory is

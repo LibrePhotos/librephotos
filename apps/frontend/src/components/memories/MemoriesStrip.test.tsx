@@ -81,6 +81,8 @@ function memory(id: string, yearsAgo: number, items: PigPhoto[]): Memory {
     start_date: `${2026 - yearsAgo}-10-10`,
     end_date: `${2026 - yearsAgo}-10-10`,
     location: "",
+    person: null,
+    age: null,
     numberOfItems: items.length,
     cover: defined(items[0], "the cover photo"),
     items,

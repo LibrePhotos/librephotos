@@ -3,12 +3,12 @@ import { ActionIcon, Alert, Box, Button, Group, Text } from "@mantine/core";
 import { IconUserPlus } from "@tabler/icons-react";
 import React, { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { useFetchPeopleAlbumsQuery } from "../../api_client/albums/hooks";
 import { useDetectFacesReport, useDrawnFaceResult } from "../../api_client/faces";
 import { DisabledReason } from "../common/DisabledReason";
 import { DetectFacesStatus, DrawnFaceStatus } from "./FaceSearchStatus";
 import type { FaceLocationType } from "./lightbox.types";
 import { ageOnPhoto } from "./personAgeOnPhoto";
+import { usePersonBirthDates } from "./personBirthDates";
 import { PersonDetail } from "./PersonDetailComponent";
 import { SectionTitle } from "./SectionTitle";
 import classes from "./Sidebar.module.css";
@@ -53,11 +53,7 @@ export function PeopleSection({
   const { t } = useTranslation();
 
   const people = useMemo(() => photoDetail.people ?? [], [photoDetail.people]);
-  const { data: knownPeople } = useFetchPeopleAlbumsQuery(isPublic);
-  const birthDates = useMemo(
-    () => new Map((knownPeople ?? []).flatMap(person => (person.birth_date ? [[person.name, person.birth_date]] : []))),
-    [knownPeople]
-  );
+  const birthDates = usePersonBirthDates(isPublic);
   const canAddFace = !isPublic && !!onAddFaceRequest;
   const faceIds = useMemo(() => people.map(person => person.face_id), [people]);
   // Detect faces again on this photo answers here (#1117); its new faces are marked

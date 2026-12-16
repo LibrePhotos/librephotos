@@ -41,6 +41,8 @@ With a birth date, the person's page shows "Born _date_ · _N_ years old" under 
 
 <Since version="1.8.0" /> The same age shows in the photo's **People** section, under each face's name, as it was on the day the photo was taken ("Age 3", "4 months", "Newborn"). It follows the same rules: no age for a person without a birth date, a photo without a date, or one from before the birth. Public links, shared albums and photos another user shares with you never show it.
 
+<Since version="1.9.0" /> While a [slideshow](./photo-viewer.md#toolbar) plays, the bottom-left corner shows the people on the photo who have a birth date, each with their age on that photo ("Emma · Age 3"), by the same rules. Around a person's birthday, [Memories](./memories.md#birthdays) also brings back their photos from each earlier birthday.
+
 Only you see a birth date: it is not part of shared albums, public links or what other users see of a photo. [Face training](./face-suggestions.md) also uses it: it never suggests a person for a face on a photo taken before their birth date.
 
 #### Groups of people {#groups-of-people}

@@ -50,6 +50,16 @@ Eine Erinnerung entsteht aus den Tagen, unter denen die Zeitleiste die Fotos sch
 - **Der 29. Februar** weicht in Jahren ohne diesen Tag auf den 28. aus.
 - **Dein Tag, nicht der des Servers.** Der Jahrestag richtet sich nach deiner eigenen Zeitzone (**Einstellungen → Fotos → Erweitert → Zeitzone**). Erinnerungen wechseln also um deine Mitternacht und nicht um die des Servers.
 
+### Geburtstage {#birthdays}
+
+<Since version="1.9.0" /> Jede deiner Personen mit einem [Geburtsdatum](./albums.md#birth-date-and-age) bekommt Geburtstags-Erinnerungen: Von 3 Tagen vor ihrem Geburtstag bis 3 Tage danach beginnen die Reihe der Erinnerungen und die Seite Erinnerungen mit einer Kachel für jedes frühere Jahr, in dem es Fotos dieser Person innerhalb von 3 Tagen um ihren Geburtstag gibt. Das nächstliegende Jahr steht zuerst. Die Kachel nennt den Geburtstag der Person, das Alter, das sie in dem Jahr wurde, und das Jahr („5 Jahre · 2024“). Das Jahr ihrer Geburt heißt „Neugeboren“. Beim Abspielen siehst du nur die Fotos, auf denen die Person ist, und die Diashow zeigt ihr Alter auf jedem Foto.
+
+- Die Fotos kommen aus deiner eigenen Bibliothek, über die Gesichter, die mit dieser Person benannt sind. Ein gelöschtes Gesicht zählt nicht.
+- Der Geburtstag in diesem Jahr ist noch keine Erinnerung, wie bei den anderen Erinnerungen.
+- Ein Geburtstag am 29. Februar ist in anderen Jahren der 28.
+- Eine Person ohne Geburtsdatum hat keine Geburtstags-Erinnerungen, und niemand außer dir sieht sie.
+- Ein Foto, das in einer Geburtstags-Erinnerung und in einer gewöhnlichen Erinnerung derselben Tage ist, wird in **Galerie** und **Alle abspielen** nur einmal gezeigt und gezählt.
+
 ### Was ausgelassen wird {#what-is-left-out}
 
 Erinnerungen nutzen dieselben Fotos wie deine Zeitleiste: deine eigenen Fotos, die nicht ausgeblendet, nicht [archiviert](./viewing-photos.md#archive) und nicht im Papierkorb sind. Außerdem nur das Hauptfoto eines [Stapels](./stacks-and-file-variants.md). So wird ein RAW/JPEG-Paar nicht zweimal gezeigt. Dazu kommt: Fotos, die als **Screenshots** und **Dokumente** erkannt wurden, werden übersprungen. Ein Screenshot von vor vier Jahren ist keine Erinnerung an irgendetwas.

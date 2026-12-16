@@ -685,6 +685,7 @@
     "photocount_one": "{{count}} photo",
     "photocount_other": "{{count}} photos",
     "play": "Play this memory",
+    "birthday": "{{name}}'s birthday",
     "playall": "Play all",
     "tiles": "Tiles",
     "gallery": "Gallery",
