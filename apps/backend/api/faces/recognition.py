@@ -144,11 +144,6 @@ def get_face_encodings(
 def detect_faces(
     image_path: str,
 ) -> list[tuple[list[int], npt.NDArray[float64] | None, float | None]]:
-    """Every face in the picture: [(location, encoding)], encoding None if not sent.
-
-    The sidecar computes the encodings while detecting; a sidecar from before
-    it sent them leaves them to ``api.faces.photo_faces.generate_face_encoding``.
-    """
     payload: dict[str, object] = {
         "source": image_path,
         "model_name": face_model_name(),
