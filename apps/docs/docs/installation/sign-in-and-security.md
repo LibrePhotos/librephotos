@@ -89,7 +89,7 @@ Each entry must match the address in the browser exactly, scheme and port includ
 
 | Variable | `.env` key | Default | What it does |
 | --- | --- | --- | --- |
-| `SECRET_KEY` | `shhhhKey` | _(generated)_ | The Django secret key that signs sessions and tokens. Set it and LibrePhotos uses it. Leave it unset and the backend generates one and keeps it in `secret.key` in `protected_media` (in the logs directory in 1.3.0 and older; a newer release moves it on its first start, see [Internal files](../user-guide/internal-files.md)). Changing the key signs every user out, and the secrets kept encrypted in the database (the Nextcloud app password, the email server password) read as empty until they are entered again or the old key is back (outgoing email stays off until then); the log names each one once. |
+| `SECRET_KEY` | `shhhhKey` | _(generated)_ | The Django secret key that signs sessions and tokens. Set it and LibrePhotos uses it. Leave it unset and the backend generates one and keeps it in `secret.key` in `protected_media` (in the logs directory in 1.3.0 and older; a newer release moves it on its first start, see [Internal files](../user-guide/internal-files.md)). Changing the key signs every user out, and the secrets kept encrypted in the database (the Nextcloud app password, the email server password) read as empty until they are entered again or the old key is back (outgoing email stays off, and Nextcloud browsing and scans say the app password has to be entered again without contacting Nextcloud); the log names each one once. |
 
 ## Which Nextcloud servers may be contacted {#which-nextcloud-servers-may-be-contacted}
 

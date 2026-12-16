@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; UpdateCheckOptOut at 2f717a650 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it. UndecryptableField at 403458d0c plus the PR that added it. AppWindowMac and AppWindowWindows at 59552164b plus the PR that added them; AppWindowMacPasswords at 75a8ff86c plus the PR that added it. SelfInstall at 75a8ff86c plus the PR that added it. PortShare, LinuxTray and LinuxInstall at ce5c6bb01 plus the PR that added them. FolderSwap at 9053731a4 plus the PR that added the waits.
+Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; UpdateCheckOptOut at 2f717a650 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it. AppWindowMac and AppWindowWindows at 59552164b plus the PR that added them; AppWindowMacPasswords at 75a8ff86c plus the PR that added it. SelfInstall at 75a8ff86c plus the PR that added it. PortShare, LinuxTray and LinuxInstall at ce5c6bb01 plus the PR that added them. FolderSwap at 9053731a4 plus the PR that added the waits.
 
 ## BackupPrune
 
@@ -503,8 +503,10 @@ Promises (`apps/backend/api/models/encrypted_fields.py` `_from_database`, `_to_d
 | UndecryptableFieldBefore | mutation: loading raises (the code before 1.9.0) | LoadsNeverFail |
 | UndecryptableFieldBrokenSavesEmpty | mutation: the empty value is encrypted again on save | NoSilentLoss |
 
-- `EmailConfig.is_configured` is False while its secret is an `UndecryptableText`, so no mail is sent with an empty password; `email_is_configured` logs the warning it logged before for the `BadSignature`.
+- `EmailConfig.is_configured` is False while its secret is an `UndecryptableText`, so no mail is sent with an empty password; `email_is_configured` logs the warning it logged before for the `BadSignature`. Likewise `nextcloud.server_address.connect` raises `AppPasswordUndecryptable` before contacting Nextcloud, and the scan job fails with that message as a warning. Both only refuse to use the value; neither writes it, so no step of the model changes.
 - Left out: a full save that races an `Assign` (Django's usual last-save-wins for every field) and migration 0277, which reads the column itself and still stops on such a value (`EncryptedFieldFormat`).
+
+Last confirmed against the code at 403458d0c plus the PR that added it.
 
 ## SidecarSupervisor
 
