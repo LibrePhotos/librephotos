@@ -87,6 +87,7 @@ from api.stacks.live_photo import (
 )
 from api.thumbnails import render
 from api.thumbnails.render import render_big_thumbnail_to
+from api.thumbnails.unreadable import undecodable
 from api.video import color, transcode_cache
 
 logger = logging.getLogger(__name__)
@@ -142,8 +143,13 @@ def _rendered_perceptual_hash(
                 path, rendered, local_orientation, legacy, height=height
             )
             return calculate_perceptual_hash(rendered)
-    except Exception:
-        logger.exception("could not render %s to compare it with the index", path)
+    except Exception as error:
+        if undecodable(error):
+            logger.warning(
+                "could not render %s to compare it with the index: %s", path, error
+            )
+        else:
+            logger.exception("could not render %s to compare it with the index", path)
         return None
 
 
