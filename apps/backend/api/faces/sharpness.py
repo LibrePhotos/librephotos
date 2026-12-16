@@ -15,7 +15,12 @@ SHARPNESS_SIZE = 112
 
 
 def sharpness_of(jpeg: bytes) -> float | None:
-    gray = cv2.imdecode(np.frombuffer(jpeg, dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
+    if not jpeg:
+        return None
+    try:
+        gray = cv2.imdecode(np.frombuffer(jpeg, dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
+    except cv2.error:
+        return None
     if gray is None:
         return None
     shrinking = min(gray.shape[:2]) >= SHARPNESS_SIZE

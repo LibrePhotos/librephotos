@@ -87,6 +87,9 @@ class SharpnessTest(SimpleTestCase):
     def test_bytes_that_are_no_picture_have_none(self) -> None:
         self.assertIsNone(sharpness_of(b"not a picture"))
 
+    def test_an_empty_crop_has_none(self) -> None:
+        self.assertIsNone(sharpness_of(b""))
+
 
 class RelativeSizeTest(SimpleTestCase):
     def test_the_box_height_over_the_shorter_side_of_the_picture(self) -> None:
@@ -250,6 +253,15 @@ class MeasureFacesTest(MeasureFacesTestCase):
 
     def test_a_crop_that_cannot_be_read_leaves_the_sharpness_empty(self) -> None:
         face = self._face(crop=False, image="faces/gone.jpg")
+
+        measure_faces(Face.objects.all())
+
+        self.assertEqual((None, 0.5), self.measures(face))
+
+    def test_an_empty_crop_file_leaves_the_sharpness_empty(self) -> None:
+        face = self._face()
+        with open(face.image.path, "wb"):
+            pass
 
         measure_faces(Face.objects.all())
 
