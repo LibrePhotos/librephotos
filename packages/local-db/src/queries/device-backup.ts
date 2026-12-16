@@ -179,6 +179,20 @@ export async function adoptServerInstance(db: AppDatabase, instance: string, now
   return known != null;
 }
 
+export function rememberServerCopiesSql(hashes: SQL): SQL {
+  return sql`UPDATE local_asset SET uploaded_hash = hash
+             WHERE hash IN (${hashes}) AND uploaded_hash IS NOT hash`;
+}
+
+export function rememberDeletedServerCopiesSql(photoIds: readonly string[]): SQL[] {
+  if (photoIds.length === 0) return [];
+  return [
+    rememberServerCopiesSql(
+      sql`SELECT image_hash FROM remote_photo WHERE id IN (SELECT value FROM json_each(${JSON.stringify(photoIds)}))`
+    ),
+  ];
+}
+
 export async function uploadedHashOf(db: AppDatabase, assetId: string): Promise<string | null> {
   const row = await db.get<{ uploaded_hash: string | null } | undefined>(
     sql`SELECT uploaded_hash FROM local_asset WHERE id = ${assetId}`
@@ -200,18 +214,35 @@ export async function settleUnchangedUpload(db: AppDatabase, assetId: string, no
 
 export const ALBUM_UNKNOWN = "album_unknown";
 export const ALBUM_UNKNOWN_RETRY_MS = 15 * 60 * 1000;
+export const ACCESS_LOST = "access_lost";
+export const ACCESS_LOST_RETRY_MS = 15 * 60 * 1000;
 
-export async function holdUploadForAlbum(db: AppDatabase, assetId: string, now: number): Promise<void> {
+export type UploadHold = typeof ALBUM_UNKNOWN | typeof ACCESS_LOST;
+
+const HOLD_RETRY_MS: Record<UploadHold, number> = {
+  [ALBUM_UNKNOWN]: ALBUM_UNKNOWN_RETRY_MS,
+  [ACCESS_LOST]: ACCESS_LOST_RETRY_MS,
+};
+
+async function holdUpload(db: AppDatabase, assetId: string, hold: UploadHold, now: number): Promise<void> {
   await db.run(
-    sql`UPDATE upload_queue SET state = 'pending', progress = 0, last_error = ${ALBUM_UNKNOWN},
-               next_attempt_at = ${now + ALBUM_UNKNOWN_RETRY_MS}
+    sql`UPDATE upload_queue SET state = 'pending', progress = 0, last_error = ${hold},
+               next_attempt_at = ${now + HOLD_RETRY_MS[hold]}
         WHERE asset_id = ${assetId}`
   );
 }
 
-export async function heldUploadCount(db: AppDatabase): Promise<number> {
+export async function holdUploadForAlbum(db: AppDatabase, assetId: string, now: number): Promise<void> {
+  await holdUpload(db, assetId, ALBUM_UNKNOWN, now);
+}
+
+export async function holdUploadForAccess(db: AppDatabase, assetId: string, now: number): Promise<void> {
+  await holdUpload(db, assetId, ACCESS_LOST, now);
+}
+
+export async function heldUploadCount(db: AppDatabase, hold: UploadHold = ALBUM_UNKNOWN): Promise<number> {
   const row = await db.get<{ c: number }>(
-    sql`SELECT COUNT(*) AS c FROM upload_queue WHERE state = 'pending' AND last_error = ${ALBUM_UNKNOWN}`
+    sql`SELECT COUNT(*) AS c FROM upload_queue WHERE state = 'pending' AND last_error = ${hold}`
   );
   return row.c;
 }
@@ -219,7 +250,7 @@ export async function heldUploadCount(db: AppDatabase): Promise<number> {
 export async function releaseHeldUploads(db: AppDatabase): Promise<void> {
   await db.run(
     sql`UPDATE upload_queue SET last_error = NULL, next_attempt_at = NULL
-        WHERE state = 'pending' AND last_error = ${ALBUM_UNKNOWN}`
+        WHERE state = 'pending' AND last_error IN (${ALBUM_UNKNOWN}, ${ACCESS_LOST})`
   );
 }
 

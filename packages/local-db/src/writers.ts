@@ -1,6 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import { runBatch } from "./batch";
 import { reapplyAlbumEditsSql, reapplyPersonEditsSql } from "./queries/album-edits";
+import { rememberServerCopiesSql } from "./queries/device-backup";
 import { liveEditsOf, photoEditKept, reapplyPhotoEditsSql, refreshPhotoEditBaseSql } from "./queries/photo-edits";
 import type { AppDatabase } from "./types";
 
@@ -92,6 +93,7 @@ export function upsertRemotePhotosSql(rows: readonly RemotePhotoInput[]): SQL[] 
           search_location = excluded.search_location, dominant_color = excluded.dominant_color,
           thumbhash = excluded.thumbhash,
           bucket_day = excluded.bucket_day, bucket_month = excluded.bucket_month`,
+    rememberServerCopiesSql(sql`SELECT json_extract(value, '$[1]') FROM json_each(${page})`),
     ...reapplyPhotoEditsSql(rows),
     ...refreshPhotoEditBaseSql(rows),
   ];
@@ -123,7 +125,8 @@ export async function deleteOwnedRemotePhotosByHash(
   let deleted = 0;
   for (const batch of chunk(imageHashes, BATCH_SIZE)) {
     const owned = sql`SELECT id FROM remote_photo WHERE owner_id = ${ownerId} AND image_hash IN (${inList(batch)})`;
-    const [, removed] = await db.batch([
+    const [, , removed] = await db.batch([
+      db.run(rememberServerCopiesSql(sql`SELECT image_hash FROM remote_photo WHERE id IN (${owned})`)),
       db.run(sql`DELETE FROM remote_photo_detail WHERE photo_id IN (${owned})`),
       db.all<{ id: string }>(
         sql`DELETE FROM remote_photo WHERE owner_id = ${ownerId} AND image_hash IN (${inList(batch)}) RETURNING id`

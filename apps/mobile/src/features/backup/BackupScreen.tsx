@@ -478,6 +478,8 @@ function blockerText(t: Translate, blocker: BackupBlocker): string {
       return t("backup.blockerFailed", { count: blocker.count });
     case "album_unknown":
       return t("backup.blockerAlbumUnknown", { count: blocker.count });
+    case "access_lost":
+      return t("backup.blockerAccessLost", { count: blocker.count });
     case "too_large":
       return t("backup.blockerTooLarge", { count: blocker.count });
   }

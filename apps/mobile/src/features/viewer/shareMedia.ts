@@ -20,7 +20,7 @@ import { contentType, isMedia } from "@/lib/download";
 
 export type ShareTarget =
   /** On this phone: `uri` is the asset's `file://`, `ph://` or `content://` uri. */
-  | { kind: "local"; localId: string | null; uri: string }
+  | { kind: "local"; localId: string | null; uri: string; filename?: string | null }
   /** Only on the server; `filename` is the original's name when the details know it. */
   | { kind: "remote"; imageHash: string; filename: string | null };
 
@@ -33,12 +33,36 @@ export type ShareArgs = {
   dialogTitle?: string;
 };
 
+const SHARED_ID = "shared:";
+
+type LocalTarget = Extract<ShareTarget, { kind: "local" }>;
+
+async function freshShareDir(): Promise<string | null> {
+  const cache = FileSystem.cacheDirectory;
+  if (!cache) return null;
+  const dir = `${cache}share/`;
+  await FileSystem.deleteAsync(dir, { idempotent: true });
+  await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+  return dir;
+}
+
+async function copyForShare(target: LocalTarget): Promise<string | null> {
+  const dir = await freshShareDir();
+  if (!dir) return null;
+  const { stem, extension } = splitFilename(target.filename ?? null);
+  const copy = `${dir}${stem ?? "shared"}${extension ? `.${extension}` : ""}`;
+  await FileSystem.copyAsync({ from: target.uri, to: copy });
+  return copy;
+}
+
 /** The share sheet takes `file://` only; a `ph://` (iOS) or `content://` asset is resolved first. */
-async function localFileUri(target: Extract<ShareTarget, { kind: "local" }>): Promise<string | null> {
+async function localFileUri(target: LocalTarget): Promise<string | null> {
   if (target.uri.startsWith("file://")) return target.uri;
-  if (!target.localId) return null;
-  const info = await MediaLibrary.getAssetInfoAsync(target.localId, { shouldDownloadFromNetwork: true });
-  return info.localUri ?? null;
+  if (target.localId && !target.localId.startsWith(SHARED_ID)) {
+    const info = await MediaLibrary.getAssetInfoAsync(target.localId, { shouldDownloadFromNetwork: true });
+    return info?.localUri ?? null;
+  }
+  return target.uri.startsWith("content://") ? await copyForShare(target) : null;
 }
 
 /** `IMG_0001.JPG` → `{ stem: "IMG_0001", extension: "JPG" }`, made safe for a file name. */
@@ -86,12 +110,8 @@ export async function shareMedia(args: ShareArgs): Promise<ShareResult> {
       return "shared";
     }
 
-    const cache = FileSystem.cacheDirectory;
-    if (!cache) return "failed";
-    const dir = `${cache}share/`;
-    // Whatever the last share left for its receiving app is done with by now.
-    await FileSystem.deleteAsync(dir, { idempotent: true });
-    await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+    const dir = await freshShareDir();
+    if (!dir) return "failed";
     const file = await downloadForShare(args, args.target, dir);
     if (!file) return "failed";
     await Sharing.shareAsync(file.uri, { mimeType: file.mimeType ?? undefined, dialogTitle: args.dialogTitle });

@@ -205,6 +205,10 @@ function appSeams(account: Account): SyncAllOptions {
         gate,
         inExcludedAlbum: createExcludedAlbumCheck(ctx.db, getMediaProvider()),
         materialize: (asset, signal) => getAssetHasher().materialize(asset, signal),
+        mediaAccess: async () => {
+          const permission = await getMediaProvider().getPermissions();
+          return permission.granted ? permission.accessPrivileges : "none";
+        },
         signal: ctx.signal,
         log: ctx.log,
         onProgress: (id, sent, total) =>
@@ -223,6 +227,7 @@ function appSeams(account: Account): SyncAllOptions {
         skipped: result.skipped,
         gated: result.gated,
         held: result.held,
+        waitsForAccess: result.waitsForAccess,
         failed: result.failed,
         error: result.error,
       };

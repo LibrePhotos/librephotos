@@ -510,6 +510,10 @@ not have. After you restored the server from an older backup, tap **Check all
 photos again** on the Backup tab: the app does the same check. Both also send
 photos you deleted on the server.
 
+<Since version="1.9.0" /> This also holds for a photo that was on the server before the app backed it
+up, for example one you uploaded from another device: once the app has seen it on the server,
+deleting it there keeps it deleted.
+
 <Since version="1.8.0" /> Right before each upload the app checks your album
 choices again, and asks the phone whether the photo is in an album you excluded.
 A photo that is, or that is in no selected album any more, leaves the queue
@@ -521,6 +525,11 @@ next sync, or when you tap **Back up now**. Excluding an album does not
 stop a photo that is already being sent, and while the app may only see the
 photos you selected for it on iOS, it cannot see which albums a photo is in, so
 only exclusions it learned about before count.
+
+<Since version="1.9.0" /> When you narrow the app's access to selected photos, the queued photos it can
+no longer read wait instead of failing: the Backup tab says how many wait and why. The app tries again
+after 15 minutes at the earliest, or when you tap **Back up now**. Allow access to all photos to back
+them up.
 
 <Since version="1.8.0" /> When an excluded album disappears from the phone, for
 example because you deleted it or moved its photos elsewhere, its photos are no
@@ -926,6 +935,9 @@ share extension is being finalized.
 the charger when **Wi-Fi only** or **Charging only** is on. Sharing the
 same file again after it was uploaded checks it again: a changed file is
 uploaded, and an unchanged one shows as already on the server.
+
+<Since version="1.9.0" /> **Share** in the viewer also works for a photo you shared to LibrePhotos: the
+app copies it first, because other apps only take files.
 
 <Since version="1.9.0" /> **Add to album** on the share screen picks one of your albums or names a new
 one, like dropping files on an album in the web. The photos go into it once every upload of the share

@@ -563,6 +563,10 @@ export const en = {
       "{{count}} photo waits: the phone did not say which album it is in, and you excluded one. Tap “Back up now” to ask again.",
     blockerAlbumUnknown_other:
       "{{count}} photos wait: the phone did not say which album they are in, and you excluded one. Tap “Back up now” to ask again.",
+    blockerAccessLost:
+      "{{count}} photo waits: LibrePhotos can no longer read it. Allow access to all photos to back it up.",
+    blockerAccessLost_other:
+      "{{count}} photos wait: LibrePhotos can no longer read them. Allow access to all photos to back them up.",
     blockerJobFailed: "Backup stopped: {{message}}",
     blockerTooLarge:
       "The server refused {{count}} upload as too large (HTTP 413). Raise the limit of its reverse proxy (client_max_body_size in nginx), for example to 2m, then tap “Retry failed”.",
