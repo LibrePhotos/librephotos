@@ -13,7 +13,7 @@ from itertools import batched
 from uuid import UUID
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 
 from api.directory_watcher.file_grouping import (
     find_matching_jpeg_photo,
@@ -38,7 +38,7 @@ from api.models import (
 )
 from api.models.long_running_job import JobCancelledError
 from api.models.pending_move import PendingMove
-from api.models.photo import CategorySource, LocationSource
+from api.models.photo import HEAVY_PHOTO_COLUMNS, CategorySource, LocationSource
 from api.models.stack_locks import lock_stacks
 from api.photos.files import dissolve_groups, free_for_main
 from api.photos.right_drive import on_wrong_drive
@@ -256,6 +256,19 @@ def _join_live_photo(
     settle({path: moves})
 
 
+RAW_CHUNK = 100
+
+
+def _light_raw_photos(
+    raw_only_photos: QuerySet[Photo], chunk: tuple[UUID, ...]
+) -> QuerySet[Photo]:
+    return (
+        raw_only_photos.filter(pk__in=chunk)
+        .select_related("owner", "main_file")
+        .defer(*HEAVY_PHOTO_COLUMNS)
+    )
+
+
 def repair_ungrouped_file_variants(user: User, job_id: UUID) -> None:
     """
     Post-scan job to fix any ungrouped file variants.
@@ -277,22 +290,25 @@ def repair_ungrouped_file_variants(user: User, job_id: UUID) -> None:
         return
 
     try:
-        # Find Photos where main_file is RAW (potential orphans)
         raw_only_photos = Photo.objects.owned_by(user).filter(
             main_file__type=File.RAW_FILE
         )
-
-        lrj.update_progress(current=0, target=raw_only_photos.count())
+        pks = list(raw_only_photos.values_list("pk", flat=True))
+        lrj.update_progress(current=0, target=len(pks))
 
         merged_count = 0
         fixed_main_file_count = 0
+        done = 0
 
-        for raw_photo in raw_only_photos:
-            lrj.stop_if_cancelled()
-            if _promote_image_main_file(raw_photo):
-                fixed_main_file_count += 1
-            elif _merge_raw_into_jpeg_photo(raw_photo, user, job_id):
-                merged_count += 1
+        for chunk in batched(pks, RAW_CHUNK):
+            for raw_photo in _light_raw_photos(raw_only_photos, chunk):
+                lrj.stop_if_cancelled()
+                if _promote_image_main_file(raw_photo):
+                    fixed_main_file_count += 1
+                elif _merge_raw_into_jpeg_photo(raw_photo, user, job_id):
+                    merged_count += 1
+            done += len(chunk)
+            lrj.update_progress(current=done)
 
         repair_live_photos(user, job_id, lrj.stop_if_cancelled)
 

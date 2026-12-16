@@ -20,6 +20,7 @@ from django.test import TestCase
 from api.directory_watcher import repair_jobs
 from api.directory_watcher.repair_jobs import repair_ungrouped_file_variants
 from api.models import File, LongRunningJob, Photo
+from api.models.photo import HEAVY_PHOTO_COLUMNS
 from api.photos.media_files import get_or_create_file
 from api.tests.utils import create_test_job, create_test_photo, create_test_user
 
@@ -97,10 +98,8 @@ class RepairUngroupedFileVariantsTest(TestCase):
         self.assertEqual(job.job_type, LongRunningJob.JOB_REPAIR_FILE_VARIANTS)
         self.assertTrue(job.finished)
         self.assertFalse(job.failed)
-        # progress_target is the RAW-photo count captured before the loop;
-        # progress_current is never advanced inside the loop.
         self.assertEqual(job.progress_target, 1)
-        self.assertEqual(job.progress_current, 0)
+        self.assertEqual(job.progress_current, 1)
         self.assertIsNotNone(job.started_at)
         self.assertIsNotNone(job.finished_at)
 
@@ -295,3 +294,42 @@ class RepairUngroupedFileVariantsTest(TestCase):
             LongRunningJob.objects.get(job_id=str(self.job_id)).result is None
         )
         self.assertEqual(job.result["error"], "kaboom")
+
+    def test_walks_raw_photos_in_light_chunks_and_counts_progress(self):
+        for i in range(5):
+            self._make_photo(self._make_file(f"CHUNK_{i}.CR2"))
+        seen = []
+
+        def promote(photo):
+            seen.append(
+                (photo.get_deferred_fields(), _job(self.job_id).progress_current)
+            )
+            return False
+
+        with (
+            patch.object(repair_jobs, "RAW_CHUNK", 2),
+            patch.object(repair_jobs, "_promote_image_main_file", side_effect=promote),
+        ):
+            repair_ungrouped_file_variants(self.user, self.job_id)
+
+        self.assertEqual([progress for _, progress in seen], [0, 0, 2, 2, 4])
+        for deferred, _ in seen:
+            self.assertTrue(set(HEAVY_PHOTO_COLUMNS) <= deferred)
+        job = _job(self.job_id)
+        self.assertEqual((job.progress_current, job.progress_target), (5, 5))
+
+    def test_merges_every_raw_photo_across_chunks(self):
+        pairs = [
+            (
+                self._make_photo(self._make_file(f"MANY_{i}.CR2")),
+                self._make_photo(self._make_file(f"MANY_{i}.jpg")),
+            )
+            for i in range(3)
+        ]
+
+        with patch.object(repair_jobs, "RAW_CHUNK", 1):
+            repair_ungrouped_file_variants(self.user, self.job_id)
+
+        for raw_photo, jpeg_photo in pairs:
+            self.assertFalse(Photo.objects.filter(pk=raw_photo.pk).exists())
+            self.assertEqual(jpeg_photo.files.count(), 2)

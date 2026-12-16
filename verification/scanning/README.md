@@ -1,6 +1,6 @@
 # scanning
 
-TLA+ models of the scan: grouping exact copies into Photos, the lock order of grouping against a permanent delete, the missing-files check, a library drive that comes back under another letter, a scan while another drive has the letter of the library, the watch that lets new photos appear by themselves, the sidecar watchdog lease, the repair that merges a RAW photo into its JPEG, and the check of the files' contents.
+TLA+ models of the scan: grouping exact copies into Photos, the lock order of grouping against a permanent delete, the missing-files check, a library drive that comes back under another letter, a scan while another drive has the letter of the library, the watch that lets new photos appear by themselves, the sidecar watchdog lease, the repair that merges a RAW photo into its JPEG and how it walks the RAW photos, and the check of the files' contents.
 
 Run one model from this folder:
 
@@ -395,6 +395,28 @@ Promise: the repair of file variants never takes away what the user gave a photo
 
 - Fixed in 1.8.0: the repair runs after every scan, and merged every pair. A RAW photo the user had put into an album, tagged, rated or edited lost all of it, and one in the trash came back as part of the JPEG's photo.
 - An insert that points at the RAW photo (an album, a tag) takes a `KEY SHARE` lock on its row, which waits for the repair's `FOR UPDATE` and then fails on the deleted row, so `Give` and `Merge` are one step each.
+
+## RepairWalk
+
+Promise: the repair of file variants holds at most one chunk of photos in memory (`Light`), its progress moves with the photos it has done (`Follows`), and never passes its target (`Bounded`), while scans add photos and the user changes or deletes them.
+
+| Action | Backend |
+|---|---|
+| `Born(p)`, `Promote(p)`, `Remove(p)` | a scan or upload that adds a RAW photo, a scan that attaches an image, a delete |
+| `Start` | `apps/backend/api/directory_watcher/repair_jobs.py` `repair_ungrouped_file_variants`: the ids of the RAW photos, `update_progress(target=...)` |
+| `Read` | `_light_raw_photos`: the chunk of `RAW_CHUNK` ids, only the photos still with a RAW main file, without `HEAVY_PHOTO_COLUMNS` |
+| `Visit(p)` | `_promote_image_main_file` or `_merge_raw_into_jpeg_photo` (RawMerge) |
+| `Count` | `update_progress(current=...)` after each chunk |
+
+| Config | Walk | Kind | Expected |
+|---|---|---|---|
+| RepairWalk | "ids" | current code | ok |
+| RepairWalkWhole | "whole" | mutation (the code before 1.9.0) | Light |
+| RepairWalkSilent | "silent" | mutation (the progress stays at 0) | Follows |
+| RepairWalkCursor | "cursor" | mutation (`.iterator()` over the live table) | Bounded |
+
+- Fixed in 1.9.0 (#3477): the job loaded every RAW photo of the user, with its embeddings and EXIF, and a library with 30,000 to 40,000 RAW photos took the worker over its 1500 MB limit three times. The progress stayed at 0 until the end.
+- A list of ids, not `.iterator()`: the merge deletes rows of the table it walks, and SQLite gives no isolation between the cursor and those writes.
 
 ## LivePhotoPair
 
