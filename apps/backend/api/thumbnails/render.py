@@ -11,6 +11,7 @@ from datetime import timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Final, NamedTuple
 
+import requests
 from django.conf import settings
 from django.db import transaction
 from django.db.models import F
@@ -219,6 +220,16 @@ def _reorient_file_in_place(complete_path: str, local_orientation: int) -> None:
     _write_webp(x, complete_path, **_big_webp())
 
 
+RAW_UNDECODABLE_STATUS = 422
+
+
+def _undecodable_raw(error: requests.HTTPError) -> bool:
+    return (
+        error.response is not None
+        and error.response.status_code == RAW_UNDECODABLE_STATUS
+    )
+
+
 def _request_raw_thumbnail(
     input_path: str,
     output_height: int,
@@ -237,7 +248,14 @@ def _request_raw_thumbnail(
     from api.runtime.http_timeouts import THUMBNAIL
 
     # An error status raises here, before its body is read as a thumbnail.
-    response = sidecars.post("thumbnail", "/", json=json, timeout=THUMBNAIL).json()
+    try:
+        response = sidecars.post("thumbnail", "/", json=json, timeout=THUMBNAIL).json()
+    except requests.HTTPError as error:
+        if _undecodable_raw(error):
+            raise UnreadableImageError(
+                f"the RAW service cannot decode {input_path}: {error}"
+            ) from error
+        raise
     # The RAW service applies auto-orientation internally.  Apply
     # any user-specified rotation on top.
     _reorient_file_in_place(complete_path, local_orientation)
@@ -807,8 +825,9 @@ def generate_thumbnail(thumbnail: Thumbnail) -> None:
         log_media_failure(
             logger,
             e,
-            "could not generate thumbnail for image %s",
+            "could not generate thumbnail for image %s: %s",
             thumbnail.main_file_path(),
+            e,
         )
         raise e
 
