@@ -61,7 +61,7 @@ If the page says something else, see [What if it does not start?](#if-it-does-no
 others follow by themselves. You can look at them while it reads. [First
 steps](../user-guide/first-steps.md#first-time-setup-wizard) has more about the questions.
 
-To recognise what is in your photos, LibrePhotos downloads about 1 GB once. That needs an internet connection.
+To recognise what is in your photos, LibrePhotos downloads about 650 MB once. That needs an internet connection.
 After that you can type what you are looking for into the search box at the top:
 
 <Screenshot id="search-results" />

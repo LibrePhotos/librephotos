@@ -122,13 +122,13 @@ Das ist für die Arbeit an LibrePhotos gedacht, nicht für einen Server, den and
 | Variable | Standard | Was sie macht |
 | --- | --- | --- |
 | `BASE_DATA` | `/` | Die Wurzel der Daten, die LibrePhotos hält: `protected_media/` (Vorschaubilder, umgewandelte Videos und die Modelle für maschinelles Lernen) und bei SQLite `db/`. Die Container benutzen `/`. Die Windows-Standalone-App zeigt damit auf ihren Datenordner. |
-| `PHOTOS` | `$BASE_DATA/data` | Der oberste Ordner, aus dem eine Bibliothek gescannt werden darf: Scan-Verzeichnisse müssen darin liegen. <Since version="1.8.0" /> Die Windows- und Mac-Apps setzen keinen: Dort können Ordner in deinem Benutzerordner und auf jedem anderen Laufwerk gewählt werden (siehe [Windows](windows-standalone.md#photo-folder) und [Mac](macos.md#photo-folder)), außer du setzt ihn oder gibst `--photos` an. Bis 1.7.0 haben sie deinen Benutzerordner benutzt. |
+| `PHOTOS` | `$BASE_DATA/data` | Der oberste Ordner, aus dem eine Bibliothek gescannt werden darf: Scan-Verzeichnisse müssen darin liegen. <Since version="1.8.0" /> Die Windows-, Mac- und Linux-Apps setzen keinen: Dort können Ordner in deinem Benutzerordner und auf jedem anderen Laufwerk gewählt werden (siehe [Windows](windows-standalone.md#photo-folder), [Mac](macos.md#photo-folder) und [Linux](linux.md#photo-folder)), außer du setzt ihn oder gibst `--photos` an. Bis 1.7.0 haben sie deinen Benutzerordner benutzt. |
 
 ## Windows- und Mac-App {#desktop-app}
 
 | Variable | Standard | Was sie macht |
 | --- | --- | --- |
-| `LIBREPHOTOS_LANGUAGE` | _(die Sprache des Computers)_ | <Since version="1.8.0" /> Die Sprache des Menüs im Infobereich der Taskleiste oder der Menüleiste, der Benachrichtigungen, der Meldungsfenster und der Startseiten der [Windows](windows-standalone.md#language)- und [Mac](macos.md)-Apps: `en` oder `de`. Jeder andere Wert bekommt Englisch. Die Sprache von LibrePhotos selbst steht in den **Einstellungen**. |
+| `LIBREPHOTOS_LANGUAGE` | _(die Sprache des Computers)_ | <Since version="1.8.0" /> Die Sprache des Menüs im Infobereich der Taskleiste oder der Menüleiste, der Benachrichtigungen, der Meldungsfenster und der Startseiten der [Windows](windows-standalone.md#language)- und [Mac](macos.md)-Apps und <Since version="1.9.0" /> der [Linux](linux.md)-App: `en` oder `de`. Jeder andere Wert bekommt Englisch. Die Sprache von LibrePhotos selbst steht in den **Einstellungen**. |
 | `LIBREPHOTOS_OPEN_IN` | _(ein eigenes Fenster)_ | <Since version="1.8.0" /> `browser` öffnet die [Windows](windows-standalone.md#app-window)- und [Mac](macos.md#app-window)-Apps in einem Tab deines Webbrowsers statt in einem eigenen Fenster, wie `run --browser-tab`. Jeder andere Wert bekommt das Fenster. |
 
 ## LibrePhotos seine eigene öffentliche Adresse sagen {#telling-librephotos-its-own-public-address}

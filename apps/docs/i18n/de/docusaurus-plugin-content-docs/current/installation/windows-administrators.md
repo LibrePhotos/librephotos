@@ -272,6 +272,10 @@ Was auf deiner Festplatte neben dem Programmordner passiert (zum Beispiel in `C:
 - Bei **Neu starten und aktualisieren** wird der alte Ordner `librephotos` in `librephotos-old` umbenannt und
   `librephotos-1.5.0` in `librephotos`. Verknüpfungen zu `librephotos\librephotos.exe` funktionieren weiter. Die neue
   Version startet mit denselben Optionen wie die alte (`--data-dir`, `--port`, ...).
+- <Since version="1.9.0" /> Hält Windows noch kurz eine Datei in einem dieser Ordner fest (ein Virenscanner liest sie,
+  ein Prozess der alten Version beendet sich noch), versucht LibrePhotos das Umbenennen bis zu 10 Sekunden lang erneut;
+  `update.log` sagt, wie lange es gewartet hat. Ist der Ordner danach noch in Benutzung, wird jedes Umbenennen
+  rückgängig gemacht, die alte Version startet wieder und ein Meldungsfenster sagt, warum.
 - `librephotos-old` bleibt: Es ist der Weg [zurück zur vorherigen Version](windows-standalone.md#going-back). Das `librephotos-old` des
   Updates davor wird gelöscht, aber erst, wenn die neue Version gestartet ist und antwortet, und nur, wenn es nichts
   außer dieser Version enthält: Alles, was du selbst hineingelegt hast, behält es dort. Ein Protokoll jedes Updates
@@ -375,7 +379,7 @@ Task-Managers, in `tasklist` und im Ressourcenmonitor, damit du sehen kannst, we
 | `librephotos-similarity.exe` | Der Index für ähnliche Fotos. |
 | `librephotos-tags.exe` | Automatische Tags und die Bild- und Text-Embeddings für die semantische Suche. |
 | `librephotos-captions.exe` | Bildbeschreibungen. |
-| `librephotos-ocr.exe` | Texterkennung, sobald ein OCR-Modell gewählt ist. |
+| `librephotos-ocr.exe` | Texterkennung, solange ihr Modell nicht auf **Keine** steht. |
 | `librephotos-nature.exe` | <Since version="1.9.0" /> Tiere und Pflanzen, sobald das Naturpaket an und sein Modell heruntergeladen ist. |
 
 Die zusätzlichen Namen sind Hardlinks auf `librephotos.exe`, die beim ersten Start daneben angelegt werden. Sie

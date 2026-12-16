@@ -21,6 +21,7 @@ Software.
 | Windows-PC | [LibrePhotos für Windows](windows-standalone.md) | Ein Installationsprogramm, wie bei anderen Programmen. |
 | Mac mit Apple-Chip (M1 oder neuer) | [LibrePhotos für Mac](macos.md) <Since version="1.7.0" /> | Eine App für den Ordner Programme. |
 | Mac mit Intel-Chip | [LibrePhotos Viewer](/viewer) oder [Docker](#docker) | Das Mac-Programm läuft nicht auf diesen Macs. Der Viewer schon, aber er kann nicht nach dem suchen, was auf einem Foto ist. |
+| Linux | [LibrePhotos für Linux](linux.md) <Since version="1.9.0" /> | Ein Befehl im Terminal. Danach aktualisiert es sich selbst. |
 
 ### Welchen Chip hat mein Mac? {#mac-chip}
 

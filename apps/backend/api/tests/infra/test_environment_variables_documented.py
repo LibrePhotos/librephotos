@@ -74,6 +74,12 @@ INTERNAL_ENV_VARS = {
     "ISCC": "Where scripts/build_installer.py finds Inno Setup's compiler when it is not installed in the usual place.",
     "WINDOWS_SIGN_ARGS": "The signtool arguments of the Windows build's signing hook (scripts/windows_signing.py), set by the workflow from its secrets.",
     "WINDOWS_SIGNTOOL": "The signtool.exe of the Windows build's signing hook when it is not in the Windows SDK's folder.",
+    "DISPLAY": "Linux' own: librephotos/linux_desktop.py asks whether there is a screen.",
+    "WAYLAND_DISPLAY": "Linux' own: librephotos/linux_desktop.py asks whether there is a screen.",
+    "DBUS_SESSION_BUS_ADDRESS": "Linux' own: librephotos/linux_desktop.py reaches the panel, the notifications and the file manager there.",
+    "XDG_RUNTIME_DIR": "Linux' own: librephotos/linux_desktop.py looks for the desktop session's bus there.",
+    "XDG_DATA_HOME": "Linux' own: the default data folder of the standalone launcher, and where librephotos/linux_desktop.py writes the app menu entry and its icons.",
+    "XDG_CONFIG_HOME": "Linux' own: librephotos/linux_desktop.py writes the entry that opens LibrePhotos at login there.",
     "APPLE_SIGNING_IDENTITY": "The Developer ID the Mac build signs with (scripts/macos_bundle.py), set by standalone-macos.yml from the repository variable of that name.",
     "APPLE_KEYCHAIN": "The temporary keychain standalone-macos.yml imports the Developer ID certificate into.",
     "APPLE_API_KEY_PATH": "The AuthKey_<id>.p8 file standalone-macos.yml writes from the APPLE_API_PRIVATE_KEY secret for notarization.",
@@ -91,7 +97,6 @@ INTERNAL_ENV_VARS = {
     "OPENCLIP_MODEL_DIR": "Test and local-export override for an OpenCLIP bundle (service/tags/openclip/openclip.py).",
     "PATH": "Read by the Windows standalone launcher to build its child processes' environment.",
     "PYTHONPATH": "Extended by api/runtime/supervisor.py for the sidecar processes it starts; the sidecars use it, not operators.",
-    "XDG_DATA_HOME": "The standalone launcher's default data folder on Linux, from the desktop session.",
 }
 
 # ${key} names that compose files fill in but that are not backend variables.

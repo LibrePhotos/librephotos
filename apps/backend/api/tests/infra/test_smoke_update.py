@@ -31,7 +31,7 @@ class SmokeUpdateTest(SimpleTestCase):
         self.addCleanup(folder.cleanup)
         self.work = Path(folder.name)
         self.zip = self.work / "librephotos-windows-x64.zip"
-        self.zip.write_bytes(release_zip("1.5.0"))
+        self.zip.write_bytes(release_zip("1.5.0", program="librephotos.exe"))
         self.layout = smoke.Layout(self.work)
         self.layout.create()
 

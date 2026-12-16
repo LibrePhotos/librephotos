@@ -20,15 +20,18 @@ describe("recommend", () => {
     ["find", "windows", null, "serverWindows"],
     ["find", "mac", "apple", "serverMac"],
     ["find", "mac", "intel", "viewerMacInsteadOfServer"],
+    ["find", "linux", null, "serverLinux"],
     ["find", "docker", null, "docker"],
     ["look", "windows", null, "viewerWindows"],
     ["look", "mac", null, "viewerMac"],
     ["look", "mac", "apple", "viewerMac"],
     ["look", "mac", "intel", "viewerMac"],
+    ["look", "linux", null, "viewerLinux"],
     ["look", "docker", null, "dockerInsteadOfViewer"],
     ["share", "windows", null, "serverWindowsShared"],
     ["share", "mac", "apple", "serverMacShared"],
     ["share", "mac", "intel", "otherComputer"],
+    ["share", "linux", null, "serverLinuxShared"],
     ["share", "docker", null, "dockerShared"],
   ];
 
@@ -94,7 +97,8 @@ describe("recogniseVisitor", () => {
     ],
     ["Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) Version/19.0 Mobile/15E148 Safari/604.1", 5, null, true],
     ["Mozilla/5.0 (Linux; Android 16; Pixel 10) Chrome/150.0 Mobile Safari/537.36", 5, null, true],
-    ["Mozilla/5.0 (X11; Linux x86_64; rv:150.0) Gecko/20100101 Firefox/150.0", 0, null, false],
+    ["Mozilla/5.0 (X11; Linux x86_64; rv:150.0) Gecko/20100101 Firefox/150.0", 0, "linux", false],
+    ["Mozilla/5.0 (X11; CrOS x86_64 16000.0.0) AppleWebKit/537.36 Chrome/150.0 Safari/537.36", 0, null, false],
   ];
 
   for (const [userAgent, touchPoints, computer, onPhone] of CASES) {

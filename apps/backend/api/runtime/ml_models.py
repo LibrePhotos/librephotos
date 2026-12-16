@@ -14,12 +14,14 @@ import zipfile
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 from typing import IO, NamedTuple, TypedDict
 
 import requests
 from constance import config as site_config
 from django.conf import settings
+from django.utils import timezone
 
 from api.drf.exceptions import JobAlreadyRunning, QueueBusy
 from api.jobs.queue import JobStep, enqueue_job
@@ -332,7 +334,11 @@ def _is_model_selected(model: MlModel) -> bool:
     """
     model_type = model["type"]
     if model_type == MlTypes.CAPTIONING:
-        return feature_enabled("IMAGE_CAPTIONING") and captioning_model_selected()
+        return (
+            feature_enabled("IMAGE_CAPTIONING")
+            and captioning_model_selected()
+            and (bool(site_config.CAPTIONS_ASKED_FOR) or captioning_model_exists())
+        )
     if model_type == MlTypes.CLIP:
         # Tags, semantic search and similar photos: always needed.
         return True
@@ -1039,6 +1045,10 @@ def feature_model_ready(
     )
 
 
+FETCHED_FOR_THEIR_OWN_JOB = frozenset({MlTypes.OCR, MlTypes.CAPTIONING})
+MODEL_DOWNLOAD_PAUSE = timedelta(hours=6)
+
+
 def latest_model_download() -> LongRunningJob | None:
     """The newest Download Models job, finished or not."""
     return (
@@ -1053,12 +1063,45 @@ def _download_step(user: User) -> JobStep:
 
 
 def missing_models_prerequisites(user: User) -> list[JobStep]:
-    return [] if do_all_models_exist() else [_download_step(user)]
+    folder = _models_folder()
+    missing = any(
+        not _model_target_exists(folder, model)
+        for model in _iter_required_models()
+        if model["type"] not in FETCHED_FOR_THEIR_OWN_JOB
+    )
+    return [_download_step(user)] if missing else []
+
+
+def model_download_failed_lately() -> bool:
+    newest = latest_model_download()
+    return (
+        newest is not None
+        and newest.failed
+        and newest.finished_at is not None
+        and newest.finished_at > timezone.now() - MODEL_DOWNLOAD_PAUSE
+    )
+
+
+def ocr_model_out_of_reach() -> bool:
+    model = str(site_config.OCR_MODEL)
+    return not ocr_model_exists(model) and model_download_failed_lately()
 
 
 def download_missing_models(user: User) -> None:
     if not do_all_models_exist():
         start_model_download(user)
+
+
+def ask_for_captioning_model() -> None:
+    if not site_config.CAPTIONS_ASKED_FOR:
+        site_config.CAPTIONS_ASKED_FOR = True
+
+
+def ocr_model_prerequisites(user: User) -> list[JobStep]:
+    model = site_config.OCR_MODEL
+    if _is_model_not_selected(model) or ocr_model_exists(str(model)):
+        return []
+    return [_download_step(user)]
 
 
 def captioning_model_prerequisites(user: User) -> list[JobStep]:

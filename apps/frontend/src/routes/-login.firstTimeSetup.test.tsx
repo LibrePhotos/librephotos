@@ -569,6 +569,7 @@ describe("the end", () => {
   it.each([
     ["windows_zip", "Double-click librephotos.exe again."],
     ["macos", "Open the Applications folder and double-click LibrePhotos Server."],
+    ["linux", "Click LibrePhotos in your app menu."],
     ["server", `Open ${window.location.origin} in your browser.`],
   ] as const)("knows how %s is opened", async (installation, text) => {
     await reachEnd("Find my photos", installation);

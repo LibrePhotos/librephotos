@@ -33,7 +33,7 @@ Wenn du speicherst, sagt eine Meldung, wie viele Fotos ihr neues Datum bekommen 
 
 ## Die Datei eines Fotos in seinem Ordner zeigen {#show-in-folder}
 
-<Since version="1.8.0" /> Wenn LibrePhotos als Programm für [Windows](../installation/windows-standalone.md) oder [Mac](../installation/macos.md) läuft, kannst du von einem Foto direkt zu seiner Datei gehen. Wähle **Im Explorer anzeigen** unter Windows oder **Im Finder anzeigen** auf dem Mac. Der Ordner öffnet sich, und die Datei ist ausgewählt. So kannst du sie kopieren, verschicken oder mit einem anderen Programm öffnen. Du findest die Aktion
+<Since version="1.8.0" /> Wenn LibrePhotos als Programm für [Windows](../installation/windows-standalone.md) oder [Mac](../installation/macos.md) läuft, oder <Since version="1.9.0" /> unter [Linux](../installation/linux.md), kannst du von einem Foto direkt zu seiner Datei gehen. Wähle **Im Explorer anzeigen** unter Windows, **Im Finder anzeigen** auf dem Mac oder **Im Ordner anzeigen** unter Linux. Der Ordner öffnet sich, und die Datei ist ausgewählt. So kannst du sie kopieren, verschicken oder mit einem anderen Programm öffnen. Du findest die Aktion
 
 - im ⋮ des offenen Fotos,
 - im Infobereich des Fotos, unter dem Dateinamen, und auf seiner [Fotoseite](#photo-page), unter dem Ordner,

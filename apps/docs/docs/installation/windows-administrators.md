@@ -270,6 +270,10 @@ What happens on your disk, next to the program folder (for example in `C:\Users\
 - On **Restart to update**, the old `librephotos` folder is renamed to `librephotos-old` and
   `librephotos-1.5.0` to `librephotos`. Shortcuts to `librephotos\librephotos.exe` keep working. The
   new release starts with the same options as the old one (`--data-dir`, `--port`, ...).
+- <Since version="1.9.0" /> If Windows still holds a file in one of these folders for a moment
+  (a virus scanner reading it, a process of the old release still closing), LibrePhotos tries the
+  rename again for up to 10 seconds; `update.log` says how long it waited. If the folder is still in
+  use after that, every rename is undone, the old release starts again and a message box says why.
 - `librephotos-old` stays: it is the way [back to the previous release](windows-standalone.md#going-back). The
   `librephotos-old` of the update before is deleted, but only once the new release has started and
   answers, and only if it holds nothing but that release: anything you put into it yourself keeps
@@ -371,7 +375,7 @@ tab, `tasklist` and Resource Monitor, so you can see which part is busy:
 | `librephotos-similarity.exe` | The similar-photos index. |
 | `librephotos-tags.exe` | Automatic tags, and the image and text embeddings for semantic search. |
 | `librephotos-captions.exe` | Image captions. |
-| `librephotos-ocr.exe` | Text recognition, once an OCR model is selected. |
+| `librephotos-ocr.exe` | Text recognition, unless its model is set to **None**. |
 | `librephotos-nature.exe` | <Since version="1.9.0" /> Animals and plants, once the nature pack is on and its model is downloaded. |
 
 The extra names are hard links to `librephotos.exe` that are created next to it on the first start;

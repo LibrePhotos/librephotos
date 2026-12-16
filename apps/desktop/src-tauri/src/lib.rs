@@ -1,12 +1,17 @@
 pub mod appdirs;
 pub mod cache;
+pub mod colour;
 pub mod commands;
 pub mod decode;
 pub mod diskcache;
 pub mod editing;
+#[cfg(all(unix, not(target_os = "macos")))]
+pub mod ffmpeg;
 pub mod filelock;
 pub mod folder_access;
 pub mod formats;
+#[cfg(all(unix, not(target_os = "macos")))]
+pub mod freedesktop;
 pub mod heif;
 pub mod info;
 pub mod jpegmeta;
@@ -34,9 +39,11 @@ pub mod server;
 pub mod texts;
 pub mod tiles;
 pub mod video;
+#[cfg(all(unix, not(target_os = "macos")))]
+mod video_stream;
 pub mod xmp;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
@@ -57,10 +64,37 @@ pub(crate) async fn blocking<T: Send + 'static>(
         .map_err(|e| e.to_string())?
 }
 
-fn arg_path() -> Option<String> {
-    std::env::args()
+fn path_in(args: impl Iterator<Item = String>, cwd: &Path) -> Option<String> {
+    let given = args
         .skip(1)
-        .find(|a| !a.is_empty() && !a.starts_with('-'))
+        .find(|a| !a.is_empty() && !a.starts_with('-'))?;
+    let file = given
+        .starts_with("file://")
+        .then(|| tauri::Url::parse(&given).ok()?.to_file_path().ok())
+        .flatten()
+        .unwrap_or_else(|| PathBuf::from(&given));
+    let file = std::path::absolute(cwd.join(&file)).unwrap_or(file);
+    let file = without_parent_steps(&file).unwrap_or(file);
+    Some(file.to_string_lossy().into_owned())
+}
+
+fn without_parent_steps(file: &Path) -> Option<PathBuf> {
+    file.components()
+        .any(|c| c == std::path::Component::ParentDir)
+        .then(|| Some(file.parent()?.canonicalize().ok()?.join(file.file_name()?)))
+        .flatten()
+}
+
+fn arg_path() -> Option<String> {
+    path_in(std::env::args(), &start_dir())
+}
+
+fn start_dir() -> PathBuf {
+    #[cfg(all(unix, not(target_os = "macos")))]
+    if let Some(dir) = freedesktop::appimage_start_dir() {
+        return dir;
+    }
+    std::env::current_dir().unwrap_or_default()
 }
 
 #[tauri::command]
@@ -240,8 +274,30 @@ async fn remember_folder(app: AppHandle, path: String) -> Result<bool, String> {
 }
 
 #[tauri::command]
-async fn open_default_apps_settings() -> Result<(), String> {
-    blocking(ops::open_default_apps_settings).await
+async fn choose_default_viewer() -> Result<bool, String> {
+    blocking(ops::choose_default_viewer).await
+}
+
+#[tauri::command]
+async fn missing_decoder(path: String) -> Result<Option<String>, String> {
+    blocking(move || Ok(decode::missing_decoder(std::path::Path::new(&path)).map(str::to_owned)))
+        .await
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+#[tauri::command]
+async fn video_player(
+    app: AppHandle,
+    path: Option<String>,
+    src: Option<String>,
+) -> Result<ffmpeg::Player, String> {
+    blocking(move || Ok(video_stream::player(&app, path, src))).await
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+#[tauri::command]
+fn video_player() -> serde_json::Value {
+    serde_json::json!({ "state": "broken" })
 }
 
 fn initial_picture() -> Option<PathBuf> {
@@ -298,6 +354,32 @@ mod tests {
         );
         assert_eq!(super::predicted_stage_box(500, 100, 1.0), None);
     }
+
+    #[test]
+    fn a_relative_path_is_found_from_the_folder_the_app_was_started_in() {
+        let cwd = std::env::temp_dir();
+        let opened = |args: &[&str]| {
+            let args = ["viewer"].iter().chain(args).map(|a| a.to_string());
+            super::path_in(args, &cwd).map(std::path::PathBuf::from)
+        };
+        let full = cwd.join("trip").join("a b.jpg");
+        assert_eq!(opened(&["trip/a b.jpg"]), Some(full.clone()));
+        assert_eq!(
+            opened(&["--flag", "./trip/a b.jpg", "c.jpg"]),
+            Some(full.clone())
+        );
+        assert_eq!(opened(&[full.to_str().unwrap()]), Some(full.clone()));
+        let url = tauri::Url::from_file_path(&full).unwrap();
+        assert_eq!(opened(&[url.as_str()]), Some(full));
+        assert_eq!(opened(&["--flag", ""]), None);
+        let below = cwd.join(format!("lpview-args-{}", std::process::id()));
+        std::fs::create_dir_all(&below).unwrap();
+        let up = format!("{}/../a.jpg", below.display());
+        let found = opened(&[&up]).unwrap();
+        std::fs::remove_dir_all(&below).unwrap();
+        assert!(!found.to_string_lossy().contains(".."), "{found:?}");
+        assert_eq!(found.file_name().unwrap(), "a.jpg");
+    }
 }
 
 fn context() -> tauri::Context {
@@ -337,6 +419,8 @@ fn deliver_open(app: &AppHandle, path: String) {
 fn on_run_event(app: &AppHandle, event: RunEvent) {
     match event {
         RunEvent::Exit => {
+            #[cfg(all(unix, not(target_os = "macos")))]
+            freedesktop::let_go_of_clipboard();
             if let Some(db) = app.try_state::<Arc<localdb::LocalDb>>()
                 && let Err(e) = db.end_reading()
             {
@@ -355,15 +439,22 @@ fn on_run_event(app: &AppHandle, event: RunEvent) {
 
 #[cfg(not(target_os = "macos"))]
 fn with_platform_parts(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
+    #[cfg(unix)]
+    let builder = builder.plugin(video_stream::plugin());
     if std::env::var_os("LPVIEW_MULTI_INSTANCE").is_some() {
         return builder;
     }
-    builder.plugin(tauri_plugin_single_instance::init(
-        |app, argv, _cwd| match argv.iter().skip(1).find(|a| !a.starts_with('-')) {
-            Some(path) => show_open(app, path.clone()),
+    #[cfg(unix)]
+    let app_folder = freedesktop::enter_start_dir();
+    let builder = builder.plugin(tauri_plugin_single_instance::init(
+        |app, argv, cwd| match path_in(argv.into_iter(), Path::new(&cwd)) {
+            Some(path) => show_open(app, path),
             None => focus_main(app),
         },
-    ))
+    ));
+    #[cfg(unix)]
+    let builder = builder.plugin(freedesktop::back_to(app_folder));
+    builder
 }
 
 #[cfg(target_os = "macos")]
@@ -396,6 +487,8 @@ pub fn run() {
     unsafe {
         std::env::set_var("ORT_DISABLE_TELEMETRY", "1");
     }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    freedesktop::choose_renderer();
     let pipeline = Arc::new(Pipeline::with_disk(
         pipeline::DEFAULT_WORKERS,
         pipeline::DEFAULT_CACHE_BYTES,
@@ -493,7 +586,8 @@ pub fn run() {
             prewarm_thumbs,
             clear_cache,
             map_tiles_wanted,
-            open_default_apps_settings,
+            choose_default_viewer,
+            missing_decoder,
             remember_folder,
             tile_info,
             tile_release,
@@ -512,6 +606,7 @@ pub fn run() {
             commands::server_sso_wait,
             commands::server_sso_cancel,
             commands::server_video_converting,
+            video_player,
             commands::server_open_web,
             commands::server_save_original,
             commands::server_set_backup,

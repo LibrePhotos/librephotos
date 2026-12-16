@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=LibrePhotos Viewer
+GenericName=Picture Viewer
+GenericName[de]=Bildbetrachter
+Comment={{comment}}
+Comment[de]=Bildbetrachter und Fotobibliothek
+Exec={{exec}} %F
+Icon={{icon}}
+Terminal=false
+Categories=Graphics;2DGraphics;RasterGraphics;Photography;Viewer;
+Keywords=photo;picture;image;viewer;raw;heic;library;
+Keywords[de]=Foto;Bild;Betrachter;raw;heic;Bibliothek;
+StartupNotify=true
+StartupWMClass={{exec}}
+MimeType={{mime_type}};

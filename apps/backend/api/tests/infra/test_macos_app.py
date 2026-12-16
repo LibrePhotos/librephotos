@@ -13,7 +13,14 @@ from django.test import SimpleTestCase
 
 from api.tests.infra.deploy_files import BACKEND_ROOT, REPO_ROOT
 from api.tests.stubs import load_backend_file, stub_modules
-from librephotos import login_item, macos_app, release_layout, root_watch, standalone
+from librephotos import (
+    login_item,
+    macos_app,
+    quit_signals,
+    release_layout,
+    root_watch,
+    standalone,
+)
 from librephotos.release_layout import MACOS_ARM64
 from librephotos.updater import Launch
 
@@ -123,7 +130,7 @@ class MainThreadTest(SimpleTestCase):
         on_quit = MagicMock()
         os.write(write_end, bytes([signal.SIGTERM, 0]))
         os.close(write_end)
-        macos_app.relay_signals(read_end, on_quit)
+        quit_signals.relay_signals(read_end, on_quit)
         os.close(read_end)
         on_quit.assert_called_once_with()
 
@@ -136,14 +143,14 @@ class MainThreadTest(SimpleTestCase):
                 quit_on.append(threading.current_thread().name)
 
         with (
-            patch.object(macos_app.signal, "signal") as install,
-            patch.object(macos_app.signal, "set_wakeup_fd") as wake,
+            patch.object(quit_signals.signal, "signal") as install,
+            patch.object(quit_signals.signal, "set_wakeup_fd") as wake,
         ):
-            relay = macos_app.quit_on_signal(on_quit)
+            relay = quit_signals.quit_on_signal(on_quit)
         write_end = wake.call_args.args[0]
         self.assertEqual(
             [call.args[0] for call in install.call_args_list],
-            list(macos_app.QUIT_SIGNALS),
+            list(quit_signals.QUIT_SIGNALS),
         )
         handler = install.call_args.args[1]
         with lock:
@@ -339,6 +346,7 @@ class StandaloneOnMacTest(SimpleTestCase):
         compiled = MagicMock(standalone=True, original_argv0=str(BINARY))
         with (
             patch.object(standalone, "__compiled__", compiled, create=True),
+            patch.object(standalone, "OWN_PROGRAM", str(BINARY)),
             patch.object(
                 standalone.release_layout, "current", return_value=MACOS_ARM64
             ),
@@ -422,11 +430,15 @@ class StandaloneOnMacTest(SimpleTestCase):
             self.assertEqual(standalone.start_at_login("off", launch), 0)
             self.assertFalse(autostart.is_on())
 
-    @skipIf(os.name == "nt", "Windows shows its notification area icon")
     def test_no_menu_bar_without_the_main_thread_loop(self):
         startup = standalone.Startup()
-        with patch.dict(os.environ, {"BASE_DATA": "d", "BASE_LOGS": "l"}):
+        with (
+            patch.dict(os.environ, {"BASE_DATA": "d", "BASE_LOGS": "l"}),
+            patch.object(standalone.sys, "platform", "darwin"),
+            patch("librephotos.tray.Tray") as tray,
+        ):
             startup.show_tray()
+        tray.assert_not_called()
         self.assertIsNone(startup.tray)
 
 
@@ -533,7 +545,9 @@ class MacBundleScriptTest(SimpleTestCase):
             self.assertEqual(build.platform_suffix(), "macos-arm64")
             self.assertEqual(build.checksums_name(), "SHA256SUMS-macos-arm64")
             self.assertEqual(build.platform_options("1.7.0"), [])
-        self.assertIn("--windows-console-mode=attach", build.platform_options("1.7.0"))
+        with patch.object(build.sys, "platform", "win32"):
+            windows = build.platform_options("1.7.0")
+        self.assertIn("--windows-console-mode=attach", windows)
 
 
 class MacWorkflowTest(SimpleTestCase):

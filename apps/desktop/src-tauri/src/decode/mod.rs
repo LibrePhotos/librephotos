@@ -1,6 +1,8 @@
 pub mod generic;
 #[cfg(target_os = "macos")]
 pub mod imageio;
+#[cfg(all(unix, not(target_os = "macos")))]
+pub mod libheif;
 pub mod raw;
 #[cfg(windows)]
 pub mod wic;
@@ -103,12 +105,20 @@ fn image_render(
             return Ok(Rendered::Passthrough);
         }
     }
-    if !cfg!(any(windows, target_os = "macos")) && matches!(ext, "heic" | "heif" | "hif" | "avif") {
-        return Err(RenderError::Unsupported(format!(
-            ".{ext} needs the Windows or macOS image codecs"
-        )));
+    if let Some(text) = missing_decoder(path) {
+        return Err(RenderError::Unsupported(text.into()));
     }
     platform_render(path, kind, bw, bh).map_err(RenderError::Failed)
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+pub fn missing_decoder(_path: &Path) -> Option<&'static str> {
+    None
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+pub fn missing_decoder(path: &Path) -> Option<&'static str> {
+    libheif::missing(path)
 }
 
 fn jpeg_fast_path(path: &Path, kind: Kind, bw: u32, bh: u32) -> Option<Rendered> {
@@ -156,7 +166,11 @@ fn platform_render(path: &Path, kind: Kind, bw: u32, bh: u32) -> Result<Rendered
         Err(e) => e,
     };
     #[cfg(not(any(windows, target_os = "macos")))]
-    let native_err = String::new();
+    let native_err = if libheif::reads(path) {
+        return libheif::render(path, kind, bw, bh).map(Rendered::Pixels);
+    } else {
+        String::new()
+    };
     generic::render(path, kind, bw, bh)
         .map(Rendered::Pixels)
         .map_err(|e| {
@@ -278,6 +292,10 @@ fn oriented_dims(path: &Path) -> Option<(u32, u32)> {
     if let Some(dims) = imageio::oriented_dims(path) {
         return Some(dims);
     }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    if libheif::reads(path) {
+        return libheif::oriented_dims(path);
+    }
     let (w, h) = image::ImageReader::open(path)
         .ok()?
         .with_guessed_format()
@@ -336,6 +354,18 @@ pub fn image_pixels(path: &Path, edge: u32) -> Result<Decoded, String> {
                 profile: None,
             });
         }
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    if libheif::reads(path) {
+        let kind = if edge == u32::MAX {
+            Kind::Full
+        } else {
+            Kind::Screen
+        };
+        return libheif::render(path, kind, edge, edge).map(|pixels| Decoded {
+            pixels,
+            profile: None,
+        });
     }
     generic::with_profile(path, edge)
 }

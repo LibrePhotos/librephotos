@@ -29,6 +29,8 @@
     "fileDialogFailed": "Der Dateidialog konnte nicht geöffnet werden: {{error}}",
     "folderDialogFailed": "Der Ordnerdialog konnte nicht geöffnet werden: {{error}}",
     "defaultAppsFailed": "Die Einstellungen für Standard-Apps konnten nicht geöffnet werden: {{error}}",
+    "defaultViewerSet": "Bilder öffnen sich jetzt mit LibrePhotos Viewer",
+    "defaultViewerFailed": "LibrePhotos Viewer ließ sich nicht als Standard festlegen: {{error}}",
     "cacheCleared": "Vorschaubild-Cache geleert ({{size}})",
     "cacheClearFailed": "Der Vorschaubild-Cache konnte nicht geleert werden: {{error}}",
     "emptySub": "Schnell, privat, lokal. Deine Bilder bleiben auf diesem Computer.",
@@ -45,6 +47,14 @@
       "video": "Dieses Video kann noch nicht abgespielt werden",
       "format": "Dieses Format kann noch nicht angezeigt werden",
       "converting": "LibrePhotos wandelt dieses Video gerade um. Versuch es gleich noch einmal."
+    },
+    "ffmpeg": {
+      "missing": "Dieses Video braucht ffmpeg.",
+      "missingGeneric": "Dieses Video braucht ffmpeg. Installiere es mit deiner Paketverwaltung.",
+      "incomplete": "Das installierte ffmpeg kann dieses Video nicht abspielen. Installiere das vollständige:",
+      "incompleteGeneric": "Das installierte ffmpeg kann dieses Video nicht abspielen. Installiere eines mit HEVC und H.264.",
+      "copy": "Befehl kopieren",
+      "copied": "Kopiert"
     },
     "exportCopy": "Kopie exportieren",
     "exported": "{{name}} neben dem Original gespeichert",
@@ -93,7 +103,8 @@
   },
   "showinfolder": {
     "windows": "Im Explorer anzeigen",
-    "macos": "Im Finder anzeigen"
+    "macos": "Im Finder anzeigen",
+    "linux": "Im Ordner anzeigen"
   },
   "keys": {
     "viewer": "Fotoansicht",

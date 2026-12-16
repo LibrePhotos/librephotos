@@ -29,6 +29,8 @@
     "fileDialogFailed": "Couldn't open the file dialog: {{error}}",
     "folderDialogFailed": "Couldn't open the folder dialog: {{error}}",
     "defaultAppsFailed": "Couldn't open the default apps settings: {{error}}",
+    "defaultViewerSet": "Pictures now open with LibrePhotos Viewer",
+    "defaultViewerFailed": "Couldn't make LibrePhotos Viewer the default: {{error}}",
     "cacheCleared": "Cleared the thumbnail cache ({{size}})",
     "cacheClearFailed": "Couldn't clear the thumbnail cache: {{error}}",
     "emptySub": "Fast, private, local. Your pictures stay on this computer.",
@@ -45,6 +47,14 @@
       "video": "This video can't be played yet",
       "format": "This format can't be shown yet",
       "converting": "LibrePhotos is converting this video. Try again in a moment."
+    },
+    "ffmpeg": {
+      "missing": "This video needs ffmpeg.",
+      "missingGeneric": "This video needs ffmpeg. Install it with your package manager.",
+      "incomplete": "The installed ffmpeg can't play this video. Install the full one:",
+      "incompleteGeneric": "The installed ffmpeg can't play this video. Install one with HEVC and H.264.",
+      "copy": "Copy command",
+      "copied": "Copied"
     },
     "exportCopy": "Export a copy",
     "exported": "Saved {{name}} next to the original",
@@ -93,7 +103,8 @@
   },
   "showinfolder": {
     "windows": "Show in File Explorer",
-    "macos": "Show in Finder"
+    "macos": "Show in Finder",
+    "linux": "Show in folder"
   },
   "keys": {
     "viewer": "Viewer",

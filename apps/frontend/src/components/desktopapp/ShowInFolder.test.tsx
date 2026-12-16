@@ -29,6 +29,7 @@ const ON_WINDOWS: DesktopApp = {
   ask_to_start_with_computer: false,
 };
 const ON_A_MAC: DesktopApp = { ...ON_WINDOWS, platform: "macos", opens_with: "dock" };
+const ON_LINUX: DesktopApp = { ...ON_WINDOWS, platform: "linux", opens_with: "app_menu" };
 const ELSEWHERE: DesktopApp = { ...ON_WINDOWS, available: false, platform: null, opens_with: null };
 
 let root: Root;
@@ -86,6 +87,7 @@ describe("Show in Finder and Show in File Explorer", () => {
   it.each([
     [ON_WINDOWS, "Show in File Explorer"],
     [ON_A_MAC, "Show in Finder"],
+    [ON_LINUX, "Show in folder"],
   ])("is named after the file manager the server knows", async (app, label) => {
     stubs.get.mockResolvedValue(app);
     await render(<ShowInFolderLink photoId="p1" />);
