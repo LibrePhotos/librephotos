@@ -151,17 +151,6 @@ class PhotoSearch(models.Model):
 
         logger.debug("Recreated search captions for image %s.", self.photo.image_hash)
 
-    def update_search_location(self, geolocation_json: dict[str, Any] | None) -> None:
-        """Update search location from geolocation data"""
-        self.search_location = place_label(geolocation_json)
-        self.refresh_search_folded()
-
-        logger.debug(
-            "Updated search location for image %s: %s",
-            self.photo.image_hash,
-            self.search_location,
-        )
-
     def refresh_search_folded(self) -> None:
         """Fold the captions and the location into ``search_folded``."""
         self.search_folded = fold(
