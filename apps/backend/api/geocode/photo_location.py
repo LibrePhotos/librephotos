@@ -335,11 +335,9 @@ def _reverse_geocode_safely(lat: float, lon: float) -> dict[str, object] | None:
 
 
 def _update_search_location(photo: Photo, res: dict[str, object] | None) -> None:
-    from api.models.photo_search import PhotoSearch
+    from api.models.photo_search import place_label, set_search_locations
 
-    search_instance, _ = PhotoSearch.objects.get_or_create(photo=photo)
-    search_instance.update_search_location(res)
-    search_instance.save()
+    set_search_locations([photo.pk], place_label(res))
 
 
 def _move_to_album_places(photo: Photo, old_album_places: QuerySet[AlbumPlace]) -> None:
