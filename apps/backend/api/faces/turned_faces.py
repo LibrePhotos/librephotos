@@ -39,7 +39,12 @@ import PIL.Image
 from django.db.models import QuerySet
 
 from api.faces import extractor
-from api.faces.geometry import FACE_OVERLAP_IOU_THRESHOLD, calculate_iou
+from api.faces.geometry import (
+    FACE_OVERLAP_IOU_THRESHOLD,
+    box_in_picture,
+    calculate_iou,
+    relative_size,
+)
 from api.faces.people import change_faces_of
 from api.faces.photo_faces import (
     FaceBox,
@@ -49,6 +54,7 @@ from api.faces.photo_faces import (
     write_crop,
 )
 from api.faces.picture import FacePicture, lock_picture, picture_of
+from api.faces.sharpness import sharpness_of
 from api.metadata.reader import MetadataReadError
 from api.models import Face, LongRunningJob, Person, Photo, User
 from api.models.long_running_job import JobCancelledError
@@ -144,7 +150,24 @@ def _the_face_on(turned_box: FaceBox, stale: Face, faces: list[Face]) -> Face | 
     return None
 
 
-def _merge(stale: Face, turned_box: FaceBox, found: Face, crop: bytes | None) -> int:
+@dataclass(frozen=True)
+class _Cut:
+    crop: bytes | None
+    relative_size: float | None
+
+
+def _cut(photo: Photo, box: FaceBox) -> _Cut:
+    crop = crop_jpeg(photo, box)
+    try:
+        with PIL.Image.open(photo.thumbnail.thumbnail_big.path) as big_thumbnail:
+            size = big_thumbnail.size
+    except OSError, PIL.Image.DecompressionBombError:
+        return _Cut(crop, None)
+    inside = box_in_picture(box, *size)
+    return _Cut(crop, None if inside is None else relative_size(inside, *size))
+
+
+def _merge(stale: Face, turned_box: FaceBox, found: Face, cut: _Cut) -> int:
     if found.person_id is not None:
         # Scan Faces already gave the region's name to the face found there,
         # which becomes the cover where the face a quarter turn off was.
@@ -164,9 +187,9 @@ def _merge(stale: Face, turned_box: FaceBox, found: Face, crop: bytes | None) ->
     # about the box a quarter turn off (#2888).
     stale.unmatched_by = ""
     stale.det_score = found.det_score
-    stale.relative_size = None
-    if crop is not None:
-        stale.sharpness = None
+    stale.relative_size = cut.relative_size
+    if cut.crop is not None:
+        stale.sharpness = sharpness_of(cut.crop)
     stale.save(
         update_fields=[
             *FACE_BOX_FIELDS,
@@ -179,8 +202,8 @@ def _merge(stale: Face, turned_box: FaceBox, found: Face, crop: bytes | None) ->
     )
     gone = found.pk
     found.delete()
-    if crop is not None:
-        _replace_crop(stale, crop)
+    if cut.crop is not None:
+        _replace_crop(stale, cut.crop)
     return gone
 
 
@@ -233,8 +256,7 @@ def _repair_photo(photo: Photo, apply: bool, result: TurnedFaceRepair) -> None:
             result.repaired += 1
             continue
         boxes = (written_box, turned_box)
-        crop = crop_jpeg(photo, turned_box)
-        merge = partial(_merge_if_current, picture, boxes, crop)
+        merge = partial(_merge_if_current, picture, boxes, _cut(photo, turned_box))
         deleted = change_faces_of([photo.pk], merge)
         if deleted is None:
             result.skipped += 1
@@ -246,7 +268,7 @@ def _repair_photo(photo: Photo, apply: bool, result: TurnedFaceRepair) -> None:
 def _merge_if_current(
     picture: FacePicture,
     boxes: tuple[FaceBox, FaceBox],
-    crop: bytes | None,
+    cut: _Cut,
     faces: list[Face],
 ) -> int | None:
     pair = _pair(faces, *boxes) if lock_picture(picture) else None
@@ -261,7 +283,7 @@ def _merge_if_current(
         stale.pk,
         found.pk,
     )
-    return _merge(stale, boxes[1], found, crop)
+    return _merge(stale, boxes[1], found, cut)
 
 
 def _photo_ids(users: Iterable[User]) -> list[tuple[User, list[uuid.UUID]]]:

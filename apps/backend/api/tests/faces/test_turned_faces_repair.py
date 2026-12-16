@@ -14,12 +14,18 @@ from io import StringIO
 from unittest import mock
 
 import numpy as np
+import PIL.Image
 from django.apps import apps as global_apps
 from django.core.management import call_command
 from django.test import TestCase
 
 from api.faces import extractor, photo_faces, turned_faces
-from api.faces.geometry import FACE_OVERLAP_IOU_THRESHOLD, calculate_iou
+from api.faces.geometry import (
+    FACE_OVERLAP_IOU_THRESHOLD,
+    calculate_iou,
+    relative_size,
+)
+from api.faces.sharpness import sharpness_of
 from api.models import Face, LongRunningJob, UpgradeTaskState
 from api.models.long_running_job import JobCancelledError
 from api.tests.faces.test_stale_quarter_turn_regions import (
@@ -215,8 +221,14 @@ class TurnedFaceRepairTest(TurnedJpegTestCase):
         self.repair()
 
         (alice,) = self.faces()
+        with open(alice.image.path, "rb") as crop:
+            sharpness = sharpness_of(crop.read())
+        with PIL.Image.open(self.photo.thumbnail.thumbnail_big.path) as thumbnail:
+            size = relative_size(self._box(alice), *thumbnail.size)
+        self.assertIsNotNone(sharpness)
         self.assertEqual(
-            (alice.det_score, alice.sharpness, alice.relative_size), (0.875, None, None)
+            (alice.det_score, alice.sharpness, alice.relative_size),
+            (0.875, sharpness, size),
         )
 
     def test_without_a_new_crop_the_moved_face_keeps_its_sharpness(self):
