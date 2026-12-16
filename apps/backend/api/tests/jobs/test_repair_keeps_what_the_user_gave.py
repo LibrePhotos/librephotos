@@ -138,6 +138,8 @@ GIFTS: dict[str, Callable[[Photo], None]] = {
     "metadata": _keywords_edited,
     "caption_instance": _captioned,
     "rating": _with(rating=5),
+    "color_label": _with(color_label="red"),
+    "pick": _with(pick="rejected"),
     "in_trashcan": _with(in_trashcan=True, trashed_at=timezone.now()),
     "removed": _with(removed=True),
     "hidden": _with(hidden=True),
@@ -302,7 +304,9 @@ class RepairKeepsWhatTheUserGaveTest(TestCase):
         tag = create_test_tag(self.user)
         tag.photos.add(raw, jpeg)
         for photo in (raw, jpeg):
-            Photo.objects.filter(pk=photo.pk).update(rating=5)
+            Photo.objects.filter(pk=photo.pk).update(
+                rating=5, color_label="red", pick="picked"
+            )
 
         self._repair()
 
