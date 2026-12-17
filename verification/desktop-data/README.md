@@ -758,8 +758,29 @@ LocalPhotoEditCode has 3 paths and one edit, LocalPhotoEditTwoEdits 2 paths, two
 
 Last confirmed against the code at feat/desktop-offline-editor.
 
+## ServerDetails
+
+Promise: the info panel's LibrePhotos row shows the first answer about the photo on screen that arrives (`NothingLost`), never replaces an answer with one asked before it (`NeverOlder`), and asks the server again only after a change to the upload queue, not because of its own answer (`AsksSettle`), however re-checks, other writes to the upload queue and slow answers interleave. Last confirmed against fix/viewer-visual-review on dev 01e5d52b6c.
+
+| Action | Code |
+|---|---|
+| `Init` | `useServerDetails` (`apps/desktop/src/edits/serverDetails.ts`) opens a photo: `Checking`, question 1. The key holds the server, the user, the path and the file version, so an answer for another photo or account is never shown |
+| `Record` | `serverRemoteOf` (`library/api.ts`) hears from `/api/exists/` that the server has the file; `recordServerHas` writes `upload_queue` only when the row did not say so yet (`RecordAlways` FALSE) |
+| `Deliver` | the answer and the photo details reach the hook; `show` keeps it unless an answer asked later is already shown (`KeepOrder`) |
+| `Change` | any other write to `upload_queue`, such as backup progress |
+| `Recheck` | the `upload_queue` watch, 2.5 s after a change: the effect runs again and asks the next question; a re-check no longer drops the answers on their way (`DropOnRecheck` FALSE) |
+
+| Config | Changed | Bounds | Kind | Expected |
+|---|---|---|---|---|
+| ServerDetailsCode | nothing | 1 other change, 5 questions | current code | ok |
+| ServerDetailsBefore | RecordAlways, DropOnRecheck TRUE | same | mutation (the code before) | NothingLost |
+| ServerDetailsRecordAlways | RecordAlways TRUE | same | mutation | AsksSettle |
+| ServerDetailsAnyOrder | KeepOrder FALSE | same | mutation | NeverOlder |
+
+Left out: a server that does not have the file (it writes nothing, so it cannot loop), errors (shown like answers), and leaving the photo (the key changes, so the answers on their way are dropped).
+
 ## Needs no model
 
 - **Editable fields** (`useEditable`) and rotations enter the photo's lane when the key is pressed and run one after the other, and the typed value stays on screen until the file shows it (`WriteBack` is the file).
-- **Server details, folder listings and JPEG headers** are read for the photo on screen; an answer for a photo that was left is dropped.
+- **Folder listings and JPEG headers** are read for the photo on screen; an answer for a photo that was left is dropped. Server details are [ServerDetails](#serverdetails).
 - **The info cache** is keyed by the file's version, and the thumbnail queue only orders reads.

@@ -14,7 +14,7 @@ Der Betrachter zeigt immer nur ein Bild. Die anderen Bilder seines Ordners stehe
 - Ziehe eine Datei auf das Fenster.
 - Klicke in der [Bibliothek](./library.md) auf ein Bild.
 
-Der Betrachter öffnet, was die App zeigen kann: JPEG, PNG, GIF, WebP, BMP, TIFF, HEIC und HEIF, AVIF, JPEG XL, Kamera-RAW-Dateien (Canon, Nikon, Sony, Fujifilm, Olympus, Panasonic, Pentax, Samsung, DNG und mehr) und Videos (MP4, MOV, WebM, MKV, AVI). Sehr große Bilder (mehr als 24 Megapixel) werden beim Hineinzoomen in Kacheln gezeichnet, damit das Zoomen flüssig bleibt.
+Der Betrachter öffnet, was die App zeigen kann: JPEG, PNG, GIF, WebP, BMP, TIFF, HEIC und HEIF, AVIF, JPEG XL, Kamera-RAW-Dateien (Canon, Nikon, Sony, Fujifilm, Olympus, Panasonic, Pentax, Samsung, DNG und mehr) und Videos (MP4, MOV, WebM, MKV, AVI). Sehr große Bilder (mehr als 24 Megapixel) werden beim Hineinzoomen in Kacheln gezeichnet, damit das Zoomen flüssig bleibt. <Since version="1.9.0" /> Eine RAW-Datei sieht bei jedem Zoom gleich aus: Hat die Kamera eine Vorschau in voller Größe darin gespeichert, wie die meisten Kameras, kommen die Kacheln beim Hineinzoomen aus dieser Vorschau, wie das angepasste Bild. Bis 1.8.0 kamen sie aus einer Entwicklung der Sensordaten, die dunkler und flacher aussah als das Bild der Kamera. Der [Foto-Editor](./photo-editor.md) startet weiterhin von den Sensordaten, deshalb sieht eine RAW-Datei dort dunkler aus, bis du sie bearbeitest.
 
 ## Blättern und zoomen {#moving-around}
 

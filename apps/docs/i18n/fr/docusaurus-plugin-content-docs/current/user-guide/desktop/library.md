@@ -22,7 +22,7 @@ La façon dont l’application lit et surveille les dossiers est décrite pour l
 
 ## La chronologie {#the-timeline}
 
-**Photos** montre chaque image de la bibliothèque (les autres [vues](#views) sont à un clic sur le titre) ; un dossier dans la barre latérale ne montre que ce dossier. Cliquez sur une image pour l’ouvrir dans la [visionneuse](./viewer.md), où `←` et `→` parcourent la même liste.
+**Photos** montre chaque image de la bibliothèque (les autres [vues](#views) sont à un clic sur le titre) ; un dossier dans la barre latérale ne montre que ce dossier. Cliquez sur une image pour l’ouvrir dans la [visionneuse](./viewer.md), où `←` et `→` parcourent la même liste. <Since version="1.9.0" /> Dans une fenêtre étroite, **Sélectionner**, **Filtrer**, **Trier** et les autres boutons passent sous le titre de la page au lieu de le comprimer ; jusqu’à 1.8.0, le titre pouvait se couper au milieu d’un mot.
 
 <Since version="1.9.0" /> La chronologie fonctionne comme celle de l’application web LibrePhotos :
 
@@ -116,7 +116,7 @@ Ainsi `march 2023 canon` trouve les images prises en mars 2023 avec un appareil 
 
 Sans [recherche intelligente](#smart-search), l’application ne regarde pas ce que contient une image : sans serveur, `dog` ne trouve que les images dont le nom de fichier, le dossier, la légende ou les mots-clés ont un mot commençant par *dog*. Les noms de mois sont en anglais.
 
-Quand un serveur est connecté, la recherche du serveur s’exécute aussi, ce qui trouve les personnes, objets, lieux et légendes que le serveur connaît. **Tous**, **Cet ordinateur** et **LibrePhotos** choisissent les résultats à montrer.
+Quand un serveur est connecté, la recherche du serveur s’exécute aussi, ce qui trouve les personnes, objets, lieux et légendes que le serveur connaît. **Tous**, **Cet ordinateur** et **LibrePhotos** choisissent les résultats à montrer. <Since version="1.9.0" /> Tant que le serveur est encore interrogé, **Tous** et **LibrePhotos** n’affichent pas encore de nombre au lieu de 0.
 
 <Since version="1.9.0" /> Une image qui n’est que sur le serveur s’ouvre dans la visionneuse comme une image de cet ordinateur : voir [Les photos qui ne sont que sur le serveur](./server.md#photos-only-on-the-server).
 

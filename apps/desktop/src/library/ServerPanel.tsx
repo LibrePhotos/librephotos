@@ -21,6 +21,7 @@ import { PageHeader } from "../ui/PageHeader";
 import { Switch } from "../ui/Toggles";
 import { ssoButtonLabel, useAccount, type SsoChoice } from "./account";
 import { serverConnect, serverRetryFailed, serverSetBackup, serverSetPaused, type ServerStatus } from "./api";
+import { onlyHere } from "./backupCounts";
 import { hostOf } from "./host";
 import { useLogOut } from "./LogOut";
 import "./Pages.css";
@@ -182,7 +183,7 @@ function Backup({ status }: { status: ServerStatus }) {
   const c = status.counts;
   const host = hostOf(status.url);
   const pct = c.total > 0 ? (c.present / c.total) * 100 : 0;
-  const onlyHere = c.absent + c.uploading + c.failed;
+  const here = onlyHere(c);
   return (
     <Card
       title={t("backup.title")}
@@ -201,15 +202,16 @@ function Backup({ status }: { status: ServerStatus }) {
           <>
             <div className="stats">
               <Stat label={t("remote.on", { host })} value={c.present} />
-              <Stat label={t("grid.onlyHere")} value={onlyHere} detail={onlyHere > 0 ? formatBytes(c.pendingBytes) : undefined} />
+              <Stat label={t("grid.onlyHere")} value={here} detail={here > 0 ? formatBytes(c.pendingBytes) : undefined} />
               <Stat label={t("server.checking")} value={c.unknown} />
+              {c.unchecked > 0 && <Stat label={t("server.unchecked")} value={c.unchecked} detail={status.backup ? undefined : t("server.uncheckedDetail")} />}
             </div>
             <div className="backup-meter">
               <Progress value={pct} size={6} label={t("server.filesOn", { host })} gray={status.paused} />
               <div className="backup-meter-text" data-testid="backup-counts">
                 {t("server.presentOf", { present: c.present, count: c.total, host })}
                 {c.unknown > 0 && <span> · {t("server.checkingCount", { count: c.unknown })}</span>}
-                {!status.backup && onlyHere > 0 && <span> · {t("server.turnOnBackup")}</span>}
+                {!status.backup && here > 0 && <span> · {t("server.turnOnBackup")}</span>}
               </div>
             </div>
           </>

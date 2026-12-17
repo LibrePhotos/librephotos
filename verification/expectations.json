@@ -4520,6 +4520,38 @@
       "mutation": "the server hashes are filled outside the account lane, so a fill that read the old user writes after the switch"
     },
     {
+      "spec": "desktop-data/ServerDetails.tla",
+      "config": "desktop-data/ServerDetailsCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/ServerDetails.tla",
+      "config": "desktop-data/ServerDetailsBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingLost"
+      },
+      "mutation": "the code before: every answer that the server has the file writes upload_queue, and the re-check it wakes drops the answer still on its way, so the row can stay on Checking"
+    },
+    {
+      "spec": "desktop-data/ServerDetails.tla",
+      "config": "desktop-data/ServerDetailsRecordAlways.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AsksSettle"
+      },
+      "mutation": "recordServerHas runs on every answer: each answer wakes the next re-check, so the server is asked again every 2.5 s for as long as the panel is open"
+    },
+    {
+      "spec": "desktop-data/ServerDetails.tla",
+      "config": "desktop-data/ServerDetailsAnyOrder.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "NeverOlder"
+      },
+      "mutation": "every answer is shown as it arrives: an older answer that arrives late replaces a newer one"
+    },
+    {
       "spec": "desktop-data/StaleRead.tla",
       "config": "desktop-data/StaleReadFixed.cfg",
       "expect": "ok"

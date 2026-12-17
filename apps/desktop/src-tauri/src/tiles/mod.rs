@@ -116,7 +116,7 @@ type EncodeJob = (
     mpsc::Sender<(usize, Result<Encoded, String>)>,
 );
 
-const TILE_FORMAT: u8 = 2;
+const TILE_FORMAT: u8 = 3;
 
 fn image_id(path: &Path, mtime: i64, size: u64) -> u64 {
     let mut h: u64 = 0xcbf29ce484222325 ^ TILE_FORMAT as u64;

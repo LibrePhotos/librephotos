@@ -1157,6 +1157,8 @@
     "backupSwitch": "Sauvegarder cette bibliothèque sur {{host}}",
     "pausedNote": "En pause : les vérifications continuent, les importations attendent.",
     "checking": "Vérification",
+    "unchecked": "Pas encore vérifiés",
+    "uncheckedDetail": "Vérifiés une fois la sauvegarde activée",
     "filesOn": "Fichiers sur {{host}}",
     "presentOf_one": "{{present, number}} sur {{count, number}} sur {{host}}",
     "presentOf_other": "{{present, number}} sur {{count, number}} sur {{host}}",

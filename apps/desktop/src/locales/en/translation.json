@@ -1157,6 +1157,8 @@
     "backupSwitch": "Back up this library to {{host}}",
     "pausedNote": "Paused: checks go on, uploads wait.",
     "checking": "Checking",
+    "unchecked": "Not checked yet",
+    "uncheckedDetail": "Checked once backup is on",
     "filesOn": "Files on {{host}}",
     "presentOf_one": "{{present, number}} of {{count, number}} on {{host}}",
     "presentOf_other": "{{present, number}} of {{count, number}} on {{host}}",

@@ -11,6 +11,7 @@ use crate::pixels::{Encoded, PixFmt, Pixels, fit};
 use crate::request::{Kind, THUMB_EDGE};
 
 const PASSTHROUGH_THUMB_EDGE: u32 = 480;
+const FULL_PREVIEW_SHARE: f64 = 0.9;
 
 fn open(path: &Path) -> Result<FlashRaw<'static>, String> {
     FlashRaw::open_path(path).map_err(|e| format!("FlashRaw: {e}"))
@@ -52,6 +53,11 @@ fn jpeg_previews<'a>(raw: &'a FlashRaw) -> Vec<Preview<'a>> {
         .collect();
     v.sort_by_key(|p| p.w as u64 * p.h as u64);
     v
+}
+
+fn covers(preview: (u32, u32), full: (u32, u32)) -> bool {
+    let enough = |p: u32, f: u32| f64::from(p) >= FULL_PREVIEW_SHARE * f64::from(f);
+    enough(preview.0, full.0) && enough(preview.1, full.1)
 }
 
 fn passthrough(raw: &FlashRaw, p: &Preview) -> Result<Rendered, String> {
@@ -147,13 +153,20 @@ pub fn render(path: &Path, kind: Kind, bw: u32, bh: u32) -> Result<Rendered, Str
                 develop(&raw, Demosaic::HalfSize)?.fit_into(bw, bh)?,
             ))
         }
-        Kind::Full => match develop(&raw, Demosaic::Auto) {
-            Ok(px) => Ok(Rendered::Pixels(px)),
-            Err(e) => match previews.last() {
-                Some(p) => decode_preview(&raw, p, u32::MAX, u32::MAX).map(Rendered::Pixels),
-                None => Err(e),
-            },
-        },
+        Kind::Full => {
+            if let Some(p) = previews.last().filter(|p| covers(p.oriented(), full))
+                && let Ok(px) = decode_preview(&raw, p, u32::MAX, u32::MAX)
+            {
+                return Ok(Rendered::Pixels(px));
+            }
+            match develop(&raw, Demosaic::Auto) {
+                Ok(px) => Ok(Rendered::Pixels(px)),
+                Err(e) => match previews.last() {
+                    Some(p) => decode_preview(&raw, p, u32::MAX, u32::MAX).map(Rendered::Pixels),
+                    None => Err(e),
+                },
+            }
+        }
     }
 }
 
@@ -177,4 +190,18 @@ pub fn metadata(path: &Path) -> Result<flashraw::RawMetadata, String> {
 
 pub fn exif_tiff(path: &Path) -> Option<Vec<u8>> {
     open(path).ok()?.exif_bytes().map(|b| b.to_vec())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::covers;
+
+    #[test]
+    fn a_full_size_camera_preview_stands_for_the_whole_picture() {
+        assert!(covers((6016, 4016), (6032, 4032)));
+        assert!(covers((4016, 6016), (4032, 6032)));
+        assert!(!covers((1616, 1080), (6000, 4000)));
+        assert!(!covers((6016, 4016), (4032, 6032)));
+        assert!(!covers((6016, 2000), (6032, 4032)));
+    }
 }

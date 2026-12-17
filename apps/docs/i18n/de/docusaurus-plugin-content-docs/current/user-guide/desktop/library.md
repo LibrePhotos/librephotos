@@ -22,7 +22,7 @@ Wie die App Ordner liest und beobachtet, steht für Entwickler unter [Entwicklun
 
 ## Die Zeitleiste {#the-timeline}
 
-**Photos** (Fotos) zeigt jedes Bild der Bibliothek (andere [Ansichten](#views) sind einen Klick auf den Titel entfernt). Ein Ordner in der Seitenleiste zeigt nur diesen Ordner. Klicke auf ein Bild, um es im [Betrachter](./viewer.md) zu öffnen. Dort blätterst du mit `←` und `→` durch dieselbe Liste.
+**Photos** (Fotos) zeigt jedes Bild der Bibliothek (andere [Ansichten](#views) sind einen Klick auf den Titel entfernt). Ein Ordner in der Seitenleiste zeigt nur diesen Ordner. Klicke auf ein Bild, um es im [Betrachter](./viewer.md) zu öffnen. Dort blätterst du mit `←` und `→` durch dieselbe Liste. <Since version="1.9.0" /> In einem schmalen Fenster rücken **Select**, **Filter**, **Sort** und die anderen Knöpfe unter den Seitentitel, statt ihn zusammenzudrücken; bis 1.8.0 konnte der Titel mitten im Wort umbrechen.
 
 <Since version="1.9.0" /> Die Zeitleiste funktioniert wie die der LibrePhotos-Web-App:
 
@@ -116,7 +116,7 @@ So findet `march 2023 canon` die Bilder, die im März 2023 mit einer Canon-Kamer
 
 Ohne [intelligente Suche](#smart-search) schaut die App nicht auf das, was auf einem Bild zu sehen ist: Ohne Server findet `dog` nur Bilder, bei denen ein Wort in Dateiname, Ordner, Bildbeschreibung oder Schlagwörtern mit *dog* beginnt. Monatsnamen sind auf Englisch.
 
-Ist ein Server verbunden, läuft zusätzlich die Suche des Servers. Sie findet Personen, Dinge, Orte und Bildbeschreibungen, die der Server kennt. **All** (Alle), **This computer** (Dieser Computer) und **LibrePhotos** wählen, welche Ergebnisse angezeigt werden.
+Ist ein Server verbunden, läuft zusätzlich die Suche des Servers. Sie findet Personen, Dinge, Orte und Bildbeschreibungen, die der Server kennt. **All** (Alle), **This computer** (Dieser Computer) und **LibrePhotos** wählen, welche Ergebnisse angezeigt werden. <Since version="1.9.0" /> Solange der Server noch gefragt wird, zeigen **All** und **LibrePhotos** noch keine Zahl statt 0.
 
 <Since version="1.9.0" /> Ein Bild, das nur auf dem Server liegt, öffnet sich im Betrachter wie eines auf diesem Computer: siehe [Fotos, die nur auf dem Server liegen](./server.md#photos-only-on-the-server).
 

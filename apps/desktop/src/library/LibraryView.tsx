@@ -73,6 +73,7 @@ import {
   type SearchPerson,
   type SearchSort,
 } from "./searchModel";
+import { scopeCounts } from "./searchScopes";
 import { isSearchActive, requestKey, type SearchRequest } from "./searchState";
 import { openedLabel, type OpenedResult, type Suggestion } from "./searchSuggestions";
 import { OpenedChip, SearchChips, SearchFilterButton, SearchSortButton } from "./SearchToolbar";
@@ -411,6 +412,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   } else if (searchActive) {
     const localShown = scope === "remote" ? [] : shown;
     const remoteShown = scope === "local" ? [] : remoteSorted;
+    const scopes = scopeCounts(shown.length, search.serverOnly.length, search.serverBusy);
     const parts = [t("library.onComputer", { count: shown.length })];
     if (fromServerCount > 0) parts.push(t("library.foundByServer", { count: fromServerCount }));
     if (search.serverOnly.length > 0) parts.push(t("library.onlyOnServer", { count: search.serverOnly.length }));
@@ -441,9 +443,9 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
                   value={scope}
                   onChange={setScope}
                   data={[
-                    { value: "all", label: t("gridToolbar.all"), count: shown.length + search.serverOnly.length },
-                    { value: "local", label: t("library.thisComputer"), count: shown.length },
-                    { value: "remote", label: t("productName"), count: search.serverOnly.length },
+                    { value: "all", label: t("gridToolbar.all"), count: scopes.all },
+                    { value: "local", label: t("library.thisComputer"), count: scopes.local },
+                    { value: "remote", label: t("productName"), count: scopes.remote },
                   ]}
                 />
               )}

@@ -14,7 +14,7 @@ La visionneuse affiche une image à la fois, avec les autres images de son dossi
 - Déposez un fichier sur la fenêtre.
 - Cliquez sur une image dans la [bibliothèque](./library.md).
 
-La visionneuse ouvre ce que l’application peut afficher : JPEG, PNG, GIF, WebP, BMP, TIFF, HEIC et HEIF, AVIF, JPEG XL, fichiers RAW d’appareils photo (Canon, Nikon, Sony, Fujifilm, Olympus, Panasonic, Pentax, Samsung, DNG et d’autres) et vidéos (MP4, MOV, WebM, MKV, AVI). Les très grandes images (plus de 24 mégapixels) sont dessinées par tuiles quand vous zoomez, pour que le zoom reste fluide.
+La visionneuse ouvre ce que l’application peut afficher : JPEG, PNG, GIF, WebP, BMP, TIFF, HEIC et HEIF, AVIF, JPEG XL, fichiers RAW d’appareils photo (Canon, Nikon, Sony, Fujifilm, Olympus, Panasonic, Pentax, Samsung, DNG et d’autres) et vidéos (MP4, MOV, WebM, MKV, AVI). Les très grandes images (plus de 24 mégapixels) sont dessinées par tuiles quand vous zoomez, pour que le zoom reste fluide. <Since version="1.9.0" /> Un fichier RAW a le même aspect à chaque zoom : quand l’appareil y a enregistré un aperçu en pleine taille, comme la plupart des appareils, les tuiles du zoom viennent de cet aperçu, comme l’image ajustée. Jusqu’à 1.8.0, elles venaient d’un développement des données du capteur, plus sombre et plus plat que l’image de l’appareil. L’[éditeur de photos](./photo-editor.md) part toujours des données du capteur, donc un fichier RAW y paraît plus sombre tant que vous ne le modifiez pas.
 
 ## Se déplacer {#moving-around}
 
