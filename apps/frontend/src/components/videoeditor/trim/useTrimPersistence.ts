@@ -1,15 +1,16 @@
-import { endpoints, photoGridKeys, photoKeys, useApiClient, type PhotoTrim } from "@librephotos/api-client";
+import { endpoints, photoGridKeys, photoKeys, useApiClient, type Photo, type PhotoTrim } from "@librephotos/api-client";
 import { useDisclosure } from "@mantine/hooks";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { editMovedOnVersion } from "../../../api_client/editing/photoEdits";
-import { reportSaveFailure } from "../../../api_client/mutationErrors";
+import { mutationErrorMeta, reportSaveFailure } from "../../../api_client/mutationErrors";
 import { notification } from "../../../service/notifications";
 import type { TrimRange } from "./trimState";
 
 type Args = Readonly<{
   photoId: string;
+  imageHash: string;
   baseVersion: number;
   onSaved: (range: TrimRange | null) => void;
   onDone: () => void;
@@ -27,7 +28,18 @@ export type TrimPersistence = Readonly<{
 
 type SaveRequest = Readonly<{ range: TrimRange; base: number }>;
 
-export function useTrimPersistence({ photoId, baseVersion, onSaved, onDone }: Args): TrimPersistence {
+export function shownTrim(photo: Photo, trim: PhotoTrim | null): Photo {
+  if (trim === null || trim.start === null || trim.end === null) return { ...photo, trim: null, edit: null };
+  const width = photo.edit?.width ?? photo.width ?? 0;
+  const height = photo.edit?.height ?? photo.height ?? 0;
+  return {
+    ...photo,
+    trim: { start: trim.start, end: trim.end, exact: trim.exact },
+    edit: { version: trim.version, rendition: trim.rendition, width, height },
+  };
+}
+
+export function useTrimPersistence({ photoId, imageHash, baseVersion, onSaved, onDone }: Args): TrimPersistence {
   const { t } = useTranslation();
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -35,6 +47,9 @@ export function useTrimPersistence({ photoId, baseVersion, onSaved, onDone }: Ar
   const base = useRef(baseVersion);
   const named = useRef<number | null>(null);
   const pending = useRef<{ range: TrimRange; after: () => void } | null>(null);
+
+  const show = (trim: PhotoTrim | null) =>
+    queryClient.setQueryData<Photo>(photoKeys.detail(imageHash), photo => photo && shownTrim(photo, trim));
 
   const refresh = () =>
     Promise.all([
@@ -50,8 +65,10 @@ export function useTrimPersistence({ photoId, baseVersion, onSaved, onDone }: Ar
         exact: range.exact,
         base_version: version,
       }),
+    meta: mutationErrorMeta({ reportsErrors: true }),
     onSuccess: (saved: PhotoTrim) => {
       queryClient.setQueryData(photoKeys.trim(photoId), saved);
+      show(saved);
       void refresh();
     },
     onError: (error: unknown) => {
@@ -67,7 +84,9 @@ export function useTrimPersistence({ photoId, baseVersion, onSaved, onDone }: Ar
 
   const revertMutation = useMutation({
     mutationFn: () => endpoints.deletePhotoTrim(client, photoId),
+    meta: mutationErrorMeta({ reportsErrors: true }),
     onSuccess: () => {
+      show(null);
       void queryClient.invalidateQueries({ queryKey: photoKeys.trim(photoId) });
       void refresh();
     },

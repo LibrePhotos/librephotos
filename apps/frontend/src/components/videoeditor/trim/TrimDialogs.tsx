@@ -72,6 +72,7 @@ export function RevertTrimModal({ opened, onClose, onConfirm, loading }: Confirm
       title={t("trim.revertDialog.title")}
       message={t("trim.revertDialog.message")}
       confirmLabel={t("trim.revertShort")}
+      confirmColor="brand"
       loading={loading}
     />
   );

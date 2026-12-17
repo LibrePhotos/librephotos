@@ -3,8 +3,8 @@ import { IconDiamond } from "@tabler/icons-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { Segmented } from "../../common/Segmented";
+import { formatPosition } from "../timeline/format";
 import classes from "./TrimEditor.module.css";
-import { formatTimecode } from "./trimTime";
 
 type Props = Readonly<{
   exact: boolean;
@@ -43,7 +43,7 @@ export function CutNote({ exact, start, keyframe }: Omit<Props, "onChange">) {
   return (
     <Text size="xs" c="dimmed" className={classes.note} aria-live="polite">
       <IconDiamond size={12} aria-hidden />
-      {note === "exact" ? t("trim.encodesAgain") : t("trim.startsAt", { time: formatTimecode(keyframe ?? start) })}
+      {note === "exact" ? t("trim.encodesAgain") : t("trim.startsAt", { time: formatPosition(keyframe ?? start) })}
     </Text>
   );
 }

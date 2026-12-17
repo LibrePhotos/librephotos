@@ -61,3 +61,11 @@ export function trimReducer(history: TrimHistory, action: TrimAction): TrimHisto
       return trimHistory(action.range);
   }
 }
+
+export function cutStart(range: TrimRange, keyframe: number | null): number {
+  return !range.exact && keyframe !== null && keyframe < range.start ? keyframe : range.start;
+}
+
+export function keptLength(range: TrimRange, keyframe: number | null): number {
+  return range.end - cutStart(range, keyframe);
+}

@@ -4,10 +4,12 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../../api_client/apiError";
+import { makePhoto } from "../../lightbox/photoFixture.test-utils";
 import { useTrimPersistence, type TrimPersistence } from "./useTrimPersistence";
 
 const PHOTO_ID = "4f1c2d3e-0000-4000-8000-000000000002";
 const RANGE = { start: 1.5, end: 6, exact: false };
+const HASH = "a1b2c3";
 const API = createApiClient({
   baseUrl: "",
   tokens: { getAccessToken: () => null, getRefreshToken: () => null, setAccessToken: () => {}, clearTokens: () => {} },
@@ -25,7 +27,10 @@ vi.mock("@librephotos/api-client", async importOriginal => {
   return { ...actual, endpoints: { ...actual.endpoints, savePhotoTrim: stubs.save, deletePhotoTrim: stubs.remove } };
 });
 vi.mock("../../../service/notifications", () => ({ notification: { success: stubs.success } }));
-vi.mock("../../../api_client/mutationErrors", () => ({ reportSaveFailure: stubs.failure }));
+vi.mock("../../../api_client/mutationErrors", async importOriginal => ({
+  ...(await importOriginal<typeof import("../../../api_client/mutationErrors")>()),
+  reportSaveFailure: stubs.failure,
+}));
 
 beforeAll(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -51,7 +56,7 @@ async function renderPersistence(baseVersion = 2) {
   const onDone = vi.fn<() => void>();
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   function Probe() {
-    result.current = useTrimPersistence({ photoId: PHOTO_ID, baseVersion, onSaved, onDone });
+    result.current = useTrimPersistence({ photoId: PHOTO_ID, imageHash: HASH, baseVersion, onSaved, onDone });
     return null;
   }
   const root = createRoot(document.createElement("div"));
@@ -132,5 +137,34 @@ describe("useTrimPersistence", () => {
     expect(stubs.remove).toHaveBeenCalledWith(API, PHOTO_ID);
     expect(onSaved).toHaveBeenCalledWith(null);
     expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the whole video in the viewer as soon as the revert is done", async () => {
+    stubs.remove.mockResolvedValueOnce(undefined);
+    const { current, client } = await renderPersistence(2);
+    const trimmed = makePhoto({
+      image_hash: HASH,
+      video: true,
+      trim: { start: 1, end: 3, exact: false },
+      edit: { version: 2, rendition: "ready", width: 4, height: 3 },
+    });
+    client.setQueryData(photoKeys.detail(HASH), trimmed);
+
+    await act(async () => current().revert());
+
+    expect(client.getQueryData(photoKeys.detail(HASH))).toMatchObject({ trim: null, edit: null });
+  });
+
+  it("shows the new cut as being made as soon as the save is done", async () => {
+    stubs.save.mockResolvedValueOnce(trimAt(5));
+    const { current, client } = await renderPersistence(2);
+    client.setQueryData(photoKeys.detail(HASH), makePhoto({ image_hash: HASH, video: true, width: 4, height: 3 }));
+
+    await act(async () => current().save(RANGE));
+
+    expect(client.getQueryData(photoKeys.detail(HASH))).toMatchObject({
+      trim: RANGE,
+      edit: { version: 5, rendition: "pending", width: 4, height: 3 },
+    });
   });
 });
