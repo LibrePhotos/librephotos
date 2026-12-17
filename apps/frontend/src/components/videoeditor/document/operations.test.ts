@@ -67,7 +67,7 @@ describe("adding clips", () => {
   it("adds a trimmed video with its trim, a photo for 3 s, unique ids", () => {
     const document = valid(movie());
     expect(clipAt(document, 0)).toMatchObject({ kind: "video", start: 2, end: 8, speed: 1, volume: 1, fit: "fit" });
-    expect(clipAt(document, 1)).toMatchObject({ kind: "photo", duration: 3, fit: "fill" });
+    expect(clipAt(document, 1)).toMatchObject({ kind: "photo", duration: 3, fit: "fit" });
     expect(new Set(document.clips.map(clip => clip.id)).size).toBe(3);
   });
 

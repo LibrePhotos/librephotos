@@ -46,7 +46,7 @@ function takenIds(document: MovieDocument): Set<string> {
 function clipFor(entry: NewClip, id: string): MovieClip {
   const { media } = entry;
   if (clipKindOf(media) === "photo" || media.duration === null || media.duration < GAP) {
-    return { id, photo_id: entry.photoId, kind: "photo", duration: PHOTO_SECONDS.initial, fit: "fill", dissolve: 0 };
+    return { id, photo_id: entry.photoId, kind: "photo", duration: PHOTO_SECONDS.initial, fit: "fit", dissolve: 0 };
   }
   const length = media.duration;
   let start = clamp(media.trim_start ?? 0, 0, length - GAP);
