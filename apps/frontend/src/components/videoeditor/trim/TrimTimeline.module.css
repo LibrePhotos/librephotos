@@ -1,0 +1,159 @@
+.timeline {
+  position: relative;
+  padding: 0 16px;
+  touch-action: none;
+  user-select: none;
+}
+
+.ruler {
+  position: relative;
+  height: 24px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--mantine-color-dark-4);
+  cursor: pointer;
+}
+
+.tick {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  height: 5px;
+  background: var(--mantine-color-dark-3);
+}
+
+.major {
+  height: 10px;
+  background: var(--mantine-color-dark-2);
+}
+
+.tickLabel {
+  position: absolute;
+  top: 2px;
+  padding-left: 4px;
+  color: var(--mantine-color-dimmed);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.track {
+  position: relative;
+  cursor: pointer;
+}
+
+.lane {
+  position: relative;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--app-video-clip-bg);
+}
+
+.wave {
+  margin-top: 4px;
+  color: var(--app-video-clip);
+  background: var(--app-video-clip-sound);
+}
+
+.dim {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--app-scrim-black-60);
+  pointer-events: none;
+}
+
+.selection {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  border: 3px solid var(--app-video-selection);
+  border-right-width: 14px;
+  border-left-width: 14px;
+  border-radius: 8px;
+  pointer-events: none;
+}
+
+.handle {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  z-index: 2;
+  width: 24px;
+  cursor: ew-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.handle::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 3px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--app-video-on-selection);
+  content: "";
+  transform: translate(-50%, -50%);
+}
+
+.handle:focus-visible {
+  outline: 2px solid var(--mantine-color-white);
+  outline-offset: 1px;
+  border-radius: 6px;
+}
+
+.label {
+  position: absolute;
+  top: -28px;
+  z-index: 3;
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: var(--app-video-on-selection);
+  background: var(--app-video-selection);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.playhead {
+  position: absolute;
+  top: -12px;
+  bottom: -8px;
+  left: 0;
+  z-index: 1;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--app-video-playhead);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.playhead::before {
+  position: absolute;
+  top: 0;
+  left: -5px;
+  width: 12px;
+  height: 8px;
+  background: inherit;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  content: "";
+}
+
+.compact .playhead {
+  top: -6px;
+  bottom: -6px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--app-video-playhead-phone);
+}
+
+.compact .playhead::before {
+  display: none;
+}
+
+.compact {
+  padding: 0 4px;
+}

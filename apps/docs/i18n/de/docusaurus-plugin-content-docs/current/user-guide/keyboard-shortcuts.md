@@ -23,7 +23,7 @@ Diese Tasten funktionieren, solange ein Foto in der [Fotoansicht](photo-viewer.m
 | `h` | Foto ausblenden / einblenden |
 | `a` | Foto archivieren / Archivierung aufheben |
 | `p` | Den Dialog des Freigabelinks des Fotos öffnen |
-| `e` | <Since version="1.7.0" /> Den [Fotoeditor](./editing-photos.md) öffnen (deine eigenen Standbilder) |
+| `e` | <Since version="1.7.0" /> Den [Fotoeditor](./editing-photos.md) öffnen (deine eigenen Standbilder); <Since version="1.10.0" /> bei deinen eigenen Videos den [Trim-Editor](./editing-videos.md#trim-a-video) |
 | `d` | Foto in den Papierkorb verschieben |
 | `g` | Vollbild umschalten |
 | `s` | Diashow starten / beenden |

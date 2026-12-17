@@ -1,7 +1,7 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { MovieEditor } from "../../components/videoeditor/MovieEditor";
 
-export const Route = createFileRoute("/_protected/movies_/$id")({
+export const Route = createFileRoute("/_protected/movies/$id")({
   component: MovieEditorPage,
 });
 

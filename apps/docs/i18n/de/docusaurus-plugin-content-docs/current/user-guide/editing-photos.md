@@ -16,7 +16,7 @@ Weil das Original unverändert bleibt, kannst du den Editor jederzeit wieder öf
 
 - **Deine eigenen Fotos.** Fotos, die jemand mit dir teilt, und Fotos über einen öffentlichen Link haben keine Bearbeiten-Schaltfläche.
 - **Standbilder:** JPEG, PNG, HEIC, WebP und die anderen Bildformate, die LibrePhotos anzeigt, sowie RAW-Dateien (siehe [RAW-Dateien](#raw-files)).
-- **Keine Videos.**
+- **Keine Videos.** <Since version="1.10.0" /> Videos haben ihren eigenen [Trim-Editor](./editing-videos.md).
 
 Der Editor läuft in deinem Browser und braucht WebGL 2. Das haben alle aktuellen Browser. In einem Browser ohne WebGL 2 bleibt die Bearbeiten-Schaltfläche sichtbar, tut aber nichts. Ihr Tooltip sagt *Dieser Browser kann den Editor nicht ausführen: Er braucht WebGL 2*. Oft hilft es, in den Einstellungen des Browsers die Hardwarebeschleunigung einzuschalten.
 

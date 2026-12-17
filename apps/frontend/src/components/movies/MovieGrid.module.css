@@ -1,0 +1,28 @@
+.grid {
+  --movie-row: 220px;
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grid::after {
+  content: "";
+  flex: 999 1 0;
+}
+
+.cell {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+@media (max-width: 47.99em) {
+  .grid {
+    --movie-row: 150px;
+
+    gap: 10px;
+  }
+}

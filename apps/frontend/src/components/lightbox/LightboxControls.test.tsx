@@ -63,6 +63,7 @@ vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({
   useCurrentUserSelfDetailsQuery: () => ({ data: stubs.user }),
 }));
 vi.mock("../sharing/PhotoShareLinkModal", () => ({ PhotoShareLinkModal: () => null }));
+vi.mock("../movies/NewMovieItem", () => ({ NewMovieItem: () => null }));
 vi.mock("../sharing/useShowsSharing", () => ({ useShowsSharing: () => stubs.showsSharing }));
 vi.mock("./downloadPhotoFile", () => ({ downloadPhotoFile: stubs.download }));
 vi.mock("../demo/useDemoSite", () => ({ useDemoSite: () => stubs.demo }));

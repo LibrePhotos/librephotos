@@ -1,5 +1,6 @@
+import { useMoviesQuery } from "@librephotos/api-client";
 import { Skeleton, Stack, Text } from "@mantine/core";
-import { IconFolder, IconSettingsAutomation, IconTag, IconTags } from "@tabler/icons-react";
+import { IconFolder, IconMovie, IconSettingsAutomation, IconTag, IconTags } from "@tabler/icons-react";
 import { createFileRoute } from "@tanstack/react-router";
 import clsx from "clsx";
 import React from "react";
@@ -53,6 +54,7 @@ function AlbumExplore() {
   const foldersFailure = useListFailure(foldersQuery);
   const { data: autoAlbums, isLoading: isLoadingAuto } = useFetchAutoAlbumsQuery();
   const { data: tags, isLoading: isLoadingTags } = useFetchTagsQuery();
+  const { data: movies, isLoading: isLoadingMovies } = useMoviesQuery();
 
   // Transform albums to AlbumPreview format
   const thingsPreview = (thingsAlbums ?? []).map(album => ({
@@ -90,6 +92,14 @@ function AlbumExplore() {
     coverUrl: album.photos?.image_hash,
     isVideo: album.photos?.video,
     linkTo: `/album/events/${album.id}`,
+  }));
+
+  const moviesPreview = (movies ?? []).map(movie => ({
+    id: movie.id,
+    title: movie.title,
+    photoCount: movie.clip_count,
+    coverUrl: movie.covers[0]?.image_hash,
+    linkTo: `/movies/${movie.id}`,
   }));
 
   return (
@@ -151,13 +161,12 @@ function AlbumExplore() {
             error={peopleFailure}
           />
 
-          {/* Category cards: five of them, so one row on large screens, in My Albums' grid */}
           <div className={classes.section}>
             <AlbumSectionHeading
-              title={t("explore.collections")} // The five cards below
-              summary={t("explore.collectionCount", { count: 5 })}
+              title={t("explore.collections")}
+              summary={t("explore.collectionCount", { count: 6 })}
             />
-            <div className={classes.hubGrid}>
+            <div className={clsx(classes.hubGrid, classes.hubCollections)}>
               <AlbumSection
                 title={t("sidemenu.things")}
                 icon={<IconTags size={20} stroke={1.5} />}
@@ -198,6 +207,16 @@ function AlbumExplore() {
                 error={foldersFailure}
                 count={folders.length}
                 countLabel={t("explore.folderCount", { count: folders.length })}
+                variant="card"
+              />
+              <AlbumSection
+                title={t("movies.title")}
+                icon={<IconMovie size={20} stroke={1.5} />}
+                albums={moviesPreview}
+                viewAllLink="/movies"
+                isLoading={isLoadingMovies}
+                count={movies?.length}
+                countLabel={t("movies.count", { count: movies?.length ?? 0 })}
                 variant="card"
               />
             </div>

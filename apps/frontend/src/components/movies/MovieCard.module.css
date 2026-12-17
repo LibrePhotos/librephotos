@@ -1,0 +1,30 @@
+.aspect {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  background-color: var(--app-scrim-black-60);
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.bar {
+  flex: 1;
+}
+
+.track {
+  background-color: var(--app-scrim-white-20);
+}
+
+.percent {
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

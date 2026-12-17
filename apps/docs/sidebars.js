@@ -38,6 +38,7 @@ const sidebars = {
       "Edit and organize",
       guide(
         "editing-photos",
+        "editing-videos",
         "albums",
         "tags",
         "face-recognition",

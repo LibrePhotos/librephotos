@@ -31,6 +31,10 @@
     "title": "Liens de partage protégés par mot de passe",
     "body": "Un lien public qui demande un mot de passe avant de montrer l’album ou la photo."
   },
+  "video-editor": {
+    "title": "Découper des vidéos et faire des films",
+    "body": "Couper le début et la fin d’une vidéo, ou réunir des clips et des photos en un court film, sans changer les originaux."
+  },
   "photo-editor": {
     "title": "Éditeur de photos avec RAW",
     "body": "Recadrage, redressement, filtres et réglages qui ne changent jamais l’original, fichiers RAW compris."

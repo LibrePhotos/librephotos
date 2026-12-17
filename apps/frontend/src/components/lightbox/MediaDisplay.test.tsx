@@ -73,6 +73,19 @@ describe("MediaDisplay video source", () => {
     expect(props.fallbackUrl).toBeUndefined();
   });
 
+  it("plays a ready exact cut as it is, since the cut is H.264, and versions its address", async () => {
+    vi.spyOn(HTMLMediaElement.prototype, "canPlayType").mockReturnValue("");
+
+    const props = await renderVideo({
+      video_playback_type: HEVC,
+      trim: { start: 1, end: 4, exact: true },
+      edit: { version: 3, rendition: "ready", width: 1080, height: 1920 },
+    });
+
+    expect(props.url).toMatch(/^\/media\/photos\/abc\.mp4\?v=e3-ready/);
+    expect(props.url).not.toContain("transcode");
+  });
+
   it("plays the original when the browser can, with the conversion held in reserve", async () => {
     vi.spyOn(HTMLMediaElement.prototype, "canPlayType").mockReturnValue("probably");
 

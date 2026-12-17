@@ -26,7 +26,7 @@ miniatures, et non dans vos dossiers de photos.
   de retouche.
 - **Les images fixes :** JPEG, PNG, HEIC, WebP et les autres formats d’image que LibrePhotos affiche, ainsi que les fichiers
   RAW (voir [Fichiers RAW](#raw-files)).
-- **Pas les vidéos.**
+- **Pas les vidéos.** <Since version="1.10.0" /> Les vidéos ont leur propre [éditeur de découpe](./editing-videos.md).
 
 L’éditeur s’exécute dans votre navigateur et a besoin de WebGL 2, que tous les navigateurs actuels proposent. Dans un navigateur
 qui ne le propose pas, le bouton de retouche reste visible mais ne fait rien, et son infobulle indique *Ce navigateur ne peut pas exécuter l’éditeur : il faut WebGL 2*. Activer l’accélération matérielle dans les paramètres du navigateur

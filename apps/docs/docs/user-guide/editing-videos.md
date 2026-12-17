@@ -1,0 +1,84 @@
+---
+title: "Editing videos"
+description: "Trim the start and end off a video, and join videos and photos into a short movie. Your original files are never changed."
+sidebar_position: 2.6
+---
+
+<Since version="1.10.0" /> LibrePhotos can trim a video and make short movies from your videos and
+photos. Like [photo edits](./editing-photos.md#how-editing-works), neither changes your files: a trim
+is a setting stored with the video, and a movie is a new video that LibrePhotos makes for you.
+
+## Trim a video {#trim-a-video}
+
+![The trim editor: the video, a strip of its frames with yellow handles at 0:04.65 and 0:11.10, and on the right Keep 0:06 of 0:15, In and Out, and Fast or Exact with Starts at 0:03.04.](/img/guide/trim-video.webp)
+
+1. Open one of your videos in the [photo viewer](./photo-viewer.md).
+2. Click the scissors in the toolbar (tooltip *Trim (E)*), or press `e`. On a photo's own
+   [page](./photo-details.md#photo-page), the **Trim** button opens the editor too.
+3. Drag the yellow handles at the ends of the strip to where the video should start and end. While
+   you drag, the picture shows the frame at the handle. You can also type the times into **In** and
+   **Out**.
+4. Pick how to cut (see [Fast or exact](#fast-or-exact)).
+5. Click **Save**.
+
+**Keep** shows how long the trimmed video is. Click or drag in the strip to move the playhead, and
+press `Space` to play the part you keep.
+
+After you save, the viewer says *Cutting the video* for a moment and then plays the trimmed video.
+The trimmed video is what everyone sees, in the grids, in downloads and for the people you share it
+with. Only you can trim, and only your own videos: videos someone shares with you, and videos on a
+public link, have no trim button.
+
+On a phone the editor shows the video with the strip, the play button and the cut choice below it.
+
+![The trim editor on a phone: the video, and below it the time, Keep 0:11, the strip with its yellow handles, a play button and Fast or Exact.](/img/guide/trim-video-phone.webp)
+
+### Fast or exact {#fast-or-exact}
+
+- **Fast** copies the video without encoding it again. It is quick and keeps the full quality, but a
+  video can only start at a keyframe, so the cut may start a little earlier than your handle. The
+  editor shows where: *Starts at 0:03.04*.
+- **Exact** encodes the video again, so it starts and ends exactly at your handles. It takes longer
+  and makes an H.264 video.
+
+### Undo a trim {#undo-a-trim}
+
+Open the editor again to change the trim. **Revert** shows the whole video again. The original file
+was never changed, so nothing is lost.
+
+### Keys in the trim editor {#keys-in-the-trim-editor}
+
+| Key | Action |
+|-----|--------|
+| `Space` | Play / pause |
+| `k` / `l` | Pause / play |
+| `i` / `o` | Set the start / the end at the playhead |
+| `←` / `→` | One frame back / forward; on a focused handle, move that handle |
+| `Shift` + `←` / `→` | 30 frames back / forward, about a second |
+| `Ctrl` + `z` / `Ctrl` + `Shift` + `z` | Undo / redo (`⌘` on macOS) |
+| `Ctrl` + `s` | Save |
+| `Escape` | Close the editor |
+
+## Make a movie {#make-a-movie}
+
+A movie joins several videos and photos into one video. Start one in any of these ways:
+
+- Select photos and videos in a grid, click **+** in the selection bar and choose **New movie**.
+- In the photo viewer, open the **⋮** menu of one of your photos or videos and choose **New movie**.
+- In the trim editor, click **New movie**.
+
+The movie puts the clips in the order they were taken and is named after their date, like
+*July 2026*. It opens in the movie editor, where you arrange it and make the video. A movie holds at
+most 200 clips. **New movie** is for your own photos: photos shared with you are left out, and after
+**Select all** pick the photos one by one.
+
+## Your movies {#your-movies}
+
+![The Movies page: six movie cards in their own shapes, each with its name, its length and a 16:9, 4:3, 1:1 or 9:16 badge.](/img/guide/movies-page.webp)
+
+All your movies are on the **Movies** page: open **Albums** and click **Movies**. Each card shows
+the movie's cover in its shape, its name and its length. While a movie is being made, the card
+shows how far it got; a check mark means it is made.
+
+The **⋮** on a card has **Rename**, **Duplicate** and **Delete movie**. A copy keeps the clips but
+not the music. Deleting a movie keeps the videos already made from it in your library.

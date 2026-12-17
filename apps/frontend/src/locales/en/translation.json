@@ -722,6 +722,31 @@
     "thingCount_one": "{{count}} thing",
     "thingCount_other": "{{count}} things"
   },
+  "movies": {
+    "title": "Movies",
+    "count_one": "{{count}} movie",
+    "count_other": "{{count}} movies",
+    "new": "New movie",
+    "empty": "No movies yet",
+    "name": "Name",
+    "rename": "Rename movie",
+    "renameFailed": "Could not rename the movie",
+    "duplicate": "Duplicate",
+    "copyOf": "{{title}} copy",
+    "delete": "Delete movie",
+    "deleteDialog": {
+      "title": "Delete this movie?",
+      "message": "\"{{title}}\" is deleted. Videos already made stay in the library."
+    },
+    "actions": "Actions for {{title}}",
+    "making": "Making the movie",
+    "percent": "{{percent}}%",
+    "made": "Made",
+    "starting": "Starting the movie",
+    "pickOneByOne": "Pick the photos one by one",
+    "onlyOwn": "Only your own photos",
+    "tooMany": "At most {{count}} photos"
+  },
   "sharing": {
     "subtitle": "Photos and albums shared with others",
     "openFirst": "To share photos, open it for other devices or add another person.",
@@ -4909,6 +4934,48 @@
     "prompt_not_now": "Not now",
     "prompt_review_one": "Review the {{count}} saved report",
     "prompt_review_other": "Review the {{count}} saved reports"
+  },
+  "trim": {
+    "open": "Trim (E)",
+    "openTrimmed": "Trim (E). This video is trimmed",
+    "title": "Trim",
+    "loading": "Opening the video",
+    "back": "Back to the video",
+    "keep": "Keep",
+    "keepLength": "Keep {{length}}",
+    "of": "of {{length}}",
+    "in": "In",
+    "out": "Out",
+    "start": "Start",
+    "end": "End",
+    "cut": "Cut",
+    "fast": "Fast",
+    "exact": "Exact",
+    "startsAt": "Starts at {{time}}",
+    "encodesAgain": "Encodes again",
+    "play": "Play (Space)",
+    "pause": "Pause (Space)",
+    "toStart": "Go to In",
+    "toEnd": "Go to Out",
+    "fullscreen": "Full screen",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "converting": "Converting the video",
+    "failed": "This video does not play here",
+    "revert": "Revert to the whole video",
+    "revertShort": "Revert",
+    "revertDialog": {
+      "title": "Show the whole video again?",
+      "message": "The cut is removed. The original file was never changed, so you can trim it again."
+    },
+    "unsaved": "Your trim is not saved yet.",
+    "elsewhere": {
+      "title": "Replace the trim saved elsewhere?",
+      "message": "This video was trimmed in another tab or app after you opened it here."
+    },
+    "saved": "Trim saved",
+    "reverted": "The video plays whole again",
+    "cutting": "Cutting the video"
   },
   "editor": {
     "open": "Edit (E)",
