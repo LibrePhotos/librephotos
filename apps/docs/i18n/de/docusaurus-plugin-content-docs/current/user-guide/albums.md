@@ -115,6 +115,8 @@ Die Seite **Ordner** listet die Ordner in deinem Fotoordner. Jede Kachel zeigt d
 
 <Since version="1.7.0" /> Ein Ordner, in den der Server nicht schauen darf, fehlt in der Liste. Die anderen Ordner werden trotzdem angezeigt. Unter Windows betrifft das zum Beispiel den versteckten Link `My Documents` im Profilordner eines Benutzers.
 
+<Since version="1.9.0" /> Unter Windows zählt ein Ordner seine Fotos, egal ob sein Pfad mit `\` oder mit `/` geschrieben ist. Vorher blieb die Seite leer, wenn der Fotoordner als `C:/Photos` eingestellt war, der Scan die Dateien aber als `C:\Photos\...` gespeichert hatte.
+
 ### Alben für Orte {#places-albums}
 Automatisch erstellte Alben, die auf den GPS-Standortdaten deiner Fotos beruhen.
 

@@ -428,17 +428,32 @@ class SubfoldersSiblingPrefixTests(SubfoldersTestBase):
         # Windows paths, as a Windows scan records them. A child can follow
         # either separator, so both are matched.
         win = r"C:\photos\test"
-        self.assertEqual(folder_path_prefixes(win), (win + "\\", win + "/"))
-        self.assertEqual(folder_path_prefixes(win + "\\"), (win + "\\", win + "/"))
+        win_both = (win + "\\", win + "/", "C:/photos/test\\", "C:/photos/test/")
+        self.assertEqual(folder_path_prefixes(win), win_both)
+        self.assertEqual(folder_path_prefixes(win + "\\"), win_both)
         # A root configured with forward slashes, joined by os.path.join (#2066).
         mixed = r"C:/data\test"
-        self.assertEqual(folder_path_prefixes(mixed), (mixed + "\\", mixed + "/"))
         self.assertEqual(
-            folder_path_prefixes("C:/data/test"), ("C:/data/test\\", "C:/data/test/")
+            folder_path_prefixes(mixed),
+            (
+                mixed + "\\",
+                mixed + "/",
+                "C:\\data\\test\\",
+                "C:\\data\\test/",
+                "C:/data/test\\",
+                "C:/data/test/",
+            ),
+        )
+        self.assertEqual(
+            folder_path_prefixes("C:/data/test"),
+            ("C:/data/test\\", "C:/data/test/", "C:\\data\\test\\", "C:\\data\\test/"),
         )
         # UNC shares are Windows paths too.
         unc = r"\\nas\photos"
-        self.assertEqual(folder_path_prefixes(unc), (unc + "\\", unc + "/"))
+        self.assertEqual(
+            folder_path_prefixes(unc),
+            (unc + "\\", unc + "/", "//nas/photos\\", "//nas/photos/"),
+        )
 
     def test_windows_paths_with_mixed_separators_are_counted(self):
         r"""``C:/data\test`` must count its own files and not ``test2``'s (#2066).
@@ -470,6 +485,26 @@ class SubfoldersSiblingPrefixTests(SubfoldersTestBase):
         self.assertEqual(count("C:/data\\test\\"), 3)
         self.assertEqual(count(r"C:/data\test2"), 1)
         self.assertEqual(count("C:/data"), 4)
+
+    def test_a_root_spelled_with_the_other_separator_counts_its_files(self):
+        from api.models import Photo
+        from api.photos.paths import folder_path_q
+
+        admin = create_test_user(is_admin=True)
+        for path in (r"C:\data\test\a.jpg", r"C:\data\test\inner\b.jpg"):
+            photo = create_test_photo(owner=admin)
+            photo.files.add(create_test_file(path, admin, file_type=File.IMAGE))
+
+        def count(folder):
+            return (
+                Photo.objects.filter(folder_path_q("files__path", folder))
+                .distinct()
+                .count()
+            )
+
+        self.assertEqual(count(r"C:/data\test"), 2)
+        self.assertEqual(count("C:/data/test/inner"), 1)
+        self.assertEqual(count("C:/data/test2"), 0)
 
 
 class SubfolderCoverTests(SubfoldersTestBase):
