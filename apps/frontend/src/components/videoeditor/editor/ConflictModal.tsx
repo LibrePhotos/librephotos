@@ -16,10 +16,11 @@ export function ConflictModal() {
       closeOnClickOutside={false}
       closeOnEscape={false}
       centered
+      withinPortal={false}
       title={t("movieEditor.conflict.title")}
       zIndex={500}
     >
-      <Text size="sm">{t("movieEditor.conflict.text")}</Text>
+      <Text size="sm">{t("movieEditor.conflict.message")}</Text>
       <Group justify="flex-end" mt="lg">
         <Button
           variant="default"
@@ -32,7 +33,7 @@ export function ConflictModal() {
           {t("movieEditor.conflict.reload")}
         </Button>
         <Button disabled={conflict?.stored === null} onClick={editor.save.autosave.replace}>
-          {t("movieEditor.conflict.replace")}
+          {t("editor.editedElsewhere.confirm")}
         </Button>
       </Group>
     </Modal>

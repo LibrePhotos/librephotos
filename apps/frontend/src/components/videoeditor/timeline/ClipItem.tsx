@@ -127,7 +127,7 @@ function ClipItemView({
         )}
       </div>
       {soundHeight > 0 && (
-        <div className={classes.sound}>
+        <div className={classes.sound} data-silent={media?.has_audio === false || undefined}>
           {media !== undefined && !missing && width >= DETAIL_WIDTH && (
             <ClipSound clip={clip} media={media} width={width} height={soundHeight} />
           )}

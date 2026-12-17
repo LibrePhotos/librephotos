@@ -5755,10 +5755,9 @@
       "remove": "Remove"
     },
     "conflict": {
-      "title": "Changed elsewhere",
-      "text": "This movie was saved in another window.",
-      "reload": "Reload",
-      "replace": "Keep mine"
+      "title": "Replace the movie saved elsewhere?",
+      "message": "This movie was changed in another tab or app after you opened it here.",
+      "reload": "Load that version"
     },
     "export": {
       "making": "Making movie",

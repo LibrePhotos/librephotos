@@ -123,6 +123,10 @@
   background: var(--app-video-clip-sound);
 }
 
+.sound[data-silent] {
+  background: var(--mantine-color-dark-8);
+}
+
 .photoClip .sound {
   border-top-color: var(--app-video-photo-edge);
   background: var(--app-video-photo-sound);
