@@ -88,6 +88,20 @@ function slotsOf<E>(count: number, make: () => E): Slot<E>[] {
   return Array.from({ length: count }, () => ({ element: make(), clipId: null, url: null }));
 }
 
+function elementsOf(options: EngineOptions) {
+  const videos = slotsOf(options.videoSlots ?? 3, options.createVideo ?? defaultVideo);
+  for (const slot of videos) {
+    slot.element.preload = "auto";
+    slot.element.playsInline = true;
+  }
+  const images = slotsOf(options.imageSlots ?? 3, options.createImage ?? (() => document.createElement("img")));
+  const [music] = slotsOf(1, options.createAudio ?? (() => document.createElement("audio")));
+  if (music === undefined) throw new Error("no_audio");
+  music.element.preload = "auto";
+  const hold = createHoldLayer((options.createCanvas ?? (() => document.createElement("canvas")))());
+  return { videos, images, music, hold };
+}
+
 const EMPTY: MovieDocument = { version: 1, aspect: "16:9", clips: [], titles: [], music: null };
 
 export function createMovieEngine(options: EngineOptions = {}): MovieEngine {
@@ -117,16 +131,7 @@ export function createMovieEngine(options: EngineOptions = {}): MovieEngine {
   let solo: string | null = null;
   const sources = new Map<string, Source>();
 
-  const videos = slotsOf(options.videoSlots ?? 3, options.createVideo ?? defaultVideo);
-  for (const slot of videos) {
-    slot.element.preload = "auto";
-    slot.element.playsInline = true;
-  }
-  const images = slotsOf(options.imageSlots ?? 3, options.createImage ?? (() => document.createElement("img")));
-  const [music] = slotsOf(1, options.createAudio ?? (() => document.createElement("audio")));
-  if (music === undefined) throw new Error("no_audio");
-  music.element.preload = "auto";
-  const hold = createHoldLayer((options.createCanvas ?? (() => document.createElement("canvas")))());
+  const { videos, images, music, hold } = elementsOf(options);
   const layerElements = () => [...videos, ...images].map(slot => slot.element);
   const mixer = createMixer(options.createAudioRouter ?? createWebAudioRouter, volumeControllable(music.element));
 
@@ -346,13 +351,11 @@ export function createMovieEngine(options: EngineOptions = {}): MovieEngine {
 
   return {
     attach: target => {
-      target.append(hold.element);
-      for (const slot of [...videos, ...images]) target.append(slot.element);
+      target.append(hold.element, ...layerElements());
       redraw();
     },
     detach: () => {
-      hold.element.remove();
-      for (const slot of [...videos, ...images]) slot.element.remove();
+      for (const element of [hold.element, ...layerElements()]) element.remove();
     },
     load,
     play,

@@ -1,12 +1,14 @@
 const TEXT_INPUTS = new Set(["text", "search", "number", "email", "url", "tel", "password", "date", "time"]);
-const CONTROLS = 'button, input, select, [role="slider"], [role="radio"], [role="switch"], [role="tab"], [role="checkbox"]';
+const CONTROLS =
+  'button, input, select, [role="slider"], [role="radio"], [role="switch"], [role="tab"], [role="checkbox"]';
 const OWN_KEYS = '[role="menu"], [role="dialog"], [role="listbox"]';
 const CONTROL_KEYS = new Set([" ", "Enter", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"]);
 
 export function typing(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.closest('[role="dialog"]') !== null) return true;
-  if (target.isContentEditable || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true;
+  if (target.isContentEditable || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement)
+    return true;
   return target instanceof HTMLInputElement && TEXT_INPUTS.has(target.type);
 }
 

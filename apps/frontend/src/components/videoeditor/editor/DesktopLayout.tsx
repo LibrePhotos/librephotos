@@ -30,13 +30,7 @@ export type LayoutProps = Readonly<{
   onClose: () => void;
 }>;
 
-export function DesktopLayout({
-  actions,
-  make,
-  onAdd,
-  onMusic,
-  onClose,
-}: LayoutProps) {
+export function DesktopLayout({ actions, make, onAdd, onMusic, onClose }: LayoutProps) {
   const { t } = useTranslation();
   const editor = useEditor();
   const stage = useRef<HTMLDivElement>(null);

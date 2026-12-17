@@ -3,8 +3,8 @@ import { useState } from "react";
 import { LibraryPicker } from "../browser/LibraryPicker";
 import { useMakeMovie } from "../export/useMakeMovie";
 import { useMusicFile } from "../inspector/useMusicFile";
-import { PhoneLayout } from "../phone/PhoneLayout";
 import { useMovieLeaveGuard } from "../persistence/useMovieLeaveGuard";
+import { PhoneLayout } from "../phone/PhoneLayout";
 import { ConflictModal } from "./ConflictModal";
 import { DesktopLayout } from "./DesktopLayout";
 import {
@@ -28,11 +28,7 @@ export type MovieWorkspaceProps = Readonly<{
   onClose: () => void;
 }>;
 
-function Layouts({
-  latest,
-  onClose,
-  layout,
-}: Readonly<{ latest: Movie; onClose: () => void; layout: EditorLayout }>) {
+function Layouts({ latest, onClose, layout }: Readonly<{ latest: Movie; onClose: () => void; layout: EditorLayout }>) {
   const editor = useEditor();
   const actions = useEditorActions();
   const make = useMakeMovie(latest.export);

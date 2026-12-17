@@ -8,7 +8,13 @@ export const MOVIE_KEYS: readonly EditorShortcut[] = [
   { label: "shortcuts.editor.play", keys: [["Space"]] },
   { label: "shortcuts.editor.jkl", keys: [["J"], ["K"], ["L"]] },
   { label: "shortcuts.editor.frame", keys: [["←"], ["→"]] },
-  { label: "shortcuts.movie.tenFrames", keys: [["Shift", "←"], ["Shift", "→"]] },
+  {
+    label: "shortcuts.movie.tenFrames",
+    keys: [
+      ["Shift", "←"],
+      ["Shift", "→"],
+    ],
+  },
   { label: "shortcuts.movie.cut", keys: [["↑"], ["↓"]] },
   { label: "shortcuts.movie.startEnd", keys: [["Home"], ["End"]] },
   { label: "shortcuts.movie.split", keys: [["B"], [MOD, "B"]] },
@@ -29,7 +35,13 @@ export const TRIM_KEYS: readonly EditorShortcut[] = [
   { label: "shortcuts.trim.pausePlay", keys: [["K"], ["L"]] },
   { label: "shortcuts.trim.inOut", keys: [["I"], ["O"]] },
   { label: "shortcuts.editor.frame", keys: [["←"], ["→"]] },
-  { label: "shortcuts.trim.second", keys: [["Shift", "←"], ["Shift", "→"]] },
+  {
+    label: "shortcuts.trim.second",
+    keys: [
+      ["Shift", "←"],
+      ["Shift", "→"],
+    ],
+  },
   { label: "shortcuts.editor.undo", keys: [[MOD, "Z"]] },
   { label: "shortcuts.editor.redo", keys: [[MOD, "Shift", "Z"]] },
   { label: "shortcuts.trim.save", keys: [[MOD, "S"]] },

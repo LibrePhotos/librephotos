@@ -3,8 +3,8 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { DIALOG_SIZE } from "../modals/dialogSize";
 import { modalTitleStyles } from "../modals/modalTitleStyles";
-import { fullScreenEditorOpen } from "./fullScreenEditor";
 import { MOD, MOVIE_KEYS, TRIM_KEYS, type EditorShortcut } from "./editorShortcuts";
+import { fullScreenEditorOpen } from "./fullScreenEditor";
 import { CHORD_KEY, goToShortcuts, HELP_KEY } from "./goToShortcuts";
 
 const FACE_KEYS = [
@@ -34,7 +34,11 @@ function KeyRow({ label, keys }: Readonly<{ label: React.ReactNode; keys: React.
   );
 }
 
-function EditorKeys({ title, rows, isMac }: Readonly<{ title: string; rows: readonly EditorShortcut[]; isMac: boolean }>) {
+function EditorKeys({
+  title,
+  rows,
+  isMac,
+}: Readonly<{ title: string; rows: readonly EditorShortcut[]; isMac: boolean }>) {
   const { t } = useTranslation();
   return (
     <>

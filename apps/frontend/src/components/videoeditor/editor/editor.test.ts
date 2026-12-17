@@ -110,7 +110,11 @@ describe("export problems", () => {
   });
 
   it("treats a network error as a failure to retry", () => {
-    expect(problemOf(new TypeError("offline"), document, map)).toEqual({ kind: "failed", code: "network", reason: null });
+    expect(problemOf(new TypeError("offline"), document, map)).toEqual({
+      kind: "failed",
+      code: "network",
+      reason: null,
+    });
   });
 });
 

@@ -8,7 +8,10 @@ type Screen = Readonly<{ width: number; height: number; pointer: "fine" | "coars
 
 function matches(query: string, screen: Screen): boolean {
   return query.split(" and ").every(part => {
-    const [feature = "", value = ""] = part.replace(/[()]/g, "").split(":").map(text => text.trim());
+    const [feature = "", value = ""] = part
+      .replace(/[()]/g, "")
+      .split(":")
+      .map(text => text.trim());
     if (feature === "min-width") return screen.width >= parseFloat(value);
     if (feature === "min-height") return screen.height >= parseFloat(value);
     if (feature === "pointer") return screen.pointer === value;

@@ -34,7 +34,10 @@ function movieAt(version: number): Movie {
 
 describe("useOpenedMovie", () => {
   it("opens a movie that was just created and is fresh in the cache", async () => {
-    const fetchStub = vi.fn(async () => new Response(JSON.stringify(movieAt(2)), { status: 200, headers: { "Content-Type": "application/json" } }));
+    const fetchStub = vi.fn(
+      async () =>
+        new Response(JSON.stringify(movieAt(2)), { status: 200, headers: { "Content-Type": "application/json" } })
+    );
     vi.stubGlobal("fetch", fetchStub);
     const client = new QueryClient({ defaultOptions: { queries: { staleTime: 5 * 60 * 1000, retry: false } } });
     client.setQueryData(movieKeys.detail(MOVIE_ID), movieAt(1));
