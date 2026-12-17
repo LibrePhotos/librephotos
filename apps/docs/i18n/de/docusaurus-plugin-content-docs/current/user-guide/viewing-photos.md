@@ -16,9 +16,13 @@ Die Schaltflächen rechts im Seitenkopf, etwa die Medienart, **Sortieren** und *
 
 <Since version="1.7.0" /> Auf einem breiteren Bildschirm werden sie auch zu Symbolen, wenn ihre Namen dem Seitentitel zu wenig Platz lassen. Das passiert zum Beispiel auf einem Tablet oder in einem schmalen Fenster mit geöffneter Seitenleiste. So bleibt ein langer Titel lesbar, etwa bei einer Suche nach mehreren Wörtern.
 
+<Since version="1.9.0" /> Auf einem Computer hat eine Seite, die du aus einer Liste geöffnet hast, zum Beispiel ein Album, ein Ereignis, eine Suche oder etwas, das mit dir geteilt wurde, einen runden Zurück-Pfeil vor ihrem Titel. Er bringt dich den Weg zurück, den du gekommen bist. Hast du die Seite über einen Link geöffnet, bringt er dich zu der Liste, zu der die Seite gehört, zum Beispiel zu **Teilen** bei einer geteilten Bibliothek. Die Seite eines Jobs hat stattdessen ihren eigenen Link **Zurück**.
+
 ### Zeitleiste (Start) {#timeline-home}
 
 Die Standardansicht. Sie zeigt alle deine Fotos nach Datum gruppiert, vom neuesten zum ältesten. Mit der **Bildlaufleiste** am rechten Rand springst du schnell zu jedem Datum. Klicke darauf oder ziehe sie, um dich durch große Bibliotheken zu bewegen.
+
+<Since version="1.9.0" /> Die Anzahl unter einem Titel, etwa *211 Fotos · 17 Tage*, zählt nur die Tage mit einem Datum: Die Gruppe **Ohne Zeitstempel** am Ende ist kein Tag.
 
 #### Neueste oder älteste zuerst {#photo-order}
 

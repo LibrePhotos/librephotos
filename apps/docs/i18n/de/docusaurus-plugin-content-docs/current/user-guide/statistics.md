@@ -85,3 +85,5 @@ Ein Streudiagramm aller erkannten Gesichter in deiner Bibliothek. Jeder Punkt is
 - **Nach Person filtern**: Klicke auf einen Namen über dem Diagramm. Dann werden die Gesichter dieser Person hervorgehoben, und alle anderen werden abgedunkelt. Die Namen listen die Personen mit den meisten erkannten Gesichtern auf. Dazu kommen **Alle**, um den Filter zu löschen, und **Noch nicht erkannt** für Gesichter, die noch niemandem zugeordnet sind. **Noch nicht erkannt** erscheint nur, wenn du unbenannte Gesichter hast. Klicke auf den aktiven Namen erneut, um die Auswahl aufzuheben.
 - **Zusammenfassung**: Die Karten unter dem Diagramm zeigen, wie viele Personen erkannt wurden und wie viele Gesichter im Diagramm insgesamt vorkommen.
 - Nützlich, um Fehler bei der Gruppierung zu finden oder unbenannte Gesichter aufzuspüren.
+
+<Since version="1.9.0" /> Im dunklen Design hat der ausgewählte Chip **Alle** dunkle Schrift auf seinem hellen Hintergrund. Bis 1.8.0 war seine weiße Schrift nicht lesbar. Dasselbe gilt für jede gefüllte Schaltfläche und jedes gefüllte Abzeichen in einer eigenen Farbe.
