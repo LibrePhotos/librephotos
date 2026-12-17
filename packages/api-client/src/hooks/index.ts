@@ -465,8 +465,6 @@ export function useIncompleteFacesQuery(inferred = false, enabled = true) {
   });
 }
 
-/* ---- movies ------------------------------------------------------------ */
-
 export const movieListRefetchInterval = pollWhile<MovieListResponse>(
   movies => movies.some(movie => movieExportIsActive(movie.export)),
   false

@@ -3518,8 +3518,6 @@ export async function forwardBrowserErrorReport(client: ApiClient, envelope: str
   return parseResponse(S.BrowserErrorReport, res, "forward browser error");
 }
 
-/* ---- movies ------------------------------------------------------------ */
-
 const moviesPath = "/movies/";
 const moviePath = (movieId: string) => `/movies/${encodeURIComponent(movieId)}/`;
 
