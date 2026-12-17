@@ -7,6 +7,7 @@ pub mod sso;
 const SSO_CONFIG_PATH: &str = "/api/auth/sso/config/";
 const UNSAVED_SIGN_IN: &str = "The sign-in couldn't be saved in the system keychain. The app may ask you to sign in again the next time it starts.";
 const UNSAVED_SIGN_IN_DE: &str = "Die Anmeldung konnte nicht im Schlüsselbund des Systems gespeichert werden. Die App fragt beim nächsten Start vielleicht erneut nach deiner Anmeldung.";
+const UNSAVED_SIGN_IN_FR: &str = "La connexion n’a pas pu être enregistrée dans le trousseau du système. L’application vous demandera peut-être de vous reconnecter au prochain démarrage.";
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -201,7 +202,7 @@ pub struct Original {
 
 fn unsaved(e: String) -> String {
     eprintln!("the sign-in is kept for this session only: {e}");
-    crate::texts::tr(UNSAVED_SIGN_IN, UNSAVED_SIGN_IN_DE).into()
+    crate::texts::tr(UNSAVED_SIGN_IN, UNSAVED_SIGN_IN_DE, UNSAVED_SIGN_IN_FR).into()
 }
 
 fn sniff_mime(b: &[u8]) -> &'static str {
@@ -415,7 +416,12 @@ impl Server {
             Err(e) => *error = Some(unsaved(e)),
             Ok(())
                 if error.as_deref().is_some_and(|e| {
-                    crate::texts::any_language(e, UNSAVED_SIGN_IN, UNSAVED_SIGN_IN_DE)
+                    crate::texts::any_language(
+                        e,
+                        UNSAVED_SIGN_IN,
+                        UNSAVED_SIGN_IN_DE,
+                        UNSAVED_SIGN_IN_FR,
+                    )
                 }) =>
             {
                 *error = None

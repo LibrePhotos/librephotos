@@ -16,7 +16,7 @@ Hier kannst du deinen Namen, dein Foto, deine E-Mail-Adresse, dein Passwort und 
 - **E-Mail** ist die Adresse, an die der Link zum Zurücksetzen deines Passworts geschickt wird. Der Link **Passwort vergessen?** erscheint auf der Anmeldeseite erst, wenn ein Administrator ausgehende E-Mails eingerichtet hat (Administration → Seiteneinstellungen → E-Mail (SMTP)). Und das Zurücksetzen deines eigenen Passworts klappt nur, wenn dein Konto eine E-Mail-Adresse hat. Hat es keine, kann ein Administrator dein Passwort trotzdem für dich zurücksetzen, unter Administration → Benutzer.
 - Mit **Passwort ändern** änderst du dein Passwort. <Since version="1.8.0" /> Ein neues Passwort oder eine neue **E-Mail** braucht dein **Aktuelles Passwort**. Die Seite fragt unter den Passwortfeldern danach. Falsche Eingaben sind begrenzt: pro Anmeldung (standardmäßig 10 pro Stunde) und pro Konto (30 pro Stunde). So kann jemand mit einer kopierten Anmeldung dich nicht daran hindern, dein Passwort in deinem eigenen Browser zu ändern. Ein Konto, das sich nur mit Single Sign-on anmeldet, hat dort kein Passwort einzugeben, und die Seite fragt nicht danach. Es kann innerhalb von 10 Minuten nach der Anmeldung ein Passwort festlegen oder seine E-Mail-Adresse ändern. Danach bietet die Seite **Erneut anmelden** an, was wieder mit Single Sign-on anmeldet. Wenn du das Passwort änderst, wirst du überall sonst sofort abgemeldet: Deine anderen Browser, Geräte und API-Skripte brauchen das neue Passwort. Der Browser, in dem du es geändert hast, bekommt eine neue Anmeldung und bleibt angemeldet. Speicherst du das Passwort, das du schon hast, ändert sich nichts.
 - <Since version="1.8.0" /> Eine neue **E-Mail**, die du hier eingibst, wird nicht dafür verwendet, eine Anmeldung per Single Sign-on mit deinem Konto zu verbinden, bis ein Admin sie im Benutzer-Editor festlegt. Siehe [Welchen Adressen vertraut wird](./single-sign-on.md#which-addresses-are-trusted).
-- **Sprache auswählen** legt die Sprache von LibrePhotos in diesem Browser fest.
+- **Sprache** legt die Sprache von LibrePhotos in diesem Browser fest.
 - **Öffentliches Teilen** legt fest, ob man dich überall finden kann.
 
 ## Einstellungen {#settings}
@@ -41,7 +41,7 @@ Du kannst auch suchen: Drücke <kbd>Ctrl</kbd>+<kbd>K</kbd> und tippe, was du ä
 
 ### Sprache und Aussehen {#interface}
 
-- **Sprache auswählen** legt die Sprache von LibrePhotos in diesem Browser fest. Sie wird auch für die Namen der [Dinge](../search.md) verwendet, die LibrePhotos in deinen Fotos findet.
+- **Sprache** legt die Sprache von LibrePhotos in diesem Browser fest. Sie wird auch für die Namen der [Dinge](../search.md) verwendet, die LibrePhotos in deinen Fotos findet.
 - <Since version="1.8.0" /> **Hell oder dunkel** ist das Aussehen von LibrePhotos auf diesem Gerät: hell, dunkel oder wie das Gerät.
 - **Zeit pro Foto in der Diashow** ist, wie lange jedes Foto in einer Diashow stehen bleibt. Standard: 5 Sekunden.
 - <Since version="1.5.0" /> **Neuigkeiten nach Updates anzeigen**: Nachdem LibrePhotos aktualisiert wurde, zeigt eine kleine Karte **Neuigkeiten** einmal die Höhepunkte der neuen Version, in der Ecke der ersten Seite, die du öffnest. Schalte es aus, wenn du die Karte nie sehen willst. **Kontomenü > Neuigkeiten** zeigt dir die Höhepunkte in jedem Fall jederzeit. Standard: **An**. Siehe [Die Karte „Neuigkeiten“](../../installation/upgrading.md#whats-new).

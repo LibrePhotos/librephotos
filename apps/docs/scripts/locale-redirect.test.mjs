@@ -8,7 +8,7 @@ const { CHOICE_PARAM, CHOICE_VALUE, ENGLISH_ONLY, STORAGE_KEY, localeRedirectScr
 const SITE = {
   locale: "en",
   defaultLocale: "en",
-  locales: ["en", "de"],
+  locales: ["en", "de", "fr"],
   baseUrl: "/",
   englishOnly: ENGLISH_ONLY,
   storageKey: STORAGE_KEY,
@@ -39,10 +39,19 @@ describe("planLocale", () => {
     assert.deepEqual(planLocale(page({ path: "/" })), { store: "de", redirect: "/de/" });
   });
 
+  it("sends a first visitor who prefers French to the French page", () => {
+    assert.deepEqual(planLocale(page({ languages: ["fr-FR", "fr", "en"], hash: "#demo" })), {
+      store: "fr",
+      redirect: "/fr/docs/intro#demo",
+    });
+    assert.deepEqual(planLocale(page({ languages: ["fr-CA"], path: "/" })), { store: "fr", redirect: "/fr/" });
+  });
+
   it("follows the order of the browser languages", () => {
     assert.deepEqual(planLocale(page({ languages: ["en-US", "de"] })), {});
-    assert.deepEqual(planLocale(page({ languages: ["fr-FR", "de-AT"] })).store, "de");
-    assert.deepEqual(planLocale(page({ languages: ["fr-FR"] })), {});
+    assert.deepEqual(planLocale(page({ languages: ["fr-FR", "de-AT"] })).store, "fr");
+    assert.deepEqual(planLocale(page({ languages: ["it-IT", "de-AT"] })).store, "de");
+    assert.deepEqual(planLocale(page({ languages: ["it-IT"] })), {});
   });
 
   it("follows a remembered language on every English page, and stays on English when English is remembered", () => {
@@ -51,7 +60,10 @@ describe("planLocale", () => {
     });
     assert.deepEqual(planLocale(page({ stored: "en" })), {});
     assert.deepEqual(planLocale(page({ stored: "en", languages: ["de"] })), {});
-    assert.deepEqual(planLocale(page({ stored: "fr" })), {});
+    assert.deepEqual(planLocale(page({ stored: "fr", path: "/docs/user-guide/upload" })), {
+      redirect: "/fr/docs/user-guide/upload",
+    });
+    assert.deepEqual(planLocale(page({ stored: "it" })), {});
   });
 
   it("never redirects English-only pages or paths that already carry a language", () => {
@@ -60,11 +72,13 @@ describe("planLocale", () => {
     assert.deepEqual(planLocale(page({ path: "/docs/development/", stored: "de" })), {});
     assert.deepEqual(planLocale(page({ path: "/de/no-such-page" })), {});
     assert.deepEqual(planLocale(page({ path: "/de/no-such-page", stored: "de" })), {});
+    assert.deepEqual(planLocale(page({ path: "/fr/no-such-page", stored: "de" })), {});
     assert.deepEqual(planLocale(page({ path: "/docs/developments" })).redirect, "/de/docs/developments");
   });
 
   it("never redirects from a translated page, so it cannot loop", () => {
     assert.deepEqual(planLocale(page({ locale: "de", path: "/de/docs/intro" })), {});
+    assert.deepEqual(planLocale(page({ locale: "fr", path: "/fr/docs/intro", stored: "de" })), {});
   });
 
   it("never redirects crawlers or automated browsers", () => {
@@ -120,7 +134,7 @@ function runScript({
     });
   }
   vm.runInNewContext(
-    localeRedirectScript({ locale, defaultLocale: "en", locales: ["en", "de"], baseUrl: "/" }),
+    localeRedirectScript({ locale, defaultLocale: "en", locales: ["en", "de", "fr"], baseUrl: "/" }),
     context,
   );
   return {
@@ -140,6 +154,9 @@ describe("localeRedirectScript", () => {
     assert.deepEqual(next.redirected, ["/de/docs/user-guide/upload"]);
     assert.deepEqual(runScript({ stored: "en" }).redirected, []);
     assert.deepEqual(runScript({ path: "/de/docs/intro", stored: first.stored }).redirected, []);
+    const french = runScript({ languages: ["fr-FR", "en"] });
+    assert.deepEqual(french.redirected, ["/fr/docs/intro"]);
+    assert.equal(french.stored, "fr");
   });
 
   it("does nothing on the German page and nothing without storage", () => {

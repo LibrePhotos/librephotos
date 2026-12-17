@@ -1,10 +1,6 @@
-/**
- * Supported-locale registry, mirroring the web frontend's locale list
- * (apps/frontend/src/locales). English is the bundled base; other locales fall
- * back to English for any key not yet translated (i18next fallbackLng), and are
- * populated from Weblate over time.
- */
+import { de } from "./de";
 import { en } from "./en";
+import { fr } from "./fr";
 
 export type LocaleMeta = { code: string; label: string; rtl?: boolean };
 
@@ -44,7 +40,11 @@ export const AVAILABLE_LOCALES: LocaleMeta[] = [
   { code: "zh_Hant", label: "繁體中文" },
 ];
 
-export const BUNDLED_TRANSLATIONS: Readonly<Record<string, typeof en>> = { en };
+type Strings<T> = { readonly [K in keyof T]: T[K] extends string ? string : Strings<T[K]> };
+
+export type LocaleStrings = Strings<typeof en>;
+
+export const BUNDLED_TRANSLATIONS: Readonly<Record<string, LocaleStrings>> = { en, de, fr };
 
 export const PICKABLE_LOCALES: LocaleMeta[] = AVAILABLE_LOCALES.filter((l) => Object.hasOwn(BUNDLED_TRANSLATIONS, l.code));
 

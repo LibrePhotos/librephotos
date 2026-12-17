@@ -3,8 +3,9 @@ import { initReactI18next, useTranslation } from "react-i18next";
 import { onPreferencesChange, preferences, type LanguageChoice } from "../db/preferences";
 import de from "../locales/de/translation.json";
 import en from "../locales/en/translation.json";
+import fr from "../locales/fr/translation.json";
 
-export const LANGUAGES = ["en", "de"] as const;
+export const LANGUAGES = ["en", "de", "fr"] as const;
 export type Language = (typeof LANGUAGES)[number];
 
 const isLanguage = (code: string): code is Language => (LANGUAGES as readonly string[]).includes(code);
@@ -96,7 +97,7 @@ const groupedNumbers: FormatterModule = {
 };
 
 void i18n.use(initReactI18next).use(groupedNumbers).init({
-  resources: { en: { translation: en }, de: { translation: de } },
+  resources: { en: { translation: en }, de: { translation: de }, fr: { translation: fr } },
   lng: wanted(),
   fallbackLng: "en",
   supportedLngs: LANGUAGES,

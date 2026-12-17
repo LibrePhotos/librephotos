@@ -284,6 +284,7 @@ mod bookmarks {
                     return Err(crate::texts::tr(
                         "macOS refused access to the folder",
                         "macOS hat den Zugriff auf den Ordner verweigert",
+                        "macOS a refusé l’accès au dossier",
                     )
                     .into());
                 }

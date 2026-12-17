@@ -5,10 +5,12 @@ import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFetchImageTagQuery } from "../../api_client/server";
 import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks/useCurrentUserSelfDetailsQuery";
+import { useFormatLocale } from "../../hooks/useFormatLocale";
 import { DIALOG_SIZE } from "../modals/dialogSize";
+import { localizeRelease, whatsNewLanguage, type LocalizedRelease, type WhatsNewLanguage } from "./localizeRelease";
 import { releasesForMenu, withHighlights } from "./selectUnseen";
 import classes from "./WhatsNewModal.module.css";
-import { WHATS_NEW_RELEASES, type WhatsNewHighlight, type WhatsNewRelease } from "./whatsNewReleases";
+import { WHATS_NEW_RELEASES, type WhatsNewHighlight } from "./whatsNewReleases";
 
 type WhatsNewModalProps = Readonly<{
   opened: boolean;
@@ -18,19 +20,23 @@ type WhatsNewModalProps = Readonly<{
 }>;
 
 /** The releases the dialog shows, newest first, with only the highlights this user may see. */
-function useShownReleases(tags: readonly string[] | null): WhatsNewRelease[] {
+function useShownReleases(tags: readonly string[] | null): LocalizedRelease[] {
   const { data: user } = useCurrentUserSelfDetailsQuery();
   const { data: imageInfos } = useFetchImageTagQuery();
+  const language = whatsNewLanguage(useFormatLocale());
   const isAdmin = user?.is_superuser === true;
-  if (tags === null) return releasesForMenu(WHATS_NEW_RELEASES, imageInfos?.image_tag ?? "", isAdmin);
-  return withHighlights(
-    WHATS_NEW_RELEASES.filter(release => tags.includes(release.release)),
-    isAdmin
-  );
+  const shown =
+    tags === null
+      ? releasesForMenu(WHATS_NEW_RELEASES, imageInfos?.image_tag ?? "", isAdmin)
+      : withHighlights(
+          WHATS_NEW_RELEASES.filter(release => tags.includes(release.release)),
+          isAdmin
+        );
+  return shown.map(release => localizeRelease(release, language));
 }
 
 /** The release's after-update steps, above its highlights. */
-function AfterUpdateSection({ release, onOpen }: Readonly<{ release: WhatsNewRelease; onOpen: () => void }>) {
+function AfterUpdateSection({ release, onOpen }: Readonly<{ release: LocalizedRelease; onOpen: () => void }>) {
   const { t } = useTranslation();
   if (release.after_update.length === 0) return null;
   return (
@@ -39,7 +45,7 @@ function AfterUpdateSection({ release, onOpen }: Readonly<{ release: WhatsNewRel
         {t("whatsnew.afterupdate")}
       </Text>
       {release.after_update.map(step => (
-        <HighlightItem key={step.id} highlight={step} onOpen={onOpen} />
+        <HighlightItem key={step.id} highlight={step} lang={release.lang} onOpen={onOpen} />
       ))}
       {release.highlights.length > 0 ? (
         <Text size="xs" fw={700} tt="uppercase" c="dimmed" mt="lg">
@@ -50,7 +56,11 @@ function AfterUpdateSection({ release, onOpen }: Readonly<{ release: WhatsNewRel
   );
 }
 
-function HighlightItem({ highlight, onOpen }: Readonly<{ highlight: WhatsNewHighlight; onOpen: () => void }>) {
+function HighlightItem({
+  highlight,
+  lang,
+  onOpen,
+}: Readonly<{ highlight: WhatsNewHighlight; lang: WhatsNewLanguage; onOpen: () => void }>) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const path = highlight.open_in_app;
@@ -58,10 +68,12 @@ function HighlightItem({ highlight, onOpen }: Readonly<{ highlight: WhatsNewHigh
     // A flat row of the dialog's one surface, a hairline between rows: no card inside the card
     <div className={classes.item}>
       <Stack gap={4}>
-        <Title order={3} size="h5" fw={600}>
+        <Title order={3} size="h5" fw={600} lang={lang}>
           {highlight.title}
         </Title>
-        <Text size="sm">{highlight.body}</Text>
+        <Text size="sm" lang={lang}>
+          {highlight.body}
+        </Text>
         <Group gap="md">
           {path ? (
             <Anchor
@@ -85,11 +97,6 @@ function HighlightItem({ highlight, onOpen }: Readonly<{ highlight: WhatsNewHigh
   );
 }
 
-/**
- * The What's new dialog (#2305): every highlight of a release with a link to its docs section and,
- * where there is one, to the place in the app. Several releases (unseen ones, or the history from
- * the account menu) get a switch at the top. Content stays English for now; the docs link has more.
- */
 export function WhatsNewModal({ opened, onClose, releases: tags }: WhatsNewModalProps) {
   const { t } = useTranslation();
   const releases = useShownReleases(tags);
@@ -111,13 +118,13 @@ export function WhatsNewModal({ opened, onClose, releases: tags }: WhatsNewModal
         ) : null}
         {release ? (
           <>
-            <Text c="dimmed" size="sm">
+            <Text c="dimmed" size="sm" lang={release.lang}>
               {release.summary}
             </Text>
             <AfterUpdateSection release={release} onOpen={onClose} />
             <div>
               {release.highlights.map(highlight => (
-                <HighlightItem key={highlight.id} highlight={highlight} onOpen={onClose} />
+                <HighlightItem key={highlight.id} highlight={highlight} lang={release.lang} onOpen={onClose} />
               ))}
             </div>
           </>

@@ -4,6 +4,7 @@
  * order selectUnseen relies on.
  */
 import { describe, expect, it } from "vitest";
+import { localizeRelease } from "./localizeRelease";
 import data from "./releases.json";
 import { WHATS_NEW_RELEASES, WhatsNewData } from "./whatsNewReleases";
 
@@ -29,6 +30,18 @@ describe("releases.json", () => {
       for (const item of release.highlights) {
         expect(item.learn_more).toMatch(/^https:\/\/docs\.librephotos\.com\//);
         if (item.open_in_app !== undefined) expect(item.open_in_app).toMatch(/^\/(?!\/)/);
+      }
+    }
+  });
+
+  it("has every release with something to show in German and French, linking to the docs in that language", () => {
+    for (const release of WHATS_NEW_RELEASES.filter(item => item.highlights.length + item.after_update.length > 0)) {
+      for (const language of ["de", "fr"] as const) {
+        const shown = localizeRelease(release, language);
+        expect(shown.lang).toBe(language);
+        for (const item of [...shown.highlights, ...shown.after_update]) {
+          expect(item.learn_more.startsWith(`https://docs.librephotos.com/${language}/docs/`)).toBe(true);
+        }
       }
     }
   });

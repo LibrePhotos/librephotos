@@ -177,15 +177,18 @@ pub fn missing(path: &Path) -> Option<&'static str> {
         (None, _) => Some(tr(
             "HEIC and AVIF pictures need libheif. Install it and start the app again.",
             "HEIC- und AVIF-Bilder brauchen libheif. Installiere es und starte die App neu.",
+            "Les images HEIC et AVIF nécessitent libheif. Installez-le et redémarrez l’application.",
         )),
         (Some(api), codec) if decodes(api, codec) => None,
         (Some(_), Codec::Hevc) => Some(tr(
             "The installed libheif has no HEIC decoder. Add it and start the app again.",
             "Dem installierten libheif fehlt der HEIC-Decoder. Installiere ihn und starte die App neu.",
+            "Le libheif installé n’a pas de décodeur HEIC. Ajoutez-le et redémarrez l’application.",
         )),
         (Some(_), Codec::Av1) => Some(tr(
             "The installed libheif has no AVIF decoder. Add it and start the app again.",
             "Dem installierten libheif fehlt der AVIF-Decoder. Installiere ihn und starte die App neu.",
+            "Le libheif installé n’a pas de décodeur AVIF. Ajoutez-le et redémarrez l’application.",
         )),
     }
 }

@@ -187,7 +187,7 @@ function viewerLimits(): string {
   return translate({
     id: "download.result.viewer.body",
     message:
-      "It opens your pictures and shows your folders by date. It is in English only. It does not find a dog or the beach in them.",
+      "It opens your pictures and shows your folders by date. It is in English, German and French. It does not find a dog or the beach in them.",
   });
 }
 
@@ -265,7 +265,7 @@ function viewerMacInsteadOfServer(): Result {
     body: translate({
       id: "download.result.intelFind.body",
       message:
-        "The program that finds a dog or the beach does not run on Macs with an Intel chip. The Viewer does. It finds pictures by file name, folder, date and keyword, and it is in English only.",
+        "The program that finds a dog or the beach does not run on Macs with an Intel chip. The Viewer does. It finds pictures by file name, folder, date and keyword, and it is in English, German and French.",
     }),
     notes: [
       translate({

@@ -363,8 +363,8 @@ thumbnails, similar photos and the tags, search and similarity model. Faces and 
 default too, and <Since version="1.9.0" /> so is text recognition.
 
 <Since version="1.8.0" /> The menu bar, the notifications, the message boxes and the pages LibrePhotos shows while it starts
-or after a failed start use the language of the Mac, in English or German so far; any other language gets English.
-`LIBREPHOTOS_LANGUAGE=en` or `=de` overrides it. The language of LibrePhotos itself is in **Settings**, and the logs
+or after a failed start use the language of the Mac, in English, German or French so far; any other language gets English.
+`LIBREPHOTOS_LANGUAGE=en`, `=de` or `=fr` overrides it. The language of LibrePhotos itself is in **Settings**, and the logs
 stay in English. Up to 1.7.0 all of these were only in English. How to add a language:
 [Texts outside the web app](../development/contribution/app-texts.md).
 

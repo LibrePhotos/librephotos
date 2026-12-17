@@ -127,7 +127,8 @@ fn answered_from(
         "{} {status}",
         tr(
             "the download server answered",
-            "der Download-Server antwortete"
+            "der Download-Server antwortete",
+            "le serveur de téléchargement a répondu"
         )
     ))
 }
@@ -149,7 +150,8 @@ impl Source for Http {
                 "{}: {e}",
                 tr(
                     "the download could not start",
-                    "der Download konnte nicht starten"
+                    "der Download konnte nicht starten",
+                    "le téléchargement n’a pas pu démarrer"
                 )
             )
         })?;
@@ -228,6 +230,7 @@ fn smart_search_off() -> &'static str {
     tr(
         "Smart search was turned off",
         "Die intelligente Suche wurde ausgeschaltet",
+        "La recherche intelligente a été désactivée",
     )
 }
 
@@ -322,6 +325,7 @@ impl Ml {
             Err(tr(
                 "Smart search is not ready yet",
                 "Die intelligente Suche ist noch nicht bereit",
+                "La recherche intelligente n’est pas encore prête",
             )
             .into())
         }

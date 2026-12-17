@@ -147,6 +147,7 @@ fn started(command: &mut Command) -> Result<(), String> {
         Ok(Ok(status)) if !status.success() => Err(tr(
             "no installed program can open it",
             "kein installiertes Programm kann das öffnen",
+            "aucun programme installé ne peut l’ouvrir",
         )
         .into()),
         _ => Ok(()),
@@ -225,6 +226,7 @@ pub fn become_default_viewer() -> Result<(), String> {
         return Err(tr(
             "use your file manager's Open with on a picture instead",
             "wähle die App stattdessen im Dateimanager über Öffnen mit bei einem Bild",
+            "utilisez plutôt Ouvrir avec sur une image dans votre gestionnaire de fichiers",
         )
         .into());
     }

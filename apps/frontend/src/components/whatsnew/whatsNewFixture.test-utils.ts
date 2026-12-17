@@ -64,23 +64,46 @@ export function release(
   };
 }
 
+export function inGerman(release: WhatsNewRelease): WhatsNewRelease {
+  const items = (list: readonly WhatsNewHighlight[]) =>
+    list.map(item => ({
+      id: item.id,
+      title: `Titel von ${item.id}`,
+      body: `Text von ${item.id}.`,
+      learn_more: `https://docs.librephotos.com/de/docs/${item.id}`,
+    }));
+  return {
+    ...release,
+    translations: {
+      de: {
+        title: `${release.release}: Etwas Neues`,
+        summary: `Was ${release.release} bringt.`,
+        highlights: items(release.highlights),
+        after_update: items(release.after_update),
+      },
+    },
+  };
+}
+
 /**
  * Newest first, like releases.json: 1.0.0 covers its patch releases, 1.2.1 has no highlights, and
  * 1.4.0 has after-update steps, one of them for admins.
  */
 export const RELEASES: readonly WhatsNewRelease[] = [
-  release(
-    "1.4.0",
-    "2026-10-17T12:00:00.000Z",
-    [
-      highlight("edits"),
-      highlight("many"),
-      highlight("filters"),
-      highlight("collections"),
-      highlight("finish-upgrade", "admin"),
-    ],
-    ["1.4.0"],
-    [highlight("rescan"), highlight("gpu-image", "admin")]
+  inGerman(
+    release(
+      "1.4.0",
+      "2026-10-17T12:00:00.000Z",
+      [
+        highlight("edits"),
+        highlight("many"),
+        highlight("filters"),
+        highlight("collections"),
+        highlight("finish-upgrade", "admin"),
+      ],
+      ["1.4.0"],
+      [highlight("rescan"), highlight("gpu-image", "admin")]
+    )
   ),
   release("1.3.0", "2026-10-11T11:36:15.000Z", [highlight("timeline"), highlight("thumbnails", "admin")]),
   release("1.2.1", "2026-09-29T13:11:11.000Z", []),

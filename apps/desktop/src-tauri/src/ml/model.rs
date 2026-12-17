@@ -23,11 +23,13 @@ fn load_error(e: impl std::fmt::Display) -> String {
         tr(
             "ONNX Runtime could not be loaded (it needs the Microsoft Visual C++ Redistributable)",
             "ONNX Runtime ließ sich nicht laden (es braucht das Microsoft Visual C++ Redistributable)",
+            "ONNX Runtime n’a pas pu être chargé (il nécessite Microsoft Visual C++ Redistributable)",
         )
     } else {
         tr(
             "ONNX Runtime could not be loaded",
             "ONNX Runtime ließ sich nicht laden",
+            "ONNX Runtime n’a pas pu être chargé",
         )
     };
     format!("{text}: {e}")

@@ -187,6 +187,28 @@ describe("WhatsNewCard", () => {
     expect(stubs.patch).toHaveBeenCalledWith("/user/7/", { last_seen_release: "1.4.0" });
   });
 
+  it("speaks the UI language when the release has it, and marks the text with it", async () => {
+    await i18n.changeLanguage("de-DE");
+    try {
+      await render(testUser());
+      const shown = defined(card(), "the card");
+      const items = [...shown.querySelectorAll("li")];
+      expect(items.map(item => item.querySelector("p")?.textContent)).toEqual([
+        "Titel von rescan",
+        "Titel von edits",
+        "Titel von many",
+      ]);
+      expect(items.map(item => item.lang)).toEqual(["de", "de", "de"]);
+      await click(buttonNamed(i18n.t("whatsnew.seewhatsnew"), shown));
+      const open = defined(dialog(), "the dialog");
+      expect(open.querySelector('p[lang="de"]')?.textContent).toBe("Was 1.4.0 bringt.");
+      expect(open.querySelector("h3")?.getAttribute("lang")).toBe("de");
+      expect(open.querySelector('a[href="https://docs.librephotos.com/de/docs/edits"]')).not.toBeNull();
+    } finally {
+      await i18n.changeLanguage("en");
+    }
+  });
+
   it("tells an admin about the upgrade tasks left, with a link to them", async () => {
     stubs.upgradeTasks = 2;
     await render(testUser({ is_superuser: true }));

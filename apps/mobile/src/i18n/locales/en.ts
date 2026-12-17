@@ -1,7 +1,3 @@
-/**
- * English base strings. Other locales come from Weblate (do not hand-edit
- * non-English files). Keys are grouped by screen/domain.
- */
 export const en = {
   common: {
     appName: "LibrePhotos",
@@ -1267,7 +1263,7 @@ export const en = {
     saveError: "Could not save",
     savingOffline: "Connect to change server preferences",
     account: "Account",
-    languageNote: "The app is in English for now. Translations come later.",
+    languageNote: "More languages come later.",
     ratingStyle: "Best photos",
     ratingStyleOption: { favorite: "Favorites", stars: "Stars" },
     things: "Things per photo",

@@ -394,7 +394,7 @@ over an older mirror.
 | `WriteLand` | the serialized `writes` chain (`setMeta`) |
 | `Crash`, `Reset` | the app is killed (queued writes lost); while it is down the mirror is wiped (profile reset, Store move) |
 
-The language is one more field of the same record (`language`: System, English or Deutsch), so it follows the same last-writer-wins
+The language is one more field of the same record (`language`: System, English, Deutsch or Français), so it follows the same last-writer-wins
 rules; `i18n/index.ts` only reads it (`refreshLanguage` applies the stored choice and the system language, and tells listeners when only the regional format changed) and passes the result to
 Rust (`set_language`), which keeps it in one atomic for its own texts and stores nothing.
 

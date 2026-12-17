@@ -361,8 +361,8 @@ Vorschaubilder, ähnliche Fotos und das Modell für Tags, Suche und Ähnlichkeit
 standardmäßig auch an, und <Since version="1.9.0" /> die Texterkennung ebenfalls.
 
 <Since version="1.8.0" /> Die Menüleiste, die Benachrichtigungen, die Meldungsfenster und die Seiten, die LibrePhotos beim Start
-oder nach einem fehlgeschlagenen Start zeigt, nutzen die Sprache des Mac, bisher Englisch oder Deutsch. Jede andere Sprache bekommt Englisch.
-`LIBREPHOTOS_LANGUAGE=en` oder `=de` überschreibt das. Die Sprache von LibrePhotos selbst steht in den **Einstellungen**, und die Logs
+oder nach einem fehlgeschlagenen Start zeigt, nutzen die Sprache des Mac, bisher Englisch, Deutsch oder Französisch. Jede andere Sprache bekommt Englisch.
+`LIBREPHOTOS_LANGUAGE=en`, `=de` oder `=fr` überschreibt das. Die Sprache von LibrePhotos selbst steht in den **Einstellungen**, und die Logs
 bleiben auf Englisch. Bis 1.7.0 gab es das alles nur auf Englisch. So fügst du eine Sprache hinzu:
 [Texte außerhalb der Web-App](../development/contribution/app-texts.md).
 

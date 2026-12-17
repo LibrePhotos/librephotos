@@ -18,6 +18,16 @@ const WhatsNewHighlight = z.object({
 });
 export type WhatsNewHighlight = z.infer<typeof WhatsNewHighlight>;
 
+const WhatsNewItemText = z.object({ id: z.string(), title: z.string(), body: z.string(), learn_more: z.string() });
+
+const WhatsNewTranslation = z.object({
+  title: z.string(),
+  summary: z.string(),
+  highlights: WhatsNewItemText.array(),
+  after_update: WhatsNewItemText.array(),
+});
+export type WhatsNewTranslation = z.infer<typeof WhatsNewTranslation>;
+
 const WhatsNewRelease = z.object({
   release: z.string(),
   /** Every tag the post covers (a release and its patch releases). */
@@ -31,6 +41,7 @@ const WhatsNewRelease = z.object({
   highlights: WhatsNewHighlight.array(),
   /** What to do after updating, or what LibrePhotos does by itself; the card lists it first. */
   after_update: WhatsNewHighlight.array(),
+  translations: z.object({ de: WhatsNewTranslation.optional(), fr: WhatsNewTranslation.optional() }).optional(),
 });
 export type WhatsNewRelease = z.infer<typeof WhatsNewRelease>;
 

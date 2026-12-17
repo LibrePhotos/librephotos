@@ -57,8 +57,8 @@ def used_keys():
 
 
 class CatalogTest(SimpleTestCase):
-    def test_english_and_german_ship(self):
-        self.assertLessEqual({"de", ENGLISH}, set(languages()))
+    def test_english_german_and_french_ship(self):
+        self.assertLessEqual({"de", "fr", ENGLISH}, set(languages()))
 
     def test_every_text_the_code_shows_exists_and_is_used(self):
         keys, prefixes = used_keys()
@@ -86,6 +86,9 @@ class CatalogTest(SimpleTestCase):
         for key, template in german.items():
             with self.subTest(key=key):
                 self.assertFalse([word for word in FORMAL if word in f" {template} "])
+
+    def test_french_is_complete(self):
+        self.assertEqual(sorted(set(catalog(ENGLISH)) - set(catalog("fr"))), [])
 
     def test_the_files_have_plain_line_ends(self):
         for path in app_texts.FOLDER.glob("*.json"):
@@ -128,7 +131,8 @@ class LanguageTest(SimpleTestCase):
             (["de-DE"], "de"),
             (["de_AT.UTF-8"], "de"),
             (["DE"], "de"),
-            (["fr-FR", "de-CH"], "de"),
+            (["fr-FR", "de-CH"], "fr"),
+            (["it-IT", "de-CH"], "de"),
             (["en-GB", "de"], "en"),
             (["C"], "en"),
             ([], "en"),

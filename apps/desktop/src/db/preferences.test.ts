@@ -56,10 +56,11 @@ describe("parsePreferences", () => {
     });
   });
 
-  it("keeps English or German as the language and falls back to the system one", () => {
+  it("keeps English, German or French as the language and falls back to the system one", () => {
     expect(parsePreferences('{"language":"de"}').language).toBe("de");
     expect(parsePreferences('{"language":"en"}').language).toBe("en");
-    expect(parsePreferences('{"language":"fr"}').language).toBe("system");
+    expect(parsePreferences('{"language":"fr"}').language).toBe("fr");
+    expect(parsePreferences('{"language":"it"}').language).toBe("system");
   });
 
   it("keeps the memories row on unless it was turned off", () => {

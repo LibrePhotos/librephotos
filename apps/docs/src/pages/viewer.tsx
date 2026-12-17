@@ -582,7 +582,7 @@ function Downloads() {
           </p>
           <p className={home.sectionLead}>
             <Translate id="viewer.download.englishOnly">
-              The app is in English only. Without a LibrePhotos server it does not search by what is in a picture, such
+              The app is in English, German and French. Without a LibrePhotos server it does not search by what is in a picture, such
               as a dog, a beach or a person.
             </Translate>
           </p>

@@ -107,6 +107,7 @@ pub fn turned_off() -> &'static str {
     tr(
         "Text in pictures was turned off",
         "Text in Bildern wurde ausgeschaltet",
+        "Le texte dans les images a été désactivé",
     )
 }
 
@@ -167,6 +168,7 @@ fn ready(ml: &Ml) -> Result<(), String> {
         Err(tr(
             "Text in pictures is not ready yet",
             "Text in Bildern ist noch nicht bereit",
+            "Le texte dans les images n’est pas encore prêt",
         )
         .into())
     }

@@ -6,13 +6,15 @@ import React, { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useOpenUpgradeTaskCount } from "../../api_client/jobs/hooks/useUpgradeTasks";
 import { useSaveLastSeenReleaseMutation } from "../../api_client/user/hooks/useSaveLastSeenReleaseMutation";
+import { useFormatLocale } from "../../hooks/useFormatLocale";
 import { FOOTER_HEIGHT, LEFT_MENU_WIDTH } from "../../uiConstants";
 import { NoticeContent } from "../common/NoticeCard";
 import { FloatingCard } from "../common/surfaces/FloatingCard";
 import { ADMIN_SECTIONS } from "../settings/sectionIds";
+import { localizeRelease, whatsNewLanguage, type LocalizedRelease } from "./localizeRelease";
 import { selectUnseen } from "./selectUnseen";
 import classes from "./WhatsNewCard.module.css";
-import { WHATS_NEW_RELEASES, type WhatsNewRelease } from "./whatsNewReleases";
+import { WHATS_NEW_RELEASES } from "./whatsNewReleases";
 
 /** The card lists this many highlights; the dialog has them all. */
 const MAX_CARD_HIGHLIGHTS = 2;
@@ -51,9 +53,11 @@ function UpgradeTasksLine({ isAdmin }: Readonly<{ isAdmin: boolean }>) {
  * What to do after the update, or what LibrePhotos does by itself (the post's `after_update`). The
  * body says where to click; the dialog has the docs links.
  */
-function AfterUpdate({ releases }: Readonly<{ releases: readonly WhatsNewRelease[] }>) {
+function AfterUpdate({ releases }: Readonly<{ releases: readonly LocalizedRelease[] }>) {
   const { t } = useTranslation();
-  const steps = releases.flatMap(release => release.after_update).slice(0, MAX_CARD_STEPS);
+  const steps = releases
+    .flatMap(release => release.after_update.map(step => ({ ...step, lang: release.lang })))
+    .slice(0, MAX_CARD_STEPS);
   if (steps.length === 0) return null;
   return (
     <Stack gap={4} className={classes.steps}>
@@ -62,7 +66,7 @@ function AfterUpdate({ releases }: Readonly<{ releases: readonly WhatsNewRelease
       </Text>
       <Stack component="ul" gap={6} className={classes.list}>
         {steps.map(step => (
-          <li key={step.id}>
+          <li key={step.id} lang={step.lang}>
             <Text size="sm" fw={600}>
               {step.title}
             </Text>
@@ -76,13 +80,15 @@ function AfterUpdate({ releases }: Readonly<{ releases: readonly WhatsNewRelease
   );
 }
 
-function Highlights({ releases }: Readonly<{ releases: readonly WhatsNewRelease[] }>) {
-  const highlights = releases.flatMap(release => release.highlights).slice(0, MAX_CARD_HIGHLIGHTS);
+function Highlights({ releases }: Readonly<{ releases: readonly LocalizedRelease[] }>) {
+  const highlights = releases
+    .flatMap(release => release.highlights.map(highlight => ({ ...highlight, lang: release.lang })))
+    .slice(0, MAX_CARD_HIGHLIGHTS);
   if (highlights.length === 0) return null;
   return (
     <Stack component="ul" gap={6} className={classes.list}>
       {highlights.map(highlight => (
-        <li key={highlight.id}>
+        <li key={highlight.id} lang={highlight.lang}>
           <Text size="sm" fw={600}>
             {highlight.title}
           </Text>
@@ -111,6 +117,7 @@ export function WhatsNewCard({ user, runningTag, onSeeWhatsNew }: WhatsNewCardPr
     isAdmin,
   });
   const save = useSaveLastSeenReleaseMutation();
+  const language = whatsNewLanguage(useFormatLocale());
   // Remembered silently, for a new user or releases with nothing for them; if that fails, the next
   // visit tries again, so there is nothing to tell the user.
   const { mutate: markSeen } = useSaveLastSeenReleaseMutation({ reportsErrors: true });
@@ -124,6 +131,7 @@ export function WhatsNewCard({ user, runningTag, onSeeWhatsNew }: WhatsNewCardPr
   const seen = () => save.mutate({ userId: user.id, release: decision.tag });
   const title = t("whatsnew.cardtitle", { version: runningTag });
   const newest = decision.releases[0];
+  const releases = decision.releases.map(release => localizeRelease(release, language));
 
   return (
     <FloatingCard
@@ -151,8 +159,8 @@ export function WhatsNewCard({ user, runningTag, onSeeWhatsNew }: WhatsNewCardPr
           </Tooltip>
         }
       >
-        <AfterUpdate releases={decision.releases} />
-        <Highlights releases={decision.releases} />
+        <AfterUpdate releases={releases} />
+        <Highlights releases={releases} />
         <UpgradeTasksLine isAdmin={isAdmin} />
         <Group gap="xs">
           <Button

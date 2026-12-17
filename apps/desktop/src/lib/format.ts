@@ -30,14 +30,14 @@ export function formatDate(date: Date, options: Intl.DateTimeFormatOptions): str
 
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return t("format.bytes", { count: bytes });
-  const units = ["KB", "MB", "GB", "TB"];
+  const units = ["format.kilobytes", "format.megabytes", "format.gigabytes", "format.terabytes"] as const;
   let value = bytes / 1024;
   let unit = 0;
   while (value >= 1024 && unit < units.length - 1) {
     value /= 1024;
     unit += 1;
   }
-  return `${formatNumber(value, value < 10 ? 2 : value < 100 ? 1 : 0)} ${units[unit] ?? "TB"}`;
+  return t(units[unit] ?? "format.terabytes", { size: formatNumber(value, value < 10 ? 2 : value < 100 ? 1 : 0) });
 }
 
 const FULL: Intl.DateTimeFormatOptions = { dateStyle: "full", timeStyle: "short" };

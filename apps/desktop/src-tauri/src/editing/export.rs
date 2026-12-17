@@ -252,6 +252,7 @@ fn changed() -> String {
     crate::texts::tr(
         "The photo changed on disk meanwhile, so no copy was made. Open the editor again.",
         "Das Foto wurde inzwischen auf der Festplatte geändert, daher wurde keine Kopie erstellt. Öffne den Editor noch einmal.",
+        "La photo a été modifiée sur le disque entre-temps : aucune copie n’a été faite. Rouvrez l’éditeur.",
     )
     .into()
 }
@@ -260,6 +261,7 @@ fn unread() -> String {
     crate::texts::tr(
         "The details of the photo can't be read right now, so no copy was made. Check that its drive is connected and try again.",
         "Die Details des Fotos lassen sich gerade nicht lesen, daher wurde keine Kopie erstellt. Prüfe, ob das Laufwerk verbunden ist, und versuch es noch einmal.",
+        "Les détails de la photo ne peuvent pas être lus pour l’instant : aucune copie n’a été faite. Vérifiez que son disque est connecté et réessayez.",
     )
     .into()
 }

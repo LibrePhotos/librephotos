@@ -241,7 +241,7 @@ desktop has Perl, and the install script checks it. ffmpeg is LibrePhotos' own m
 (version 2 or later).
 
 The notifications, the menu in the panel and the pages LibrePhotos shows while it starts use the language of your
-computer, in English or German so far. `LIBREPHOTOS_LANGUAGE=en` or `=de` overrides it.
+computer, in English, German or French so far. `LIBREPHOTOS_LANGUAGE=en`, `=de` or `=fr` overrides it.
 
 ### Where things go {#where-things-go}
 

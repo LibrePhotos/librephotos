@@ -55,13 +55,19 @@ describe("SettingsScreen", () => {
   });
 
   it("lists only the languages the app has a translation for", async () => {
-    useSettingsStore.setState({ locale: "de" });
     const { getByTestId, queryByTestId } = await renderWithDb(<SettingsScreen />, t.db, client());
     fireEvent.press(getByTestId("settings-language"));
     await settleDb();
     await waitFor(() => expect(getByTestId("language-en")).toBeTruthy());
-    expect(queryByTestId("language-de")).toBeNull();
+    expect(getByTestId("language-de")).toBeTruthy();
+    expect(getByTestId("language-fr")).toBeTruthy();
+    expect(queryByTestId("language-it")).toBeNull();
     expect(getByTestId("language-note")).toBeTruthy();
+    fireEvent.press(getByTestId("language-de"));
+    await settleDb();
+    expect(useSettingsStore.getState().locale).toBe("de");
+    fireEvent.press(getByTestId("settings-language"));
+    await settleDb();
     fireEvent.press(getByTestId("language-en"));
     await settleDb();
     expect(useSettingsStore.getState().locale).toBe("en");

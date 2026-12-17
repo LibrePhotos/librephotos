@@ -591,9 +591,9 @@ things LibrePhotos names in a photo, how many photos that only look like what yo
 searched for a search shows, whether the people you share with see the names of
 the people in your photos, and whether the highlights of a new version show after
 an update. Each one is saved on the server as soon as you pick it. The
-**Language** list shows only the languages the app has a translation for, which
-is English for now. If you picked another language in an earlier version, the
-app switches back to English.
+**Language** list shows only the languages the app has a translation for:
+English, German and French. If you picked another language in an earlier
+version, the app switches back to English.
 
 <Since version="1.9.0" /> **Library** on the Account screen is there for every
 user, not only for admins. It shows:

@@ -65,7 +65,7 @@ function programs(): Program[] {
         id: "download.overview.viewer.runsOn",
         message: "Windows 10 and 11 (64-bit), and every Mac with macOS 12 or newer, also with an Intel chip",
       }),
-      language: translate({ id: "download.overview.viewer.language", message: "English only" }),
+      language: translate({ id: "download.overview.viewer.language", message: "English, German and French" }),
       links: [
         {
           label: translate({ id: "download.action.store", message: "Get it from Microsoft Store" }),

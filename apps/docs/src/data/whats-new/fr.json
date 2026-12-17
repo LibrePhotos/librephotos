@@ -1,0 +1,184 @@
+{
+  "1.8.0": {
+    "title": "1.8.0: Les nouvelles photos arrivent seules, les visages en mots simples, et un LibrePhotos que tout le monde peut installer",
+    "summary": "Les nouvelles photos apparaissent d’elles-mêmes, la page Visages parle simplement, les Paramètres sont plus simples, et les applications Windows et Mac ne demandent pas de mot de passe sur votre propre ordinateur. Tout le monde devrait mettre à jour.",
+    "highlights": {
+      "new-photos-by-themselves": {
+        "title": "Les nouvelles photos apparaissent d’elles-mêmes",
+        "body": "Copiez des photos dans votre dossier de photos et elles apparaissent après une trentaine de secondes. Les photos déplacées ou renommées gardent leurs albums et leurs personnes, et celles supprimées sont marquées comme manquantes."
+      },
+      "faces-in-plain-words": {
+        "title": "Nommer les visages en mots simples",
+        "body": "La page Visages a Suggestions et Pas encore reconnus. Pointez un visage pour le confirmer ou dire que c’est quelqu’un d’autre. Afficher la photo ouvre le visage sur sa photo, puis passe au suivant."
+      },
+      "own-computer-and-phone": {
+        "title": "Pas de mot de passe sur votre propre ordinateur",
+        "body": "Les applications Windows et Mac posent trois courtes questions au premier démarrage, puis affichent vos photos. Téléphone et autres appareils, dans l’Administration, ouvre LibrePhotos sur votre téléphone avec un code QR."
+      },
+      "simpler-settings": {
+        "title": "Une page Paramètres plus simple",
+        "body": "Les Paramètres ont cinq parties, chacune commence par ce que l’on change le plus. Le reste se trouve sous Avancé dans la même partie, et la page indique ce que vous avez réglé autrement."
+      },
+      "download-and-merge-albums": {
+        "title": "Télécharger une photo, fusionner des albums",
+        "body": "Plus d’actions, dans la visionneuse, commence par Télécharger, et une seule photo arrive telle quelle, pas dans un fichier ZIP. Cochez des albums dans Mes albums pour les fusionner ou les supprimer d’un coup."
+      }
+    },
+    "after_update": {
+      "sign-in-in-the-window": {
+        "title": "Applications Windows et Mac : connectez-vous une fois",
+        "body": "LibrePhotos s’ouvre maintenant dans sa propre fenêtre, avec sa propre connexion. Connectez-vous-y une fois avec votre nom et votre mot de passe. « Ouvrir dans le navigateur », dans le menu de l’icône de la barre des tâches, ouvre toujours un onglet."
+      },
+      "switch-on-new-photos": {
+        "title": "Docker : activez Les nouvelles photos apparaissent d’elles-mêmes",
+        "body": "C’est désactivé sur un serveur Docker que vous avez mis à jour. Administration > Paramètres du site > Les nouvelles photos apparaissent d’elles-mêmes. Les applications Windows et Mac et les nouvelles installations l’ont activé."
+      },
+      "sso-trusted-addresses": {
+        "title": "Authentification unique : vérifiez les adresses e-mail",
+        "body": "Seulement si Autoriser l’enregistrement des utilisateurs est activé : l’authentification unique ne relie une connexion qu’à une adresse de confiance. Dans Modifier l’utilisateur, effacez l’E-mail de cet utilisateur, enregistrez, saisissez-le de nouveau et enregistrez."
+      },
+      "count-this-server": {
+        "title": "La recherche de mises à jour compte ce serveur",
+        "body": "La recherche quotidienne de mises à jour compte maintenant les serveurs actifs avec un identifiant aléatoire. Pour garder la recherche sans être compté, désactivez Compter ce serveur dans les Paramètres du site."
+      }
+    }
+  },
+  "1.7.0": {
+    "title": "1.7.0: Un éditeur de photos avec RAW, une recherche qui trouve ce que vous cherchez, et LibrePhotos sur votre ordinateur",
+    "summary": "Retouchez vos photos, fichiers RAW compris, une recherche qui met le meilleur résultat en premier, LibrePhotos Viewer dans le Microsoft Store, et un serveur qui demande bien moins de mémoire. Tout le monde devrait mettre à jour.",
+    "highlights": {
+      "photo-editor": {
+        "title": "Retouchez vos photos, fichiers RAW compris",
+        "body": "Appuyez sur E dans la visionneuse pour recadrer, redresser et régler la lumière et les couleurs, en mode Simple ou Avancé. Votre fichier original n’est jamais modifié, et Revenir à l’original annule une retouche."
+      },
+      "better-search": {
+        "title": "Une recherche qui trouve ce que vous cherchez",
+        "body": "Le meilleur résultat vient en premier, selon vos mots et selon ce que montre la photo. Les dates, personnes et lieux dans vos mots affinent les résultats, comme dans sea in France ou Halloween 2022."
+      },
+      "desktop-apps": {
+        "title": "LibrePhotos sur votre PC et votre Mac",
+        "body": "LibrePhotos Viewer, une visionneuse d’images rapide qui peut sauvegarder vers votre serveur, est dans le Microsoft Store. Le serveur existe maintenant en programme d’installation Windows et en application Mac."
+      },
+      "share-and-explore": {
+        "title": "Liens qui expirent, codes QR et statistiques des appareils",
+        "body": "Le Lien de partage d’une photo peut expirer, et chaque lien public affiche un code QR. Statistiques a Appareils photo et une carte de chaleur Photos par jour, et la carte des Lieux peut afficher une carte de chaleur."
+      },
+      "lighter-server": {
+        "title": "Un serveur qui demande bien moins de mémoire",
+        "body": "Le backend demande d’un quart à plus de la moitié de mémoire en moins que 1.6.0, et Analyser les visages tourne sur plusieurs workers à la fois. Workers en parallèle, dans les Paramètres du site, règle la quantité de travail."
+      }
+    },
+    "after_update": {
+      "search-by-meaning": {
+        "title": "La recherche par le sens est activée",
+        "body": "La mise à jour a activé la recherche sémantique pour tout le monde. Pour chercher seulement par mots, comme avant : Menu du compte > Paramètres, Photos qui ressemblent seulement à ce que vous cherchez > Aucune."
+      },
+      "placeholders-for-older-photos": {
+        "title": "Des aperçus flous pour les photos plus anciennes",
+        "body": "LibrePhotos crée de lui-même des aperçus flous pour les photos que vous aviez déjà et supprime les anciennes petites miniatures. Suivez-le sur la carte Terminer la mise à jour."
+      },
+      "check-parallel-workers": {
+        "title": "Vérifiez Workers en parallèle",
+        "body": "LibrePhotos choisit maintenant le nombre de workers selon la machine, souvent moins qu’avant. Ils démarrent quand il y a du travail et s’arrêtent 30 s après. Administration > Paramètres du site > Workers en parallèle."
+      },
+      "move-to-installed-version": {
+        "title": "Application Windows : passez à la version installée",
+        "body": "Facultatif : Passer à la version installée, dans l’Administration, donne à LibrePhotos une entrée dans le menu Démarrer et une entrée Désinstaller. Votre bibliothèque reste où elle est."
+      }
+    }
+  },
+  "1.6.0": {
+    "title": "1.6.0: Un nouveau look, beaucoup moins d’objets faux, et votre année en photos",
+    "summary": "Un nouveau look pour toute l’application, les visages à vérifier à un clic, beaucoup moins d’objets faux sur vos photos, et une Rétrospective de votre année. Tout le monde devrait mettre à jour, tout de suite avec plusieurs utilisateurs, pour des correctifs de sécurité.",
+    "highlights": {
+      "fresh-look": {
+        "title": "Un nouveau look",
+        "body": "Chaque page a un design plus calme et plus net, aussi sur téléphone. Personnaliser la barre latérale épingle les pages que vous utilisez le plus, et les grandes journées se chargent vite, sans sauter."
+      },
+      "review-faces": {
+        "title": "Les visages à vérifier, à un clic",
+        "body": "La page Personnes indique combien de visages vous attendent et les ouvre en un clic. Vous pouvez aussi épingler Visages dans la barre latérale."
+      },
+      "fewer-wrong-things": {
+        "title": "Beaucoup moins d’objets faux",
+        "body": "Les photos reçoivent moins d’objets, comme plage ou chien, et beaucoup moins de faux. Rechercher de nouveau les objets dans toutes les photos, sur la page Bibliothèque, met à jour les photos que vous avez déjà."
+      },
+      "rewind": {
+        "title": "Votre année en photos",
+        "body": "Du 20 décembre au 6 janvier, la Rétrospective montre votre année une fois : votre journée la plus chargée, et les personnes et lieux que vous avez le plus photographiés. Votre serveur la calcule."
+      },
+      "error-reports": {
+        "title": "Les rapports d’erreurs restent sur votre serveur",
+        "body": "Quand quelque chose ne marche plus, LibrePhotos garde un rapport nettoyé sur votre serveur. Rien n’est envoyé tant que vous ne choisissez pas de le partager avec les mainteneurs ou votre propre serveur."
+      }
+    },
+    "after_update": {
+      "find-things-again": {
+        "title": "Recommandé : rechercher de nouveau les objets",
+        "body": "Menu du compte > Bibliothèque, sous Objets la flèche à côté de Rechercher > Rechercher de nouveau les objets dans toutes les photos. Donne de meilleurs objets aux photos que vous aviez déjà."
+      },
+      "choose-error-reporting": {
+        "title": "Choisissez où vont les rapports d’erreurs",
+        "body": "LibrePhotos le demande une fois. Désactivé garde chaque rapport sur ce serveur. Vous pouvez le changer à tout moment sous Menu du compte > Administration > Rapports d’erreurs."
+      }
+    }
+  },
+  "1.5.1": {
+    "title": "1.5.1: Les visages au bon endroit, une étape de mise à jour qui se termine sur SQLite",
+    "summary": "Corrige une étape de la mise à jour 1.4.0 qui échouait sans cesse sur SQLite, place les visages des photos tournées sur le visage, et ne demande plus les mêmes visages à chaque passage.",
+    "after_update": {
+      "retry-shutter-speeds": {
+        "title": "Réessayez Relire les vitesses d’obturation",
+        "body": "Si cette étape s’était arrêtée sur la carte Terminer la mise à jour, cliquez sur Réessayer à côté. Elle se termine maintenant aussi sur SQLite."
+      },
+      "move-turned-faces": {
+        "title": "Facultatif : déplacer les visages marqués sur une image tournée",
+        "body": "Si la carte Terminer la mise à jour propose cette étape, Démarrer déplace sur le visage les visages placés à un quart de tour de celui-ci."
+      }
+    }
+  },
+  "1.5.0": {
+    "title": "1.5.0: Partagez votre bibliothèque, des visages plus simples, les photos sur la carte, les mises à jour depuis l’application",
+    "summary": "Partagez votre bibliothèque ou une personne, nommez les visages plus vite, voyez sur la carte où les photos ont été prises, et mettez à jour l’application Windows depuis elle-même. Tout le monde devrait mettre à jour, tout de suite avec plusieurs utilisateurs ou des liens publics, pour des correctifs de sécurité.",
+    "highlights": {
+      "share-library": {
+        "title": "Partagez votre bibliothèque, une personne ou un album",
+        "body": "Partagez toute votre bibliothèque ou une personne avec un autre utilisateur, et laissez-le ajouter ses photos à vos albums. Vous décidez de ce qu’il voit."
+      },
+      "faces-made-easier": {
+        "title": "Les visages, plus simples",
+        "body": "Tracez un cadre approximatif et le visage y est trouvé. Les visages semblables sont regroupés, et un seul nom couvre toute la rafale."
+      },
+      "photos-on-the-map": {
+        "title": "Les photos sur la carte",
+        "body": "La carte des Lieux montre chaque photo là où elle a été prise, et Ajouter un lieu nomme vos propres endroits, comme Maison."
+      },
+      "photo-spheres": {
+        "title": "Photos à 360°, originaux et plus anciennes d’abord",
+        "body": "Les photos à 360° s’ouvrent dans une vue à 360°, zoomer charge l’original, et vos listes peuvent commencer par les plus anciennes."
+      },
+      "updates-from-the-app": {
+        "title": "Les mises à jour depuis l’application",
+        "body": "Les admins voient quand une nouvelle version est sortie. L’application Windows la télécharge et redémarre dessus."
+      },
+      "any-gpu": {
+        "title": "N’importe quel GPU, une seule image",
+        "body": "L’image Docker habituelle fait tourner les visages, la recherche et les tags sur les GPU Intel, AMD et NVIDIA. L’image GPU séparée n’existe plus."
+      }
+    },
+    "after_update": {
+      "rescan-once": {
+        "title": "Recommandé : réanalyser une fois",
+        "body": "Menu du compte > Bibliothèque, flèche à côté de Analyser > Réanalyser. Trouve les photos à 360°, les fuseaux horaires et le copyright dans les photos que vous aviez déjà."
+      },
+      "windows-scans-of-1-4-0": {
+        "title": "Application Windows : cliquez une fois sur Analyser",
+        "body": "Sous Windows, 1.3.0 et 1.4.0 ont laissé les nouvelles photos sans date, lieu ni appareil photo. Menu du compte > Bibliothèque > Analyser les relit."
+      },
+      "public-links-follow-switches": {
+        "title": "Les liens publics ne montrent que ce que vous autorisez",
+        "body": "Les pages publiques suivent maintenant partout vos réglages Ce que montrent vos liens publics. Vérifiez-les dans les Paramètres si les visiteurs doivent voir les dates ou les lieux."
+      }
+    }
+  }
+}

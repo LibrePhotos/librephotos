@@ -248,7 +248,7 @@ Linux-Desktop hat Perl, und das Installationsskript prüft es. ffmpeg ist ein ei
 unter der GPL (Version 2 oder neuer).
 
 Die Benachrichtigungen, das Menü in der Leiste und die Seiten, die LibrePhotos beim Starten zeigt, nutzen die Sprache
-deines Computers, bisher Englisch oder Deutsch. `LIBREPHOTOS_LANGUAGE=en` oder `=de` legt sie fest.
+deines Computers, bisher Englisch, Deutsch oder Französisch. `LIBREPHOTOS_LANGUAGE=en`, `=de` oder `=fr` legt sie fest.
 
 ### Wo alles liegt {#where-things-go}
 
