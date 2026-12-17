@@ -1156,15 +1156,16 @@ class MediaServingView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
         content_type = self._file_content_type(copy) if photo.video else "image/jpeg"
+        served: HttpResponseBase
         if not use_proxy:
-            response = self._serve_file_direct(copy, content_type)
+            served = self._serve_file_direct(copy, content_type)
         else:
-            response = HttpResponse()
-            response["Content-Type"] = content_type
-            response["X-Accel-Redirect"] = self._protected_media_url(
+            served = HttpResponse()
+            served["Content-Type"] = content_type
+            served["X-Accel-Redirect"] = self._protected_media_url(
                 f"{COPIES_DIR}/{photo.owner_id}", os.path.basename(copy)
             )
-        return revalidated(response) if photo.video else response
+        return revalidated(served) if photo.video else served
 
     def _metadata_free_media(
         self, photo: Photo, path: str, fname: str, use_proxy: bool
