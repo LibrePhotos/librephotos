@@ -28,6 +28,8 @@ export type ClipItemProps = Readonly<{
   windowRight: number;
 }>;
 
+const DETAIL_WIDTH = 28;
+
 function sourceOf(media: MovieMedia): FilmstripSource {
   const aspect = frameAspectOf(media);
   return media.type === "video"
@@ -96,7 +98,7 @@ function ClipItemView({
       style={position}
     >
       <div className={classes.strip}>
-        {source !== null && !missing && (
+        {source !== null && !missing && width >= DETAIL_WIDTH && (
           <Filmstrip
             source={source}
             from={clip.kind === "video" ? clip.start : 0}
@@ -126,7 +128,7 @@ function ClipItemView({
       </div>
       {soundHeight > 0 && (
         <div className={classes.sound}>
-          {media !== undefined && !missing && (
+          {media !== undefined && !missing && width >= DETAIL_WIDTH && (
             <ClipSound clip={clip} media={media} width={width} height={soundHeight} />
           )}
         </div>

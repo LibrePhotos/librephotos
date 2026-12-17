@@ -26,6 +26,8 @@ export type FilmstripProps = Readonly<{
 
 const sourceKey = (source: FilmstripSource) => (source.kind === "video" ? source.video.url : source.url);
 
+const LOAD_DELAY_MS = 90;
+
 export function Filmstrip({ source, from, to, width, height, visibleLeft, visibleRight, className }: FilmstripProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const frames = useRef(new Map<number, ImageBitmap>());
@@ -55,7 +57,7 @@ export function Filmstrip({ source, from, to, width, height, visibleLeft, visibl
   useEffect(() => {
     draw();
     const times = layout.tiles.map(tile => tile.time);
-    if (times.length === 0) return;
+    if (times.length === 0 || times.every(time => frames.current.has(time))) return;
     const controller = new AbortController();
     const store = (time: number, frame: ImageBitmap) => {
       frames.current.set(time, frame);
@@ -63,7 +65,7 @@ export function Filmstrip({ source, from, to, width, height, visibleLeft, visibl
     };
     const current = latestSource.current;
     const pixelHeight = Math.round(height * Math.min(2, window.devicePixelRatio || 1));
-    const load =
+    const load = () =>
       current.kind === "video"
         ? sharedMediaReader().filmstrip(
             {
@@ -80,10 +82,15 @@ export function Filmstrip({ source, from, to, width, height, visibleLeft, visibl
             for (const time of times) frames.current.set(time, frame);
             draw();
           });
-    load.catch((error: unknown) => {
-      if (!isAbort(error)) frames.current.clear();
-    });
-    return () => controller.abort();
+    const timer = window.setTimeout(() => {
+      load().catch((error: unknown) => {
+        if (!isAbort(error)) frames.current.clear();
+      });
+    }, LOAD_DELAY_MS);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [layout, key, height, draw]);
 
   const position: CSSProperties = { left, width: right - left, height };

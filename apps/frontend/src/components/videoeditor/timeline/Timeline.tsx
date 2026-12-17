@@ -143,14 +143,27 @@ export function Timeline({ onAdd, onMusic }: TimelineProps) {
   );
   usePinch(scroller, phone, onPinch);
 
+  const wheelZoom = useRef<{ pps: number } | null>(null);
   const onWheel = (event: WheelEvent<HTMLDivElement>) => {
     const element = scroller.current;
     if (element === null) return;
     if (event.ctrlKey || event.metaKey) {
       const rect = element.getBoundingClientRect();
       const x = event.clientX - rect.left;
-      zoomAnchor.current = { time: (element.scrollLeft + x - origin) / pps, x };
-      view.setPps(clampPps(pps * Math.exp(-event.deltaY * 0.0025)));
+      const pending = wheelZoom.current;
+      const base = pending?.pps ?? pps;
+      const next = clampPps(base * Math.exp(-event.deltaY * 0.0025));
+      zoomAnchor.current ??= { time: (element.scrollLeft + x - origin) / pps, x };
+      if (pending !== null) {
+        pending.pps = next;
+        return;
+      }
+      wheelZoom.current = { pps: next };
+      requestAnimationFrame(() => {
+        const target = wheelZoom.current;
+        wheelZoom.current = null;
+        if (target !== null) view.setPps(target.pps);
+      });
       return;
     }
     if (Math.abs(event.deltaY) > Math.abs(event.deltaX) && !phone) element.scrollLeft += event.deltaY;
