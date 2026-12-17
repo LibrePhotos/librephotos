@@ -78,6 +78,7 @@ from api.views import (
     library_shares,
     media,
     memories,
+    movies,
     own_computer,
     parallel_workers,
     password_reset,
@@ -808,6 +809,11 @@ urlpatterns = [
     ),
     # A photo's non-destructive edit (apps/docs/docs/development/photo-editing.md)
     path("api/photos/<uuid:photo_id>/edit/", photo_edits.PhotoEditView.as_view()),
+    path("api/movies/", movies.MoviesView.as_view()),
+    path("api/movies/media/", movies.MovieMediaView.as_view()),
+    path("api/movies/<uuid:movie_id>/", movies.MovieView.as_view()),
+    path("api/movies/<uuid:movie_id>/music/", movies.MovieMusicView.as_view()),
+    path("api/movies/<uuid:movie_id>/export/", movies.MovieExportView.as_view()),
     path(
         "api/photos/<uuid:photo_id>/show-in-folder/",
         desktop_app.ShowInFolderView.as_view(),

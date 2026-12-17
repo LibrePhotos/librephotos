@@ -27,6 +27,7 @@ from api.models.library_look import LibraryLook
 from api.models.library_mount import LibraryMount
 from api.models.library_share import LibraryShare
 from api.models.long_running_job import LongRunningJob
+from api.models.movie import Movie
 from api.models.nextcloud_folder import NextcloudFolder
 from api.models.pending_move import PendingMove, PendingMoveFile
 from api.models.person import Person
@@ -99,6 +100,7 @@ __all__ = [
     "Photo",
     "PhotoCaption",
     "PhotoEdit",
+    "Movie",
     "PhotoMetadata",
     "PhotoNatureEmbedding",
     "PhotoOcr",

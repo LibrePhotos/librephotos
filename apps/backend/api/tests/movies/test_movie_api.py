@@ -1,0 +1,319 @@
+from __future__ import annotations
+
+import os
+from typing import Any
+from unittest import mock
+
+import numpy as np
+from django.core.files.uploadedfile import SimpleUploadedFile
+
+from api.models import Movie
+from api.movies import files
+from api.tests.movies.fixtures import (
+    MovieTestCase,
+    image_photo,
+    make_video,
+    png,
+    video_photo,
+)
+from api.tests.utils import create_test_job, create_test_user
+
+
+def title(clip_id: str, title_id: str = "t1") -> dict[str, Any]:
+    return {
+        "id": title_id,
+        "clip_id": clip_id,
+        "offset": 0.2,
+        "duration": 1,
+        "text": "Summer",
+        "size": "large",
+        "position": "center",
+    }
+
+
+def code(response: Any) -> str:
+    errors = response.json()["errors"]
+    return str(errors[0]["code"])
+
+
+def field(response: Any) -> str:
+    errors = response.json()["errors"]
+    return str(errors[0]["field"])
+
+
+class MovieCrudTest(MovieTestCase):
+    def test_create_seeds_clips_from_the_photos(self):
+        movie = self.create([self.red, self.still])
+        clips = movie["document"]["clips"]
+        self.assertEqual(movie["version"], 1)
+        self.assertEqual([clip["kind"] for clip in clips], ["video", "photo"])
+        self.assertEqual((clips[0]["start"], clips[0]["end"]), (0, 2))
+        self.assertEqual(clips[1]["duration"], 3)
+        self.assertEqual(movie["duration"], 5)
+        self.assertEqual(movie["clip_count"], 2)
+        self.assertEqual(movie["export"]["state"], "none")
+        media = movie["media"][str(self.red.pk)]
+        self.assertEqual(media["type"], "video")
+        self.assertEqual(media["duration"], 2.0)
+        self.assertTrue(media["available"])
+        self.assertTrue(media["has_audio"])
+        self.assertIsNone(media["trim_start"])
+        self.assertEqual(movie["media"][str(self.still.pk)]["type"], "image")
+
+    def test_an_empty_movie_has_no_clips(self):
+        response = self.client.post("/api/movies/", {"title": "Empty"}, format="json")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["document"]["clips"], [])
+        self.assertEqual(response.json()["aspect"], "16:9")
+
+    def test_another_users_photo_is_unknown(self):
+        theirs = image_photo(self.other, (1, 2, 3), self.library)
+        response = self.client.post(
+            "/api/movies/", {"title": "x", "photo_ids": [str(theirs.pk)]}, format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(code(response), "unknown_photo")
+
+    def test_list_and_get_only_show_the_owners_movies(self):
+        mine = self.create([self.red])
+        Movie.objects.create(owner=self.other, title="Theirs")
+        listed = self.client.get("/api/movies/").json()
+        self.assertEqual([movie["id"] for movie in listed], [mine["id"]])
+        self.assertEqual(listed[0]["covers"][0]["image_hash"], self.red.image_hash)
+        theirs = Movie.objects.get(owner=self.other)
+        self.assertEqual(self.client.get(f"/api/movies/{theirs.pk}/").status_code, 404)
+        self.assertEqual(
+            self.client.delete(f"/api/movies/{theirs.pk}/").status_code, 404
+        )
+
+    def test_save_bumps_the_version_and_refuses_a_stale_one(self):
+        movie = self.create([self.red, self.blue])
+        document = movie["document"]
+        document["clips"][0]["dissolve"] = 1
+        saved = self.save(movie, document, title="Renamed")
+        self.assertEqual(saved.status_code, 200, saved.content)
+        self.assertEqual(saved.json()["version"], 2)
+        self.assertEqual(saved.json()["title"], "Renamed")
+        self.assertEqual(saved.json()["duration"], 3)
+        stale = self.save(movie, document)
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(code(stale), "movie_moved_on")
+        self.assertEqual(stale.json()["errors"][0]["version"], "2")
+
+    def test_save_refuses_malformed_documents(self):
+        movie = self.create([self.red])
+        document = movie["document"]
+        document["clips"][0]["speed"] = 3
+        response = self.save(movie, document)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(field(response), "document.clips.0.speed")
+        self.assertEqual(Movie.objects.get().version, 1)
+
+    def test_save_refuses_photos_that_are_not_the_owners_or_of_another_kind(self):
+        movie = self.create([self.red])
+        theirs = video_photo(self.other, self.red_clip, 2.0, self.library)
+        document = movie["document"]
+        document["clips"][0]["photo_id"] = str(theirs.pk)
+        self.assertEqual(code(self.save(movie, document)), "unknown_photo")
+        document["clips"][0]["photo_id"] = str(self.still.pk)
+        response = self.save(movie, document)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(field(response), "document.clips.0.kind")
+
+    def test_delete_removes_the_files(self):
+        movie = self.create([self.red])
+        folder = files.movie_dir(movie["id"])
+        os.makedirs(folder)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.delete(f"/api/movies/{movie['id']}/")
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(os.path.exists(folder))
+        self.assertFalse(Movie.objects.exists())
+
+    def test_deleting_the_owner_removes_the_movie(self):
+        owner = create_test_user()
+        Movie.objects.create(owner=owner, title="Gone")
+        owner.delete()
+        self.assertFalse(Movie.objects.filter(title="Gone").exists())
+
+    def test_media_answers_only_the_owners_photos(self):
+        theirs = image_photo(self.other, (1, 2, 3), self.library)
+        response = self.client.post(
+            "/api/movies/media/",
+            {"photo_ids": [str(self.blue.pk), str(theirs.pk)]},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.json()["media"]), [str(self.blue.pk)])
+
+    def test_a_missing_file_is_not_available(self):
+        os.remove(self.blue.main_file.path)
+        response = self.client.post(
+            "/api/movies/media/", {"photo_ids": [str(self.blue.pk)]}, format="json"
+        )
+        self.assertFalse(response.json()["media"][str(self.blue.pk)]["available"])
+
+
+class MovieMusicTest(MovieTestCase):
+    def upload(self, movie_id: str, content: bytes, name: str = "song.m4a") -> Any:
+        upload = SimpleUploadedFile(name, content, content_type="audio/mp4")
+        return self.client.put(
+            f"/api/movies/{movie_id}/music/", {"file": upload}, format="multipart"
+        )
+
+    def test_music_is_converted_served_and_removed(self):
+        movie = self.create([self.red])
+        with open(self.song, "rb") as handle:
+            response = self.upload(movie["id"], handle.read())
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["music_file"]["name"], "song.m4a")
+        self.assertAlmostEqual(response.json()["music_file"]["duration"], 6, delta=0.1)
+        served = self.client.get(f"/api/movies/{movie['id']}/music/")
+        self.assertEqual(served.status_code, 200)
+        self.assertEqual(served["Content-Type"], "audio/mp4")
+        self.assertGreater(len(b"".join(served.streaming_content)), 1000)
+        served.close()
+        ranged = self.client.get(
+            f"/api/movies/{movie['id']}/music/", HTTP_RANGE="bytes=0-9"
+        )
+        self.assertEqual(ranged.status_code, 206)
+        self.assertEqual(len(b"".join(ranged.streaming_content)), 10)
+        ranged.close()
+        stored = Movie.objects.get().music_file
+        with self.captureOnCommitCallbacks(execute=True):
+            removed = self.client.delete(f"/api/movies/{movie['id']}/music/")
+        self.assertEqual(removed.status_code, 204)
+        self.assertFalse(
+            os.path.exists(os.path.join(files.movie_dir(movie["id"]), stored))
+        )
+        self.assertEqual(
+            self.client.get(f"/api/movies/{movie['id']}/music/").status_code, 404
+        )
+
+    def test_a_file_that_is_not_sound_is_refused(self):
+        movie = self.create([self.red])
+        response = self.upload(
+            movie["id"], b"#EXTM3U\nfile:///etc/passwd\n", "list.m3u8"
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(code(response), "not_audio")
+        self.assertEqual(os.listdir(files.movie_dir(movie["id"])), [])
+
+    def test_a_video_without_sound_is_refused(self):
+        movie = self.create([self.red])
+        silent = make_video(
+            os.path.join(self.media, "silent.mp4"), 1, (9, 9, 9), tone=None
+        )
+        with open(silent, "rb") as handle:
+            response = self.upload(movie["id"], handle.read(), "silent.mp4")
+        self.assertEqual(code(response), "not_audio")
+
+
+class MovieExportApiTest(MovieTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        patcher = mock.patch("api.movies.exports.enqueue_job", wraps=self.fake_enqueue)
+        self.enqueued = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def fake_enqueue(self, user: Any, job_type: int, *args: Any, **kwargs: Any) -> Any:
+        return create_test_job(user, job_type)
+
+    def export(self, movie: dict[str, Any], **titles: bytes) -> Any:
+        body: dict[str, Any] = {"base_version": movie["version"]}
+        for title_id, data in titles.items():
+            body[f"title-{title_id}"] = SimpleUploadedFile(
+                f"{title_id}.png", data, "image/png"
+            )
+        return self.client.post(
+            f"/api/movies/{movie['id']}/export/", body, format="multipart"
+        )
+
+    def frame(self) -> np.ndarray:
+        pixels = np.zeros((1080, 1920, 4), dtype=np.uint8)
+        pixels[500:580, 900:1020] = (255, 255, 255, 255)
+        return pixels
+
+    def test_an_export_is_queued_once(self):
+        movie = self.create([self.red])
+        response = self.export(movie)
+        self.assertEqual(response.status_code, 202, response.content)
+        self.assertEqual(response.json()["state"], "queued")
+        self.assertEqual(response.json()["version"], 1)
+        job_id = response.json()["job_id"]
+        self.assertTrue(
+            os.path.isfile(
+                os.path.join(files.export_dir(movie["id"], job_id), "document.json")
+            )
+        )
+        again = self.export(movie)
+        self.assertEqual(again.status_code, 409)
+        self.assertEqual(code(again), "export_running")
+        detail = self.client.get(f"/api/movies/{movie['id']}/").json()
+        self.assertEqual(detail["export"]["state"], "queued")
+
+    def test_cancel_stops_the_export(self):
+        movie = self.create([self.red])
+        self.export(movie)
+        response = self.client.delete(f"/api/movies/{movie['id']}/export/")
+        self.assertEqual(response.status_code, 204)
+        detail = self.client.get(f"/api/movies/{movie['id']}/").json()
+        self.assertEqual(detail["export"]["state"], "cancelled")
+        self.assertEqual(
+            self.client.delete(f"/api/movies/{movie['id']}/export/").status_code, 204
+        )
+        self.assertEqual(self.export(movie).status_code, 202)
+
+    def test_an_empty_movie_or_a_stale_version_is_refused(self):
+        response = self.client.post("/api/movies/", {"title": "Empty"}, format="json")
+        self.assertEqual(code(self.export(response.json())), "empty_movie")
+        movie = self.create([self.red])
+        movie["version"] = 7
+        stale = self.export(movie)
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(code(stale), "movie_moved_on")
+
+    def test_a_user_without_a_library_gets_the_upload_error(self):
+        movie = self.create([self.red])
+        self.user.scan_directory = ""
+        self.user.save(update_fields=["scan_directory"])
+        response = self.export(movie)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(code(response), "no_library_folder")
+        self.enqueued.assert_not_called()
+
+    def test_a_missing_clip_is_named(self):
+        movie = self.create([self.red, self.blue])
+        os.remove(self.blue.main_file.path)
+        response = self.export(movie)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(code(response), "clips_missing")
+        self.assertEqual(
+            response.json()["errors"][0]["clip_ids"],
+            movie["document"]["clips"][1]["id"],
+        )
+
+    def test_title_pictures_are_checked(self):
+        movie = self.create([self.red])
+        document = movie["document"]
+        document["titles"] = [title(document["clips"][0]["id"])]
+        movie = self.save(movie, document).json()
+        self.assertEqual(code(self.export(movie)), "invalid_title")
+        small = np.zeros((10, 10, 4), dtype=np.uint8)
+        self.assertEqual(code(self.export(movie, t1=png(small))), "invalid_title")
+        self.assertEqual(
+            code(self.export(movie, t1=b"\x89PNG\r\n\x1a\nnope")), "invalid_title"
+        )
+        stray = self.export(movie, t1=png(self.frame()), t9=png(self.frame()))
+        self.assertEqual(code(stray), "invalid_title")
+        accepted = self.export(movie, t1=png(self.frame()))
+        self.assertEqual(accepted.status_code, 202, accepted.content)
+        folder = files.export_dir(movie["id"], accepted.json()["job_id"])
+        self.assertTrue(os.path.isfile(os.path.join(folder, "title-t1.png")))
+
+    def test_another_users_movie_cannot_be_exported(self):
+        theirs = Movie.objects.create(owner=self.other, title="Theirs")
+        response = self.client.post(
+            f"/api/movies/{theirs.pk}/export/", {"base_version": 1}, format="multipart"
+        )
+        self.assertEqual(response.status_code, 404)
