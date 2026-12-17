@@ -26,6 +26,11 @@ class MediaQuery(serializers.Serializer[None]):
         help_text="1 asks for the original file instead of an edited photo's edit or "
         "a video's conversion; only its owner gets it, anyone else gets those",
     )
+    untrimmed = QueryFlagField(
+        true_values={"1"},
+        help_text="1 asks for the whole of a trimmed video; only its owner gets it, "
+        "anyone else gets the trimmed video",
+    )
     v = serializers.CharField(
         required=False,
         help_text="A thumbnail's version (the grid sends a digest of its ThumbHash "

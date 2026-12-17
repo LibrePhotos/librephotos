@@ -19,8 +19,10 @@ says.
 
 from __future__ import annotations
 
+import glob
 import logging
 import os
+import re
 import shutil
 import uuid
 from typing import TYPE_CHECKING, Final
@@ -46,6 +48,8 @@ RENDITION_JPEG: Final[dict[str, int]] = {"quality": 92, "subsampling": 2}
 PREVIEW_JPEG: Final[dict[str, int]] = {"quality": 95, "subsampling": 0}
 # A file a save replaced, kept beside it until the save commits.
 KEPT_SUFFIX: Final = ".kept"
+CUT_INFIX: Final = ".trim"
+CUT_EXTENSIONS: Final = (".mp4", ".mov", ".mkv", ".webm")
 
 
 def rendition_path(image_hash: str) -> str:
@@ -56,6 +60,47 @@ def rendition_path(image_hash: str) -> str:
 def preview_path(image_hash: str) -> str:
     """The save's render of the photo with ``image_hash``."""
     return thumbnail_path(EDITS_DIR, image_hash, PREVIEW_SUFFIX)
+
+
+def cut_path(image_hash: str, version: int, extension: str) -> str:
+    return thumbnail_path(EDITS_DIR, image_hash, f"{CUT_INFIX}{version}{extension}")
+
+
+def cut_on_disk(image_hash: str, version: int) -> str | None:
+    for extension in CUT_EXTENSIONS:
+        path = cut_path(image_hash, version, extension)
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+def cuts_on_disk(image_hash: str) -> list[tuple[int, str]]:
+    folder = os.path.dirname(cut_path(image_hash, 0, CUT_EXTENSIONS[0]))
+    pattern = re.compile(
+        re.escape(image_hash + CUT_INFIX)
+        + r"(\d+)("
+        + "|".join(re.escape(extension) for extension in CUT_EXTENSIONS)
+        + r")"
+    )
+    found: list[tuple[int, str]] = []
+    for path in glob.glob(
+        os.path.join(glob.escape(folder), glob.escape(image_hash) + ".trim*")
+    ):
+        match = pattern.fullmatch(os.path.basename(path))
+        if match is not None:
+            found.append((int(match.group(1)), path))
+    return sorted(found)
+
+
+def latest_cut(image_hash: str) -> tuple[int, str] | None:
+    cuts = cuts_on_disk(image_hash)
+    return cuts[-1] if cuts else None
+
+
+def remove_cuts(image_hash: str, below: int | None = None) -> None:
+    for version, path in cuts_on_disk(image_hash):
+        if below is None or version < below:
+            remove(path)
 
 
 def picture_on_disk(
@@ -102,6 +147,15 @@ def remove_edit_files(image_hash: str) -> None:
     """Delete the rendition and the preview of the photo with ``image_hash``."""
     remove(rendition_path(image_hash))
     remove(preview_path(image_hash))
+    remove_cuts(image_hash)
+
+
+def edit_files_on_disk(image_hash: str) -> bool:
+    return (
+        os.path.exists(rendition_path(image_hash))
+        or os.path.exists(preview_path(image_hash))
+        or bool(cuts_on_disk(image_hash))
+    )
 
 
 def _keep_copy(path: str, kept: str) -> None:

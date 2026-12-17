@@ -9979,6 +9979,138 @@
         }
       }
     },
+    "/api/photos/{photo_id}/trim/": {
+      "get": {
+        "operationId": "photo_trim_retrieve",
+        "description": "The video's trim; a video never trimmed answers start and end null. Owner only (404 otherwise).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoTrimState"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "put": {
+        "operationId": "photo_trim_update",
+        "description": "Save the video's trim and queue the cut (rendition pending). 400 not_a_video for a photo, invalid_trim for a trim outside the video, shorter than 0.1 s or of the whole video; 404 file_missing, drive_not_connected or another_drive; 409 edit_moved_on when base_version is not the stored version.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoTrimUpdateRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoTrimUpdateRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoTrimUpdateRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoTrimState"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "description": "edit_moved_on: the trim was saved again since the version the client opened; the entry's version is the stored one"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "photo_trim_destroy",
+        "description": "Revert the video to its original: no trim, a new version, the cut files removed and the thumbnails made from the original again.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
     "/api/photos/{id}/": {
       "get": {
         "operationId": "api_photos_retrieve",
@@ -17940,6 +18072,15 @@
               "default": false
             },
             "description": "1 asks for a video this browser cannot play to be converted"
+          },
+          {
+            "in": "query",
+            "name": "untrimmed",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "1 asks for the whole of a trimmed video; only its owner gets it, anyone else gets the trimmed video"
           },
           {
             "in": "query",
@@ -29066,6 +29207,16 @@
             "nullable": true,
             "readOnly": true
           },
+          "trim": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PhotoTrimSummary"
+              }
+            ],
+            "nullable": true,
+            "readOnly": true,
+            "description": "Owner only: the video's trim, null for a video never trimmed and for a photo"
+          },
           "turn_state": {
             "type": "string",
             "nullable": true,
@@ -29167,6 +29318,7 @@
           "subjectDistance",
           "thumbnail_revision",
           "trashed_at",
+          "trim",
           "turn_state",
           "video",
           "video_codec",
@@ -30954,6 +31106,106 @@
           "public",
           "rating",
           "video"
+        ]
+      },
+      "PhotoTrimState": {
+        "type": "object",
+        "properties": {
+          "photo_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "start": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "end": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "exact": {
+            "type": "boolean"
+          },
+          "duration": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "description": "The original's length in seconds"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rendition": {
+            "$ref": "#/components/schemas/EditRenditionEnum"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "duration",
+          "end",
+          "exact",
+          "photo_id",
+          "rendition",
+          "start",
+          "updated_at",
+          "version"
+        ]
+      },
+      "PhotoTrimSummary": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "number",
+            "format": "double"
+          },
+          "end": {
+            "type": "number",
+            "format": "double"
+          },
+          "exact": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "end",
+          "exact",
+          "start"
+        ]
+      },
+      "PhotoTrimUpdateRequestRequest": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "number",
+            "format": "double",
+            "description": "Seconds into the original"
+          },
+          "end": {
+            "type": "number",
+            "format": "double",
+            "description": "Seconds into the original"
+          },
+          "exact": {
+            "type": "boolean",
+            "default": false,
+            "description": "True encodes the cut again so it starts exactly at start; false copies the streams and moves the start back to the keyframe at or before it"
+          },
+          "base_version": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The edit version the client opened (0 for a video never trimmed); a save on another one is refused with 409 edit_moved_on"
+          }
+        },
+        "required": [
+          "end",
+          "start"
         ]
       },
       "PlaceAlbumsInBounds": {

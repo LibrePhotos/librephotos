@@ -33,6 +33,7 @@ from api.accounts.authentication import (
     ThrottledBasicAuthentication,
 )
 from api.drf.params import parse_query
+from api.editing import trims
 from api.editing.files import EDITS_DIR
 from api.editing.renditions import NoEditedFileError, edited_picture
 from api.mime import mime_type, still_content_type
@@ -51,6 +52,7 @@ from api.sharing.copies import (
     COPIES_DIR,
     CopyUnavailableError,
     allow_album_copy,
+    cut_tag,
     ensure_copy,
 )
 from api.sharing.grants import (
@@ -63,6 +65,7 @@ from api.sharing.grants import (
 from api.sharing.indirect import indirect_grants
 from api.video import color, ffmpeg_budget, transcode_cache
 from api.video.no_metadata import NO_METADATA
+from api.video.transcode_cache import VideoSource
 
 logger = logging.getLogger(__name__)
 
@@ -233,6 +236,12 @@ def build_live_command(path: str, transfer: str | None = None) -> list[str]:
     command += color.h264_video_args(path, color.PLAYBACK_SCALE, transfer)
 
     return command + ["-f", "mp4", "-"]
+
+
+def _cache_conversion(photo: Photo, source: VideoSource | None) -> bool:
+    if source is None or not source.cut:
+        return transcode_cache.ensure_cached(photo)
+    return transcode_cache.ensure_cached(photo, source=source)
 
 
 class VideoTranscoder:
@@ -507,7 +516,7 @@ class MediaServingView(APIView):
         )
 
     def _transcoded_video_response(
-        self, photo: Photo, use_proxy: bool
+        self, photo: Photo, use_proxy: bool, source: VideoSource | None = None
     ) -> HttpResponseBase:
         """Hand out a playable mp4 for a video the browser cannot decode.
 
@@ -523,7 +532,8 @@ class MediaServingView(APIView):
         play is served from that instead, as an ordinary seekable mp4. See
         :mod:`api.video.transcode_cache` for what keeps it from filling the disk.
         """
-        cached = transcode_cache.cached_path(photo)
+        source = source or trims.original_source(photo)
+        cached = transcode_cache.cached_path(photo, source.key)
         if cached:
             served_by_proxy = use_proxy and cached.startswith(
                 os.path.join(settings.MEDIA_ROOT, "")
@@ -553,8 +563,7 @@ class MediaServingView(APIView):
 
         response = StreamingHttpResponse(
             self._cache_after_streaming(
-                VideoTranscoder(_original_path(photo), photo.video_color_transfer),
-                photo,
+                VideoTranscoder(source.path, source.transfer), photo, source
             ),
             content_type="video/mp4",
         )
@@ -566,7 +575,7 @@ class MediaServingView(APIView):
 
     @staticmethod
     def _cache_after_streaming(
-        transcoder: VideoTranscoder, photo: Photo
+        transcoder: VideoTranscoder, photo: Photo, source: VideoSource | None = None
     ) -> Iterator[bytes]:
         """Stream the live conversion, and start writing the copy once it is safe.
 
@@ -592,10 +601,10 @@ class MediaServingView(APIView):
                     # Asked once: ensure_cached lists the cache directory, and
                     # this runs for every chunk.
                     asked = True
-                    started = transcode_cache.ensure_cached(photo)
+                    started = _cache_conversion(photo, source)
         finally:
             if not started:
-                transcode_cache.ensure_cached(photo)
+                _cache_conversion(photo, source)
 
     def _thumbnail_field_for(self, photo: Photo, path: str) -> FieldFile | None:
         """Return the ``FieldFile`` holding the thumbnail ``path`` asks for.
@@ -690,12 +699,7 @@ class MediaServingView(APIView):
             return response
 
         if photo.video:
-            if transcode_videos:
-                return self._transcoded_video_response(photo, use_proxy=True)
-            response = HttpResponse()
-            response["Content-Type"] = mime_type(_original_path(photo))
-            response["X-Accel-Redirect"] = _original_url(photo)
-            return response
+            return self._video_response(photo, True, transcode_videos)
 
         response = HttpResponse()
         response["Content-Type"] = "image/jpg"
@@ -778,9 +782,7 @@ class MediaServingView(APIView):
             return self._serve_file_direct(file_path, "image/jpg")
 
         if photo.video:
-            if transcode_videos:
-                return self._transcoded_video_response(photo, use_proxy=False)
-            return self._serve_original_file(photo)
+            return self._video_response(photo, False, transcode_videos)
 
         file_path = self._safe_media_join(path, fname)
         if file_path is None:
@@ -795,6 +797,65 @@ class MediaServingView(APIView):
         response["Content-Type"] = "image/jpeg"
         response["X-Accel-Redirect"] = self._protected_media_url(
             EDITS_DIR, os.path.basename(rendition)
+        )
+        return response
+
+    def _is_owner(self, photo: Photo) -> bool:
+        requester = self._requester(self.request)
+        return requester is not None and requester.id == photo.owner_id
+
+    def _video_response(
+        self,
+        photo: Photo,
+        use_proxy: bool,
+        transcode_videos: bool,
+        inline: bool = False,
+    ) -> HttpResponseBase:
+        owner = self._is_owner(photo)
+        query = parse_query(self.request, MediaQuery)
+        if owner and query["original"]:
+            return self._original_video_response(photo, use_proxy, inline)
+        try:
+            source = trims.video_source(photo, owner, owner and query["untrimmed"])
+        except trims.NoCutError:
+            return HttpResponse(status=status.HTTP_404_NOT_FOUND)
+        if transcode_videos:
+            return self._transcoded_video_response(photo, use_proxy, source)
+        if not source.cut:
+            return self._original_video_response(photo, use_proxy, inline)
+        return self._cut_response(photo, source.path, use_proxy, inline)
+
+    def _original_video_response(
+        self, photo: Photo, use_proxy: bool, inline: bool
+    ) -> HttpResponseBase:
+        if photo.main_file is None:
+            return HttpResponse(status=status.HTTP_404_NOT_FOUND)
+        content_type = self._original_content_type(photo)
+        if not use_proxy:
+            return self._serve_original_file(photo, content_type)
+        response = HttpResponse()
+        response["Content-Type"] = content_type
+        name = _original_path(photo).split("/")[-1]
+        disposition = content_disposition_header(False, name)
+        if inline and disposition is not None:
+            response["Content-Disposition"] = disposition
+        response["X-Accel-Redirect"] = _original_url(photo)
+        return response
+
+    def _cut_response(
+        self, photo: Photo, cut: str, use_proxy: bool, inline: bool
+    ) -> HttpResponseBase:
+        content_type = self._file_content_type(cut)
+        if not use_proxy:
+            return self._serve_file_direct(cut, content_type)
+        response = HttpResponse()
+        response["Content-Type"] = content_type
+        stem = os.path.splitext(os.path.basename(_original_path(photo)))[0]
+        disposition = content_disposition_header(False, stem + os.path.splitext(cut)[1])
+        if inline and disposition is not None:
+            response["Content-Disposition"] = disposition
+        response["X-Accel-Redirect"] = self._protected_media_url(
+            EDITS_DIR, os.path.basename(cut)
         )
         return response
 
@@ -840,8 +901,8 @@ class MediaServingView(APIView):
         An edited photo's edited picture (``_edited_response``); the untouched
         original otherwise.
         """
-        if photo.video and transcode_videos and not self._asks_for_original(photo):
-            return self._transcoded_video_response(photo, use_proxy=use_proxy)
+        if photo.video:
+            return self._video_response(photo, use_proxy, transcode_videos, inline)
         edited = self._edited_response(photo, use_proxy)
         if edited is not None:
             return edited
@@ -1055,15 +1116,18 @@ class MediaServingView(APIView):
         requester = self._requester(self.request)
         try:
             picture = edited_picture(photo)
-        except NoEditedFileError:
+            cut = trims.video_source(photo, False, False) if photo.video else None
+        except NoEditedFileError, trims.NoCutError:
             return HttpResponse(status=status.HTTP_404_NOT_FOUND)
+        if cut is not None and cut.cut_version is not None:
+            source, tag = cut.path, cut_tag(cut.cut_version)
+        elif picture is not None:
+            source, tag = picture.path, picture.tag
+        else:
+            source, tag = original, ""
         try:
             copy = ensure_copy(
-                photo,
-                picture.path if picture else original,
-                requester.pk if requester else 0,
-                allow_new,
-                tag=picture.tag if picture else "",
+                photo, source, requester.pk if requester else 0, allow_new, tag=tag
             )
         except CopyUnavailableError:
             # Still being made by another request, or this recipient made
@@ -1075,9 +1139,7 @@ class MediaServingView(APIView):
             return _drive_away_response(photo) or HttpResponse(
                 status=status.HTTP_404_NOT_FOUND
             )
-        content_type = (
-            self._file_content_type(original) if photo.video else "image/jpeg"
-        )
+        content_type = self._file_content_type(copy) if photo.video else "image/jpeg"
         if not use_proxy:
             return self._serve_file_direct(copy, content_type)
         response = HttpResponse()
@@ -1173,6 +1235,8 @@ class MediaServingView(APIView):
         transcode_videos: bool,
         use_proxy: bool,
     ) -> HttpResponseBase:
+        if not self._is_owner(photo) and trims.hides_all_footage(photo):
+            return HttpResponse(status=status.HTTP_404_NOT_FOUND)
         poster = self._video_poster_name(photo, path, fname)
         if poster is not None:
             return self._video_poster_response(path, poster, use_proxy)

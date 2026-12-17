@@ -49,7 +49,7 @@ from api.duplicates.perceptual_hash import (
     calculate_hash_from_thumbnail,
     calculate_perceptual_hash,
 )
-from api.editing import renditions
+from api.editing import renditions, trims
 from api.editing.thumbnail_source import shows_edit
 from api.faces.people import lock_people_and_faces
 from api.metadata import edits, photo_reader, takeout
@@ -404,7 +404,8 @@ def rekey_replaced_file(user: User, path: str, hash_value: str) -> Reindexed | N
         return None
 
     for photo in Photo.objects.filter(pk__in=rekeyed.rebuild):
-        if not renditions.render_again(photo):
+        follow = trims.cut_again if photo.video else renditions.render_again
+        if not follow(photo):
             _regenerate_thumbnails(photo)
 
     if verdict == NEW_PICTURE and rekeyed.main_photo:

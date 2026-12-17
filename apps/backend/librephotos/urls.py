@@ -91,6 +91,7 @@ from api.views import (
     photo_moves,
     photo_renames,
     photo_rights,
+    photo_trims,
     photos,
     places_map,
     processing_status,
@@ -808,6 +809,7 @@ urlpatterns = [
     ),
     # A photo's non-destructive edit (apps/docs/docs/development/photo-editing.md)
     path("api/photos/<uuid:photo_id>/edit/", photo_edits.PhotoEditView.as_view()),
+    path("api/photos/<uuid:photo_id>/trim/", photo_trims.PhotoTrimView.as_view()),
     path(
         "api/photos/<uuid:photo_id>/show-in-folder/",
         desktop_app.ShowInFolderView.as_view(),

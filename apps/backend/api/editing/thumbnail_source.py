@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 import os
 
-from api.editing.files import preview_path, rendition_path
+from api.editing.files import cut_on_disk, latest_cut, preview_path, rendition_path
 from api.models import Photo, PhotoEdit
 
 logger = logging.getLogger(__name__)
@@ -58,3 +58,26 @@ def thumbnail_source(photo: Photo, original: str) -> tuple[str, int]:
         "photo %s: thumbnails from the original, its edit is gone", photo.image_hash
     )
     return original, orientation
+
+
+def served_cut(image_hash: str, edit: PhotoEdit, owner: bool) -> tuple[int, str] | None:
+    if edit.rendition == PhotoEdit.Rendition.READY:
+        current = cut_on_disk(image_hash, edit.version)
+        if current is not None:
+            return edit.version, current
+    if owner:
+        return None
+    return latest_cut(image_hash)
+
+
+def video_thumbnail_source(photo: Photo, original: str) -> tuple[str, str | None]:
+    edit = PhotoEdit.objects.filter(pk=photo.pk).first()
+    if edit is None or not edit.trimmed:
+        return original, photo.video_color_transfer
+    found = served_cut(photo.image_hash, edit, owner=False)
+    if found is None:
+        return original, photo.video_color_transfer
+    version, path = found
+    if version != edit.version:
+        return path, None
+    return path, "" if edit.trim_exact else photo.video_color_transfer
