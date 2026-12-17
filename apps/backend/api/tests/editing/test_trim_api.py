@@ -277,7 +277,7 @@ class TrimRescanTest(TrimmedVideoTestCase):
     def test_a_changed_file_is_cut_again(self):
         self.trim(2.5, 6.0)
         self.run_queued()
-        self.assertFalse(trims.cut_again(self.photo))
+        self.assertTrue(trims.cut_again(self.photo))
         edit = PhotoEdit.objects.get(pk=self.photo.pk)
         self.assertEqual((edit.version, edit.rendition), (2, "pending"))
         self.assertEqual(self.queued, [(self.photo.pk, 2)])
@@ -288,10 +288,13 @@ class TrimRescanTest(TrimmedVideoTestCase):
         with mock.patch.object(
             trims, "probe", return_value=trims.Probed(0.0, 5.0, 160, 120)
         ):
-            self.assertFalse(trims.cut_again(self.photo))
+            self.assertTrue(trims.cut_again(self.photo))
         edit = PhotoEdit.objects.get(pk=self.photo.pk)
         self.assertFalse(edit.trimmed)
         self.assertEqual(edit.rendition, PhotoEdit.Rendition.NONE)
+
+    def test_an_untrimmed_video_is_not_cut_again(self):
+        self.assertFalse(trims.cut_again(self.photo))
 
     def test_a_new_picture_forgets_the_trim(self):
         self.trim(2.5, 6.0)

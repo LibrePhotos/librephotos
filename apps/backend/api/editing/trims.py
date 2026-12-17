@@ -374,6 +374,10 @@ def _after_revert(photo: Photo, version: int) -> None:
 
 
 def cut_again(photo: Photo) -> bool:
+    edit = PhotoEdit.objects.filter(pk=photo.pk).first()
+    if edit is None or not edit.trimmed:
+        return False
+    color.record(photo)
     for _ in range(STORE_TRIES):
         edit = PhotoEdit.objects.filter(pk=photo.pk).first()
         if edit is None or edit.trim_start is None or edit.trim_end is None:
@@ -389,8 +393,8 @@ def cut_again(photo: Photo) -> bool:
             )
             stored = _store(photo, _untrim, edit.version, create=False)
         if stored is not None:
-            return False
-    return False
+            return True
+    return True
 
 
 def _pending(photo_id: uuid.UUID, version: int) -> QuerySet[PhotoEdit]:
