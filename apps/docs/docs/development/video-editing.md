@@ -1,0 +1,130 @@
+---
+title: "Video editing"
+description: "How a trimmed video and a movie project are stored, previewed in the browser and rendered on the server."
+sidebar_position: 5
+---
+
+<Since version="1.10.0" /> Two features share one editor in the web app:
+
+- a **trim** keeps a part of one video. It is non-destructive, like a [photo edit](./photo-editing.md): the original file is never written;
+- a **movie** is a project that puts clips of library videos and photos in a row, with titles and music, and is rendered to a new video in the library.
+
+Backend paths are relative to `apps/backend`, frontend paths to `apps/frontend`.
+
+## Who does what
+
+| Job | Where | Why there |
+| --- | --- | --- |
+| Playing the preview | `<video>`, `<img>` and `<audio>` elements | WebCodecs exists only in a secure context, and many servers are opened over plain HTTP on the home network |
+| Keyframes, filmstrips | [mediabunny](https://mediabunny.dev) in the browser, reading byte ranges of the file; filmstrip frames fall back to a seeking `<video>` without WebCodecs | demuxing needs no secure context, and the server does no work per open editor |
+| Titles | drawn on a canvas in the browser, sent as PNGs with the export | the movie shows the same letters as the preview in every script, and the server needs no fonts |
+| Cutting a trim, rendering a movie | ffmpeg on the server, in a background task | it goes on when the tab is closed, on any browser, and the result is in the library without an upload |
+
+## Trim
+
+A trim is kept in the photo's `PhotoEdit` row, so `version`, `rendition`, `thumbnail_version` and who gets which file work as for a photo edit. `settings` stays the default recipe; the trim has its own fields.
+
+| Field | Meaning |
+| --- | --- |
+| `trim_start`, `trim_end` | seconds in the original, `null` when the video is not trimmed |
+| `trim_exact` | `false`: the streams are copied, so the start moves back to the keyframe at or before it. `true`: encoded again, the cut is exact |
+
+| Route | Does |
+| --- | --- |
+| `GET /api/photos/<photo_id>/trim/` | the trim; a video never trimmed answers `start` and `end` `null` |
+| `PUT /api/photos/<photo_id>/trim/` | saves `{start, end, exact, base_version}` and queues the cut; answers the trim |
+| `DELETE /api/photos/<photo_id>/trim/` | reverts to the original; 204 |
+
+```json
+{
+  "photo_id": "4f1c2d3e-0000-4000-8000-000000000001",
+  "start": 2.0,
+  "end": 9.5,
+  "exact": false,
+  "duration": 14.2,
+  "version": 3,
+  "rendition": "pending",
+  "updated_at": "2026-12-17T09:30:00Z"
+}
+```
+
+`duration` is the original's. Errors are entries of `errors`: `not_a_video`, `invalid_trim` (not finite, outside the video, under 0.1 s, or the whole video), `file_missing`, `drive_not_connected`, `another_drive`, `edit_moved_on` (409). Only the owner reads or writes a trim, anyone else gets a 404.
+
+The owner plays the whole video with `/media/photos/<image_hash>?untrimmed=1`, which may be combined with `transcode=1`; from anyone else the parameter is ignored. Nobody else ever gets footage that was cut away.
+
+## Movie
+
+A `Movie` row holds the project: `id` (UUID), `owner`, `title`, `document`, `version`, the music file's name and length, and the state of the last export. Only the owner reads or writes it.
+
+### Document
+
+```json
+{
+  "version": 1,
+  "aspect": "16:9",
+  "clips": [
+    { "id": "c1", "photo_id": "…", "kind": "video", "start": 1.5, "end": 6.0, "speed": 1, "volume": 1, "fit": "fit", "dissolve": 0.5 },
+    { "id": "c2", "photo_id": "…", "kind": "photo", "duration": 3, "fit": "fill", "dissolve": 0 }
+  ],
+  "titles": [
+    { "id": "t1", "clip_id": "c1", "offset": 0.5, "duration": 3, "text": "Summer", "size": "large", "position": "center" }
+  ],
+  "music": { "volume": 0.6, "start": 0, "fade_out": true }
+}
+```
+
+| Key | Range |
+| --- | --- |
+| `aspect` | `16:9` (1920 x 1080), `9:16` (1080 x 1920), `1:1` (1080 x 1080), `4:3` (1440 x 1080) |
+| `clips` | 0 to 200; `id` 1 to 36 characters, unique |
+| `kind` | `video` or `photo`, as the library photo is |
+| `start`, `end` | video only, seconds in the original; `end - start` at least 0.1 |
+| `duration` | photo only, 0.5 to 30 s |
+| `speed` | video only, `0.5`, `1`, `1.5`, `2` |
+| `volume` | video only, 0 to 2 |
+| `fit` | `fit`: the whole picture on black; `fill`: cropped to the frame |
+| `dissolve` | seconds this clip is mixed with the next one, 0 to 2; ignored on the last clip |
+| `titles` | 0 to 50; `text` 1 to 200 characters; `duration` 0.5 to 30 s; `size` `small`, `medium`, `large`; `position` `top`, `center`, `bottom` |
+| `music` | `null`, or `volume` 0 to 2, `start` seconds in the music file, `fade_out` boolean (the last 2 s) |
+
+Unknown keys and values outside their range are refused. The document is at most 256 KB, the movie at most 60 minutes.
+
+### Timeline
+
+```text
+length(i)   = (end - start) / speed        video
+              duration                     photo
+mix(i)      = min(dissolve(i), length(i) / 2, length(i + 1) / 2), 0 for the last clip
+begin(0)    = 0
+begin(i+1)  = begin(i) + length(i) - mix(i)
+total       = begin(last) + length(last)
+```
+
+During `mix(i)` the next clip is drawn over clip `i` with an opacity that goes linearly from 0 to 1, and their sound is mixed with the same weights. A title is shown from `begin(clip) + offset` for its `duration`, cut at `total`; it belongs to its clip, so it moves and goes with it. Music plays from the start of the movie, once, and stops at `total`.
+
+Both sides compute this from the same table of cases, `api/movies/testdata/timeline_goldens.json`.
+
+### API
+
+| Route | Does |
+| --- | --- |
+| `GET /api/movies/` | the user's movies, last changed first: `id`, `title`, `aspect`, `duration`, `clip_count`, `covers` (up to 4 clips' `image_hash`, `thumbnail_version`, `type`), `version`, `updated_at`, `export` |
+| `POST /api/movies/` | `{title, photo_ids, aspect}`: makes a movie with these photos as clips (a trimmed video starts with its trim); 201 with the movie |
+| `GET /api/movies/<id>/` | the movie: the fields of the list, `document`, `media` and `music_file` (`{name, duration}` or `null`) |
+| `PUT /api/movies/<id>/` | `{title, document, base_version}`; 409 `movie_moved_on` when the stored version is another one |
+| `DELETE /api/movies/<id>/` | deletes the project and its files; exported videos stay in the library |
+| `POST /api/movies/media/` | `{photo_ids}`: the `media` entries of photos about to be added |
+| `PUT /api/movies/<id>/music/` | the music file (multipart `file`, at most 100 MB, 60 minutes); it is converted to AAC. 400 `not_audio` |
+| `GET`, `DELETE /api/movies/<id>/music/` | plays (byte ranges) or removes it |
+| `POST /api/movies/<id>/export/` | multipart: `base_version`, and one PNG per title named `title-<title id>`, transparent, the size of the frame. Queues the export; 202 with `export` |
+| `DELETE /api/movies/<id>/export/` | cancels a running export |
+
+`media` maps each clip's `photo_id` to `{image_hash, type, duration, width, height, has_audio, playback_type, thumbnail_version, trim_start, trim_end, available}`; `available` is false for a photo that is deleted, in the trash or whose file is gone. `width` and `height` are the upright size.
+
+`export` is `{state, progress, photo_id, image_hash, error, job_id, version}` with `state` one of `none`, `queued`, `running`, `done`, `failed`, `cancelled`, and `progress` 0 to 100. An export of a movie without clips is a 400 `empty_movie`, one with clips that are not available a 400 `clips_missing` that names them, and one while another runs a 409 `export_running`.
+
+### Rendering
+
+The frame rate is 30. The ffmpeg that LibrePhotos ships (`scripts/ffmpeg/build.sh`) has a short list of filters, encoders and muxers, without `overlay`, `pad`, `xfade`, `amix` or `atempo`. So ffmpeg only decodes and encodes, and `api/movies` does the rest in numpy: it places each picture in the frame, dissolves, lays the titles over it, stretches the sound without changing its pitch and mixes it. Videos are played from the original, HDR is mapped to SDR as for playback, and photos use their edited picture when they have one.
+
+The result is an H.264 and AAC MP4 with the movie's title as its file name, imported the way an upload is.
