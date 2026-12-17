@@ -440,6 +440,40 @@ Left out: the rows `_record_published` writes after the files (see RotateRegen),
 
 Last confirmed against the code at the commit that added it (1.9.0). VideoRebuild was compared again when a video whose ffmpeg Windows does not let start became a `VideoToolBlockedError`, logged once as a warning (1.9.0): a subclass of `VideoThumbnailError` raised where the render failed before, so no step changed.
 
+## MovieExport
+
+Promise: an export of a movie is imported into the library at most once, holds the version it was started for, imports nothing once the movie is deleted or the export cancelled, and the state the movie shows is `done` exactly when its video is in the library.
+
+| Action | Backend (`apps/backend/api/movies/`) |
+|---|---|
+| `Save` | `store.py` `save_movie`: `base_version` checked and bumped under the movie's row lock |
+| `Start(j)` | `exports.py` `start_export` / `_queue`: under the row lock no export runs; the snapshot is renamed into `exports/<job id>/`, the job and task are queued, the last export's folder is removed |
+| `Claim(j)` | `export_movie`: the movie pointing at the job and its version, else the orphan job is cancelled; `LongRunningJob.claim`, and the folder of a job that has ended is removed |
+| `Render(j)` | `_finish`, `_render`: a movie whose `export_photo` is set needs nothing more; else `movie.mp4` is rendered from the snapshot |
+| `Import(j)` | `_import`: one transaction holding the movie row, only while the movie exists, points at the job and the job is open; the photo holding the same content is reused |
+| `Finish(j)` | `job.complete`, then the folder is removed |
+| `Stop(j)` | a cancel seen by the render's check, or any failure: the folder is removed and an open job fails |
+| `Kill(j)` | the worker dies; `_settle_job` puts the row back to queued and the task is delivered again |
+| `Cancel` | `cancel_running` (`DELETE .../export/`, a movie's deletion): not once the movie has its `export_photo`; a task taken off the queue has its folder removed |
+| `JobsCancel(j)` | the job list's cancel, `LongRunningJob.cancel` at any time |
+| `Delete` | `store.py` `delete_movie`: cancels, deletes the row and `protected_media/movies/<id>/` |
+
+`Reported` is `export_state`. Constants: `Jobs` (exports in a row), `MaxVersion`, `MaxDeliveries`; `Dedupe`, `Guarded`, `Snapshot`, `PhotoFirst` and `CleanEnded` are TRUE in the code; `JobListCancel` turns on `JobsCancel`, after which a folder can stay until the movie's next export or deletion (`LeftBehindOnlyCurrent`), so `FilesGo` is checked without it.
+
+| Config | Jobs | MaxVersion | MaxDeliveries | Kind | Expected |
+|---|---|---|---|---|---|
+| MovieExport | {1, 2} | 3 | 2 | current code | ok |
+| MovieExportFilesGo | {1, 2} | 3 | 2 | current code, without the job list's cancel | ok |
+| MovieExportNoDedupe | {1, 2} | 3 | 2 | mutation: a retried task renders and imports again | OneImportPerExport |
+| MovieExportUnguarded | {1, 2} | 3 | 2 | mutation: the import does not check the movie row | NoStrayImport |
+| MovieExportLiveDocument | {1, 2} | 3 | 2 | mutation: the task renders the saved document | SnapshotVersion |
+| MovieExportJobFirst | {1, 2} | 3 | 2 | mutation: the state reads the job before the photo | ReportedMatchesLibrary |
+| MovieExportLeftBehind | {1, 2} | 3 | 2 | mutation: an ended job's task and a cancel keep the folder | liveness FilesGo |
+
+Not modelled: the render itself (one task, its ffmpeg children killed on any exit), the music upload (a converted file renamed in under the row lock, the old one removed after commit), and the sync events of the import, which are an upload's.
+
+Last confirmed against the code at the commit that added it (1.10.0).
+
 ## Not modelled
 
 - The memory-mapped copies of the ONNX models (`_write_mapped` in `apps/backend/service/onnx_session.py`) are staged in a folder named after the process id and put in place by two renames, the weights and then the model. Two processes write the same bytes; two containers on one data folder can have the same process id and then share the staging folder, which is not covered.
