@@ -4,6 +4,7 @@ import os
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Final
 
 from api.faces.video_faces import video_seconds
@@ -28,6 +29,8 @@ class MediaInfo:
     trim_start: float | None
     trim_end: float | None
     available: bool
+    name: str
+    taken_at: datetime | None
 
 
 def file_path(photo: Photo) -> str | None:
@@ -35,6 +38,13 @@ def file_path(photo: Photo) -> str | None:
     if main_file is None or not main_file.path:
         return None
     return main_file.path
+
+
+def display_name(photo: Photo) -> str:
+    path = file_path(photo)
+    if path is None:
+        return ""
+    return os.path.splitext(os.path.basename(path))[0]
 
 
 def is_available(photo: Photo) -> bool:
@@ -82,6 +92,8 @@ def describe(photo: Photo, probed: Probed | None) -> MediaInfo:
         trim_start=trim[0] if trim else None,
         trim_end=trim[1] if trim else None,
         available=is_available(photo),
+        name=display_name(photo),
+        taken_at=photo.exif_timestamp,
     )
 
 

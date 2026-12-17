@@ -195,6 +195,8 @@ class MovieMediaSerializer(serializers.Serializer[None]):
     trim_start = serializers.FloatField(allow_null=True)
     trim_end = serializers.FloatField(allow_null=True)
     available = serializers.BooleanField()
+    name = serializers.CharField(allow_blank=True)
+    taken_at = serializers.DateTimeField(allow_null=True)
 
 
 class MovieMusicFileSerializer(serializers.Serializer[None]):

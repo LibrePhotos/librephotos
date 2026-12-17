@@ -150,6 +150,8 @@ export const MovieMedia = z.object({
   trim_start: z.number().nullable(),
   trim_end: z.number().nullable(),
   available: z.boolean(),
+  name: z.string().optional(),
+  taken_at: z.string().nullable().optional(),
 });
 export type MovieMedia = z.infer<typeof MovieMedia>;
 

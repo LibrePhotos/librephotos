@@ -27165,6 +27165,14 @@
           },
           "available": {
             "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "taken_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         },
         "required": [
@@ -27173,7 +27181,9 @@
           "has_audio",
           "height",
           "image_hash",
+          "name",
           "playback_type",
+          "taken_at",
           "thumbnail_version",
           "trim_end",
           "trim_start",

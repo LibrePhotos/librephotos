@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import os
+from datetime import UTC, datetime
 from typing import Any
 from unittest import mock
 
 import numpy as np
 from django.core.files.uploadedfile import SimpleUploadedFile
 
-from api.models import Movie, PhotoEdit
+from api.models import Movie, Photo, PhotoEdit
 from api.movies import files
 from api.tests.movies.fixtures import (
     MovieTestCase,
@@ -59,6 +60,16 @@ class MovieCrudTest(MovieTestCase):
         self.assertTrue(media["has_audio"])
         self.assertIsNone(media["trim_start"])
         self.assertEqual(movie["media"][str(self.still.pk)]["type"], "image")
+
+    def test_media_names_each_clip_by_its_file_and_capture_time(self):
+        taken = datetime(2026, 7, 4, 10, 30, tzinfo=UTC)
+        Photo.objects.filter(pk=self.red.pk).update(exif_timestamp=taken)
+        movie = self.create([self.red, self.still])
+        red = movie["media"][str(self.red.pk)]
+        stem = os.path.splitext(os.path.basename(self.red.main_file.path))[0]
+        self.assertEqual(red["name"], stem)
+        self.assertEqual(red["taken_at"], "2026-07-04T10:30:00Z")
+        self.assertIsNone(movie["media"][str(self.still.pk)]["taken_at"])
 
     def test_a_trimmed_video_starts_with_its_trim(self):
         PhotoEdit.objects.create(photo=self.red, trim_start=0.5, trim_end=1.5)
