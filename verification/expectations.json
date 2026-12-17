@@ -13198,6 +13198,115 @@
         "name": "NoSilentOverwrite"
       },
       "mutation": "A 409 takes the stored version as the new base and saves again without asking: another tab's movie is overwritten unseen"
+    },
+    {
+      "spec": "metadata/VideoTrim.tla",
+      "config": "metadata/VideoTrim.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/VideoTrim.tla",
+      "config": "metadata/VideoTrimLostTask.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/VideoTrim.tla",
+      "config": "metadata/VideoTrimLostTaskNoSweep.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "Without fail_lost_renditions sweeping trim: keys, a cut whose task was lost stays pending forever"
+    },
+    {
+      "spec": "metadata/VideoTrim.tla",
+      "config": "metadata/VideoTrimNoVersionCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ReadyHasCut"
+      },
+      "mutation": "_publish marks ready without the version condition: an older trim's cut makes a newer trim ready with no cut on disk"
+    },
+    {
+      "spec": "metadata/VideoTrim.tla",
+      "config": "metadata/VideoTrimRevertUnguarded.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ReadyHasCut"
+      },
+      "mutation": "_after_revert removes the cuts without checking the row's version: a late revert callback deletes the cut of a newer trim that is ready"
+    },
+    {
+      "spec": "metadata/VideoTrim.tla",
+      "config": "metadata/VideoTrimRescanUnfenced.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LatestUserTrimKept"
+      },
+      "mutation": "cut_again stores the trim it loaded without base_version, overwriting a trim the owner saved meanwhile"
+    },
+    {
+      "spec": "metadata/VideoTrim.tla",
+      "config": "metadata/VideoTrimOthersGetOriginal.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoUncutFootageToOthers"
+      },
+      "mutation": "served_cut falls back to the original while no cut is on disk: a share sees the footage the owner cut away before the first cut is ready"
+    },
+    {
+      "spec": "derived/MovieExport.tla",
+      "config": "derived/MovieExport.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/MovieExport.tla",
+      "config": "derived/MovieExportFilesGo.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/MovieExport.tla",
+      "config": "derived/MovieExportNoDedupe.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneImportPerExport"
+      },
+      "mutation": "A retried export task renders and imports again although the movie already has its export_photo: a worker killed between the import and job.complete puts the movie into the library twice"
+    },
+    {
+      "spec": "derived/MovieExport.tla",
+      "config": "derived/MovieExportUnguarded.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStrayImport"
+      },
+      "mutation": "The import does not check the movie row: an export cancelled or replaced while it rendered still puts its video into the library"
+    },
+    {
+      "spec": "derived/MovieExport.tla",
+      "config": "derived/MovieExportLiveDocument.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SnapshotVersion"
+      },
+      "mutation": "The task renders the movie's saved document instead of the snapshot: a save after Export changes the exported video"
+    },
+    {
+      "spec": "derived/MovieExport.tla",
+      "config": "derived/MovieExportJobFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ReportedMatchesLibrary"
+      },
+      "mutation": "export_state reads the job before the photo: between the import and job.complete, or after a cancel from the job list, the movie says running or cancelled although its video is in the library"
+    },
+    {
+      "spec": "derived/MovieExport.tla",
+      "config": "derived/MovieExportLeftBehind.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "FilesGo"
+      },
+      "mutation": "A task whose job had ended returns without removing its folder, and a cancel that takes the task off the queue keeps it: a rendered movie stays in protected_media until the movie is exported again or deleted"
     }
   ]
 }

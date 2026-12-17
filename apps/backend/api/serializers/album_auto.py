@@ -17,9 +17,8 @@ from api.serializers.fields import (
 from api.serializers.person import PersonSerializer
 from api.serializers.photos import PhotoHashListSerializer
 from api.serializers.simple import (
-    THUMBNAIL_VERSION,
     PhotoSimpleSerializer,
-    thumbnail_version_annotation,
+    summary_annotations,
 )
 
 
@@ -67,7 +66,7 @@ def with_event_photos(queryset: QuerySet[AlbumAuto]) -> QuerySet[AlbumAuto]:
     photos = (
         Photo.visible.select_related("thumbnail")
         .prefetch_related("files")
-        .annotate(**{THUMBNAIL_VERSION: thumbnail_version_annotation()})
+        .annotate(**summary_annotations())
     )
     return queryset.prefetch_related(Prefetch("photos", queryset=photos))
 

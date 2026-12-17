@@ -985,7 +985,7 @@ def _turn(
     thumbnail = getattr(photo, "thumbnail", None)
     with transaction.atomic():
         edit = PhotoEdit.objects.select_for_update().filter(pk=photo.pk).first()
-        if edit is not None and edit.shown:
+        if edit is not None and edit.shows_picture_edit:
             return None
         locked = (
             type(photo)

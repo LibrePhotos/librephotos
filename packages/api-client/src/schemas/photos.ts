@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Media, PageFields, PigPhoto, ProjectionType, SimpleUser, StackTypeEnum, UuidString } from "./common";
-import { PhotoEditSummary } from "./photoEdits";
+import { PhotoEditSummary, PhotoTrimSummary } from "./photoEdits";
 import { PhotoRights } from "./photoRights";
 import { FileTypeFilter } from "./search";
 
@@ -224,6 +224,7 @@ export const Photo = z.object({
   // The edited picture (photo editing), null for a photo without a rendition. Optional: older
   // servers do not send it.
   edit: PhotoEditSummary.nullable().optional(),
+  trim: PhotoTrimSummary.nullable().optional(),
   turn_state: z.string().nullable().optional(),
 });
 export type Photo = z.infer<typeof Photo>;

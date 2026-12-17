@@ -495,6 +495,22 @@ export async function fetchPhotoEditSource(client: ApiClient, photoId: string): 
   return blob.arrayBuffer();
 }
 
+const photoTrimPath = (photoId: string) => `/photos/${encodeURIComponent(photoId)}/trim/`;
+
+export async function fetchPhotoTrim(client: ApiClient, photoId: string): Promise<S.PhotoTrim> {
+  const res = await client.get<unknown>(photoTrimPath(photoId));
+  return parseResponse(S.PhotoTrim, res, "photo trim");
+}
+
+export async function savePhotoTrim(client: ApiClient, photoId: string, trim: S.PhotoTrimUpdate): Promise<S.PhotoTrim> {
+  const res = await client.request<unknown>(photoTrimPath(photoId), { method: "PUT", body: trim });
+  return parseResponse(S.PhotoTrim, res, "photo trim");
+}
+
+export async function deletePhotoTrim(client: ApiClient, photoId: string): Promise<void> {
+  await client.delete(photoTrimPath(photoId));
+}
+
 /* ---- photo links (one photo shared by URL, issue #2028) ---------------- */
 
 /** Create (or return the existing), rotate or revoke one photo's public link; answers the link. */
@@ -3517,8 +3533,6 @@ export async function forwardBrowserErrorReport(client: ApiClient, envelope: str
   const res = await client.post<unknown>("/error-reports/browser/", { envelope });
   return parseResponse(S.BrowserErrorReport, res, "forward browser error");
 }
-
-/* ---- movies ------------------------------------------------------------ */
 
 const moviesPath = "/movies/";
 const moviePath = (movieId: string) => `/movies/${encodeURIComponent(movieId)}/`;

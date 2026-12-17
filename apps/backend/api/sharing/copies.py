@@ -44,6 +44,7 @@ from django.db.models.signals import post_delete
 from django.utils import timezone
 
 from api.editing.files import picture_on_disk
+from api.editing.thumbnail_source import served_cut
 from api.jobs.queue import enqueue_task_at
 from api.mime import JPEG_EXTENSION, MP4_EXTENSION, extension
 from api.models import CopyBudget, LibraryShare, Photo, PhotoEdit, User
@@ -95,6 +96,10 @@ def copy_tag(main_file_id: str | None, image_hash: str, orientation: int | None)
     if orientation in (None, 1):
         return tag
     return f"{tag}-o{orientation}"
+
+
+def cut_tag(version: int) -> str:
+    return f"trim{version}"
 
 
 def content_tag(photo: Photo) -> str:
@@ -349,7 +354,13 @@ def _current_tags(hashes: set[str]) -> dict[tuple[str, str], str | None]:
     }
     current: dict[tuple[str, str], str | None] = {}
     for pk, owner_id, image_hash, main_file_id, orientation, video in rows:
-        edit = None if video else edits.get(pk)
+        edit = edits.get(pk)
+        if video and edit is not None and edit.trimmed:
+            cut = served_cut(image_hash, edit, owner=False)
+            current[(str(owner_id), image_hash)] = cut_tag(cut[0]) if cut else None
+            continue
+        if video:
+            edit = None
         if edit is None:
             tag: str | None = copy_tag(main_file_id, image_hash, orientation)
         else:

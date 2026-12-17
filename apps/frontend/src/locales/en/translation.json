@@ -612,7 +612,8 @@
       "make_thumbhashes": "Make photo placeholders",
       "remove_small_thumbnails": "Remove small thumbnails",
       "embed_nature_photos": "Look at animal and plant photos",
-      "measure_faces": "Measure faces"
+      "measure_faces": "Measure faces",
+      "export_movie": "Export movie"
     },
     "queuebusy": {
       "reason": "A job is running. Start this one when it has finished.",

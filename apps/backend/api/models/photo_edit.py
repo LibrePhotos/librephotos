@@ -62,6 +62,9 @@ class PhotoEdit(models.Model):
     # unedited big thumbnail and "size": its [width, height], when the face
     # was there before the first geometry edit}. Empty without a geometry edit.
     face_boxes = models.JSONField(default=dict)
+    trim_start = models.FloatField(null=True, blank=True)
+    trim_end = models.FloatField(null=True, blank=True)
+    trim_exact = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -75,3 +78,11 @@ class PhotoEdit(models.Model):
     def shown(self) -> bool:
         """Whether the thumbnails show this edit rather than the original."""
         return self.rendition != self.Rendition.NONE
+
+    @property
+    def trimmed(self) -> bool:
+        return self.trim_start is not None and self.trim_end is not None
+
+    @property
+    def shows_picture_edit(self) -> bool:
+        return self.shown and not self.trimmed

@@ -18,6 +18,8 @@ import type {
   MovieExportStart,
   MovieListResponse,
   MetadataValueField,
+  PhotoTrim,
+  PhotoTrimUpdate,
   PigPhoto,
   SearchSort,
   WorkerAvailabilityResponse,
@@ -145,6 +147,55 @@ export function usePhotoDetailsQuery(imageHash: string | undefined) {
       return endpoints.fetchPhotoDetails(client, imageHash);
     },
     enabled: !!imageHash,
+  });
+}
+
+export const photoTrimRefetchInterval = pollWhile<PhotoTrim>(trim => trim.rendition === "pending", false);
+
+export function usePhotoTrimQuery(photoId: string | undefined) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: photoKeys.trim(photoId ?? ""),
+    queryFn: () => {
+      if (!photoId) throw missing("video");
+      return endpoints.fetchPhotoTrim(client, photoId);
+    },
+    enabled: !!photoId,
+    staleTime: 0,
+    refetchInterval: photoTrimRefetchInterval,
+  });
+}
+
+export type SavePhotoTrimRequest = Readonly<{ photoId: string; trim: PhotoTrimUpdate }>;
+
+function refreshTrimmedVideo(queryClient: ReturnType<typeof useQueryClient>) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: photoKeys.details() }),
+    queryClient.invalidateQueries({ queryKey: photoGridKeys.all }),
+  ]);
+}
+
+export function useSavePhotoTrimMutation() {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ photoId, trim }: SavePhotoTrimRequest) => endpoints.savePhotoTrim(client, photoId, trim),
+    onSuccess: (saved: PhotoTrim, { photoId }) => {
+      queryClient.setQueryData(photoKeys.trim(photoId), saved);
+      void refreshTrimmedVideo(queryClient);
+    },
+  });
+}
+
+export function useDeletePhotoTrimMutation() {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (photoId: string) => endpoints.deletePhotoTrim(client, photoId),
+    onSuccess: (_: void, photoId) => {
+      void queryClient.invalidateQueries({ queryKey: photoKeys.trim(photoId) });
+      void refreshTrimmedVideo(queryClient);
+    },
   });
 }
 
@@ -464,8 +515,6 @@ export function useIncompleteFacesQuery(inferred = false, enabled = true) {
     enabled,
   });
 }
-
-/* ---- movies ------------------------------------------------------------ */
 
 export const movieListRefetchInterval = pollWhile<MovieListResponse>(
   movies => movies.some(movie => movieExportIsActive(movie.export)),

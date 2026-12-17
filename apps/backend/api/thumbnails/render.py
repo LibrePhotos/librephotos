@@ -20,7 +20,11 @@ from django.utils import timezone
 from PIL import Image
 
 from api.editing.faces import place_after_regeneration
-from api.editing.thumbnail_source import shows_edit, thumbnail_source
+from api.editing.thumbnail_source import (
+    shows_edit,
+    thumbnail_source,
+    video_thumbnail_source,
+)
 from api.lazy_import import LazyModule
 from api.mime import EXIF_ORIENTED_EXTENSIONS, extension
 from api.models.photo import Photo
@@ -775,15 +779,20 @@ def _original_of(thumbnail: Thumbnail) -> str:
     return path
 
 
+def _video_input(thumbnail: Thumbnail) -> tuple[str, str | None]:
+    return video_thumbnail_source(thumbnail.photo, _original_of(thumbnail))
+
+
 def _try_clip(thumbnail: Thumbnail, path: str, has_still: bool) -> bool:
     photo = thumbnail.photo
+    input_path, transfer = _video_input(thumbnail)
     try:
         create_animated_thumbnail(
-            input_path=_original_of(thumbnail),
+            input_path=input_path,
             output_height=SQUARE_THUMBNAIL_HEIGHTS[CLIP[0]],
             output_path=STAGED_THUMBNAIL_DIR,
             hash=_staged_stem(path),
-            transfer=photo.video_color_transfer,
+            transfer=transfer,
         )
     except VideoThumbnailTimeoutError as error:
         if not has_still:
@@ -802,12 +811,13 @@ def _render_video(
 ) -> list[Output]:
     photo = thumbnail.photo
     if BIG in targets:
+        input_path, transfer = _video_input(thumbnail)
         create_thumbnail_for_video(
-            input_path=_original_of(thumbnail),
+            input_path=input_path,
             output_path=STAGED_THUMBNAIL_DIR,
             hash=_staged_stem(targets[BIG]),
             file_type=BIG[1],
-            transfer=photo.video_color_transfer,
+            transfer=transfer,
         )
     made = list(targets)
     if STILL in targets:
