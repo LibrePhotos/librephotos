@@ -13263,6 +13263,20 @@
       "mutation": "served_cut falls back to the original while no cut is on disk: a share sees the footage the owner cut away before the first cut is ready"
     },
     {
+      "spec": "caches/VideoCutCache.tla",
+      "config": "caches/VideoCutCache.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "caches/VideoCutCache.tla",
+      "config": "caches/VideoCutCacheHeuristic.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PlayShowsServed"
+      },
+      "mutation": "video responses without Cache-Control: a browser holds the old cut fresh by heuristic and plays it after the owner changed the trim"
+    },
+    {
       "spec": "derived/MovieDuplicate.tla",
       "config": "derived/MovieDuplicate.cfg",
       "expect": "ok"

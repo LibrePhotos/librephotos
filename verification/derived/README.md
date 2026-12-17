@@ -470,7 +470,7 @@ Promise: an export of a movie is imported into the library at most once, holds t
 | MovieExportJobFirst | {1, 2} | 3 | 2 | mutation: the state reads the job before the photo | ReportedMatchesLibrary |
 | MovieExportLeftBehind | {1, 2} | 3 | 2 | mutation: an ended job's task and a cancel keep the folder | liveness FilesGo |
 
-Not modelled: the render itself (one task, its ffmpeg children killed on any exit), the music upload (a converted file renamed in under the row lock, the old one removed after commit), and the sync events of the import, which are an upload's.
+Not modelled: the render itself (one task, its ffmpeg children killed on any exit), the music upload (a converted file renamed in under the row lock, the old one removed after commit; converted in the request within 50 s and the `ffmpeg_budget` thread share, a timeout leaving nothing), and the sync events of the import, which are an upload's.
 
 Last confirmed against the code at the commit that added it (1.10.0).
 
