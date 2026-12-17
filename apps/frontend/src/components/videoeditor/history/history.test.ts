@@ -28,11 +28,17 @@ describe("editor history", () => {
     expect(canRedo(back)).toBe(true);
   });
 
-  it("makes a drag one step", () => {
-    const h = run(start(), { type: "begin" }, live(1), live(1), live(1), { type: "end" });
-    expect(h.present.document.n).toBe(3);
-    expect(h.past).toHaveLength(1);
-    expect(run(h, { type: "undo" }).present.document.n).toBe(0);
+  it("makes a drag one step, each preview computed from the document at its start", () => {
+    const h = run(start(), add(1), { type: "begin" }, live(1), live(2), live(3), { type: "end" });
+    expect(h.present.document.n).toBe(4);
+    expect(h.past).toHaveLength(2);
+    expect(run(h, { type: "undo" }).present.document.n).toBe(1);
+  });
+
+  it("ends an empty drag without a step", () => {
+    const h = run(start(), { type: "begin" }, { type: "end" });
+    expect(h.past).toHaveLength(0);
+    expect(h.gesture).toBeNull();
   });
 
   it("drops a drag on cancel and on undo during it", () => {

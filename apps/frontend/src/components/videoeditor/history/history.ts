@@ -54,8 +54,8 @@ export function historyReducer<D, S>(history: History<D, S>, action: HistoryActi
     case "begin":
       return history.gesture === null ? { ...history, gesture: history.present } : history;
     case "preview": {
-      const started = history.gesture === null ? { ...history, gesture: history.present } : history;
-      return { ...started, present: apply(started.present, action.change, action.selection) };
+      const base = history.gesture ?? history.present;
+      return { ...history, gesture: base, present: apply(base, action.change, action.selection) };
     }
     case "end":
       return settle(history);
