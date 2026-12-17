@@ -41,7 +41,8 @@ export function DissolveChips({ boxes, first, last, top }: DissolveChipsProps) {
         title={label}
         style={position}
         onPointerDown={event => event.stopPropagation()}
-        onClick={() => {
+        onClick={event => {
+          event.stopPropagation();
           if (has) editor.commands.select(selection);
           else editor.commands.change(document => setDissolve(document, clip.id, DEFAULT_DISSOLVE), selection);
         }}

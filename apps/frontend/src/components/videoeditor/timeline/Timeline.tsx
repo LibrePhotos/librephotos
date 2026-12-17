@@ -22,6 +22,7 @@ import { MusicLane } from "./MusicLane";
 import { Ruler } from "./Ruler";
 import classes from "./Timeline.module.css";
 import { TitleLane } from "./TitleLane";
+import { useLibraryDrop } from "./useLibraryDrop";
 import { usePinch } from "./usePinch";
 import { useScrollWindow } from "./useScrollWindow";
 
@@ -57,6 +58,16 @@ export function Timeline({ onAdd, onMusic }: TimelineProps) {
     scroller,
   };
 
+  const drop = useLibraryDrop(frame);
+  const dropBox = drop.slot === null ? undefined : boxes[drop.slot];
+  const lastBox = boxes.at(-1);
+  const dropLeft =
+    drop.slot === null ? null : (dropBox?.left ?? (lastBox === undefined ? origin : lastBox.left + lastBox.width));
+  const dropStyle: CSSProperties | undefined =
+    dropLeft === null
+      ? undefined
+      : { transform: `translateX(${dropLeft - 1}px)`, top: metrics.clipTop, height: metrics.strip + metrics.sound };
+
   const setScroll = useCallback((left: number) => {
     const element = scroller.current;
     if (element === null) return;
@@ -68,7 +79,7 @@ export function Timeline({ onAdd, onMusic }: TimelineProps) {
 
   useEffect(() => {
     const place = () => {
-      const time = engine.time.get();
+      const time = skimming.playheadTime();
       if (phone) {
         setScroll(time * pps);
         return;
@@ -83,7 +94,7 @@ export function Timeline({ onAdd, onMusic }: TimelineProps) {
     };
     place();
     return engine.time.subscribe(place);
-  }, [engine, phone, pps, origin, setScroll]);
+  }, [engine, skimming, phone, pps, origin, setScroll]);
 
   const zoomAnchor = useRef<{ time: number; x: number } | null>(null);
   const lastPps = useRef(pps);
@@ -202,6 +213,9 @@ export function Timeline({ onAdd, onMusic }: TimelineProps) {
           style={contentStyle}
           onPointerMove={onSkim}
           onPointerLeave={onLeave}
+          onDragOver={drop.onDragOver}
+          onDragLeave={drop.onDragLeave}
+          onDrop={drop.onDrop}
         >
           <div className={classes.rulerArea} onPointerDown={scrub}>
             <Ruler
@@ -223,6 +237,7 @@ export function Timeline({ onAdd, onMusic }: TimelineProps) {
           {editor.document.clips.length > 0 && (
             <MusicLane frame={frame} top={metrics.musicTop} height={metrics.musicHeight} onAdd={onMusic} />
           )}
+          {dropStyle !== undefined && <div className={classes.dropMarker} style={dropStyle} aria-hidden />}
           {!phone && (
             <>
               <div ref={skimmer} className={classes.skimmer} aria-hidden>

@@ -41,6 +41,11 @@
   background: var(--mantine-color-dark-8);
 }
 
+.empty[data-drop] {
+  outline: 2px dashed var(--app-video-selection);
+  outline-offset: -8px;
+}
+
 .phone {
   position: relative;
   display: flex;
@@ -66,6 +71,7 @@
   align-items: center;
   justify-content: center;
   min-height: 0;
+  overflow: hidden;
   background: var(--mantine-color-black);
 }
 

@@ -441,6 +441,7 @@
   width: 2px;
   background: var(--app-video-playhead);
   cursor: ew-resize;
+  pointer-events: none;
   will-change: transform;
 }
 
@@ -451,15 +452,17 @@
   left: -6px;
   border: 7px solid transparent;
   border-top: 9px solid var(--app-video-playhead);
+  pointer-events: auto;
 }
 
 .playhead::after {
   content: "";
   position: absolute;
   top: 0;
-  bottom: 0;
   left: -5px;
   width: 12px;
+  height: 24px;
+  pointer-events: auto;
 }
 
 .skimmer {
@@ -538,4 +541,14 @@
   .spin {
     animation: none;
   }
+}
+
+.dropMarker {
+  position: absolute;
+  left: 0;
+  z-index: 40;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--app-video-selection);
+  pointer-events: none;
 }

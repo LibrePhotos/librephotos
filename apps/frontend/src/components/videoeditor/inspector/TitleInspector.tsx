@@ -2,22 +2,30 @@ import { MOVIE_TITLE_POSITIONS, MOVIE_TITLE_SIZES, type MovieTitle } from "@libr
 import { PanelSection } from "@librephotos/photo-editor/controls/PanelSection";
 import { ValueSlider } from "@librephotos/photo-editor/controls/ValueSlider";
 import { SegmentedControl, Stack, Textarea } from "@mantine/core";
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { editTitle, trimTitle } from "../document/operations";
 import { useEditor } from "../editor/EditorContext";
 import { TITLE_SECONDS_SPEC } from "./specs";
 import { useLiveEdit } from "./useLiveEdit";
 
-export function TitleText({ title, autoFocus = false }: Readonly<{ title: MovieTitle; autoFocus?: boolean }>) {
+function TitleTextField({ title, autoFocus }: Readonly<{ title: MovieTitle; autoFocus: boolean }>) {
   const { t } = useTranslation();
   const { commands } = useEditor();
   const [draft, setDraft] = useState(title.text);
-  useEffect(() => setDraft(title.text), [title.text]);
-  const commit = () => {
-    if (draft.trim().length > 0 && draft !== title.text) {
-      commands.change(document => editTitle(document, title.id, { text: draft }));
-    } else setDraft(title.text);
+  const [seen, setSeen] = useState(title.text);
+  const live = useRef(false);
+  if (seen !== title.text) {
+    setSeen(title.text);
+    if (draft !== title.text && draft.trim().length > 0) setDraft(title.text);
+  }
+  const finish = () => {
+    if (!live.current) return;
+    live.current = false;
+    if (draft.trim().length === 0) {
+      commands.cancel();
+      setDraft(title.text);
+    } else commands.end();
   };
   return (
     <Textarea
@@ -28,17 +36,34 @@ export function TitleText({ title, autoFocus = false }: Readonly<{ title: MovieT
       autoFocus={autoFocus}
       aria-label={t("movieEditor.titleText")}
       value={draft}
-      onChange={event => setDraft(event.currentTarget.value)}
-      onBlur={commit}
+      onChange={event => {
+        const text = event.currentTarget.value;
+        setDraft(text);
+        if (text.trim().length === 0) return;
+        if (!live.current) {
+          commands.begin();
+          live.current = true;
+        }
+        commands.preview(document => editTitle(document, title.id, { text }));
+      }}
+      onBlur={finish}
       onKeyDown={event => {
         event.stopPropagation();
-        if (event.key === "Enter" && !event.shiftKey) {
+        if (event.key === "Escape" && live.current) {
+          live.current = false;
+          commands.cancel();
+        }
+        if ((event.key === "Enter" && !event.shiftKey) || event.key === "Escape") {
           event.preventDefault();
           event.currentTarget.blur();
         }
       }}
     />
   );
+}
+
+export function TitleText({ title, autoFocus = false }: Readonly<{ title: MovieTitle; autoFocus?: boolean }>) {
+  return <TitleTextField key={title.id} title={title} autoFocus={autoFocus} />;
 }
 
 export function TitleStyle({ title }: Readonly<{ title: MovieTitle }>) {
