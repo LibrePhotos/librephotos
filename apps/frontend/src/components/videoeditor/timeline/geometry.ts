@@ -2,8 +2,8 @@ import type { Timeline } from "../document/timeline";
 
 export type Box = Readonly<{ left: number; width: number }>;
 
-export const MIN_PPS = 0.5;
-export const MAX_PPS = 600;
+const MIN_PPS = 0.5;
+const MAX_PPS = 600;
 
 export function clipBoxes(timeline: Timeline, pps: number, origin: number): Box[] {
   return timeline.begins.map((begin, index) => {
@@ -19,7 +19,7 @@ export function squareBoxes(count: number, size: number, gap: number, origin: nu
   return Array.from({ length: count }, (_, index) => ({ left: origin + index * (size + gap), width: size }));
 }
 
-export function firstAtOrAfter(boxes: readonly Box[], x: number): number {
+function firstAtOrAfter(boxes: readonly Box[], x: number): number {
   let low = 0;
   let high = boxes.length;
   while (low < high) {

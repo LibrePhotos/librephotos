@@ -15,14 +15,14 @@ import {
 import { newId } from "./ids";
 import { buildTimeline, clipIndexAt, clipLength, MIN_VIDEO_SECONDS } from "./timeline";
 
-export const PHOTO_SECONDS = { min: 0.5, max: 30, initial: 3 } as const;
-export const TITLE_SECONDS = { min: 0.5, max: 30, initial: 3 } as const;
-export const MAX_DISSOLVE = 2;
-export const MAX_VOLUME = 2;
-export const MAX_TITLE_LENGTH = 200;
+const PHOTO_SECONDS = { min: 0.5, max: 30, initial: 3 } as const;
+const TITLE_SECONDS = { min: 0.5, max: 30, initial: 3 } as const;
+const MAX_DISSOLVE = 2;
+const MAX_VOLUME = 2;
+const MAX_TITLE_LENGTH = 200;
 
 type TitleStyle = Pick<MovieTitle, "size" | "position">;
-export const DEFAULT_TITLE_STYLE: TitleStyle = { size: "medium", position: "center" };
+const DEFAULT_TITLE_STYLE: TitleStyle = { size: "medium", position: "center" };
 
 export type NewClip = Readonly<{ photoId: string; media: MovieMedia }>;
 
@@ -35,7 +35,7 @@ export function emptyDocument(aspect: MovieAspect = "16:9"): MovieDocument {
   return { version: 1, aspect, clips: [], titles: [], music: null };
 }
 
-export function clipKindOf(media: MovieMedia): MovieClip["kind"] {
+function clipKindOf(media: MovieMedia): MovieClip["kind"] {
   return media.type === "video" ? "video" : "photo";
 }
 
@@ -342,7 +342,7 @@ export function removeTitle(document: MovieDocument, titleId: string): MovieDocu
     : document;
 }
 
-export const DEFAULT_MUSIC: MovieMusic = { volume: 0.6, start: 0, fade_out: true };
+const DEFAULT_MUSIC: MovieMusic = { volume: 0.6, start: 0, fade_out: true };
 
 export function setMusic(document: MovieDocument, music: Partial<MovieMusic> | null): MovieDocument {
   if (music === null) return document.music === null ? document : { ...document, music: null };

@@ -27,7 +27,7 @@ import { TrimHandles } from "./TrimHandles";
 import type { Reorder } from "./useReorder";
 import { useTrimDrag } from "./useTrimDrag";
 
-export type ClipLaneMetrics = Readonly<{ top: number; strip: number; sound: number; square: number }>;
+type ClipLaneMetrics = Readonly<{ top: number; strip: number; sound: number; square: number }>;
 
 export type ClipLaneProps = Readonly<{
   frame: TimelineFrame;

@@ -26,7 +26,7 @@ export function sampleAt(seconds: number, sampleRate: number): number {
   return Math.floor(seconds * sampleRate + 0.5);
 }
 
-export function mixesOf(lengths: readonly number[], dissolves: readonly number[]): number[] {
+function mixesOf(lengths: readonly number[], dissolves: readonly number[]): number[] {
   return lengths.map((length, index) => {
     const next = lengths[index + 1];
     return next === undefined ? 0 : Math.min(dissolves[index] ?? 0, length / 2, next / 2);

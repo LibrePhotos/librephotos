@@ -7,7 +7,7 @@ import { singleClipId, type Selection } from "../editor/selection";
 import type { Box } from "./geometry";
 import classes from "./Timeline.module.css";
 
-export const DEFAULT_DISSOLVE = 0.5;
+const DEFAULT_DISSOLVE = 0.5;
 const NARROW_CLIP = 36;
 
 export type DissolveChipsProps = Readonly<{

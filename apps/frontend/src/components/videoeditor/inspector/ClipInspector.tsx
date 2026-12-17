@@ -13,7 +13,7 @@ import { PHOTO_SECONDS_SPEC, VOLUME_SPEC } from "./specs";
 import { TimeField } from "./TimeField";
 import { useLiveEdit } from "./useLiveEdit";
 
-export function FrameSection({ clip }: Readonly<{ clip: MovieClip }>) {
+function FrameSection({ clip }: Readonly<{ clip: MovieClip }>) {
   const { t } = useTranslation();
   const { commands } = useEditor();
   return (

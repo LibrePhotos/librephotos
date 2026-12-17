@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { formatPosition } from "../timeline/format";
 import classes from "./Inspector.module.css";
 
-export function parseTime(text: string): number | null {
+function parseTime(text: string): number | null {
   const parts = text.trim().split(":");
   if (parts.length > 3 || parts.some(part => part.trim() === "" || !/^\d+(\.\d+)?$/.test(part.trim()))) return null;
   return parts.reduce((total, part) => total * 60 + Number(part), 0);
