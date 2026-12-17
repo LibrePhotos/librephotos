@@ -37,8 +37,10 @@ export function useSourcePeaks(url: string | null, duration: number | null): Flo
 
 export function useMusicPeaks(url: string | null, duration: number | null): Float32Array | null {
   const buckets = peakBuckets(duration ?? 0);
-  const key = url === null || buckets === 0 ? null : `${url}|${buckets}`;
+  const key = url === null || buckets === 0 || duration === null ? null : `${url}|${buckets}`;
   return usePeaksOf(key, signal =>
-    url === null ? Promise.resolve(null) : sharedMediaReader().musicPeaks(url, buckets, signal)
+    url === null || duration === null
+      ? Promise.resolve(null)
+      : sharedMediaReader().musicPeaks(url, duration, buckets, signal)
   );
 }

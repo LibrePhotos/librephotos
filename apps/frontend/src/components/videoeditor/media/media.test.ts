@@ -133,6 +133,42 @@ describe("media reader", () => {
     const signal = new AbortController().signal;
     expect(await reader.keyframeAtOrBefore(VIDEO.url, 5.3)).toBe(4);
     expect(await reader.clipPeaks(VIDEO.url, { from: 0, to: 1 }, 4, signal)).toEqual(new Float32Array(4).fill(0.5));
-    expect([...((await reader.musicPeaks("/api/movies/m/music/", 2, signal)) ?? [])]).toEqual([0.25, 0.75]);
+    const withoutCodecs = createMediaReader({
+      loadDemuxer: async () => fakeDemuxer({ audioPeaks: async () => null }),
+      decodeAudio: async () => ({ numberOfChannels: 1, getChannelData: () => channel }),
+    });
+    expect([...((await withoutCodecs.musicPeaks("/api/movies/m/music/", 60, 2, signal)) ?? [])]).toEqual([0.25, 0.75]);
+  });
+
+  it("streams the music's peaks when it can, and decodes a whole file only when it is short", async () => {
+    const fetched = vi.fn(async () => new Response(new ArrayBuffer(8), { status: 200 }));
+    vi.stubGlobal("fetch", fetched);
+    const decodeAudio = vi.fn(async () => ({ numberOfChannels: 1, getChannelData: () => new Float32Array([0.5]) }));
+    const signal = new AbortController().signal;
+    const streaming = createMediaReader({ loadDemuxer: async () => fakeDemuxer(), decodeAudio });
+    expect(await streaming.musicPeaks("/m1", 3600, 4, signal)).toEqual(new Float32Array(4).fill(0.5));
+    expect(decodeAudio).not.toHaveBeenCalled();
+    const noCodecs = createMediaReader({
+      loadDemuxer: async () => fakeDemuxer({ audioPeaks: async () => null }),
+      decodeAudio,
+    });
+    expect(await noCodecs.musicPeaks("/m2", 3600, 4, signal)).toBeNull();
+    expect(fetched).not.toHaveBeenCalled();
+    expect(await noCodecs.musicPeaks("/m3", 120, 1, signal)).toEqual(new Float32Array([0.5]));
+  });
+
+  it("closes frames it evicts or forgets, but not one still cached under another time", () => {
+    const closed: string[] = [];
+    const frame = (name: string) => ({ name, close: () => closed.push(name) });
+    const cache = createSizedCache<ReturnType<typeof frame>>(8, value => value.close());
+    const poster = frame("poster");
+    cache.set("a", poster, 4);
+    cache.set("b", poster, 4);
+    cache.set("c", frame("c"), 4);
+    expect(closed).toEqual([]);
+    cache.set("d", frame("d"), 4);
+    expect(closed).toEqual(["poster"]);
+    cache.clear();
+    expect(closed).toEqual(["poster", "c", "d"]);
   });
 });

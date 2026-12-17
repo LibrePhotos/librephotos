@@ -29,7 +29,7 @@ export type MediaReader = Readonly<{
     signal: AbortSignal
   ) => Promise<FilmstripMethod>;
   clipPeaks: (url: string, range: TimeRange, buckets: number, signal: AbortSignal) => Promise<Float32Array | null>;
-  musicPeaks: (url: string, buckets: number, signal: AbortSignal) => Promise<Float32Array | null>;
+  musicPeaks: (url: string, duration: number, buckets: number, signal: AbortSignal) => Promise<Float32Array | null>;
   dispose: () => void;
 }>;
 
@@ -43,6 +43,7 @@ export type MediaReaderOptions = Readonly<{
 
 const DEFAULT_CACHE_BYTES = 96 * 1024 * 1024;
 const PEAK_BUCKETS_BYTES = 4;
+export const DECODE_WHOLE_MUSIC_SECONDS = 600;
 
 async function loadMediabunny(): Promise<DemuxReader> {
   const module = await import("./mediabunnyReader");
@@ -58,7 +59,7 @@ const frameKey = (url: string, height: number, time: number) => `f|${url}|${heig
 const bitmapBytes = (frame: ImageBitmap) => frame.width * frame.height * 4;
 
 export function createMediaReader(options: MediaReaderOptions = {}): MediaReader {
-  const frames = createSizedCache<ImageBitmap>(options.maxCacheBytes ?? DEFAULT_CACHE_BYTES);
+  const frames = createSizedCache<ImageBitmap>(options.maxCacheBytes ?? DEFAULT_CACHE_BYTES, frame => frame.close());
   const peaks = createSizedCache<Float32Array>(8 * 1024 * 1024);
   const limit: Limiter = createLimiter(options.concurrency ?? 2);
   const batchSize = options.batchSize ?? 6;
@@ -135,20 +136,37 @@ export function createMediaReader(options: MediaReaderOptions = {}): MediaReader
     }
   };
 
-  const musicPeaks: MediaReader["musicPeaks"] = async (url, buckets, signal) => {
-    const key = `m|${url}|${buckets}`;
-    const cached = peaks.get(key);
-    if (cached !== undefined) return cached;
+  const streamedMusicPeaks = async (url: string, duration: number, buckets: number, signal: AbortSignal) => {
     try {
-      const response = await fetchMedia(url, { signal });
-      const buffer = await decodeAudio(await response.arrayBuffer());
-      const result = peaksOf(channelsOf(buffer), buckets);
-      peaks.set(key, result, result.length * PEAK_BUCKETS_BYTES);
-      return result;
+      const reader = await demux();
+      return await limit(() => reader.audioPeaks(url, 0, duration, buckets, signal), signal);
     } catch (error) {
       if (isAbort(error)) throw error;
       return null;
     }
+  };
+
+  const decodedMusicPeaks = async (url: string, duration: number, buckets: number, signal: AbortSignal) => {
+    if (duration > DECODE_WHOLE_MUSIC_SECONDS) return null;
+    try {
+      const response = await fetchMedia(url, { signal });
+      const buffer = await decodeAudio(await response.arrayBuffer());
+      return peaksOf(channelsOf(buffer), buckets);
+    } catch (error) {
+      if (isAbort(error)) throw error;
+      return null;
+    }
+  };
+
+  const musicPeaks: MediaReader["musicPeaks"] = async (url, duration, buckets, signal) => {
+    const key = `m|${url}|${buckets}`;
+    const cached = peaks.get(key);
+    if (cached !== undefined) return cached;
+    const result =
+      (await streamedMusicPeaks(url, duration, buckets, signal)) ??
+      (await decodedMusicPeaks(url, duration, buckets, signal));
+    if (result !== null) peaks.set(key, result, result.length * PEAK_BUCKETS_BYTES);
+    return result;
   };
 
   return {

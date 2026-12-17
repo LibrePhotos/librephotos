@@ -18,9 +18,22 @@ export function pictureBitmap(url: string, height: number): Promise<ImageBitmap 
     return null;
   });
   pictures.set(key, loading);
-  for (const old of pictures.keys()) {
+  for (const [old, bitmap] of pictures) {
     if (pictures.size <= LIMIT) break;
     pictures.delete(old);
+    closeLater(bitmap);
   }
   return loading;
+}
+
+function closeLater(bitmap: Promise<ImageBitmap | null>) {
+  bitmap.then(
+    frame => frame?.close(),
+    () => undefined
+  );
+}
+
+export function clearPictureBitmaps(): void {
+  for (const bitmap of pictures.values()) closeLater(bitmap);
+  pictures.clear();
 }
