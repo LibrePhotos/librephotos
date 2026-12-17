@@ -132,9 +132,12 @@ export function Timeline({ onAdd, onMusic }: TimelineProps) {
   const pinchBase = useRef<number | null>(null);
   const onPinch = useCallback(
     (scale: number, done: boolean) => {
+      if (done) {
+        pinchBase.current = null;
+        return;
+      }
       pinchBase.current ??= pps;
       view.setPps(clampPps(pinchBase.current * scale));
-      if (done) pinchBase.current = null;
     },
     [pps, view]
   );

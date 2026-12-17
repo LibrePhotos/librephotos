@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, type CSSProperties } from "react";
 import { sizeCanvas } from "../shared/useCanvas";
 import { rulerLabel } from "./format";
 import { rulerStep } from "./geometry";
@@ -45,5 +45,6 @@ export function Ruler({ pps, origin, total, width, height, scrollLeft, subscribe
     draw();
     return subscribe(draw);
   }, [draw, subscribe]);
-  return <canvas ref={canvas} className={classes.ruler} aria-hidden width={1} height={1} />;
+  const size: CSSProperties = { width, height };
+  return <canvas ref={canvas} className={classes.ruler} style={size} aria-hidden width={1} height={1} />;
 }

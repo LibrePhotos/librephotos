@@ -1,10 +1,14 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 
 export function usePinch(
   target: RefObject<HTMLElement | null>,
   enabled: boolean,
   onScale: (scale: number, done: boolean) => void
 ) {
+  const latest = useRef(onScale);
+  useLayoutEffect(() => {
+    latest.current = onScale;
+  });
   useEffect(() => {
     const element = target.current;
     if (element === null || !enabled) return;
@@ -20,12 +24,12 @@ export function usePinch(
     const onMove = (event: TouchEvent) => {
       if (event.touches.length !== 2 || startDistance <= 0) return;
       if (event.cancelable) event.preventDefault();
-      onScale(distance(event.touches) / startDistance, false);
+      latest.current(distance(event.touches) / startDistance, false);
     };
     const onEnd = (event: TouchEvent) => {
       if (startDistance > 0 && event.touches.length < 2) {
         startDistance = 0;
-        onScale(1, true);
+        latest.current(1, true);
       }
     };
     element.addEventListener("touchstart", onStart, { passive: true });
@@ -38,5 +42,5 @@ export function usePinch(
       element.removeEventListener("touchend", onEnd);
       element.removeEventListener("touchcancel", onEnd);
     };
-  }, [target, enabled, onScale]);
+  }, [target, enabled]);
 }
