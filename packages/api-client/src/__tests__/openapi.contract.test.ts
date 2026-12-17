@@ -162,5 +162,15 @@ describe("the comparison itself", () => {
       });
       expect(keyDifferences(schema)).toEqual(["T/Keys id: string-id"]);
     });
+
+    it("takes a string id with a pattern for a key the client makes", () => {
+      const zod = toShape({ type: "string" }, {});
+      const clientKey = toShape({ type: "string", pattern: "^[A-Za-z0-9_-]{1,36}$" }, {});
+      const serverKey = toShape({ type: "string" }, {});
+      expect(compareShapes("T/Clip", zod, clientKey, () => false, "id")).toEqual([]);
+      expect(compareShapes("T/Clip", zod, serverKey, () => false, "id").map(d => d.key)).toEqual([
+        "T/Clip id: string-id",
+      ]);
+    });
   });
 });

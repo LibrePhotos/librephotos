@@ -25,6 +25,7 @@ export * from "./geocode";
 export * from "./photoLocations";
 export * from "./photoRights";
 export * from "./photoEdits";
+export * from "./movies";
 export * from "./userPlaces";
 export * from "./photoMoves";
 export * from "./photoRenames";
