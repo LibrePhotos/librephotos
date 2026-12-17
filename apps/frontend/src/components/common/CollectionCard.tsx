@@ -46,6 +46,7 @@ type Props = Readonly<{
   menuItems?: ReactNode;
   /** The ⋮ button's name; the title by default. */
   menuLabel?: string;
+  menuShown?: boolean;
   /** Called with the ⋮ button when it is clicked, for a dialog that hands focus back to it. */
   onMenuOpen?: (trigger: HTMLButtonElement) => void;
   className?: string;
@@ -136,6 +137,7 @@ export function CollectionCard({
   badges,
   menuItems,
   menuLabel,
+  menuShown = false,
   onMenuOpen,
   className,
 }: Props) {
@@ -172,7 +174,12 @@ export function CollectionCard({
 
   const frameStyle = aspect === undefined ? undefined : { aspectRatio: String(aspect) };
   return (
-    <div className={clsx(classes.card, className)} data-shape={shape} {...(menuItems ? longPress : {})}>
+    <div
+      className={clsx(classes.card, className)}
+      data-shape={shape}
+      data-menu-shown={menuShown || undefined}
+      {...(menuItems ? longPress : {})}
+    >
       {renderLink ? (
         renderLink({ className: classes.frame, style: frameStyle, "aria-label": linkLabel ?? title, children: content })
       ) : (

@@ -23,6 +23,7 @@ import { DeleteUserAlbumModal, RenameUserAlbumModal } from "../../../components/
 import { useUserAlbumDialogs } from "../../../components/album/useUserAlbumDialogs";
 import { ErrorState } from "../../../components/common/ErrorState";
 import { useListFailure } from "../../../components/common/useListFailure";
+import { moviePreview } from "../../../components/movies/moviePreview";
 import { PageBody } from "../../../components/PageBody";
 import { PageHeader } from "../../../components/PageHeader";
 import { ModalAlbumShare } from "../../../components/sharing/ModalAlbumShare";
@@ -94,13 +95,7 @@ function AlbumExplore() {
     linkTo: `/album/events/${album.id}`,
   }));
 
-  const moviesPreview = (movies ?? []).map(movie => ({
-    id: movie.id,
-    title: movie.title,
-    photoCount: movie.clip_count,
-    coverUrl: movie.covers[0]?.image_hash,
-    linkTo: `/movies/${movie.id}`,
-  }));
+  const moviesPreview = (movies ?? []).map(moviePreview);
 
   return (
     <>

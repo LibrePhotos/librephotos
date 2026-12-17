@@ -57,7 +57,7 @@ The owner plays the whole video with `/media/photos/<image_hash>?untrimmed=1`, w
 The cut is a background task (`api/editing/trims.py`, `cut_trim`, deduplicated by `trim:<photo_id>:<version>`). A cut of an older version writes nothing, and the hourly sweep fails a pending cut whose task was lost, as for a rendition.
 
 - A fast trim stores the keyframe at or before the asked start as `trim_start`, found by reading only the packets around it. The cut is the original's container with the streams copied (`-ss` before the input, `-c copy`, `-avoid_negative_ts make_zero`): the file holds no footage from before the start, not even behind an edit list. Rotation and colour metadata stay.
-- An exact trim, and a fast one whose container or codecs cannot be copied, is encoded again: H.264 and AAC in MP4, at the original's size, HDR mapped to SDR; `trim_exact` is then `true`.
+- An exact trim, a fast one whose container or codecs cannot be copied, and a fast one whose keyframe would keep the whole video, is encoded again: H.264 and AAC in MP4, at the original's size, HDR mapped to SDR; `trim_exact` is then `true`.
 - The cut is `protected_media/edits/<image_hash>.trim<version><extension>`. When it is ready the older cuts, the library copies and the cached conversions of older cuts are removed, and the thumbnails, poster and preview clip are made from the cut. Reverting removes every cut and makes them from the original again.
 
 ### Who gets which file
@@ -67,7 +67,9 @@ The cut is a background task (`api/editing/trims.py`, `cut_trim`, deduplicated b
 | Cut ready | the cut; the original with `untrimmed=1` or `original=1` | the cut, whatever the parameters |
 | Cut pending or failed | the original | the earlier cut if there is one, else 404 (thumbnails, posters and clips too) |
 
-`transcode=1` converts the file that would be served; each cut is cached apart (`<image_hash>.trim<version>.mp4`). Zip downloads keep their rule: the owner's original files. `video_length` in the details, the summaries and the sync feed is the trimmed length; the details carry `trim` (`{start, end, exact}`) for the owner only. Videos are not rotated, trimmed or not.
+Anyone else gets the poster, the big thumbnail and the preview clip of a trimmed video only while they are made from the cut that person is served: `Thumbnail.cut_version` records the cut they were made from. Between a cut being ready and its thumbnails, and for as long as making them fails, those are a 404.
+
+A video, its conversion and its library copy are answered with `Cache-Control: private, no-cache`, also through the proxy's `X-Accel-Redirect`: the browser keeps them and answers ranges from them, but asks with the ETag before each use, so nobody keeps playing a cut that changed. `transcode=1` converts the file that would be served; each cut is cached apart (`<image_hash>.trim<version>.mp4`). Zip downloads keep their rule: the owner's original files. `video_length` in the details, the summaries and the sync feed is the trimmed length; the details carry `trim` (`{start, end, exact}`) for the owner only. Videos are not rotated, trimmed or not.
 
 ### Rescan
 
@@ -135,9 +137,10 @@ Both sides compute this from the same table of cases, `api/movies/testdata/timel
 | `POST /api/movies/` | `{title, photo_ids, aspect}`, both of the last optional (none, `16:9`): makes a movie with these photos as clips (a video whole, or its trim when it has one; a photo for 3 s); 201 with the movie, 400 `unknown_photo` |
 | `GET /api/movies/<id>/` | the movie: the fields of the list, `document`, `media` and `music_file` (`{name, duration}` or `null`) |
 | `PUT /api/movies/<id>/` | `{title, document, base_version}`; 409 `movie_moved_on` when the stored version is another one |
+| `POST /api/movies/<id>/duplicate/` | `{title}`, optional (the movie's): a new movie in one transaction with the document and the music file (linked or copied under a new name into its own folder), without the export; 201 with the movie, as `POST /api/movies/` answers. A failure leaves no row and no file |
 | `DELETE /api/movies/<id>/` | deletes the project and its files; exported videos stay in the library |
 | `POST /api/movies/media/` | `{photo_ids}`: the `media` entries of photos about to be added; ids that are not the user's photos are left out |
-| `PUT /api/movies/<id>/music/` | the music file (multipart `file`, at most 100 MB, 60 minutes: MP3, M4A/AAC, WAV, FLAC, Ogg, WebM or Matroska); it is converted to AAC without its tags or cover. 400 `not_audio`, 400 `too_large` |
+| `PUT /api/movies/<id>/music/` | the music file (multipart `file`, at most 100 MB, 60 minutes: MP3, M4A/AAC, WAV, FLAC, Ogg, WebM or Matroska); it is converted to AAC without its tags or cover, in the request, within the `ffmpeg_budget` thread share and 50 s: the bundled proxy waits 60 s for an answer, and AAC's fast coder converts an hour of music in about 45 s on one desktop core. 400 `not_audio`, 400 `too_large`, 400 `convert_timeout` when it takes longer |
 | `GET`, `DELETE /api/movies/<id>/music/` | plays (byte ranges, the cookie signs in as for media) or removes it; 404 `no_music` |
 | `POST /api/movies/<id>/export/` | multipart: `base_version`, and one PNG per title shown named `title-<title id>`: 8-bit RGBA, the size of the frame, at most 4 MB. Queues the export of that version; 202 with `export` |
 | `DELETE /api/movies/<id>/export/` | cancels a running export; 204, also when none runs |

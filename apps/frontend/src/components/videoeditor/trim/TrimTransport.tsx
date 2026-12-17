@@ -10,14 +10,14 @@ import React, { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { TOOLBAR_BUTTON } from "../../lightbox/LightboxToolbarButton";
 import type { TrimPlayer } from "../playback/trimPlayer";
+import { formatPosition } from "../timeline/format";
 import classes from "./TrimEditor.module.css";
-import { formatTimecode } from "./trimTime";
 
 export function LiveTime({ player, className }: Readonly<{ player: TrimPlayer; className?: string }>) {
   const element = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const show = () => {
-      if (element.current) element.current.textContent = formatTimecode(player.time.get());
+      if (element.current) element.current.textContent = formatPosition(player.time.get());
     };
     show();
     return player.time.subscribe(show);

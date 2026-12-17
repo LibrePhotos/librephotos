@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import os
+from typing import NamedTuple
 
 from api.editing.files import cut_on_disk, latest_cut, preview_path, rendition_path
 from api.models import Photo, PhotoEdit
@@ -70,14 +71,29 @@ def served_cut(image_hash: str, edit: PhotoEdit, owner: bool) -> tuple[int, str]
     return latest_cut(image_hash)
 
 
-def video_thumbnail_source(photo: Photo, original: str) -> tuple[str, str | None]:
-    edit = PhotoEdit.objects.filter(pk=photo.pk).first()
-    if edit is None or not edit.trimmed:
-        return original, photo.video_color_transfer
-    found = served_cut(photo.image_hash, edit, owner=False)
+class VideoInput(NamedTuple):
+    path: str
+    transfer: str | None
+    cut: int | None
+
+
+def served_video(photo: Photo, edit: PhotoEdit, owner: bool) -> VideoInput | None:
+    found = served_cut(photo.image_hash, edit, owner)
     if found is None:
-        return original, photo.video_color_transfer
+        return None
     version, path = found
-    if version != edit.version:
-        return path, None
-    return path, "" if edit.trim_exact else photo.video_color_transfer
+    if version != edit.version or edit.rendition != PhotoEdit.Rendition.READY:
+        transfer = None
+    elif edit.trim_exact:
+        transfer = ""
+    else:
+        transfer = photo.video_color_transfer
+    return VideoInput(path, transfer, version)
+
+
+def video_thumbnail_source(photo: Photo, original: str) -> VideoInput:
+    edit = PhotoEdit.objects.filter(pk=photo.pk).first()
+    found = (
+        None if edit is None or not edit.trimmed else served_video(photo, edit, False)
+    )
+    return found or VideoInput(original, photo.video_color_transfer, None)

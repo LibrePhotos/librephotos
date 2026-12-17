@@ -742,6 +742,9 @@
     "making": "Making the movie",
     "percent": "{{percent}}%",
     "made": "Made",
+    "madeHint": "The video is in your library",
+    "openVideo": "Open video",
+    "download": "Download",
     "starting": "Starting the movie",
     "pickOneByOne": "Pick the photos one by one",
     "onlyOwn": "Only your own photos",
@@ -1456,6 +1459,9 @@
       "edited": "Download edited",
       "original": "Download original",
       "editedFailed": "The edited photo could not be made at full size. Open the editor and save again.",
+      "trimmed": "Download trimmed",
+      "trimming": "The trimmed video is still being made",
+      "trimFailed": "The trimmed video could not be made. Open the trim editor and save again.",
       "failed": "The download did not work. Try again."
     }
   },

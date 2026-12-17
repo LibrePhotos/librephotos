@@ -470,7 +470,31 @@ Promise: an export of a movie is imported into the library at most once, holds t
 | MovieExportJobFirst | {1, 2} | 3 | 2 | mutation: the state reads the job before the photo | ReportedMatchesLibrary |
 | MovieExportLeftBehind | {1, 2} | 3 | 2 | mutation: an ended job's task and a cancel keep the folder | liveness FilesGo |
 
-Not modelled: the render itself (one task, its ffmpeg children killed on any exit), the music upload (a converted file renamed in under the row lock, the old one removed after commit), and the sync events of the import, which are an upload's.
+Not modelled: the render itself (one task, its ffmpeg children killed on any exit), the music upload (a converted file renamed in under the row lock, the old one removed after commit; converted in the request within 50 s and the `ffmpeg_budget` thread share, a timeout leaving nothing), and the sync events of the import, which are an upload's.
+
+Last confirmed against the code at the commit that added it (1.10.0).
+
+## MovieDuplicate
+
+Promise: a copy of a movie that says it has music has its own music file, and a duplicate that fails leaves no file behind.
+
+| Action | Backend (`apps/backend/api/movies/`) |
+|---|---|
+| `DLock` | `store.py` `duplicate_movie`: one transaction, the source's row under `select_for_update`, its `music_file` read |
+| `DLink` | `files.link_or_copy` of the music into `protected_media/movies/<copy id>/` under a new name; a file gone meanwhile raises |
+| `DCommit` | `Movie.objects.create` of the copy with that music, and the commit |
+| `DLinkAfter` | only with `CommitFirst`: the link after the commit |
+| `DFail` | any exception before the commit: rollback, and with `Cleanup` `files.remove_path` of the copy's folder |
+| `DCrash` | the process is killed before the commit |
+| `SrcClear` | `set_music` or `clear_music` on the source, under the same row lock; the old file is removed after its commit |
+
+| Config | Cleanup | CommitFirst | Kind | Expected |
+|---|---|---|---|---|
+| MovieDuplicate | TRUE | FALSE | current code | ok |
+| MovieDuplicateNoCleanup | FALSE | FALSE | mutation: a failed duplicate keeps the folder | NoStrayFile |
+| MovieDuplicateCommitFirst | TRUE | TRUE | mutation: the row is committed before the music is linked | CopyMusicOnDisk |
+
+A process killed between the link and the commit leaves the copy's folder without a row (`NoStrayFile` allows it after `DCrash`): nothing removes it, as nothing removes a music upload's part file killed the same way. Not modelled: two duplicates of one movie, which only read the source and write folders of their own.
 
 Last confirmed against the code at the commit that added it (1.10.0).
 

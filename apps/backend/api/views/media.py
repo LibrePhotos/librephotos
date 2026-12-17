@@ -46,7 +46,12 @@ from api.photos.right_drive import drive_problem, drive_problem_text
 from api.photos.zip_downloads import zip_file_name
 from api.runtime import binaries
 from api.serializers.media import MediaQuery
-from api.serving.caching import cache_thumbnail, file_etag, not_modified
+from api.serving.caching import (
+    cache_thumbnail,
+    file_etag,
+    not_modified,
+    revalidated,
+)
 from api.serving.http_range import file_size, ranged_response
 from api.sharing.copies import (
     COPIES_DIR,
@@ -811,6 +816,17 @@ class MediaServingView(APIView):
         transcode_videos: bool,
         inline: bool = False,
     ) -> HttpResponseBase:
+        return revalidated(
+            self._video_file_response(photo, use_proxy, transcode_videos, inline)
+        )
+
+    def _video_file_response(
+        self,
+        photo: Photo,
+        use_proxy: bool,
+        transcode_videos: bool,
+        inline: bool,
+    ) -> HttpResponseBase:
         owner = self._is_owner(photo)
         query = parse_query(self.request, MediaQuery)
         if owner and query["original"]:
@@ -846,12 +862,17 @@ class MediaServingView(APIView):
         self, photo: Photo, cut: str, use_proxy: bool, inline: bool
     ) -> HttpResponseBase:
         content_type = self._file_content_type(cut)
+        stem = os.path.splitext(os.path.basename(_original_path(photo)))[0]
+        suffix = "-trimmed" if self._is_owner(photo) else ""
+        name = f"{stem}{suffix}{os.path.splitext(cut)[1]}"
+        disposition = content_disposition_header(False, name)
         if not use_proxy:
-            return self._serve_file_direct(cut, content_type)
+            served = self._serve_file_direct(cut, content_type)
+            if disposition is not None and served.has_header("Content-Disposition"):
+                served["Content-Disposition"] = disposition
+            return served
         response = HttpResponse()
         response["Content-Type"] = content_type
-        stem = os.path.splitext(os.path.basename(_original_path(photo)))[0]
-        disposition = content_disposition_header(False, stem + os.path.splitext(cut)[1])
         if inline and disposition is not None:
             response["Content-Disposition"] = disposition
         response["X-Accel-Redirect"] = self._protected_media_url(
@@ -1140,14 +1161,16 @@ class MediaServingView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
         content_type = self._file_content_type(copy) if photo.video else "image/jpeg"
+        served: HttpResponseBase
         if not use_proxy:
-            return self._serve_file_direct(copy, content_type)
-        response = HttpResponse()
-        response["Content-Type"] = content_type
-        response["X-Accel-Redirect"] = self._protected_media_url(
-            f"{COPIES_DIR}/{photo.owner_id}", os.path.basename(copy)
-        )
-        return response
+            served = self._serve_file_direct(copy, content_type)
+        else:
+            served = HttpResponse()
+            served["Content-Type"] = content_type
+            served["X-Accel-Redirect"] = self._protected_media_url(
+                f"{COPIES_DIR}/{photo.owner_id}", os.path.basename(copy)
+            )
+        return revalidated(served) if photo.video else served
 
     def _metadata_free_media(
         self, photo: Photo, path: str, fname: str, use_proxy: bool
@@ -1235,7 +1258,8 @@ class MediaServingView(APIView):
         transcode_videos: bool,
         use_proxy: bool,
     ) -> HttpResponseBase:
-        if not self._is_owner(photo) and trims.hides_all_footage(photo):
+        thumbnails = "thumbnail" in path
+        if not self._is_owner(photo) and trims.hides_footage(photo, thumbnails):
             return HttpResponse(status=status.HTTP_404_NOT_FOUND)
         poster = self._video_poster_name(photo, path, fname)
         if poster is not None:

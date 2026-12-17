@@ -1,6 +1,7 @@
 import { TextInput } from "@mantine/core";
 import React, { useState } from "react";
-import { formatTimecode, parseTimecode } from "./trimTime";
+import { formatPosition } from "../timeline/format";
+import { parseTimecode } from "./trimTime";
 
 type Props = Readonly<{ label: string; value: number; onChange: (time: number) => void }>;
 
@@ -18,7 +19,7 @@ export function TimeField({ label, value, onChange }: Props) {
       aria-label={label}
       leftSection={<span>{label}</span>}
       leftSectionWidth={44}
-      value={text ?? formatTimecode(value)}
+      value={text ?? formatPosition(value)}
       inputMode="decimal"
       styles={{ input: { fontVariantNumeric: "tabular-nums" } }}
       onFocus={event => event.currentTarget.select()}

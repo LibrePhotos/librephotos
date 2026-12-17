@@ -1,9 +1,11 @@
 import cx from "clsx";
 import React from "react";
-import { formatLength, rulerStep } from "./trimTime";
+import { rulerStep, rulerText } from "./trimTime";
 import classes from "./TrimTimeline.module.css";
 
 type Props = Readonly<{ duration: number; width: number; onSeek: (time: number) => void }>;
+
+const LABEL_ROOM = 44;
 
 export function TrimRuler({ duration, width, onSeek }: Props) {
   if (!(duration > 0) || !(width > 0)) return <div className={classes.ruler} />;
@@ -23,13 +25,13 @@ export function TrimRuler({ duration, width, onSeek }: Props) {
       }}
     >
       {ticks.map(({ time, major }) => {
-        const left = (time / duration) * width;
+        const position = { left: (time / duration) * width };
         return (
           <React.Fragment key={time}>
-            <span className={cx(classes.tick, major && classes.major)} style={{ left }} />
-            {major && (
-              <span className={classes.tickLabel} style={{ left }}>
-                {formatLength(time)}
+            <span className={cx(classes.tick, major && classes.major)} style={position} />
+            {major && position.left + LABEL_ROOM <= width && (
+              <span className={classes.tickLabel} style={position}>
+                {rulerText(time, step)}
               </span>
             )}
           </React.Fragment>

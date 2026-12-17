@@ -222,30 +222,76 @@
 
 .phone {
   position: relative;
+  display: flex;
+  flex-direction: column;
   height: 100dvh;
   overflow: hidden;
   color: var(--mantine-color-white);
   background: var(--mantine-color-black);
 }
 
+.side {
+  display: contents;
+}
+
 .phone .stage {
-  position: absolute;
-  inset: 0 0 calc(210px + env(safe-area-inset-bottom));
+  position: relative;
+  flex: 1;
+  min-height: 0;
   margin: 0;
 }
 
-.phonePanel {
+.phone[data-portrait] .stage {
   position: absolute;
-  inset: auto 12px calc(12px + env(safe-area-inset-bottom));
+  inset: 0;
+}
+
+.phonePanel {
+  position: relative;
   z-index: 2;
   display: flex;
   flex-direction: column;
   gap: 10px;
   padding: 8px 12px 14px;
+  margin: 8px 12px calc(12px + env(safe-area-inset-bottom));
   border: 1px solid var(--mantine-color-dark-4);
   border-radius: 20px;
   background: var(--app-scrim-black-90);
   backdrop-filter: blur(12px);
+}
+
+.phone[data-portrait] .phonePanel {
+  margin-top: auto;
+}
+
+.phone[data-layout="landscape"] {
+  flex-direction: row;
+}
+
+.phone[data-layout="landscape"] .stage {
+  position: relative;
+  inset: auto;
+  flex: 1;
+  margin: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.phone[data-layout="landscape"] .side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: min(380px, 46vw);
+  padding-right: env(safe-area-inset-right);
+  overflow-y: auto;
+}
+
+.phone[data-layout="landscape"] .bar[data-compact] {
+  position: static;
+  padding: 4px 8px 0;
+  background: none;
+}
+
+.phone[data-layout="landscape"] .phonePanel {
+  margin: auto 8px 8px;
 }
 
 .phoneHead {
@@ -253,6 +299,14 @@
   align-items: center;
   justify-content: space-between;
   padding-left: 4px;
+}
+
+.phoneButtons {
+  display: flex;
+}
+
+.noteSlot {
+  min-height: 28px;
 }
 
 .phoneTime {

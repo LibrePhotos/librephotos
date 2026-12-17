@@ -88,6 +88,30 @@ describe("EditedDownloadItems", { timeout: 15000 }, () => {
     expect(item("Download original")).toBeDefined();
   });
 
+  it("saves the trimmed cut of a video as a video named after it", async () => {
+    const { item } = await renderItems({
+      video: true,
+      image_path: ["/photos/beach.MOV"],
+      trim: { start: 1, end: 4, exact: false },
+      edit: { version: 5, rendition: "ready", width: 1920, height: 1080 },
+    });
+    await act(async () => item("Download trimmed")?.click());
+    expect(save.mock.lastCall?.[0]).toMatch(/\/media\/photos\/h1\?v=5$/);
+    expect(save.mock.lastCall?.[1]).toBe("beach-trimmed.mov");
+  });
+
+  it("says the trimmed video is still being made", async () => {
+    const { item, container } = await renderItems({
+      video: true,
+      trim: { start: 1, end: 4, exact: true },
+      edit: { version: 5, rendition: "pending", width: 1920, height: 1080 },
+    });
+    const trimmed = item("Download trimmed");
+    expect(trimmed?.getAttribute("aria-disabled")).toBe("true");
+    const reason = container.ownerDocument.getElementById(trimmed?.getAttribute("aria-describedby") ?? "");
+    expect(reason?.textContent).toBe("The trimmed video is still being made");
+  });
+
   it("adds nothing for a photo without an edit, which downloads as before", async () => {
     const { container } = await renderItems({ edit: null });
     expect(container.querySelectorAll('[role="menuitem"]')).toHaveLength(0);

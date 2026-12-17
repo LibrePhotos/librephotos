@@ -25,15 +25,24 @@ export type TrimTopBarProps = Readonly<{
   onClose: () => void;
 }>;
 
+const PHONE_TARGET = 44;
+
 function BarButton({
   label,
   reason,
   onClick,
+  size = TOOLBAR_BUTTON.size,
   children,
-}: Readonly<{ label: string; reason?: string | false; onClick: () => void; children: React.ReactNode }>) {
+}: Readonly<{
+  label: string;
+  reason?: string | false;
+  onClick: () => void;
+  size?: number;
+  children: React.ReactNode;
+}>) {
   return (
     <DisabledReason reason={reason} label={label} position="bottom">
-      <ActionIcon {...TOOLBAR_BUTTON} aria-label={label} onClick={onClick}>
+      <ActionIcon {...TOOLBAR_BUTTON} size={size} aria-label={label} onClick={onClick}>
         {children}
       </ActionIcon>
     </DisabledReason>
@@ -46,18 +55,25 @@ export function TrimTopBar(props: TrimTopBarProps) {
   const closeLabel = t("editor.close");
   const save = (
     <DisabledReason reason={!props.dirty && t("editor.nothingToSave")} position="bottom">
-      <Button size="compact-md" radius="xl" px="md" loading={props.saving} onClick={props.onSave}>
+      <Button
+        size="compact-md"
+        h={compact ? PHONE_TARGET : undefined}
+        radius="xl"
+        px="md"
+        loading={props.saving}
+        onClick={props.onSave}
+      >
         {t("editor.save")}
       </Button>
     </DisabledReason>
   );
   const revert = props.trimmed && (
-    <BarButton label={t("trim.revert")} onClick={props.onRevert}>
+    <BarButton label={t("trim.revert")} size={PHONE_TARGET} onClick={props.onRevert}>
       <IconHistory size={TOOLBAR_ICON_SIZE} />
     </BarButton>
   );
   const newMovie = compact ? (
-    <BarButton label={t("movies.new")} onClick={props.onNewMovie}>
+    <BarButton label={t("movies.new")} size={PHONE_TARGET} onClick={props.onNewMovie}>
       <IconMovie size={TOOLBAR_ICON_SIZE} />
     </BarButton>
   ) : (
@@ -75,7 +91,12 @@ export function TrimTopBar(props: TrimTopBarProps) {
   return (
     <header className={classes.bar} data-compact={compact || undefined}>
       <Tooltip label={closeLabel} position="bottom">
-        <ActionIcon {...TOOLBAR_BUTTON} aria-label={closeLabel} onClick={props.onClose}>
+        <ActionIcon
+          {...TOOLBAR_BUTTON}
+          size={compact ? PHONE_TARGET : TOOLBAR_BUTTON.size}
+          aria-label={closeLabel}
+          onClick={props.onClose}
+        >
           {compact ? <IconX size={TOOLBAR_ICON_SIZE} /> : <IconArrowLeft size={TOOLBAR_ICON_SIZE} />}
         </ActionIcon>
       </Tooltip>

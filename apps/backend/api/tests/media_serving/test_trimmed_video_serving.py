@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import tempfile
 from collections.abc import Callable
 from typing import Any
@@ -19,6 +20,7 @@ from api.tests.utils import (
     create_test_library_share,
     create_test_user,
 )
+from api.thumbnails import render
 from api.video import transcode_cache
 
 ALL_PUBLIC_SWITCHES = dict.fromkeys(get_default_public_sharing_settings(), True)
@@ -49,6 +51,11 @@ class TrimmedVideoAudienceTest(TrimmedVideoTestCase):
         probed = trims.probe(path)
         assert probed is not None
         return probed.duration
+
+    def status(self, client: APIClient, path: str) -> int:
+        response = client.get(path)
+        _content(response)
+        return int(response.status_code)
 
     def _client(self, user: User | None) -> APIClient:
         client = APIClient()
@@ -172,6 +179,16 @@ class TrimmedVideoAudienceTest(TrimmedVideoTestCase):
         self.assertEqual(response["Content-Type"], "video/mp4")
         self.assertEqual(len(_content(response)), 100)
 
+    def test_a_download_is_named_after_the_video(self):
+        self.ready()
+        for client, name in (
+            (self._client(self.owner), "clip-trimmed.mp4"),
+            (self.direct_share(), "clip.mp4"),
+        ):
+            response = client.get(self.media_url)
+            _content(response)
+            self.assertIn(f'filename="{name}"', response["Content-Disposition"])
+
     def test_the_legacy_video_path_serves_the_cut(self):
         client = self.direct_share()
         self.ready()
@@ -194,15 +211,37 @@ class TrimmedVideoAudienceTest(TrimmedVideoTestCase):
         )
         for path in paths:
             with self.subTest(path=path):
-                self.assertEqual(owner.get(path).status_code, 200)
+                self.assertEqual(self.status(owner, path), 200)
                 for name, client in clients.items():
                     with self.subTest(audience=name):
-                        self.assertEqual(client.get(path).status_code, 404)
+                        self.assertEqual(self.status(client, path), 404)
         self.run_queued()
         for path in paths:
             for name, client in clients.items():
                 with self.subTest(path=path, audience=name, ready=True):
-                    self.assertEqual(client.get(path).status_code, 200)
+                    self.assertEqual(self.status(client, path), 200)
+
+    def test_thumbnails_of_the_cut_away_footage_stay_hidden(self):
+        clients = {name: make() for name, make in self.audiences().items()}
+        owner = self._client(self.owner)
+        path = f"/media/thumbnails_big/{self.photo.image_hash}"
+        failing = mock.patch.object(
+            render, "regenerate_thumbnails", side_effect=OSError("disk full")
+        )
+        for start, end in ((2.5, 6.0), (5.5, 7.0)):
+            self.trim(start, end)
+            with failing:
+                self.run_queued()
+            self.assertEqual(self.status(owner, path), 200)
+            for name, client in clients.items():
+                with self.subTest(audience=name):
+                    self.assertEqual(self.status(client, path), 404)
+                    self.assertEqual(self.status(client, self.media_url), 200)
+            self.photo.thumbnail.refresh_from_db()
+            render.regenerate_thumbnails(self.photo.thumbnail)
+            for name, client in clients.items():
+                with self.subTest(audience=name, regenerated=True):
+                    self.assertEqual(self.status(client, path), 200)
 
     def test_the_thumbnails_show_the_cut(self):
         big = os.path.join(
@@ -283,3 +322,61 @@ class TrimmedVideoProxyTest(TrimmedVideoTestCase):
         )
         self.assertIn('filename="clip.mp4"', response["Content-Disposition"])
         self.assertNotIn("protected_media/edits", owner["X-Accel-Redirect"])
+
+
+class TrimmedVideoRevalidationTest(TrimmedVideoTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.trim(2.5, 6.0)
+        self.run_queued()
+        recipient = create_test_user()
+        self.photo.shared_to.add(recipient)
+        self.recipient = APIClient()
+        self.recipient.force_authenticate(user=recipient)
+        self.url = f"/media/photos/{self.photo.image_hash}"
+
+    def get(self, client: APIClient, url: str, **headers: str) -> Any:
+        response = client.get(url, headers=headers)
+        _content(response)
+        return response
+
+    def test_served_videos_are_revalidated_and_ranged(self):
+        for name, client, query in (
+            ("recipient", self.recipient, ""),
+            ("owner", self.client, ""),
+            ("owner untrimmed", self.client, "?untrimmed=1"),
+            ("owner original", self.client, "?original=1"),
+        ):
+            with self.subTest(name):
+                whole = self.get(client, self.url + query)
+                self.assertEqual(whole["Cache-Control"], "private, no-cache")
+                ranged = self.get(client, self.url + query, Range="bytes=0-99")
+                self.assertEqual(ranged.status_code, 206)
+                self.assertEqual(ranged["Cache-Control"], "private, no-cache")
+                again = self.get(
+                    client, self.url + query, **{"If-None-Match": whole["ETag"]}
+                )
+                self.assertEqual(again.status_code, 304)
+
+    def test_the_proxy_is_told_to_revalidate(self):
+        with override_settings(SERVE_FRONTEND=False):
+            for client, query in (
+                (self.recipient, ""),
+                (self.client, "?untrimmed=1"),
+                (self.client, "?original=1"),
+            ):
+                with self.subTest(query=query):
+                    response = self.get(client, self.url + query)
+                    self.assertIn("X-Accel-Redirect", response)
+                    self.assertEqual(response["Cache-Control"], "private, no-cache")
+
+    def test_a_cached_conversion_is_revalidated(self):
+        root = tempfile.mkdtemp(prefix="librephotos-transcodes")
+        self.addCleanup(shutil.rmtree, root, True)
+        with override_settings(TRANSCODE_CACHE_ROOT=root, TRANSCODE_CACHE_MAX_GB=1):
+            source = trims.video_source(self.photo, owner=False, untrimmed=False)
+            with open(os.path.join(root, source.key + ".mp4"), "wb") as out:
+                out.write(b"\0" * 64)
+            response = self.get(self.recipient, self.url + "?transcode=1")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Cache-Control"], "private, no-cache")

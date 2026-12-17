@@ -3,21 +3,31 @@ import { Loader, Text } from "@mantine/core";
 import React, { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useEditorLeaveGuard } from "../../editor/shell/useEditorLeaveGuard";
-import { useCompactViewer } from "../../lightbox/useCompactViewer";
 import { useNewMovie } from "../../movies/useNewMovie";
 import { useSourcePeaks } from "../shared/usePeaks";
+import { formatLength } from "../timeline/format";
 import { RevertTrimModal, TrimConflictModal, UnsavedTrimModal } from "./TrimDialogs";
 import classes from "./TrimEditor.module.css";
 import { TrimInspector } from "./TrimInspector";
 import { TrimPhonePanel } from "./TrimPhonePanel";
 import { fileNameOf, trimMediaOf } from "./trimSource";
-import { clampRange, isWhole, sameRange, trimHistory, trimReducer, wholeVideo, type TrimRange } from "./trimState";
-import { formatLength } from "./trimTime";
+import {
+  clampRange,
+  cutsExactly,
+  isWhole,
+  keptLength,
+  sameRange,
+  trimHistory,
+  trimReducer,
+  wholeVideo,
+  type TrimRange,
+} from "./trimState";
 import { TrimTimeline, type Edge } from "./TrimTimeline";
 import { TrimTopBar } from "./TrimTopBar";
 import { LiveTime, TrimTransport } from "./TrimTransport";
 import { useKeyframe } from "./useKeyframe";
 import { useTrimKeys } from "./useTrimKeys";
+import { useTrimLayout } from "./useTrimLayout";
 import { useTrimPersistence } from "./useTrimPersistence";
 import { useTrimPlayer } from "./useTrimPlayer";
 
@@ -45,7 +55,8 @@ function StageNote({ status }: Readonly<{ status: string }>) {
 }
 
 export function TrimWorkspace({ photo, trim, duration, onClose }: Props) {
-  const compact = useCompactViewer();
+  const layout = useTrimLayout();
+  const compact = layout !== "desktop";
   const media = useMemo(() => trimMediaOf(photo), [photo]);
   const { player, state, attach } = useTrimPlayer(media.source);
   const [saved, setSaved] = useState<TrimRange | null>(() => savedRange(trim));
@@ -62,8 +73,11 @@ export function TrimWorkspace({ photo, trim, duration, onClose }: Props) {
   const newMovie = useNewMovie();
   const peaks = useSourcePeaks(compact ? null : media.file.url, duration);
   const keyframe = useKeyframe(media.file.url, range.start, !range.exact && media.file.playable);
+  const kept = keptLength(range, keyframe, duration);
+  const exactCut = cutsExactly(range, keyframe, duration);
   const persistence = useTrimPersistence({
     photoId: photo.id,
+    imageHash: photo.image_hash,
     baseVersion: trim.version,
     onSaved: setSaved,
     onDone: onClose,
@@ -102,6 +116,8 @@ export function TrimWorkspace({ photo, trim, duration, onClose }: Props) {
     player,
     setIn: () => set(moveEdge("start", player.time.get())),
     setOut: () => set(moveEdge("end", player.time.get())),
+    toStart: () => player.seek(range.start),
+    toEnd: () => player.seek(range.end),
     undo: () => dispatch({ type: "undo" }),
     redo: () => dispatch({ type: "redo" }),
     save: () => {
@@ -145,8 +161,9 @@ export function TrimWorkspace({ photo, trim, duration, onClose }: Props) {
       onClose={guard.requestClose}
     />
   );
+  const poster = { backgroundImage: `url(${media.posterUrl})` };
   const video = (
-    <div ref={stage} className={classes.stage} style={{ backgroundImage: `url(${media.posterUrl})` }}>
+    <div ref={stage} className={classes.stage} style={poster}>
       <div ref={attach} className={classes.video} />
       <StageNote status={state.status} />
     </div>
@@ -155,19 +172,27 @@ export function TrimWorkspace({ photo, trim, duration, onClose }: Props) {
   return (
     <>
       {compact ? (
-        <div className={classes.phone}>
+        <div className={classes.phone} data-layout={layout} data-portrait={media.aspect < 1 || undefined}>
           {video}
-          {topBar}
-          <TrimPhonePanel
-            player={player}
-            playing={state.playing}
-            muted={muted}
-            onMute={() => setMuted(value => !value)}
-            range={range}
-            keyframe={keyframe}
-            onExact={exact => set({ ...present, exact })}
-            timeline={timeline}
-          />
+          <div className={classes.side}>
+            {topBar}
+            <TrimPhonePanel
+              player={player}
+              playing={state.playing}
+              muted={muted}
+              onMute={() => setMuted(value => !value)}
+              range={range}
+              keyframe={keyframe}
+              kept={kept}
+              exactCut={exactCut}
+              onExact={exact => set({ ...present, exact })}
+              canUndo={history.past.length > 0}
+              canRedo={history.future.length > 0}
+              onUndo={() => dispatch({ type: "undo" })}
+              onRedo={() => dispatch({ type: "redo" })}
+              timeline={timeline}
+            />
+          </div>
         </div>
       ) : (
         <div className={classes.workspace}>
@@ -187,6 +212,8 @@ export function TrimWorkspace({ photo, trim, duration, onClose }: Props) {
               range={range}
               duration={duration}
               keyframe={keyframe}
+              kept={kept}
+              exactCut={exactCut}
               onStart={time => set(moveEdge("start", time))}
               onEnd={time => set(moveEdge("end", time))}
               onExact={exact => set({ ...present, exact })}
