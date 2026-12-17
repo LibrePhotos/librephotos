@@ -70,6 +70,30 @@
   --app-support-hover: color-mix(in srgb, var(--mantine-color-pink-9) 88%, black);
   --app-rewind-highlight: var(--mantine-color-yellow-4);
   --app-rewind-people: var(--mantine-color-pink-9);
+  --app-video-selection: var(--mantine-color-yellow-4);
+  --app-video-on-selection: var(--mantine-color-dark-9);
+  --app-video-playhead: var(--mantine-primary-color-3);
+  --app-video-playhead-phone: var(--mantine-color-white);
+  --app-video-skimmer: var(--mantine-color-red-4);
+  --app-video-on-skimmer: #2b0a0a;
+  --app-video-clip: #7cacf8;
+  --app-video-clip-bg: #0f2b55;
+  --app-video-clip-edge: #2b5aa0;
+  --app-video-clip-sound: #0b2244;
+  --app-video-photo: var(--mantine-color-orange-3);
+  --app-video-photo-bg: #3a2a12;
+  --app-video-photo-edge: #8a6a3a;
+  --app-video-photo-sound: #231a0c;
+  --app-video-title: var(--mantine-color-violet-3);
+  --app-video-title-bg: #3b2a6e;
+  --app-video-title-edge: var(--mantine-color-violet-4);
+  --app-video-title-text: var(--mantine-color-violet-1);
+  --app-video-music: var(--mantine-color-teal-3);
+  --app-video-music-bg: #0b3b30;
+  --app-video-music-edge: var(--mantine-color-teal-5);
+  --app-video-music-text: var(--mantine-color-teal-1);
+  --app-video-missing-bg: #3b1214;
+  --app-video-missing-edge: var(--mantine-color-red-6);
 }
 
 /*
