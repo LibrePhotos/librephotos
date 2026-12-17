@@ -21,15 +21,17 @@ is a setting stored with the video, and a movie is a new video that LibrePhotos 
 4. Pick how to cut (see [Fast or exact](#fast-or-exact)).
 5. Click **Save**.
 
-**Keep** shows how long the trimmed video is. Click or drag in the strip to move the playhead, and
-press `Space` to play the part you keep.
+**Keep** shows how long the trimmed video will be, to a tenth of a second. Click or drag in the strip
+to move the playhead, and press `Space` to play the part you keep.
 
 After you save, the viewer says *Cutting the video* for a moment and then plays the trimmed video.
 The trimmed video is what everyone sees, in the grids, in downloads and for the people you share it
-with. Only you can trim, and only your own videos: videos someone shares with you, and videos on a
+with. In the viewer's **⋮** menu, **Download trimmed** saves the trimmed video and **Download
+original** the untouched file. Only you can trim, and only your own videos: videos someone shares with you, and videos on a
 public link, have no trim button.
 
-On a phone the editor shows the video with the strip, the play button and the cut choice below it.
+On a phone the editor shows the video with the strip, the play button, undo and redo, and the cut
+choice below it. Turn the phone sideways to see the video on the left and the tools on the right.
 
 ![The trim editor on a phone: the video, and below it the time, Keep 0:11, the strip with its yellow handles, a play button and Fast or Exact.](/img/guide/trim-video-phone.webp)
 
@@ -37,7 +39,8 @@ On a phone the editor shows the video with the strip, the play button and the cu
 
 - **Fast** copies the video without encoding it again. It is quick and keeps the full quality, but a
   video can only start at a keyframe, so the cut may start a little earlier than your handle. The
-  editor shows where: *Starts at 0:03.04*.
+  editor shows where, *Starts at 0:03.04*, marks that extra part on the strip and counts it in
+  **Keep**. When you open the editor again, **In** stands where the cut really starts.
 - **Exact** encodes the video again, so it starts and ends exactly at your handles. It takes longer
   and makes an H.264 video.
 
@@ -52,6 +55,8 @@ was never changed, so nothing is lost.
 |-----|--------|
 | `Space` | Play / pause |
 | `k` / `l` | Pause / play |
+| `j` | One second back |
+| `Home` / `End` | Go to the start / the end of the part you keep |
 | `i` / `o` | Set the start / the end at the playhead |
 | `←` / `→` | One frame back / forward; on a focused handle, move that handle |
 | `Shift` + `←` / `→` | 30 frames back / forward, about a second |
@@ -77,8 +82,9 @@ most 200 clips. **New movie** is for your own photos: photos shared with you are
 ![The Movies page: six movie cards in their own shapes, each with its name, its length and a 16:9, 4:3, 1:1 or 9:16 badge.](/img/guide/movies-page.webp)
 
 All your movies are on the **Movies** page: open **Albums** and click **Movies**. Each card shows
-the movie's cover in its shape, its name and its length. While a movie is being made, the card
-shows how far it got; a check mark means it is made.
+the movie's cover in its shape, its name, its length and the day you last changed it. While a movie
+is being made, the card shows how far it got; **Made** means its video is in your library.
 
-The **⋮** on a card has **Rename**, **Duplicate** and **Delete movie**. A copy keeps the clips but
+The **⋮** on a card has **Rename**, **Duplicate** and **Delete movie**, and once the movie is made
+**Open video** and **Download**. A copy keeps the clips but
 not the music. Deleting a movie keeps the videos already made from it in your library.
