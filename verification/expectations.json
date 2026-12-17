@@ -13175,6 +13175,60 @@
         "name": "AtMostOneStrayBatch"
       },
       "mutation": "Remove leaves the running embedding job alone: it keeps writing batch after batch of nature embeddings for a pack that was removed"
+    },
+    {
+      "spec": "metadata/VideoTrim.tla",
+      "config": "metadata/VideoTrim.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/VideoTrim.tla",
+      "config": "metadata/VideoTrimLostTask.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/VideoTrim.tla",
+      "config": "metadata/VideoTrimLostTaskNoSweep.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "Without fail_lost_renditions sweeping trim: keys, a cut whose task was lost stays pending forever"
+    },
+    {
+      "spec": "metadata/VideoTrim.tla",
+      "config": "metadata/VideoTrimNoVersionCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ReadyHasCut"
+      },
+      "mutation": "_publish marks ready without the version condition: an older trim's cut makes a newer trim ready with no cut on disk"
+    },
+    {
+      "spec": "metadata/VideoTrim.tla",
+      "config": "metadata/VideoTrimRevertUnguarded.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ReadyHasCut"
+      },
+      "mutation": "_after_revert removes the cuts without checking the row's version: a late revert callback deletes the cut of a newer trim that is ready"
+    },
+    {
+      "spec": "metadata/VideoTrim.tla",
+      "config": "metadata/VideoTrimRescanUnfenced.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LatestUserTrimKept"
+      },
+      "mutation": "cut_again stores the trim it loaded without base_version, overwriting a trim the owner saved meanwhile"
+    },
+    {
+      "spec": "metadata/VideoTrim.tla",
+      "config": "metadata/VideoTrimOthersGetOriginal.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoUncutFootageToOthers"
+      },
+      "mutation": "served_cut falls back to the original while no cut is on disk: a share sees the footage the owner cut away before the first cut is ready"
     }
   ]
 }
