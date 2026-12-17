@@ -121,6 +121,32 @@ def save_movie(
     return movie
 
 
+def duplicate_movie(movie_id: uuid.UUID, user: User, title: str | None) -> Movie:
+    copy_id = uuid.uuid4()
+    folder = files.movie_dir(copy_id)
+    try:
+        with transaction.atomic():
+            movie = Movie.objects.owned_by(user).select_for_update().get(pk=movie_id)
+            music = files.music_path(movie.pk, movie.music_file)
+            target = ""
+            if music is not None and os.path.isfile(music):
+                target = files.new_music_name()
+                os.makedirs(folder, exist_ok=True)
+                files.link_or_copy(music, os.path.join(folder, target))
+            return Movie.objects.create(
+                id=copy_id,
+                owner=user,
+                title=title or movie.title,
+                document=movie.document,
+                music_name=movie.music_name if target else "",
+                music_file=target,
+                music_duration=movie.music_duration if target else None,
+            )
+    except BaseException:
+        files.remove_path(folder)
+        raise
+
+
 def delete_movie(movie_id: uuid.UUID, user: User) -> None:
     with transaction.atomic():
         movie = Movie.objects.owned_by(user).select_for_update().get(pk=movie_id)

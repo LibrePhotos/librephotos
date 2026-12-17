@@ -119,6 +119,10 @@ class MovieCreateRequest(serializers.Serializer[None]):
     aspect = serializers.ChoiceField(choices=MOVIE_ASPECTS, default="16:9")
 
 
+class MovieDuplicateRequest(serializers.Serializer[None]):
+    title = serializers.CharField(max_length=200, required=False)
+
+
 class MovieUpdateRequest(serializers.Serializer[None]):
     title = serializers.CharField(max_length=200)
     document = MovieDocumentField()

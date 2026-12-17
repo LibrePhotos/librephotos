@@ -239,18 +239,11 @@ def _stage(movie: Movie, document: Document, titles: Mapping[str, bytes]) -> str
                 out.write(data)
         music = files.music_path(movie.pk, movie.music_file)
         if document.music is not None and music is not None and os.path.isfile(music):
-            _link_or_copy(music, os.path.join(folder, MUSIC_NAME))
+            files.link_or_copy(music, os.path.join(folder, MUSIC_NAME))
     except BaseException:
         files.remove_path(folder)
         raise
     return folder
-
-
-def _link_or_copy(source: str, target: str) -> None:
-    try:
-        os.link(source, target)
-    except OSError:
-        shutil.copyfile(source, target)
 
 
 def start_export(

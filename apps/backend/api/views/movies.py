@@ -34,6 +34,7 @@ from api.movies.document import DocumentError
 from api.serializers import movie_answers
 from api.serializers.movies import (
     MovieCreateRequest,
+    MovieDuplicateRequest,
     MovieExportRequest,
     MovieExportSerializer,
     MovieMediaRequest,
@@ -154,6 +155,25 @@ class MovieView(APIView):
         movie = _movie(request, movie_id)
         store.delete_movie(movie.pk, request_user(request))
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class MovieDuplicateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        operation_id="movie_duplicate",
+        description=(
+            "Copy the movie with its document and its music file, titled title or as "
+            "the movie is; the export is not copied."
+        ),
+        request=MovieDuplicateRequest,
+        responses={201: MovieSerializer},
+    )
+    def post(self, request: Request, movie_id: uuid.UUID) -> Response:
+        movie = _movie(request, movie_id)
+        data = parse_body(request, MovieDuplicateRequest)
+        copy = store.duplicate_movie(movie.pk, request_user(request), data.get("title"))
+        return Response(_detail(request, copy.pk), status=status.HTTP_201_CREATED)
 
 
 class MovieMediaView(APIView):
