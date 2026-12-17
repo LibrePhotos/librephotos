@@ -79,7 +79,7 @@ describe("FacesReviewLink", () => {
   it("formats the capped number in a language whose code Intl does not take as it is", async () => {
     await act(() => i18n.changeLanguage("zh_Hans"));
     try {
-      expect(render(1500).textContent).toBe("待检查 999+ 张人脸");
+      expect(render(1500).textContent).toBe("999+ 张人脸待命名或检查");
     } finally {
       await act(() => i18n.changeLanguage("en"));
     }
