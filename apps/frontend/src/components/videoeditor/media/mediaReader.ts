@@ -12,14 +12,14 @@ export type VideoFile = Readonly<{
   playable: boolean;
 }>;
 
-export type FilmstripRequest = Readonly<{
+type FilmstripRequest = Readonly<{
   video: VideoFile;
   times: readonly number[];
   height: number;
   visible?: TimeRange;
 }>;
 
-export type FilmstripMethod = "decoder" | "seeking" | "poster" | "none";
+type FilmstripMethod = "decoder" | "seeking" | "poster" | "none";
 
 export type MediaReader = Readonly<{
   keyframeAtOrBefore: (url: string, time: number, signal?: AbortSignal) => Promise<number | null>;
@@ -43,7 +43,7 @@ export type MediaReaderOptions = Readonly<{
 
 const DEFAULT_CACHE_BYTES = 96 * 1024 * 1024;
 const PEAK_BUCKETS_BYTES = 4;
-export const DECODE_WHOLE_MUSIC_SECONDS = 600;
+const DECODE_WHOLE_MUSIC_SECONDS = 600;
 
 async function loadMediabunny(): Promise<DemuxReader> {
   const module = await import("./mediabunnyReader");

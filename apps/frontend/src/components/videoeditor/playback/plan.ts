@@ -16,8 +16,8 @@ export type Plan = Readonly<{
   music: Readonly<{ time: number; gain: number }> | null;
 }>;
 
-export const MUSIC_FADE_SECONDS = 2;
-export const LOOKAHEAD_SECONDS = 4;
+const MUSIC_FADE_SECONDS = 2;
+const LOOKAHEAD_SECONDS = 4;
 
 export function musicAt(music: MovieMusic | null, total: number, time: number) {
   if (music === null || time >= total) return null;

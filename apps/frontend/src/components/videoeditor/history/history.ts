@@ -1,6 +1,6 @@
 export const HISTORY_LIMIT = 200;
 
-export type Snapshot<D, S> = Readonly<{ document: D; selection: S }>;
+type Snapshot<D, S> = Readonly<{ document: D; selection: S }>;
 
 export type History<D, S> = Readonly<{
   past: readonly Snapshot<D, S>[];

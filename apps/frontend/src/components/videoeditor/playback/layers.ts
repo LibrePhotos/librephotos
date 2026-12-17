@@ -43,7 +43,7 @@ export function volumeControllable(element: HTMLMediaElement): boolean {
   return controllable;
 }
 
-export function startMedia(element: HTMLMediaElement): void {
+function startMedia(element: HTMLMediaElement): void {
   if (!element.paused) return;
   const started = element.play();
   if (started !== undefined) started.catch(() => undefined);

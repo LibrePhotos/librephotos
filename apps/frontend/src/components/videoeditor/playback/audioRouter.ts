@@ -1,4 +1,4 @@
-export type AudioRoute = Readonly<{ setGain: (gain: number) => void }>;
+type AudioRoute = Readonly<{ setGain: (gain: number) => void }>;
 
 export type AudioRouter = Readonly<{
   route: (element: HTMLMediaElement) => AudioRoute | null;

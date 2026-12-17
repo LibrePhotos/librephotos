@@ -19,9 +19,8 @@ import { movieMediaUrls, type MediaUrls } from "./sources";
 import { createStore, type Store } from "./store";
 
 export type { SourceStatus };
-export type { AudioMode };
 
-export type EngineState = Readonly<{
+type EngineState = Readonly<{
   playing: boolean;
   buffering: boolean;
   ended: boolean;

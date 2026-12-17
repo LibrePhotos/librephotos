@@ -37,8 +37,8 @@ export type AutosaveOptions = Readonly<{
   clearTimer?: (handle: number) => void;
 }>;
 
-export const AUTOSAVE_DELAY_MS = 1500;
-export const AUTOSAVE_RETRY_MS = 10000;
+const AUTOSAVE_DELAY_MS = 1500;
+const AUTOSAVE_RETRY_MS = 10000;
 
 export function createMovieAutosave(options: AutosaveOptions): MovieAutosave {
   const setTimer = options.setTimer ?? ((callback, ms) => window.setTimeout(callback, ms));
