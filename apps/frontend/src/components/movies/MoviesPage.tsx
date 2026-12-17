@@ -12,8 +12,8 @@ import { PageHeader } from "../PageHeader";
 import { DeleteMovieModal, RenameMovieModal } from "./MovieDialogs";
 import { MovieGrid } from "./MovieGrid";
 import gridClasses from "./MovieGrid.module.css";
-import { useDuplicateMovieMutation } from "./movieMutations";
 import { NewMovieButton } from "./NewMovieButton";
+import { useDuplicateMovie } from "./useDuplicateMovie";
 import { useNewMovie } from "./useNewMovie";
 
 function LoadingGrid() {
@@ -32,12 +32,10 @@ export function MoviesPage() {
   const failure = useListFailure(query);
   const movies = query.data;
   const newMovie = useNewMovie();
-  const duplicate = useDuplicateMovieMutation();
+  const onDuplicate = useDuplicateMovie();
   const [renaming, setRenaming] = useState<MovieSummary | null>(null);
   const [deleting, setDeleting] = useState<MovieSummary | null>(null);
   const startEmpty = () => newMovie.start([]);
-  const onDuplicate = (movie: MovieSummary) =>
-    duplicate.mutate({ movieId: movie.id, title: t("movies.copyOf", { title: movie.title }) });
 
   return (
     <>
