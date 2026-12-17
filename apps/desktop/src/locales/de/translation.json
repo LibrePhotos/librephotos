@@ -1157,6 +1157,8 @@
     "backupSwitch": "Diese Bibliothek auf {{host}} sichern",
     "pausedNote": "Pausiert: Prüfungen laufen weiter, Uploads warten.",
     "checking": "Wird geprüft",
+    "unchecked": "Noch nicht geprüft",
+    "uncheckedDetail": "Wird geprüft, sobald die Sicherung an ist",
     "filesOn": "Dateien auf {{host}}",
     "presentOf_one": "{{present, number}} von {{count, number}} auf {{host}}",
     "presentOf_other": "{{present, number}} von {{count, number}} auf {{host}}",

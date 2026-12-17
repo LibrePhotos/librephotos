@@ -22,7 +22,7 @@ How the app reads and watches folders is described for developers in [Developmen
 
 ## The timeline {#the-timeline}
 
-**Photos** shows every library picture (other [views](#views) are a click on the title away); a folder in the sidebar shows only that folder. Click a picture to open it in the [viewer](./viewer.md), where `←` and `→` move through the same list.
+**Photos** shows every library picture (other [views](#views) are a click on the title away); a folder in the sidebar shows only that folder. Click a picture to open it in the [viewer](./viewer.md), where `←` and `→` move through the same list. <Since version="1.9.0" /> In a narrow window, **Select**, **Filter**, **Sort** and the other buttons move under the page title instead of squeezing it; up to 1.8.0 the title could break in the middle of a word.
 
 <Since version="1.9.0" /> The timeline works like the LibrePhotos web app's:
 
@@ -116,7 +116,7 @@ So `march 2023 canon` finds the pictures taken in March 2023 with a Canon camera
 
 Without [smart search](#smart-search) the app does not look at what is in a picture: without a server, `dog` finds only pictures whose file name, folder, caption or keywords have a word starting with *dog*. Month names are in English.
 
-When a server is connected, the server's search runs as well, which finds people, things, places and captions the server knows about. **All**, **This computer** and **LibrePhotos** choose which results to show.
+When a server is connected, the server's search runs as well, which finds people, things, places and captions the server knows about. **All**, **This computer** and **LibrePhotos** choose which results to show. <Since version="1.9.0" /> While the server is still being asked, **All** and **LibrePhotos** show no number yet, instead of 0.
 
 <Since version="1.9.0" /> A picture that is only on the server opens in the viewer, like one on this computer: see [Photos that are only on the server](./server.md#photos-only-on-the-server).
 

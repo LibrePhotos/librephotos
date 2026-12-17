@@ -322,6 +322,8 @@ The caches keyed by a file's mtime (Rust memory and disk caches, tiles, the webv
 
 Promise: a picture served after a rotation shows the file as it is now (`NeverStale`).
 
+A tile's id also holds `TILE_FORMAT`, a constant bumped when what tiles show changes (3 since RAW tiles come from the camera's full-size preview, `decode/raw.rs`), so an older app's tiles on disk are never served; it is the same for every file and every step of the model, which keys by mtime alone.
+
 | Action | Code |
 |---|---|
 | `Tick` | wall time moves by one mtime granule |

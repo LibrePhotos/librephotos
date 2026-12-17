@@ -57,6 +57,7 @@ import { serverCall } from "../server/errors";
 import { client, serverUrl, signIn, signedInUser, signOut } from "../server/session";
 import { cutSemantic, fuseRows, SEMANTIC_TOP_K } from "../smart/fusion";
 import { smartFeature, textFeature } from "../smart/state";
+import { EMPTY_COUNTS, remoteCounts, type RemoteCounts } from "./backupCounts";
 import { addRoot, removeRoot, rootOf, setRootsBackup, writeLooseFile, type LibraryProgress } from "./indexer";
 
 export type { LibraryProgress };
@@ -86,17 +87,7 @@ export type LibraryFile = FileEntry & {
 export type Root = { id: string; path: string; fileCount: number; shownCount: number; timelineCount: number };
 export type LibraryStatus = { root: Root | null; file: LibraryFile | null };
 
-export type RemoteCounts = {
-  total: number;
-  unknown: number;
-  present: number;
-  absent: number;
-  uploading: number;
-  failed: number;
-  refused: number;
-  wanted: number;
-  pendingBytes: number;
-};
+export type { RemoteCounts };
 export type Upload = { name: string; sent: number; total: number };
 export type ServerStatus = {
   connected: boolean;
@@ -121,7 +112,6 @@ export type RemoteOf = {
 };
 export type HashMatch = { hash: string; file: LibraryFile };
 
-const EMPTY_COUNTS: RemoteCounts = { total: 0, unknown: 0, present: 0, absent: 0, uploading: 0, failed: 0, refused: 0, wanted: 0, pendingBytes: 0 };
 export const OFFLINE_STATUS: ServerStatus = {
   connected: false,
   url: null,
@@ -367,18 +357,7 @@ export type ServerState = Pick<ServerStatus, "connected" | "url" | "username" | 
 
 async function backupCounts(): Promise<RemoteCounts> {
   const [c, refused] = await Promise.all([localBackupCounts(db, "folder"), refusedUploadCount(db)]);
-  const queued = c.pending + c.checking + c.uploading + c.failed;
-  return {
-    total: c.total,
-    present: c.onServer,
-    absent: c.pending,
-    uploading: c.uploading,
-    failed: c.failed,
-    refused,
-    unknown: c.checking + (c.total - c.hashed),
-    wanted: queued,
-    pendingBytes: c.pendingBytes,
-  };
+  return remoteCounts(c, refused);
 }
 
 export async function serverState(): Promise<ServerState> {
@@ -448,7 +427,7 @@ export async function serverRemoteOf(path: string): Promise<RemoteOf> {
   const answer = await serverCall(() => endpoints.uploadExists(client, md5, userId));
   if (answer.exists) {
     const photoId = answer.photo_id ?? null;
-    await recordServerHas(db, row.id, photoId);
+    if (local.state !== "present") await recordServerHas(db, row.id, photoId);
     return { ...local, state: "present", photoId };
   }
   return { ...local, state: local.state === "failed" || local.state === "absent" ? local.state : "absent" };

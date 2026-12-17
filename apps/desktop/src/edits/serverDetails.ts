@@ -20,6 +20,8 @@ export function useServerDetails(file: FileEntry | null): [ServerDetails, () => 
   const [state, setState] = useState<ServerDetails>({ status: "loading" });
   const [tick, setTick] = useState(0);
   const last = useRef<string | null>(null);
+  const asked = useRef(0);
+  const shown = useRef(0);
 
   useEffect(() => {
     let timer = 0;
@@ -36,16 +38,24 @@ export function useServerDetails(file: FileEntry | null): [ServerDetails, () => 
     };
   }, []);
 
-  const key = file ? `${file.path}|${file.modifiedMs}` : "";
+  const key = file ? `${status.url ?? ""}|${status.userId ?? ""}|${file.path}|${file.modifiedMs}` : "";
   useEffect(() => {
     if (!status.connected || !file) return;
-    let live = true;
-    if (last.current !== key) setState({ status: "loading" });
+    const mine = ++asked.current;
+    if (last.current !== key) {
+      setState({ status: "loading" });
+      shown.current = mine;
+    }
     last.current = key;
+    const show = (next: ServerDetails) => {
+      if (last.current !== key || mine < shown.current) return;
+      shown.current = mine;
+      setState(next);
+    };
     serverRemoteOf(file.path)
       .then(async remote => {
         if (remote.state !== "present" || !remote.photoId) {
-          if (live) setState({ status: "ready", remote, photo: null, albums: null });
+          show({ status: "ready", remote, photo: null, albums: null });
           return;
         }
         const id = remote.photoId;
@@ -53,14 +63,9 @@ export function useServerDetails(file: FileEntry | null): [ServerDetails, () => 
           fetchServerPhotoDetails(id).catch(() => null),
           fetchPhotoAlbums(remote.imageHash ?? id).catch(() => null),
         ]);
-        if (live) setState({ status: "ready", remote, photo, albums });
+        show({ status: "ready", remote, photo, albums });
       })
-      .catch((err: unknown) => {
-        if (live) setState({ status: "error", error: errorText(err) });
-      });
-    return () => {
-      live = false;
-    };
+      .catch((err: unknown) => show({ status: "error", error: errorText(err) }));
   }, [key, file?.path, status.connected, tick]);
 
   const reload = useCallback(() => setTick(t => t + 1), []);

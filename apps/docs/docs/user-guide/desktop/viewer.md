@@ -14,7 +14,7 @@ The viewer shows one picture at a time, with the other pictures of its folder in
 - Drop a file onto the window.
 - Click a picture in the [library](./library.md).
 
-The viewer opens what the app can show: JPEG, PNG, GIF, WebP, BMP, TIFF, HEIC and HEIF, AVIF, JPEG XL, camera RAW files (Canon, Nikon, Sony, Fujifilm, Olympus, Panasonic, Pentax, Samsung, DNG and more) and videos (MP4, MOV, WebM, MKV, AVI). Very large pictures (more than 24 megapixels) are drawn in tiles when you zoom in, so zooming stays smooth.
+The viewer opens what the app can show: JPEG, PNG, GIF, WebP, BMP, TIFF, HEIC and HEIF, AVIF, JPEG XL, camera RAW files (Canon, Nikon, Sony, Fujifilm, Olympus, Panasonic, Pentax, Samsung, DNG and more) and videos (MP4, MOV, WebM, MKV, AVI). Very large pictures (more than 24 megapixels) are drawn in tiles when you zoom in, so zooming stays smooth. <Since version="1.9.0" /> A RAW file looks the same at every zoom: when the camera stored a full-size preview in it, as most cameras do, the zoomed-in tiles come from that preview, like the picture at fit. Up to 1.8.0 they came from a develop of the sensor data, which looked darker and flatter than the camera's picture. The [photo editor](./photo-editor.md) still starts from the sensor data, so a RAW file looks darker there until you edit it.
 
 ## Moving around {#moving-around}
 
