@@ -1,6 +1,197 @@
 {
-  "latest": "1.8.0",
+  "latest": "1.9.0",
   "releases": [
+    {
+      "release": "1.9.0",
+      "versions": [
+        "1.9.0"
+      ],
+      "date": "2026-12-17T12:00:00.000Z",
+      "title": "1.9.0: LibrePhotos for Linux, a search that filters, and tags that find more photos",
+      "permalink": "/blog/1-9-0",
+      "summary": "LibrePhotos now runs on Linux, the search field is also the filter, tags find more photos like their own, and the People page suggests merges. Everyone should update.",
+      "highlights": [
+        {
+          "id": "linux",
+          "audience": "all",
+          "title": "LibrePhotos for Linux",
+          "body": "One command installs LibrePhotos on a Linux computer, without Docker. It updates itself from the app. LibrePhotos Viewer comes for Linux too, as .deb, .rpm and AppImage.",
+          "learn_more": "/docs/installation/linux#installing"
+        },
+        {
+          "id": "search-is-the-filter",
+          "audience": "all",
+          "title": "The search is the filter",
+          "body": "Click the search field for suggestions and your last searches. The filter icon finds photos by person, camera, lens, date or place, without any words. The timeline's choices are in View options.",
+          "learn_more": "/docs/user-guide/search#filter-without-words",
+          "open_in_app": "/"
+        },
+        {
+          "id": "merge-and-hide-people",
+          "audience": "all",
+          "title": "Merge and hide people",
+          "body": "Suggested merges on the People page lists people who are probably the same person. Hide the people you do not want to see there. People with a birth date get birthday memories.",
+          "learn_more": "/docs/user-guide/albums#suggested-merges",
+          "open_in_app": "/album/persons"
+        },
+        {
+          "id": "smart-tags",
+          "audience": "all",
+          "title": "Tags that find more photos",
+          "body": "Find more on a tag shows photos that look like the tag's own. Answer Belongs or Not this, and the tag learns. Photos can also be picks or rejects, and carry a colour label.",
+          "learn_more": "/docs/user-guide/tags#smart-tags",
+          "open_in_app": "/album/tags"
+        },
+        {
+          "id": "bursts-and-live-photos",
+          "audience": "all",
+          "title": "Bursts stack by themselves",
+          "body": "New bursts are stacked after every scan and upload. A video joins a photo only when it is a Live Photo. Removing a favorite gives the photo back its stars from before.",
+          "learn_more": "/docs/user-guide/stacks-and-file-variants#automatic-stack-detection"
+        }
+      ],
+      "after_update": [
+        {
+          "id": "videos-show-again",
+          "audience": "all",
+          "title": "Videos hidden in a photo show again",
+          "body": "Up to 1.8.0, a video with the name of a photo was hidden in that photo. After the next scan or upload it is an item of its own. Live Photos stay one photo.",
+          "learn_more": "/docs/user-guide/stacks-and-file-variants#live-photos"
+        },
+        {
+          "id": "stack-older-bursts",
+          "audience": "all",
+          "title": "Stack your older bursts once",
+          "body": "Only bursts added after the update stack by themselves. For older ones, open the Photos title menu, choose Stacks, then Detect photo stacks.",
+          "learn_more": "/docs/user-guide/stacks-and-file-variants#automatic-stack-detection",
+          "open_in_app": "/organizing/stacks"
+        },
+        {
+          "id": "text-recognition-on",
+          "audience": "admin",
+          "title": "Text recognition is on",
+          "body": "After the next scan, LibrePhotos downloads a 26 MB model and reads the text in every photo. To keep it off: Admin area > Site settings > Text recognition (OCR) model > None.",
+          "learn_more": "/docs/installation/upgrading#friendlier-defaults",
+          "open_in_app": "/admin"
+        },
+        {
+          "id": "uploads-on-docker",
+          "audience": "admin",
+          "title": "Docker: uploads can turn on",
+          "body": "With the new Compose file, uploads are on unless Allow uploads was saved before. Then every user can add files. To keep them off, turn off Allow uploads in the Site settings.",
+          "learn_more": "/docs/installation/upgrading#friendlier-defaults",
+          "open_in_app": "/admin"
+        }
+      ],
+      "translations": {
+        "de": {
+          "title": "1.9.0: LibrePhotos für Linux, eine Suche, die filtert, und Tags, die mehr Fotos finden",
+          "summary": "LibrePhotos läuft jetzt unter Linux, das Suchfeld ist auch der Filter, Tags finden mehr Fotos wie ihre eigenen, und die Seite Personen schlägt Zusammenführungen vor. Alle sollten das Update installieren.",
+          "highlights": [
+            {
+              "id": "linux",
+              "title": "LibrePhotos für Linux",
+              "body": "Ein Befehl installiert LibrePhotos auf einem Linux-Computer, ohne Docker. Es aktualisiert sich aus der App heraus. LibrePhotos Viewer gibt es jetzt auch für Linux, als .deb, .rpm und AppImage."
+            },
+            {
+              "id": "search-is-the-filter",
+              "title": "Die Suche ist der Filter",
+              "body": "Klicke in das Suchfeld für Vorschläge und deine letzten Suchen. Das Filtersymbol findet Fotos nach Person, Kamera, Objektiv, Datum oder Ort, ganz ohne Worte. Was die Zeitleiste zeigt, steht in den Ansichtsoptionen."
+            },
+            {
+              "id": "merge-and-hide-people",
+              "title": "Personen zusammenführen und ausblenden",
+              "body": "Vorgeschlagene Zusammenführungen auf der Seite Personen listet Personen, die wahrscheinlich dieselbe Person sind. Blende Personen aus, die du dort nicht sehen willst. Personen mit Geburtsdatum bekommen Geburtstags-Erinnerungen."
+            },
+            {
+              "id": "smart-tags",
+              "title": "Tags, die mehr Fotos finden",
+              "body": "Mehr finden bei einem Tag zeigt Fotos, die wie die Fotos des Tags aussehen. Antworte mit Gehört dazu oder Das nicht, und der Tag lernt dazu. Fotos können außerdem ausgewählt oder abgelehnt werden und eine Farbmarkierung tragen."
+            },
+            {
+              "id": "bursts-and-live-photos",
+              "title": "Serienbilder stapeln sich von selbst",
+              "body": "Neue Serienbilder werden nach jedem Scan und Upload gestapelt. Ein Video gehört nur dann zu einem Foto, wenn es ein Live Photo ist. Entfernst du einen Favoriten, bekommt das Foto seine Sterne von vorher zurück."
+            }
+          ],
+          "after_update": [
+            {
+              "id": "videos-show-again",
+              "title": "Videos, die in einem Foto versteckt waren, erscheinen wieder",
+              "body": "Bis 1.8.0 war ein Video mit dem Namen eines Fotos in diesem Foto versteckt. Nach dem nächsten Scan oder Upload ist es ein eigenes Element. Live Photos bleiben ein Foto."
+            },
+            {
+              "id": "stack-older-bursts",
+              "title": "Ältere Serienbilder einmal stapeln",
+              "body": "Nur Serienbilder, die nach dem Update dazukommen, stapeln sich von selbst. Für ältere öffne das Menü im Titel Fotos, wähle Stapel und dann Fotostapel erkennen."
+            },
+            {
+              "id": "text-recognition-on",
+              "title": "Die Texterkennung ist an",
+              "body": "Nach dem nächsten Scan lädt LibrePhotos ein Modell von 26 MB herunter und liest den Text in jedem Foto. Um sie auszuschalten: Administration > Seiteneinstellungen > Modell für Texterkennung (OCR) > Keine."
+            },
+            {
+              "id": "uploads-on-docker",
+              "title": "Docker: Uploads können angehen",
+              "body": "Mit der neuen Compose-Datei sind Uploads an, außer Uploads erlauben wurde schon einmal gespeichert. Dann kann jeder Benutzer Dateien hinzufügen. Um sie auszulassen, schalte Uploads erlauben in den Seiteneinstellungen aus."
+            }
+          ]
+        },
+        "fr": {
+          "title": "1.9.0: LibrePhotos pour Linux, une recherche qui filtre, et des tags qui trouvent plus de photos",
+          "summary": "LibrePhotos fonctionne maintenant sous Linux, le champ de recherche est aussi le filtre, les tags trouvent plus de photos comme les leurs, et la page Personnes suggère des fusions. Tout le monde devrait mettre à jour.",
+          "highlights": [
+            {
+              "id": "linux",
+              "title": "LibrePhotos pour Linux",
+              "body": "Une seule commande installe LibrePhotos sur un ordinateur Linux, sans Docker. Il se met à jour depuis l’application. LibrePhotos Viewer existe aussi pour Linux, en .deb, .rpm et AppImage."
+            },
+            {
+              "id": "search-is-the-filter",
+              "title": "La recherche est le filtre",
+              "body": "Cliquez dans le champ de recherche pour voir des suggestions et vos dernières recherches. L’icône de filtre trouve des photos par personne, appareil, objectif, date ou lieu, sans aucun mot. Ce que montre la chronologie se règle dans Options d’affichage."
+            },
+            {
+              "id": "merge-and-hide-people",
+              "title": "Fusionner et masquer des personnes",
+              "body": "Fusions suggérées, sur la page Personnes, liste les personnes qui sont probablement la même personne. Masquez celles que vous ne voulez pas y voir. Les personnes avec une date de naissance ont des souvenirs d’anniversaire."
+            },
+            {
+              "id": "smart-tags",
+              "title": "Des tags qui trouvent plus de photos",
+              "body": "Trouver plus, sur un tag, montre des photos qui ressemblent à celles du tag. Répondez Appartient ou Pas celle-ci, et le tag apprend. Une photo peut aussi être retenue ou rejetée, et porter un libellé de couleur."
+            },
+            {
+              "id": "bursts-and-live-photos",
+              "title": "Les rafales s’empilent d’elles-mêmes",
+              "body": "Les nouvelles rafales sont empilées après chaque analyse et chaque importation. Une vidéo ne rejoint une photo que si c’est une Live Photo. Retirer un favori rend à la photo ses étoiles d’avant."
+            }
+          ],
+          "after_update": [
+            {
+              "id": "videos-show-again",
+              "title": "Les vidéos cachées dans une photo réapparaissent",
+              "body": "Jusqu’à 1.8.0, une vidéo portant le nom d’une photo était cachée dans cette photo. Après la prochaine analyse ou importation, elle devient un élément à part. Les Live Photos restent une seule photo."
+            },
+            {
+              "id": "stack-older-bursts",
+              "title": "Empilez une fois vos anciennes rafales",
+              "body": "Seules les rafales ajoutées après la mise à jour s’empilent d’elles-mêmes. Pour les anciennes, ouvrez le menu du titre Photos, choisissez Piles, puis Détecter les piles de photos."
+            },
+            {
+              "id": "text-recognition-on",
+              "title": "La reconnaissance de texte est activée",
+              "body": "Après la prochaine analyse, LibrePhotos télécharge un modèle de 26 Mo et lit le texte de chaque photo. Pour la laisser désactivée : Administration > Paramètres du site > Modèle de reconnaissance de texte (OCR) > Aucun."
+            },
+            {
+              "id": "uploads-on-docker",
+              "title": "Docker : les importations peuvent s’activer",
+              "body": "Avec le nouveau fichier Compose, les importations sont activées, sauf si Autoriser les importations a déjà été enregistré. Chaque utilisateur peut alors ajouter des fichiers. Pour les garder désactivées, désactivez Autoriser les importations dans les Paramètres du site."
+            }
+          ]
+        }
+      }
+    },
     {
       "release": "1.8.0",
       "versions": [

@@ -1,4 +1,48 @@
 {
+  "1.9.0": {
+    "title": "1.9.0: LibrePhotos pour Linux, une recherche qui filtre, et des tags qui trouvent plus de photos",
+    "summary": "LibrePhotos fonctionne maintenant sous Linux, le champ de recherche est aussi le filtre, les tags trouvent plus de photos comme les leurs, et la page Personnes suggère des fusions. Tout le monde devrait mettre à jour.",
+    "highlights": {
+      "linux": {
+        "title": "LibrePhotos pour Linux",
+        "body": "Une seule commande installe LibrePhotos sur un ordinateur Linux, sans Docker. Il se met à jour depuis l’application. LibrePhotos Viewer existe aussi pour Linux, en .deb, .rpm et AppImage."
+      },
+      "search-is-the-filter": {
+        "title": "La recherche est le filtre",
+        "body": "Cliquez dans le champ de recherche pour voir des suggestions et vos dernières recherches. L’icône de filtre trouve des photos par personne, appareil, objectif, date ou lieu, sans aucun mot. Ce que montre la chronologie se règle dans Options d’affichage."
+      },
+      "merge-and-hide-people": {
+        "title": "Fusionner et masquer des personnes",
+        "body": "Fusions suggérées, sur la page Personnes, liste les personnes qui sont probablement la même personne. Masquez celles que vous ne voulez pas y voir. Les personnes avec une date de naissance ont des souvenirs d’anniversaire."
+      },
+      "smart-tags": {
+        "title": "Des tags qui trouvent plus de photos",
+        "body": "Trouver plus, sur un tag, montre des photos qui ressemblent à celles du tag. Répondez Appartient ou Pas celle-ci, et le tag apprend. Une photo peut aussi être retenue ou rejetée, et porter un libellé de couleur."
+      },
+      "bursts-and-live-photos": {
+        "title": "Les rafales s’empilent d’elles-mêmes",
+        "body": "Les nouvelles rafales sont empilées après chaque analyse et chaque importation. Une vidéo ne rejoint une photo que si c’est une Live Photo. Retirer un favori rend à la photo ses étoiles d’avant."
+      }
+    },
+    "after_update": {
+      "videos-show-again": {
+        "title": "Les vidéos cachées dans une photo réapparaissent",
+        "body": "Jusqu’à 1.8.0, une vidéo portant le nom d’une photo était cachée dans cette photo. Après la prochaine analyse ou importation, elle devient un élément à part. Les Live Photos restent une seule photo."
+      },
+      "stack-older-bursts": {
+        "title": "Empilez une fois vos anciennes rafales",
+        "body": "Seules les rafales ajoutées après la mise à jour s’empilent d’elles-mêmes. Pour les anciennes, ouvrez le menu du titre Photos, choisissez Piles, puis Détecter les piles de photos."
+      },
+      "text-recognition-on": {
+        "title": "La reconnaissance de texte est activée",
+        "body": "Après la prochaine analyse, LibrePhotos télécharge un modèle de 26 Mo et lit le texte de chaque photo. Pour la laisser désactivée : Administration > Paramètres du site > Modèle de reconnaissance de texte (OCR) > Aucun."
+      },
+      "uploads-on-docker": {
+        "title": "Docker : les importations peuvent s’activer",
+        "body": "Avec le nouveau fichier Compose, les importations sont activées, sauf si Autoriser les importations a déjà été enregistré. Chaque utilisateur peut alors ajouter des fichiers. Pour les garder désactivées, désactivez Autoriser les importations dans les Paramètres du site."
+      }
+    }
+  },
   "1.8.0": {
     "title": "1.8.0: Les nouvelles photos arrivent seules, les visages en mots simples, et un LibrePhotos que tout le monde peut installer",
     "summary": "Les nouvelles photos apparaissent d’elles-mêmes, la page Visages parle simplement, les Paramètres sont plus simples, et les applications Windows et Mac ne demandent pas de mot de passe sur votre propre ordinateur. Tout le monde devrait mettre à jour.",
