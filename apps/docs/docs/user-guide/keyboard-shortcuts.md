@@ -23,7 +23,7 @@ These keys work while a photo is open in the [photo viewer](photo-viewer.md):
 | `h` | Hide / unhide photo |
 | `a` | Archive / unarchive photo |
 | `p` | Open the photo's share link dialog |
-| `e` | <Since version="1.7.0" /> Open the [photo editor](./editing-photos.md) (your own still photos) |
+| `e` | <Since version="1.7.0" /> Open the [photo editor](./editing-photos.md) (your own still photos); <Since version="1.10.0" /> on your own videos, the [trim editor](./editing-videos.md#trim-a-video) |
 | `d` | Move photo to trash |
 | `g` | Toggle fullscreen |
 | `s` | Start / stop slideshow |

@@ -354,6 +354,29 @@ Everything below is relative to
   a gesture never re-renders per frame. The photo editor's canvas (`packages/photo-editor/src/canvas/useStageGestures.ts`)
   uses the same hook.
 
+### The video editor {#video-editor}
+
+<Since version="1.10.0" /> The video editor lives in `components/videoeditor/` and `components/movies/`;
+the server side and the movie document are described in [Video editing](../../video-editing.md).
+
+- `videoeditor/playback` plays the video (`createTrimPlayer`): a `<video>` element moved between the
+  layouts with a callback ref, with `time` and `state` stores that components read through `useStore`,
+  so the playhead and the time move without a React render per frame. It switches to the converted
+  copy (`?transcode=1`) when the browser cannot play the original.
+- `videoeditor/shared` holds the pieces both editors draw with: `Filmstrip` (frames read with
+  mediabunny, which reads MP4 and QuickTime files), `Waveform` and
+  `useSourcePeaks`, `sharedMediaReader` (also `keyframeAtOrBefore`, which gives the start of a fast
+  cut), and the `--app-video-*` colour roles in `theme/colors.css`.
+- `videoeditor/trim` is the trim editor, a lazy chunk (`LazyTrimEditor`) that the lightbox's Edit button
+  opens for a video. Its range history is a reducer (`trimState.ts`); `useTrimPersistence` saves with
+  `base_version` and asks on a 409 like the photo editor, the steps
+  `verification/metadata/EditorBaseVersion.tla` models. It plays the original with `?untrimmed=1`,
+  so the handles can go back out over what was cut away.
+- `MediaDisplay` adds the edit's version to a trimmed video's address (`mediaVersion`), so the viewer
+  swaps to the cut when the details say it is ready, and shows *Cutting the video* while it is pending.
+- `components/movies` is the Movies page, its cards and **New movie** (`useNewMovie`: capture-time
+  order, a title from the dates, then `/movies/$id`).
+
 ### Token refresh and the end of a session {#session-end}
 
 <Since version="1.8.0" /> The shared transport (`packages/api-client/src/transport/client.ts`) refreshes a token for the session that sent the request, and only for it. The web, the mobile app and the desktop app all use it, each with its own token supplier (cookies, expo-secure-store, the desktop's session with its Rust mirror and keychain).

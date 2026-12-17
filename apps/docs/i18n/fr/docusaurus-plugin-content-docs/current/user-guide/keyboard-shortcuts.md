@@ -23,7 +23,7 @@ Ces touches fonctionnent quand une photo est ouverte dans la [visionneuse de pho
 | `h` | Masquer / afficher la photo |
 | `a` | Archiver / désarchiver la photo |
 | `p` | Ouvrir la boîte de dialogue du lien de partage de la photo |
-| `e` | <Since version="1.7.0" /> Ouvrir l’[éditeur de photos](./editing-photos.md) (vos propres photos fixes) |
+| `e` | <Since version="1.7.0" /> Ouvrir l’[éditeur de photos](./editing-photos.md) (vos propres photos fixes) ; <Since version="1.10.0" /> sur vos propres vidéos, l’[éditeur de découpe](./editing-videos.md#trim-a-video) |
 | `d` | Mettre la photo à la corbeille |
 | `g` | Activer / désactiver le plein écran |
 | `s` | Démarrer / arrêter le diaporama |

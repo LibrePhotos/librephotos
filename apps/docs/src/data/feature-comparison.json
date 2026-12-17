@@ -4307,8 +4307,8 @@
    "category": "editing",
    "cells": {
     "librephotos": {
-     "s": "no",
-     "n": "No video trimming in the app; the editor covers photos only"
+     "s": "yes",
+     "n": "Trim editor with fast or exact cuts that keep the original file (from 1.10.0), and short movies from several clips"
     },
     "immich": {
      "s": "no",
