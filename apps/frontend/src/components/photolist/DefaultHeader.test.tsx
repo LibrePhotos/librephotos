@@ -95,6 +95,15 @@ describe("DefaultHeader counter", () => {
     );
   });
 
+  it("counts only the days with a date, not the group without one", async () => {
+    expect((await render({ numPhotosetItems: 3, numDatedDays: 2, numPhotos: 9 })).textContent).toContain(
+      "9 photos · 2 days"
+    );
+    const undated = (await render({ numPhotosetItems: 1, numDatedDays: 0, numPhotos: 4 })).textContent;
+    expect(undated).toContain("4 photos");
+    expect(undated).not.toContain("day");
+  });
+
   it("leaves out the days when every item is its own group", async () => {
     const text = (await render({ numPhotosetItems: 5, numPhotos: 5 })).textContent;
     expect(text).toContain("5 photos");

@@ -16,6 +16,7 @@ type Props = Readonly<{
   loading: boolean;
   numPhotosetItems: number;
   numPhotos: number;
+  numDatedDays?: number;
   title: string;
   // See PhotoListView's `titleBadge`.
   titleBadge?: React.ReactNode;
@@ -61,6 +62,7 @@ type PhotoCounterProps = Readonly<
     | "loading"
     | "numPhotosetItems"
     | "numPhotos"
+    | "numDatedDays"
     | "hasEmptyState"
     | "countsVideos"
     | "oldestFirst"
@@ -78,10 +80,14 @@ function photoCountLine(
   {
     numPhotosetItems,
     numPhotos,
+    numDatedDays,
     countsVideos,
     collection,
     sizeCap,
-  }: Pick<PhotoCounterProps, "numPhotosetItems" | "numPhotos" | "countsVideos" | "collection" | "sizeCap">
+  }: Pick<
+    PhotoCounterProps,
+    "numPhotosetItems" | "numPhotos" | "numDatedDays" | "countsVideos" | "collection" | "sizeCap"
+  >
 ): string {
   const items = t(countsVideos ? "defaultheader.videoscount" : "defaultheader.photoscount", {
     count: sizeCap?.total ?? numPhotos,
@@ -94,8 +100,10 @@ function photoCountLine(
   }
   if (collection) return collection.dateSpan ? `${collection.dateSpan} · ${items}` : items;
   if (numPhotosetItems === numPhotos) return items;
+  const days = numDatedDays ?? numPhotosetItems;
+  if (days < 1) return items;
   // Photos first, as the count people look for: "3 photos · 1 day"
-  return `${items} · ${t("defaultheader.dayscount", { count: numPhotosetItems })}`;
+  return `${items} · ${t("defaultheader.dayscount", { count: days })}`;
 }
 
 // The count line, with "· Oldest first" when the days are in that order.
@@ -103,7 +111,7 @@ function countLineWithOrder(
   t: TFunction,
   props: Pick<
     PhotoCounterProps,
-    "numPhotosetItems" | "numPhotos" | "countsVideos" | "oldestFirst" | "collection" | "sizeCap"
+    "numPhotosetItems" | "numPhotos" | "numDatedDays" | "countsVideos" | "oldestFirst" | "collection" | "sizeCap"
   >
 ): string {
   const line = photoCountLine(t, props);
@@ -122,6 +130,7 @@ function PhotoCounter({
   loading,
   numPhotosetItems,
   numPhotos,
+  numDatedDays,
   hasEmptyState,
   countsVideos,
   oldestFirst,
@@ -156,7 +165,15 @@ function PhotoCounter({
 
   return (
     <Text ta="left" c="dimmed" size="sm">
-      {countLineWithOrder(t, { numPhotosetItems, numPhotos, countsVideos, oldestFirst, collection, sizeCap })}
+      {countLineWithOrder(t, {
+        numPhotosetItems,
+        numPhotos,
+        numDatedDays,
+        countsVideos,
+        oldestFirst,
+        collection,
+        sizeCap,
+      })}
       {dayDate(date, dayHeaderPrefix)}
     </Text>
   );
@@ -188,6 +205,7 @@ export function DefaultHeader(props: Props) {
     loading,
     numPhotosetItems,
     numPhotos,
+    numDatedDays,
     title,
     titleBadge,
     titleLeading,
@@ -239,6 +257,7 @@ export function DefaultHeader(props: Props) {
           loading={loading}
           numPhotosetItems={numPhotosetItems}
           numPhotos={numPhotos}
+          numDatedDays={numDatedDays}
           hasEmptyState={hasEmptyState}
           countsVideos={countsVideos}
           oldestFirst={oldestFirst}

@@ -85,3 +85,5 @@ Un nuage de points de chaque visage détecté dans votre bibliothèque. Chaque p
 - **Filtrer par personne** : cliquez sur un badge de nom au-dessus du graphique pour mettre en évidence les visages de cette personne et atténuer tous les autres. Les badges listent les personnes ayant le plus de visages détectés, plus **Tous** pour supprimer le filtre et **Pas encore reconnus** pour les visages qui ne sont pas encore attribués à quelqu’un (affiché seulement quand vous avez des visages sans nom). Cliquez de nouveau sur le badge actif pour le désélectionner.
 - **Résumé** : les cartes sous le graphique indiquent combien de personnes ont été identifiées et le nombre total de visages du graphique.
 - Utile pour repérer des erreurs de regroupement ou trouver des visages sans nom
+
+<Since version="1.9.0" /> Dans le thème sombre, la puce **Tous** sélectionnée a un texte foncé sur son fond clair ; jusqu’à la 1.8.0, son texte blanc était illisible. Il en va de même pour chaque bouton ou badge plein dans une couleur à lui.

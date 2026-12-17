@@ -3,9 +3,9 @@ from django.db.models.expressions import CombinedExpression
 from django.db.models.functions import Coalesce
 from rest_framework import serializers
 
-from api.models import Photo, User
+from api.models import File, Photo, User
 from api.models.photo_edit import PhotoEdit
-from api.serializers.fields import loaded_count
+from api.serializers.fields import loaded_count, prefetched
 from api.serializers.sync import dominant_hex
 from api.video import color
 
@@ -74,6 +74,7 @@ class PhotoSimpleSerializer(serializers.ModelSerializer):
     is_hdr = serializers.SerializerMethodField()
     animated_preview = serializers.SerializerMethodField()
     video_poster = serializers.SerializerMethodField()
+    has_raw_variant = serializers.SerializerMethodField()
 
     class Meta:
         model = Photo
@@ -96,6 +97,7 @@ class PhotoSimpleSerializer(serializers.ModelSerializer):
             "is_hdr",
             "animated_preview",
             "video_poster",
+            "has_raw_variant",
             # The tile's 360° badge (#483), as in PhotoSummarySerializer.
             "projection_type",
         )
@@ -133,6 +135,11 @@ class PhotoSimpleSerializer(serializers.ModelSerializer):
 
     def get_video_poster(self, obj: Photo) -> bool:
         return has_video_poster(obj)
+
+    def get_has_raw_variant(self, obj: Photo) -> bool:
+        return any(
+            file.type == File.RAW_FILE for file in prefetched(obj, "files", File)
+        )
 
 
 class SimpleUserSerializer(serializers.ModelSerializer):

@@ -16,9 +16,13 @@ Les boutons à droite de l’en-tête d’une page, comme le type de média, **T
 
 <Since version="1.7.0" /> Ils se transforment aussi en icônes sur un écran plus large quand leurs noms laisseraient trop peu de place au titre de la page, par exemple sur une tablette ou dans une fenêtre étroite avec la barre latérale ouverte : un long titre, comme une recherche de plusieurs mots, reste ainsi lisible.
 
+<Since version="1.9.0" /> Sur un ordinateur, une page ouverte depuis une liste, comme un album, un événement, une recherche ou un élément partagé avec vous, a une flèche de retour ronde devant son titre. Elle vous ramène par où vous êtes venu. Si vous avez ouvert la page depuis un lien, elle vous mène à la liste dont la page fait partie, par exemple **Partage** pour une bibliothèque partagée. La page d’une tâche a plutôt son propre lien **Retour**.
+
 ### Chronologie (accueil) {#timeline-home}
 
 La vue par défaut, qui montre toutes vos photos regroupées par date, de la plus récente à la plus ancienne. Un **curseur de défilement** sur le bord droit permet de sauter rapidement à n’importe quelle date : cliquez dessus ou faites-le glisser pour naviguer dans les grandes bibliothèques.
+
+<Since version="1.9.0" /> Le nombre sous un titre, comme *211 photos · 17 jours*, ne compte que les jours qui ont une date : le groupe **Sans horodatage** à la fin n’est pas un jour.
 
 #### Les plus récentes ou les plus anciennes d’abord {#photo-order}
 
