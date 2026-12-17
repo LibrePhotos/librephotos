@@ -10,6 +10,7 @@ import { deleteSelection } from "../editor/commands";
 import { useEditor } from "../editor/EditorContext";
 import { NOTHING } from "../editor/selection";
 import { pictureUrlOf } from "../shared/mediaReader";
+import { clipName } from "../timeline/clipName";
 import { formatLength, seconds } from "../timeline/format";
 import { AspectMenu } from "../topbar/AspectMenu";
 import { ClipInspector } from "./ClipInspector";
@@ -127,13 +128,20 @@ export function Inspector() {
     const index = document.clips.findIndex(clip => clip.id === selection.ids[0]);
     const clip = document.clips[index];
     const entry = clip === undefined ? undefined : media[clip.photo_id];
+    const number = t("movieEditor.clipNumber", { index: index + 1 });
     if (clip !== undefined) {
       body = (
         <>
           <Header
             picture={entry !== undefined ? <img className={classes.thumb} src={pictureUrlOf(entry)} alt="" /> : null}
-            title={t("movieEditor.clipNumber", { index: index + 1 })}
-            detail={`${clip.kind === "video" ? t("movieEditor.video") : t("movieEditor.photo")} · ${seconds(clipLength(clip))}`}
+            title={clipName(entry) ?? number}
+            detail={[
+              clipName(entry) === null ? null : number,
+              clip.kind === "video" ? t("movieEditor.video") : t("movieEditor.photo"),
+              seconds(clipLength(clip)),
+            ]
+              .filter(part => part !== null)
+              .join(" · ")}
           />
           <ClipInspector key={clip.id} clip={clip} />
         </>

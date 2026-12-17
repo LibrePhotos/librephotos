@@ -2,6 +2,7 @@ import { IconPlus } from "@tabler/icons-react";
 import { memo, type CSSProperties, type DragEvent, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { pictureUrlOf } from "../shared/mediaReader";
+import { clipName } from "../timeline/clipName";
 import { formatLength } from "../timeline/format";
 import classes from "./Library.module.css";
 import type { Usage } from "./usage";
@@ -22,6 +23,7 @@ export type LibraryTileProps = Readonly<{
 
 function LibraryTileView({ item, selected, order, usage, showAdd, onSelect, onAdd, dragIds }: LibraryTileProps) {
   const { t } = useTranslation();
+  const taken = clipName({ name: "", taken_at: item.takenAt });
   const usedStyle: CSSProperties | undefined =
     usage === undefined
       ? undefined
@@ -29,13 +31,15 @@ function LibraryTileView({ item, selected, order, usage, showAdd, onSelect, onAd
   const label = item.video
     ? t("movieEditor.libraryVideo", { length: formatLength(item.seconds ?? 0) })
     : t("movieEditor.libraryPhoto");
+  const named = taken === null ? label : `${label}, ${taken}`;
   return (
     <div className={classes.tile} data-selected={selected || undefined}>
       <button
         type="button"
         className={classes.tileButton}
         aria-pressed={selected}
-        aria-label={label}
+        aria-label={named}
+        title={taken ?? undefined}
         draggable={showAdd}
         onDragStart={(event: DragEvent) => {
           event.dataTransfer.setData(PHOTO_DRAG_TYPE, JSON.stringify(dragIds(item)));

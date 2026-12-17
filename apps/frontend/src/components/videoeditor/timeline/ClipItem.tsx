@@ -9,6 +9,7 @@ import { Filmstrip, type FilmstripSource } from "../shared/Filmstrip";
 import { frameAspectOf, pictureUrlOf, videoFileOf } from "../shared/mediaReader";
 import { useSourcePeaks } from "../shared/usePeaks";
 import { Waveform } from "../shared/Waveform";
+import { clipName } from "./clipName";
 import { formatLength } from "./format";
 import type { Box } from "./geometry";
 import classes from "./Timeline.module.css";
@@ -74,6 +75,8 @@ function ClipItemView({
   windowRight,
 }: ClipItemProps) {
   const { t } = useTranslation();
+  const name = clipName(media);
+  const fast = clip.kind === "video" && clip.speed !== 1 ? `${clip.speed}×` : null;
   const missing = media === undefined || !media.available || status === "missing" || status === "failed";
   const converting = status === "converting";
   const source = useMemo(() => (media === undefined ? null : sourceOf(media)), [media]);
@@ -83,7 +86,9 @@ function ClipItemView({
   const kindLabel = clip.kind === "video" ? t("movieEditor.video") : t("movieEditor.photo");
   const label = missing
     ? t("movieEditor.missingClip", { index: index + 1 })
-    : t("movieEditor.clipLabel", { index: index + 1, kind: kindLabel, length: formatLength(length) });
+    : [t("movieEditor.clipLabel", { index: index + 1, kind: kindLabel, length: formatLength(length) }), name, fast]
+        .filter(part => part !== null)
+        .join(", ");
   return (
     <div
       role="option"
@@ -118,6 +123,8 @@ function ClipItemView({
             <IconPhoto size={14} />
           )}
           {width > 70 && (missing ? t("movieEditor.missing") : formatLength(length))}
+          {fast !== null && width > 100 && <span className={classes.speedBadge}>{fast}</span>}
+          {name !== null && !missing && width > 170 && <span className={classes.clipName}>{name}</span>}
         </span>
         {converting && (
           <span className={classes.converting}>

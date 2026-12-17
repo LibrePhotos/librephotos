@@ -10,6 +10,7 @@ export type LibraryItem = Readonly<{
   thumbnailVersion: number;
   video: boolean;
   seconds: number | null;
+  takenAt: string | null;
 }>;
 
 function itemOf(photo: PigPhoto): LibraryItem {
@@ -20,6 +21,7 @@ function itemOf(photo: PigPhoto): LibraryItem {
     thumbnailVersion: photo.thumbnail_version ?? 0,
     video: photo.type === "video",
     seconds: seconds !== null && Number.isFinite(seconds) ? seconds : null,
+    takenAt: photo.date ?? null,
   };
 }
 
