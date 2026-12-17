@@ -1,0 +1,7 @@
+.wave {
+  position: absolute;
+  top: 0;
+  display: block;
+  pointer-events: none;
+  color: var(--app-video-clip);
+}
