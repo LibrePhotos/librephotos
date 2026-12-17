@@ -13229,6 +13229,61 @@
         "name": "NoUncutFootageToOthers"
       },
       "mutation": "served_cut falls back to the original while no cut is on disk: a share sees the footage the owner cut away before the first cut is ready"
+    },
+    {
+      "spec": "derived/MovieExport.tla",
+      "config": "derived/MovieExport.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/MovieExport.tla",
+      "config": "derived/MovieExportFilesGo.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/MovieExport.tla",
+      "config": "derived/MovieExportNoDedupe.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneImportPerExport"
+      },
+      "mutation": "A retried export task renders and imports again although the movie already has its export_photo: a worker killed between the import and job.complete puts the movie into the library twice"
+    },
+    {
+      "spec": "derived/MovieExport.tla",
+      "config": "derived/MovieExportUnguarded.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStrayImport"
+      },
+      "mutation": "The import does not check the movie row: an export cancelled or replaced while it rendered still puts its video into the library"
+    },
+    {
+      "spec": "derived/MovieExport.tla",
+      "config": "derived/MovieExportLiveDocument.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SnapshotVersion"
+      },
+      "mutation": "The task renders the movie's saved document instead of the snapshot: a save after Export changes the exported video"
+    },
+    {
+      "spec": "derived/MovieExport.tla",
+      "config": "derived/MovieExportJobFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ReportedMatchesLibrary"
+      },
+      "mutation": "export_state reads the job before the photo: between the import and job.complete, or after a cancel from the job list, the movie says running or cancelled although its video is in the library"
+    },
+    {
+      "spec": "derived/MovieExport.tla",
+      "config": "derived/MovieExportLeftBehind.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "FilesGo"
+      },
+      "mutation": "A task whose job had ended returns without removing its folder, and a cancel that takes the task off the queue keeps it: a rendered movie stays in protected_media until the movie is exported again or deleted"
     }
   ]
 }

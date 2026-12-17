@@ -420,6 +420,15 @@ export const memoryKeys = {
   list: (size?: number) => [...memoryRoot, { size }] as const,
 };
 
+const movieRoot = ["movies"] as const;
+
+export const movieKeys = {
+  all: movieRoot,
+  list: () => [...movieRoot, "list"] as const,
+  detail: (movieId: string) => [...movieRoot, "detail", movieId] as const,
+  media: (photoIds: readonly string[]) => [...movieRoot, "media", ...photoIds] as const,
+};
+
 // Search results are a grid: photoGridKeys.search.
 const searchRoot = ["search"] as const;
 

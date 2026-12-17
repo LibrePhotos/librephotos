@@ -9,9 +9,14 @@ import {
 import * as endpoints from "../endpoints";
 import { pollWhile } from "../polling";
 import { Photoset } from "../schemas";
+import { movieExportIsActive } from "../schemas";
 import type {
   IncompleteDatePhotosGroup,
   JobsResponse,
+  Movie,
+  MovieCreate,
+  MovieExportStart,
+  MovieListResponse,
   MetadataValueField,
   PhotoTrim,
   PhotoTrimUpdate,
@@ -25,6 +30,7 @@ import {
   albumKeys,
   faceKeys,
   jobKeys,
+  movieKeys,
   NO_TIMELINE_FILTER,
   photoGridKeys,
   photoKeys,
@@ -507,5 +513,115 @@ export function useIncompleteFacesQuery(inferred = false, enabled = true) {
     queryKey: faceKeys.incompleteListRaw(inferred),
     queryFn: () => endpoints.fetchIncompleteFaces(client, { inferred }),
     enabled,
+  });
+}
+
+export const movieListRefetchInterval = pollWhile<MovieListResponse>(
+  movies => movies.some(movie => movieExportIsActive(movie.export)),
+  false
+);
+
+export const movieRefetchInterval = pollWhile<Movie>(movie => movieExportIsActive(movie.export), false);
+
+export function useMoviesQuery(enabled = true) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: movieKeys.list(),
+    queryFn: () => endpoints.fetchMovies(client),
+    refetchInterval: movieListRefetchInterval,
+    enabled,
+  });
+}
+
+export function useMovieQuery(movieId: string | undefined) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: movieKeys.detail(movieId ?? ""),
+    queryFn: () => {
+      if (!hasId(movieId)) throw missing("movie");
+      return endpoints.fetchMovie(client, movieId);
+    },
+    refetchInterval: movieRefetchInterval,
+    enabled: hasId(movieId),
+  });
+}
+
+export function useMovieMediaQuery(photoIds: readonly string[]) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: movieKeys.media(photoIds),
+    queryFn: () => endpoints.fetchMovieMedia(client, photoIds),
+    enabled: photoIds.length > 0,
+  });
+}
+
+export function useCreateMovieMutation() {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (movie: MovieCreate) => endpoints.createMovie(client, movie),
+    onSuccess: movie => {
+      queryClient.setQueryData(movieKeys.detail(movie.id), movie);
+      void queryClient.invalidateQueries({ queryKey: movieKeys.list() });
+    },
+  });
+}
+
+export function useDeleteMovieMutation() {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (movieId: string) => endpoints.deleteMovie(client, movieId),
+    onSuccess: (_answer, movieId) => {
+      queryClient.removeQueries({ queryKey: movieKeys.detail(movieId) });
+      void queryClient.invalidateQueries({ queryKey: movieKeys.list() });
+    },
+  });
+}
+
+export function useUploadMovieMusicMutation(movieId: string) {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ file, name }: { file: Blob; name: string }) => endpoints.uploadMovieMusic(client, movieId, file, name),
+    onSuccess: movie => {
+      queryClient.setQueryData(movieKeys.detail(movie.id), movie);
+    },
+  });
+}
+
+export function useDeleteMovieMusicMutation(movieId: string) {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => endpoints.deleteMovieMusic(client, movieId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: movieKeys.detail(movieId) }),
+  });
+}
+
+export function useStartMovieExportMutation(movieId: string) {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (start: MovieExportStart) => endpoints.startMovieExport(client, movieId, start),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: movieKeys.detail(movieId) }),
+        queryClient.invalidateQueries({ queryKey: movieKeys.list() }),
+        queryClient.invalidateQueries({ queryKey: jobKeys.all }),
+      ]),
+  });
+}
+
+export function useCancelMovieExportMutation(movieId: string) {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => endpoints.cancelMovieExport(client, movieId),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: movieKeys.detail(movieId) }),
+        queryClient.invalidateQueries({ queryKey: movieKeys.list() }),
+      ]),
   });
 }

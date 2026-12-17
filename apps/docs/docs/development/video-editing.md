@@ -97,7 +97,7 @@ A `Movie` row holds the project: `id` (UUID), `owner`, `title`, `document`, `ver
 | Key | Range |
 | --- | --- |
 | `aspect` | `16:9` (1920 x 1080), `9:16` (1080 x 1920), `1:1` (1080 x 1080), `4:3` (1440 x 1080) |
-| `clips` | 0 to 200; `id` 1 to 36 characters, unique |
+| `clips` | 0 to 200; `id` 1 to 36 letters, digits, `-` or `_`, unique (title ids too: they name the PNG parts of an export) |
 | `kind` | `video` or `photo`, as the library photo is |
 | `start`, `end` | video only, seconds in the original; `end - start` at least 0.1 |
 | `duration` | photo only, 0.5 to 30 s |
@@ -106,9 +106,11 @@ A `Movie` row holds the project: `id` (UUID), `owner`, `title`, `document`, `ver
 | `fit` | `fit`: the whole picture on black; `fill`: cropped to the frame |
 | `dissolve` | seconds this clip is mixed with the next one, 0 to 2; ignored on the last clip |
 | `titles` | 0 to 50; `text` 1 to 200 characters; `duration` 0.5 to 30 s; `size` `small`, `medium`, `large`; `position` `top`, `center`, `bottom` |
-| `music` | `null`, or `volume` 0 to 2, `start` seconds in the music file, `fade_out` boolean (the last 2 s) |
+| `music` | `null`, or `volume` 0 to 2, `start` 0 to 3600 seconds in the music file, `fade_out` boolean (the last 2 s) |
 
-Unknown keys and values outside their range are refused. The document is at most 256 KB, the movie at most 60 minutes.
+Unknown keys and values outside their range are refused. Left out, `speed` and `volume` are 1, `fit` is `fit`, `dissolve` 0, a title's `size` `medium` and `position` `center`, music's `volume` 1, `start` 0 and `fade_out` true, and `titles` and `music` are none. The document is at most 256 KB, the movie at most 60 minutes.
+
+A refused document is a 400 whose entry names the field by its path, such as `document.clips.3.speed`: `invalid_document`, `too_large`, `too_long` (over 60 minutes), or `unknown_photo` for a `photo_id` that is not one of the user's photos. A clip whose `kind` is not the photo's is an `invalid_document` on `document.clips.<n>.kind`.
 
 ### Timeline
 
@@ -130,22 +132,34 @@ Both sides compute this from the same table of cases, `api/movies/testdata/timel
 | Route | Does |
 | --- | --- |
 | `GET /api/movies/` | the user's movies, last changed first: `id`, `title`, `aspect`, `duration`, `clip_count`, `covers` (up to 4 clips' `image_hash`, `thumbnail_version`, `type`), `version`, `updated_at`, `export` |
-| `POST /api/movies/` | `{title, photo_ids, aspect}`: makes a movie with these photos as clips (a trimmed video starts with its trim); 201 with the movie |
+| `POST /api/movies/` | `{title, photo_ids, aspect}`, both of the last optional (none, `16:9`): makes a movie with these photos as clips (a video whole, or its trim when it has one; a photo for 3 s); 201 with the movie, 400 `unknown_photo` |
 | `GET /api/movies/<id>/` | the movie: the fields of the list, `document`, `media` and `music_file` (`{name, duration}` or `null`) |
 | `PUT /api/movies/<id>/` | `{title, document, base_version}`; 409 `movie_moved_on` when the stored version is another one |
 | `DELETE /api/movies/<id>/` | deletes the project and its files; exported videos stay in the library |
-| `POST /api/movies/media/` | `{photo_ids}`: the `media` entries of photos about to be added |
-| `PUT /api/movies/<id>/music/` | the music file (multipart `file`, at most 100 MB, 60 minutes); it is converted to AAC. 400 `not_audio` |
-| `GET`, `DELETE /api/movies/<id>/music/` | plays (byte ranges) or removes it |
-| `POST /api/movies/<id>/export/` | multipart: `base_version`, and one PNG per title named `title-<title id>`, transparent, the size of the frame. Queues the export; 202 with `export` |
-| `DELETE /api/movies/<id>/export/` | cancels a running export |
+| `POST /api/movies/media/` | `{photo_ids}`: the `media` entries of photos about to be added; ids that are not the user's photos are left out |
+| `PUT /api/movies/<id>/music/` | the music file (multipart `file`, at most 100 MB, 60 minutes: MP3, M4A/AAC, WAV, FLAC, Ogg, WebM or Matroska); it is converted to AAC without its tags or cover. 400 `not_audio`, 400 `too_large` |
+| `GET`, `DELETE /api/movies/<id>/music/` | plays (byte ranges, the cookie signs in as for media) or removes it; 404 `no_music` |
+| `POST /api/movies/<id>/export/` | multipart: `base_version`, and one PNG per title shown named `title-<title id>`: 8-bit RGBA, the size of the frame, at most 4 MB. Queues the export of that version; 202 with `export` |
+| `DELETE /api/movies/<id>/export/` | cancels a running export; 204, also when none runs |
 
-`media` maps each clip's `photo_id` to `{image_hash, type, duration, width, height, has_audio, playback_type, thumbnail_version, trim_start, trim_end, available}`; `available` is false for a photo that is deleted, in the trash or whose file is gone. `width` and `height` are the upright size.
+`media` maps the `photo_id` of each clip that is still one of the user's photos to `{image_hash, type, duration, width, height, has_audio, playback_type, thumbnail_version, trim_start, trim_end, available}`; `available` is false for a photo that is deleted, in the trash or whose file is gone. `width` and `height` are the upright size.
 
-`export` is `{state, progress, photo_id, image_hash, error, job_id, version}` with `state` one of `none`, `queued`, `running`, `done`, `failed`, `cancelled`, and `progress` 0 to 100. An export of a movie without clips is a 400 `empty_movie`, one with clips that are not available a 400 `clips_missing` that names them, and one while another runs a 409 `export_running`.
+`export` is `{state, progress, photo_id, image_hash, error, job_id, version}` with `state` one of `none`, `queued`, `running`, `done`, `failed`, `cancelled`, and `progress` 0 to 100. An export of a movie without clips is a 400 `empty_movie`, one with clips that are not available a 400 `clips_missing` that names them, one while another runs a 409 `export_running`, and one of a version that is not the stored one a 409 `movie_moved_on`. A missing, extra or unreadable title picture is a 400 `invalid_title` on `title-<id>`. A user without a usable library folder gets the error an upload gets (such as 400 `no_library_folder`) before anything is queued. `clips_missing` carries the ids, comma separated, in its entry's `clip_ids`.
+
+The job is an `Export Movie` (`LongRunningJob.JOB_EXPORT_MOVIE`): it shows in the job list with its progress, and cancelling it there cancels the export. A movie has one export at a time; a new one may start once the last has ended, and `export` always describes the last.
 
 ### Rendering
 
 The frame rate is 30. The ffmpeg that LibrePhotos ships (`scripts/ffmpeg/build.sh`) has a short list of filters, encoders and muxers, without `overlay`, `pad`, `xfade`, `amix` or `atempo`. So ffmpeg only decodes and encodes, and `api/movies` does the rest in numpy: it places each picture in the frame, dissolves, lays the titles over it, stretches the sound without changing its pitch and mixes it. Videos are played from the original, HDR is mapped to SDR as for playback, and photos use their edited picture when they have one.
 
-The result is an H.264 and AAC MP4 with the movie's title as its file name, imported the way an upload is.
+Each clip is decoded by its own ffmpeg (seeking in the input, tonemapping, scaling to fit or fill, 30 fps) to MJPEG in an AVI on stdout; `api/movies/avi.py` reads the chunks and OpenCV decodes them. One ffmpeg takes the finished frames as `bgr24` on stdin and encodes H.264 (`yuv420p`, bt709, limited range, tagged so). Both conversions round accurately, so a flat colour comes out within a few levels. A clip's sound is decoded to `pcm_s16le` in an AVI, stretched by WSOLA for its speed and added with its volume and dissolve weights to a float track on disk next to the export, so a long movie does not need much memory. The music is added under it, faded out, and the sum is soft clipped and encoded to AAC. The movie always has a sound track, silent if nothing plays.
+
+The ffmpeg arguments are built in `api/movies/ffmpeg_args.py`, and a test checks every filter, encoder and muxer in them against the lists in `build.sh`. ffmpeg runs without a shell, within the `ffmpeg_budget` thread share, and is killed when the export is cancelled or fails.
+
+The result is an H.264 and AAC MP4 with the movie's title as its file name (made safe, and numbered when taken) in the user's uploads folder, imported the way an upload is: thumbnails, date and sync events. Its creation time is the time of the export.
+
+### Export job
+
+Starting an export writes a snapshot of the version (its document, the title PNGs and the music) to `protected_media/movies/<movie id>/exports/<job id>/`; the job renders that, never the live document. It renders to `movie.mp4.part`, renames it to `movie.mp4`, and imports it in one transaction that holds the movie row and checks the movie still points at this job and the job is not cancelled. A task that a worker crash runs again finds the rendered file and does not render again, or finds the movie's `export_photo` set and only finishes the job, so a movie is never imported twice. A failed or cancelled export removes its folder; deleting a movie cancels its export and removes `protected_media/movies/<movie id>/`.
+
+`api/movies/trims.py` `library_trim` is the one place that reads a video's trim: it seeds a new clip and fills `trim_start` and `trim_end` in `media`.

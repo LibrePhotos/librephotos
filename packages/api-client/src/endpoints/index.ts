@@ -3533,3 +3533,66 @@ export async function forwardBrowserErrorReport(client: ApiClient, envelope: str
   const res = await client.post<unknown>("/error-reports/browser/", { envelope });
   return parseResponse(S.BrowserErrorReport, res, "forward browser error");
 }
+
+const moviesPath = "/movies/";
+const moviePath = (movieId: string) => `/movies/${encodeURIComponent(movieId)}/`;
+
+export async function fetchMovies(client: ApiClient): Promise<S.MovieListResponse> {
+  const res = await client.get<unknown>(moviesPath);
+  return parseResponse(S.MovieListResponse, res, "movies");
+}
+
+export async function fetchMovie(client: ApiClient, movieId: string): Promise<S.Movie> {
+  const res = await client.get<unknown>(moviePath(movieId));
+  return parseResponse(S.Movie, res, "movie");
+}
+
+export async function createMovie(client: ApiClient, movie: S.MovieCreate): Promise<S.Movie> {
+  const res = await client.post<unknown>(moviesPath, movie);
+  return parseResponse(S.Movie, res, "movie");
+}
+
+export async function saveMovie(client: ApiClient, movieId: string, movie: S.MovieUpdate): Promise<S.Movie> {
+  const res = await client.request<unknown>(moviePath(movieId), { method: "PUT", body: movie });
+  return parseResponse(S.Movie, res, "movie");
+}
+
+export async function deleteMovie(client: ApiClient, movieId: string): Promise<void> {
+  await client.delete(moviePath(movieId));
+}
+
+export async function fetchMovieMedia(client: ApiClient, photoIds: readonly string[]): Promise<S.MovieMediaResponse> {
+  const res = await client.post<unknown>(`${moviesPath}media/`, { photo_ids: photoIds });
+  return parseResponse(S.MovieMediaResponse, res, "movie media");
+}
+
+export async function uploadMovieMusic(client: ApiClient, movieId: string, file: Blob, name: string): Promise<S.Movie> {
+  const form = new FormData();
+  form.append("file", file, name);
+  const res = await client.request<unknown>(`${moviePath(movieId)}music/`, { method: "PUT", body: form });
+  return parseResponse(S.Movie, res, "movie");
+}
+
+export async function deleteMovieMusic(client: ApiClient, movieId: string): Promise<void> {
+  await client.delete(`${moviePath(movieId)}music/`);
+}
+
+export function movieMusicUrl(client: ApiClient, movieId: string): string {
+  return `${client.resolveBaseUrl()}${moviePath(movieId)}music/`;
+}
+
+export async function startMovieExport(
+  client: ApiClient,
+  movieId: string,
+  start: S.MovieExportStart
+): Promise<S.MovieExport> {
+  const form = new FormData();
+  form.append("base_version", String(start.baseVersion));
+  for (const title of start.titles) form.append(`title-${title.id}`, title.png, `title-${title.id}.png`);
+  const res = await client.post<unknown>(`${moviePath(movieId)}export/`, form);
+  return parseResponse(S.MovieExport, res, "movie export");
+}
+
+export async function cancelMovieExport(client: ApiClient, movieId: string): Promise<void> {
+  await client.delete(`${moviePath(movieId)}export/`);
+}
