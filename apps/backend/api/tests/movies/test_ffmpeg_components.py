@@ -7,6 +7,7 @@ from django.test import SimpleTestCase
 
 from api.movies import ffmpeg_args, music
 from api.movies.probe import audio_input_options
+from api.video import ffmpeg_budget
 
 BUILD_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "ffmpeg" / "build.sh"
 FILTER_OPTIONS = ("-vf", "-af", "-filter:v", "-filter:a", "-filter_complex")
@@ -88,6 +89,15 @@ class ShippedFfmpegTest(SimpleTestCase):
             "in.mov", "smpte2084", (1920, 1080), "fit", 1.0
         )
         self.assertIn("tonemap", filter_names(graph))
+
+    def test_music_converts_within_the_thread_share(self):
+        args = music.convert_args("upload.bin", "music.m4a")
+        threads = str(ffmpeg_budget.cpu_share(2))
+        before, after = args[: args.index("-i")], args[args.index("-i") :]
+        for part in (before, after):
+            self.assertEqual(part[part.index("-threads") + 1], threads)
+        self.assertEqual(before[before.index("-filter_threads") + 1], threads)
+        self.assertEqual(args[args.index("-aac_coder") + 1], "fast")
 
     def test_music_never_reads_a_playlist(self):
         args = music.convert_args("upload.bin", "music.m4a")

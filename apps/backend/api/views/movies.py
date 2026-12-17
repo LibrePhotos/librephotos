@@ -47,6 +47,7 @@ from api.serving.http_range import file_size, ranged_response
 
 MOVED_ON: Final = "The movie was saved somewhere else since you opened it."
 NOT_AUDIO: Final = "The file is not a sound file LibrePhotos can read."
+CONVERT_TIMEOUT: Final = "Converting the file took too long. Try a shorter one."
 MUSIC_TYPE: Final = "audio/mp4"
 
 
@@ -226,7 +227,8 @@ class MovieMusicView(APIView):
         operation_id="movie_music_update",
         description=(
             "Upload the music (multipart file, at most 100 MB and 60 minutes); it is "
-            "converted to AAC. 400 not_audio."
+            "converted to AAC. 400 not_audio, too_large, or convert_timeout when "
+            "converting it takes over 50 s."
         ),
         request={"multipart/form-data": MovieMusicRequest},
         responses={200: MovieSerializer},
@@ -252,6 +254,10 @@ class MovieMusicView(APIView):
         except music.NotAudioError as error:
             raise serializers.ValidationError(
                 {"file": [NOT_AUDIO]}, code="not_audio"
+            ) from error
+        except music.ConvertTimeoutError as error:
+            raise serializers.ValidationError(
+                {"file": [CONVERT_TIMEOUT]}, code="convert_timeout"
             ) from error
         finally:
             files.remove_path(converted)

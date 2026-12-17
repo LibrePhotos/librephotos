@@ -8,7 +8,8 @@ import numpy as np
 from django.core.files.uploadedfile import SimpleUploadedFile
 
 from api.models import Movie, PhotoEdit
-from api.movies import files
+from api.movies import files, music
+from api.runtime import binaries
 from api.tests.movies.fixtures import (
     MovieTestCase,
     image_photo,
@@ -207,6 +208,29 @@ class MovieMusicTest(MovieTestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(code(response), "not_audio")
         self.assertEqual(os.listdir(files.movie_dir(movie["id"])), [])
+
+    def test_a_conversion_that_takes_too_long_is_refused(self):
+        movie = self.create([self.red])
+        real = binaries.run_tool
+        timeouts: list[float] = []
+
+        def slow_ffmpeg(name: str, args: list[str], **kwargs: Any) -> Any:
+            if name != "ffmpeg":
+                return real(name, args, **kwargs)
+            timeouts.append(kwargs["timeout"])
+            raise binaries.ToolFailedError(name, None, "", timeout=kwargs["timeout"])
+
+        with (
+            open(self.song, "rb") as handle,
+            mock.patch.object(binaries, "run_tool", side_effect=slow_ffmpeg),
+        ):
+            response = self.upload(movie["id"], handle.read())
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(code(response), "convert_timeout")
+        self.assertEqual(timeouts, [music.CONVERT_TIMEOUT])
+        self.assertLessEqual(music.CONVERT_TIMEOUT, 50)
+        self.assertEqual(os.listdir(files.movie_dir(movie["id"])), [])
+        self.assertIsNone(Movie.objects.get().music_duration)
 
     def test_a_video_without_sound_is_refused(self):
         movie = self.create([self.red])

@@ -139,7 +139,7 @@ Both sides compute this from the same table of cases, `api/movies/testdata/timel
 | `PUT /api/movies/<id>/` | `{title, document, base_version}`; 409 `movie_moved_on` when the stored version is another one |
 | `DELETE /api/movies/<id>/` | deletes the project and its files; exported videos stay in the library |
 | `POST /api/movies/media/` | `{photo_ids}`: the `media` entries of photos about to be added; ids that are not the user's photos are left out |
-| `PUT /api/movies/<id>/music/` | the music file (multipart `file`, at most 100 MB, 60 minutes: MP3, M4A/AAC, WAV, FLAC, Ogg, WebM or Matroska); it is converted to AAC without its tags or cover. 400 `not_audio`, 400 `too_large` |
+| `PUT /api/movies/<id>/music/` | the music file (multipart `file`, at most 100 MB, 60 minutes: MP3, M4A/AAC, WAV, FLAC, Ogg, WebM or Matroska); it is converted to AAC without its tags or cover, in the request, within the `ffmpeg_budget` thread share and 50 s: the bundled proxy waits 60 s for an answer, and AAC's fast coder converts an hour of music in about 45 s on one desktop core. 400 `not_audio`, 400 `too_large`, 400 `convert_timeout` when it takes longer |
 | `GET`, `DELETE /api/movies/<id>/music/` | plays (byte ranges, the cookie signs in as for media) or removes it; 404 `no_music` |
 | `POST /api/movies/<id>/export/` | multipart: `base_version`, and one PNG per title shown named `title-<title id>`: 8-bit RGBA, the size of the frame, at most 4 MB. Queues the export of that version; 202 with `export` |
 | `DELETE /api/movies/<id>/export/` | cancels a running export; 204, also when none runs |

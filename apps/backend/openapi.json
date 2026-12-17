@@ -8010,7 +8010,7 @@
       },
       "put": {
         "operationId": "movie_music_update",
-        "description": "Upload the music (multipart file, at most 100 MB and 60 minutes); it is converted to AAC. 400 not_audio.",
+        "description": "Upload the music (multipart file, at most 100 MB and 60 minutes); it is converted to AAC. 400 not_audio, too_large, or convert_timeout when converting it takes over 50 s.",
         "parameters": [
           {
             "in": "path",
