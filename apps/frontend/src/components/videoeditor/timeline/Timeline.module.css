@@ -35,6 +35,7 @@
 
 .content {
   position: relative;
+  overflow: clip;
   contain: style;
 }
 
