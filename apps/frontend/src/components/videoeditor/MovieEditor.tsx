@@ -1,4 +1,5 @@
 import { Button, Center, Stack } from "@mantine/core";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { ErrorState } from "../common/ErrorState";
 import { FeatureBoundary, FeatureFallback } from "../common/FeatureBoundary";
@@ -7,6 +8,7 @@ import { ViewerDarkScope } from "../lightbox/ViewerDarkScope";
 import { MovieWorkspace } from "./editor/MovieWorkspace";
 import { useOpenedMovie } from "./editor/useOpenedMovie";
 import classes from "./editor/Workspace.module.css";
+import { useFullScreenEditor } from "./shared/useFullScreenEditor";
 
 export type MovieEditorProps = Readonly<{ movieId: string; onClose: () => void }>;
 
@@ -32,11 +34,13 @@ function Loaded({ movieId, onClose }: MovieEditorProps) {
 }
 
 export function MovieEditor({ movieId, onClose }: MovieEditorProps) {
-  return (
+  useFullScreenEditor();
+  return createPortal(
     <ViewerDarkScope className={classes.root}>
       <FeatureBoundary name="movieEditor" fallback={({ reset }) => <FeatureFallback reset={reset} />}>
         <Loaded key={movieId} movieId={movieId} onClose={onClose} />
       </FeatureBoundary>
-    </ViewerDarkScope>
+    </ViewerDarkScope>,
+    document.body
   );
 }

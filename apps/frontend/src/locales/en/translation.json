@@ -4586,7 +4586,37 @@
     "onaface": "On a face of the Faces page",
     "faceconfirm": "Confirm the suggested name",
     "faceselect": "Select or unselect the face",
-    "facemove": "Go to the next face"
+    "facemove": "Go to the next face",
+    "editor": {
+      "play": "Play or pause",
+      "jkl": "Back 1 s, pause, play",
+      "frame": "One frame back or on",
+      "undo": "Undo",
+      "redo": "Redo"
+    },
+    "movie": {
+      "heading": "In the movie editor",
+      "title": "Add a title",
+      "tenFrames": "Ten frames back or on",
+      "cut": "Previous or next cut",
+      "startEnd": "Start or end",
+      "split": "Split at the playhead",
+      "trimToPlayhead": "Trim to the playhead",
+      "delete": "Delete",
+      "duplicate": "Duplicate",
+      "snapping": "Snapping on or off",
+      "zoom": "Zoom in or out",
+      "fit": "Fit the timeline",
+      "deselect": "Deselect"
+    },
+    "trim": {
+      "heading": "In the trim editor",
+      "pausePlay": "Pause, play",
+      "inOut": "Set In or Out to the playhead",
+      "second": "One second back or on",
+      "save": "Save",
+      "close": "Close"
+    }
   },
   "whatsnew": {
     "menu": "What's new",

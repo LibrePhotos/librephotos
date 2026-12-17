@@ -47,3 +47,10 @@ describe("editor key targets", () => {
     expect(document.activeElement).not.toBe(button);
   });
 });
+
+describe("editor keys in dialogs", () => {
+  it("leaves every key of an open dialog to it", () => {
+    const button = element('<div role="dialog"><button>Close</button></div>').querySelector("button");
+    expect(typing(button)).toBe(true);
+  });
+});
