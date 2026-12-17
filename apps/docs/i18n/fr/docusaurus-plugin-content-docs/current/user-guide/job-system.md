@@ -195,6 +195,10 @@ docker compose exec backend python manage.py measure_faces
 docker compose exec backend python manage.py measure_faces --user anna
 ```
 
+### Exporter un film {#export-movie}
+
+<Since version="1.10.0" /> Lancée avec **Créer le film** dans l’[éditeur de films](./editing-videos.md#make-the-video). Fabrique la vidéo du film et l’ajoute à votre bibliothèque. Elle continue quand vous fermez la page. Une annulation l’arrête et ne laisse rien derrière elle ; le film lui-même reste. Si un redémarrage l’interrompt, elle recommence d’elle-même.
+
 ## Où trouver des informations sur les tâches déjà exécutées {#where-to-get-information-about-previous-run-jobs}
 
 Quand vous êtes connecté en tant qu’administrateur, cliquez sur la photo de profil en haut à droite puis allez dans **Administration**. Vous devriez voir les tâches en bas de la page, dans un tableau appelé **Journaux du worker**.

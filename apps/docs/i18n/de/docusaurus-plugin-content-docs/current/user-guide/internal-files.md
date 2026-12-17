@@ -48,7 +48,13 @@ Damit alle Dateien angezeigt werden können, erstellen wir Vorschaubilder für s
 
 <Since version="1.7.0" />
 
-Die bearbeiteten Bilder der Fotos, die du in LibrePhotos bearbeitet hast: `<hash>.jpg` ist das bearbeitete Foto in voller Größe, das die Fotoansicht, Downloads eines einzelnen Fotos und Freigaben zeigen, und `<hash>.preview.jpg` ein kleineres Bild, aus dem die Vorschaubilder gemacht werden, solange das in voller Größe erstellt wird. Deine Originaldateien werden nie geändert. Die Dateien eines Fotos hier verschwinden, wenn du seine Bearbeitung rückgängig machst oder das Foto löschst. Die Bearbeitungen selbst sind in der Datenbank: Wenn du diesen Ordner löschst, werden die Vorschaubilder neu erstellt, sobald sie das nächste Mal gemacht werden. Die Ansicht in voller Größe zeigt aber das Original, bis das Foto im Editor erneut gespeichert wird.
+Die bearbeiteten Bilder der Fotos, die du in LibrePhotos bearbeitet hast: `<hash>.jpg` ist das bearbeitete Foto in voller Größe, das die Fotoansicht, Downloads eines einzelnen Fotos und Freigaben zeigen, und `<hash>.preview.jpg` ein kleineres Bild, aus dem die Vorschaubilder gemacht werden, solange das in voller Größe erstellt wird. Deine Originaldateien werden nie geändert. Die Dateien eines Fotos hier verschwinden, wenn du seine Bearbeitung rückgängig machst oder das Foto löschst. Die Bearbeitungen selbst sind in der Datenbank: Wenn du diesen Ordner löschst, werden die Vorschaubilder neu erstellt, sobald sie das nächste Mal gemacht werden. Die Ansicht in voller Größe zeigt aber das Original, bis das Foto im Editor erneut gespeichert wird. <Since version="1.10.0" /> `<hash>.trim<number>.mp4` ist die getrimmte Kopie eines [Videos, das du getrimmt hast](./editing-videos.md#trim-a-video). Sie verschwindet, wenn du den Trim zurücksetzt.
+
+### /movies {#movies}
+
+<Since version="1.10.0" />
+
+Ein Ordner für jeden deiner [Filme](./editing-videos.md#make-a-movie), mit seiner Musik und, solange sein Video gemacht wird, den Teilen dieses Videos. Ein Ordner verschwindet, wenn du seinen Film löschst. Die fertigen Videos sind in deiner Bibliothek, nicht hier.
 
 ### /chunked_uploads {#chunked_uploads}
 

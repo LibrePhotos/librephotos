@@ -78,6 +78,62 @@ The movie puts the clips in the order they were taken and is named after their d
 most 200 clips. **New movie** is for your own photos: photos shared with you are left out, and after
 **Select all** pick the photos one by one.
 
+## The movie editor {#the-movie-editor}
+
+![The movie editor: the library on the left, the picture in the middle, the settings of the selected clip on the right, and below them the timeline with clips, a title and music.](/img/guide/movie-editor.webp)
+
+The editor saves by itself; the name of the movie and *Saved* stand at the top. Your videos and
+photos are on the left, the picture is in the middle, the settings of what you selected are on the
+right, and the timeline is below. On a phone the picture is above the timeline, and the tools for
+what you tapped are at the bottom.
+
+- **Add clips.** Double-click a video or photo in the library, or drag it to its place in the
+  timeline. On a phone, tap **+** and pick. A photo is shown for 3 seconds at first.
+- **Put them in order.** Drag a clip to another place. The others close up, so a movie has no gaps.
+  On a phone, press and hold a clip first.
+- **Trim and split.** Select a clip and drag its yellow ends, or go to a moment and choose **Split**.
+- **Change a clip.** A video has **Speed** (0.5× to 2×) and **Volume**, a photo has **Duration**.
+  **Fit** shows the whole picture, **Fill** crops it to fill the frame.
+- **Dissolve.** Click the small **+** between two clips to blend one into the next, for up to 2
+  seconds.
+- **Titles.** **Title** puts text over the picture at the playhead. Pick its size and whether it
+  stands at the top, in the middle or at the bottom. It moves with the clip it stands on.
+- **Music.** Add one music file from your device, up to 100 MB and 60 minutes: MP3, M4A, WAV, FLAC
+  or Ogg. Set its volume, and whether it fades out at the end.
+- **Aspect.** Choose 16:9, 9:16, 1:1 or 4:3 at the top.
+
+A movie lasts at most 60 minutes. Trimming, splitting or deleting a clip changes only the movie,
+never the photo or video in your library.
+
+### Make the video {#make-the-video}
+
+Click **Make movie**. The server makes the video in the background: you can go on editing or close
+the page, and the [job list](./job-system.md#export-movie) shows how far it got. The finished MP4 (H.264, 30
+frames a second, 1080p) is added to your library like an upload. Changes you make later are not in
+it: click **Make movie** again for a new video.
+
+### Keys in the movie editor {#keys-in-the-movie-editor}
+
+`?` shows this list in the app.
+
+| Key | Action |
+|-----|--------|
+| `Space` | Play / pause |
+| `j` / `k` / `l` | One second back / pause / play |
+| `←` / `→` | One frame back / forward; with `Shift`, ten frames |
+| `↑` / `↓` | Previous / next cut |
+| `Home` / `End` | Start / end of the movie |
+| `b` | Split at the playhead |
+| `i` / `o` | Trim the start / the end of the clip to the playhead |
+| `Delete` | Delete what is selected |
+| `Ctrl` + `d` | Duplicate the clip |
+| `Ctrl` + `t` | Add a title |
+| `n` | Snapping on / off |
+| `+` / `-` | Zoom the timeline in / out |
+| `Shift` + `z` | Show the whole timeline |
+| `Ctrl` + `z` / `Ctrl` + `Shift` + `z` | Undo / redo (`⌘` on macOS) |
+| `Escape` | Select nothing |
+
 ## Your movies {#your-movies}
 
 ![The Movies page: six movie cards in their own shapes, each with its name, its length and a 16:9, 4:3, 1:1 or 9:16 badge.](/img/guide/movies-page.webp)
