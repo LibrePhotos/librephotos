@@ -47,8 +47,9 @@ export function photoUrl(serverAddress: string, imageHash: string): string {
 }
 
 /** Video stream (the `.mp4` suffix is cosmetic; backend strips the extension). */
-export function videoUrl(serverAddress: string, imageHash: string): string {
-  return `${join(serverAddress, MEDIA.photo, imageHash)}.mp4`;
+export function videoUrl(serverAddress: string, imageHash: string, options: { untrimmed?: boolean } = {}): string {
+  const url = `${join(serverAddress, MEDIA.photo, imageHash)}.mp4`;
+  return options.untrimmed ? `${url}?untrimmed=1` : url;
 }
 
 /** A motion photo's embedded clip, served as stored. */
