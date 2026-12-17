@@ -39,7 +39,7 @@ Administratorrechte und ändert nichts für die anderen Benutzer des PCs.
 4. Lass **LibrePhotos jetzt öffnen** angekreuzt und klicke auf **Fertigstellen**. LibrePhotos öffnet sich in
    seinem Fenster, siehe [Was passiert, wenn ich es zum ersten Mal öffne?](#first-start)
 
-Das Installationsprogramm spricht die Sprache von Windows, bisher Englisch oder Deutsch.
+Das Installationsprogramm spricht die Sprache von Windows, bisher Englisch, Deutsch oder Französisch.
 
 ## Was passiert, wenn ich es zum ersten Mal öffne? {#first-start}
 
@@ -242,8 +242,8 @@ vergessen hast.
 ## Welche Sprache spricht es? {#language}
 
 <Since version="1.8.0" /> Das Menü im Infobereich der Taskleiste, die Benachrichtigungen, die Meldungsfenster und die Seiten, die LibrePhotos
-beim Start oder nach einem fehlgeschlagenen Start zeigt, benutzen die Anzeigesprache von Windows, bisher Englisch oder
-Deutsch. Jede andere Sprache bekommt Englisch. `LIBREPHOTOS_LANGUAGE=en` oder `=de` überschreibt das. Die Sprache von
+beim Start oder nach einem fehlgeschlagenen Start zeigt, benutzen die Anzeigesprache von Windows, bisher Englisch, Deutsch
+oder Französisch. Jede andere Sprache bekommt Englisch. `LIBREPHOTOS_LANGUAGE=en`, `=de` oder `=fr` überschreibt das. Die Sprache von
 LibrePhotos selbst steht in den **Einstellungen**. Die Protokolle bleiben auf Englisch. So fügst du eine Sprache hinzu: [Texte außerhalb der Web-App](../development/contribution/app-texts.md).
 
 ## Wie aktualisiere ich? {#updating}

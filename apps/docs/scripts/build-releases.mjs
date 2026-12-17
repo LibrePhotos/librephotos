@@ -12,12 +12,19 @@ import {
   buildReleaseIndex,
   buildWhatsNew,
   readReleasePosts,
+  readTranslations,
   serializeReleaseIndex,
+  translationErrors,
 } from "./lib/release-posts.mjs";
 
-const index = buildReleaseIndex(readReleasePosts());
+const translations = readTranslations();
+const index = buildReleaseIndex(readReleasePosts(), translations);
 fs.writeFileSync(RELEASES_JSON, serializeReleaseIndex(index));
 console.log(`Wrote ${RELEASES_JSON}: ${index.releases.length} release post(s), latest ${index.latest}`);
 const whatsNew = buildWhatsNew(index);
 fs.writeFileSync(WHATS_NEW_JSON, serializeReleaseIndex(whatsNew));
 console.log(`Wrote ${WHATS_NEW_JSON}: ${whatsNew.releases.length} release(s)`);
+const missing = translationErrors(index, translations);
+if (missing.length > 0) {
+  console.warn(`What's new translations: ${missing.length} problem(s), these releases stay English\n${missing.map((e) => `  - ${e}`).join("\n")}`);
+}

@@ -14,6 +14,15 @@ export type Highlight = {
   open_in_app?: string;
 };
 
+export type TranslatedItem = Pick<Highlight, "id" | "title" | "body">;
+
+export type ReleaseTranslation = {
+  title: string;
+  summary: string;
+  highlights: TranslatedItem[];
+  after_update: TranslatedItem[];
+};
+
 export type ReleaseEntry = {
   /** The tag the post is named after, also its slug. */
   release: string;
@@ -26,6 +35,7 @@ export type ReleaseEntry = {
   highlights: Highlight[];
   /** What to do, or what LibrePhotos does by itself, after updating; shown on the in-app card. */
   after_update: Omit<Highlight, "shot">[];
+  translations: Partial<Record<"de" | "fr", ReleaseTranslation>>;
 };
 
 export type ReleaseIndex = {

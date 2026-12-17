@@ -16,11 +16,13 @@ import {
   parseFrontMatter,
   readReleasePosts,
   readShots,
+  readTranslations,
   releaseSlug,
   serializeReleaseIndex,
   shotsErrors,
   sourceErrors,
   toGithubMarkdown,
+  translationErrors,
   validateCollection,
   validatePost,
 } from "./lib/release-posts.mjs";
@@ -62,6 +64,16 @@ function post({ release = "1.4.0", body = TEMPLATE_BODY, ...data } = {}) {
 }
 
 const NO_SHOTS = new Map();
+
+function translated(release = "1.4.0", ids = ["thing"]) {
+  const items = Object.fromEntries(ids.map((id) => [id, { title: "Ein Ding", body: "Tut Dinge." }]));
+  return { title: `${release}: Etwas Neues`, summary: "Ein Satz.", highlights: items };
+}
+
+function translations(releases = ["1.4.0"]) {
+  const all = Object.fromEntries(releases.map((release) => [release, translated(release)]));
+  return { de: all, fr: all };
+}
 
 describe("parseFrontMatter", () => {
   it("splits YAML front matter from the body and keeps dates as dates", () => {
@@ -398,12 +410,67 @@ describe("the release posts in blog/", () => {
 
   it("match src/data/releases.json", () => {
     const actual = fs.readFileSync(RELEASES_JSON, "utf8").replace(/\r\n/g, "\n");
-    assert.equal(actual, serializeReleaseIndex(buildReleaseIndex(posts)));
+    assert.equal(actual, serializeReleaseIndex(buildReleaseIndex(posts, readTranslations())));
   });
 
   it("match the web app's What's new copy", () => {
     const actual = fs.readFileSync(WHATS_NEW_JSON, "utf8").replace(/\r\n/g, "\n");
-    assert.equal(actual, serializeReleaseIndex(buildWhatsNew(buildReleaseIndex(posts))));
+    assert.equal(actual, serializeReleaseIndex(buildWhatsNew(buildReleaseIndex(posts, readTranslations()))));
+  });
+
+  it("are translated for the What's new window", () => {
+    const texts = readTranslations();
+    assert.deepEqual(translationErrors(buildReleaseIndex(posts, texts), texts), []);
+  });
+});
+
+describe("What's new translations", () => {
+  it("go into both files, with links to the docs in that language", () => {
+    const index = buildReleaseIndex([post()], translations());
+    assert.deepEqual(index.releases[0].translations.de, {
+      title: "1.4.0: Etwas Neues",
+      summary: "Ein Satz.",
+      highlights: [{ id: "thing", title: "Ein Ding", body: "Tut Dinge." }],
+      after_update: [],
+    });
+    const [release] = buildWhatsNew(index).releases;
+    assert.deepEqual(release.translations.fr.highlights, [
+      { id: "thing", title: "Ein Ding", body: "Tut Dinge.", learn_more: "https://docs.librephotos.com/fr/docs/user-guide/search" },
+    ]);
+  });
+
+  it("leave a release English when they are not valid", () => {
+    const index = buildReleaseIndex([post()], { de: { "1.4.0": { title: "1.4.0: x" } } });
+    assert.deepEqual(index.releases[0].translations, {});
+  });
+
+  it("are required for every release the What's new window shows", () => {
+    const posts = ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0"].map((release) => post({ release }));
+    posts.push(post({ release: "1.5.1", highlights: undefined }));
+    const shown = ["1.2.0", "1.3.0", "1.4.0", "1.5.0"];
+    assert.deepEqual(translationErrors(buildReleaseIndex(posts), translations(shown)), []);
+    const errors = translationErrors(buildReleaseIndex(posts), { ...translations(shown), fr: {} });
+    assert.equal(errors.length, 4);
+    assert.match(errors[0], /^src\/data\/whats-new\/fr\.json: 1\.5\.0 is missing: the What's new window shows this release/);
+  });
+
+  it("need every id of the post, no other id, and plain text", () => {
+    const index = buildReleaseIndex([post()]);
+    const wrongIds = { de: { "1.4.0": translated("1.4.0", ["other"]) }, fr: translations().fr };
+    assert.deepEqual(translationErrors(index, wrongIds), [
+      "src/data/whats-new/de.json: 1.4.0.highlights.thing is missing",
+      "src/data/whats-new/de.json: 1.4.0.highlights.other is not an id of the release post",
+    ]);
+    const placeholder = translations();
+    placeholder.de = { "1.4.0": { ...translated(), summary: "Hallo {name}" } };
+    assert.match(translationErrors(index, placeholder).join(), /de\.json 1\.4\.0\.summary: must be plain text/);
+    const unknown = translations(["1.4.0", "9.9.9"]);
+    assert.match(translationErrors(index, unknown).join(), /9\.9\.9 has no release post/);
+  });
+
+  it("name a missing file", () => {
+    const errors = translationErrors(buildReleaseIndex([post()]), { de: undefined, fr: translations().fr });
+    assert.deepEqual(errors, ["src/data/whats-new/de.json is missing"]);
   });
 });
 
@@ -420,13 +487,14 @@ function writeFile(file, text) {
 
 describe("sourceErrors", () => {
   const posts = [post({ release: "1.3.0" })];
+  const texts = translations(["1.3.0"]);
 
   /** Both generated files, as build-releases.mjs writes them, in a temporary folder. */
   function writeGenerated(t) {
     const dir = tempDir(t);
     const json = path.join(dir, "releases.json");
     const whatsNew = path.join(dir, "whatsnew.json");
-    const index = buildReleaseIndex(posts);
+    const index = buildReleaseIndex(posts, texts);
     fs.writeFileSync(json, serializeReleaseIndex(index).replace(/\n/g, "\r\n"));
     fs.writeFileSync(whatsNew, serializeReleaseIndex(buildWhatsNew(index)));
     return { dir, json, whatsNew };
@@ -434,23 +502,29 @@ describe("sourceErrors", () => {
 
   it("passes when releases.json and the app's copy match the posts", (t) => {
     const { json, whatsNew } = writeGenerated(t);
-    assert.deepEqual(sourceErrors(posts, NO_SHOTS, json, whatsNew), []);
+    assert.deepEqual(sourceErrors(posts, NO_SHOTS, json, whatsNew, texts), []);
   });
 
   it("asks to regenerate a stale or missing releases.json", (t) => {
     const { dir, json, whatsNew } = writeGenerated(t);
     fs.writeFileSync(json, "{}\n");
-    assert.match(sourceErrors(posts, NO_SHOTS, json, whatsNew).join(), /src\/data\/releases\.json is out of date/);
+    assert.match(sourceErrors(posts, NO_SHOTS, json, whatsNew, texts).join(), /src\/data\/releases\.json is out of date/);
     const missing = path.join(dir, "none.json");
-    assert.match(sourceErrors(posts, NO_SHOTS, missing, whatsNew).join(), /out of date/);
+    assert.match(sourceErrors(posts, NO_SHOTS, missing, whatsNew, texts).join(), /out of date/);
   });
 
   it("asks to regenerate a stale What's new copy in the web app", (t) => {
     const { json, whatsNew } = writeGenerated(t);
     fs.writeFileSync(whatsNew, '{ "releases": [] }\n');
-    const errors = sourceErrors(posts, NO_SHOTS, json, whatsNew);
+    const errors = sourceErrors(posts, NO_SHOTS, json, whatsNew, texts);
     assert.equal(errors.length, 1);
     assert.match(errors[0], /^apps\/frontend\/src\/components\/whatsnew\/releases\.json is out of date/);
+  });
+
+  it("fails when a release in the What's new window has no translation", (t) => {
+    const { json, whatsNew } = writeGenerated(t);
+    const errors = sourceErrors(posts, NO_SHOTS, json, whatsNew, { ...texts, fr: {} });
+    assert.match(errors[0], /^src\/data\/whats-new\/fr\.json: 1\.3\.0 is missing/);
   });
 
   it("reports post problems with the file name and skips the JSON check then", (t) => {

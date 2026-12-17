@@ -270,6 +270,7 @@ pub fn choose_default_viewer() -> Result<bool, String> {
         Err(crate::texts::tr(
             "couldn't open Settings",
             "die Einstellungen konnten nicht geöffnet werden",
+            "impossible d’ouvrir les Paramètres",
         )
         .into())
     }
@@ -285,6 +286,7 @@ pub fn choose_default_viewer() -> Result<bool, String> {
     Err(crate::texts::tr(
         "Setting the default photo viewer from the app isn't supported on this system yet",
         "Die Standard-Fotoanzeige lässt sich auf diesem System noch nicht aus der App festlegen",
+        "Définir la visionneuse de photos par défaut depuis l’application n’est pas encore possible sur ce système",
     )
     .into())
 }

@@ -23,6 +23,17 @@ describe("app language", () => {
     expect(forceRTL).not.toHaveBeenCalled();
   });
 
+  it("keeps German and French and shows their text", async () => {
+    useSettingsStore.setState({ locale: "fr" });
+    expect(startupLocale()).toBe("fr");
+    await changeAppLanguage("de");
+    expect(i18n.language).toBe("de");
+    expect(i18n.t("common.cancel")).toBe("Abbrechen");
+    await changeAppLanguage("fr");
+    expect(i18n.t("common.cancel")).toBe("Annuler");
+    await changeAppLanguage("en");
+  });
+
   it("switches to English when asked for a language without a bundle", async () => {
     await changeAppLanguage("ur");
     expect(i18n.language).toBe("en");

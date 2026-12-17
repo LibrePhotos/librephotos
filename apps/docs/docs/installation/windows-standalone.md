@@ -36,7 +36,7 @@ rights and changes nothing for the other users of the PC.
 4. Leave **Open LibrePhotos now** ticked and click **Finish**. LibrePhotos opens in its window, see [What happens
    when I open it the first time?](#first-start)
 
-The installer speaks the language of Windows, in English or German so far.
+The installer speaks the language of Windows, in English, German or French so far.
 
 ## What happens when I open it the first time? {#first-start}
 
@@ -229,8 +229,8 @@ your password.
 ## Which language does it speak? {#language}
 
 <Since version="1.8.0" /> The tray menu, the notifications, the message boxes and the pages LibrePhotos shows while it starts or
-after a failed start use the display language of Windows, in English or German so far; any other language gets
-English. `LIBREPHOTOS_LANGUAGE=en` or `=de` overrides it. The language of LibrePhotos itself is in **Settings**.
+after a failed start use the display language of Windows, in English, German or French so far; any other language gets
+English. `LIBREPHOTOS_LANGUAGE=en`, `=de` or `=fr` overrides it. The language of LibrePhotos itself is in **Settings**.
 The logs stay in English. How to add a language:
 [Texts outside the web app](../development/contribution/app-texts.md).
 

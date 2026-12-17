@@ -6,8 +6,8 @@ export type ResolvedScheme = "light" | "dark";
 export const COLOR_SCHEMES: readonly ColorScheme[] = ["light", "dark", "auto"];
 export const SLIDESHOW_SECONDS: readonly number[] = [3, 5, 10, 15, 30];
 
-export type LanguageChoice = "system" | "en" | "de";
-export const LANGUAGE_CHOICES: readonly LanguageChoice[] = ["system", "en", "de"];
+export type LanguageChoice = "system" | "en" | "de" | "fr";
+export const LANGUAGE_CHOICES: readonly LanguageChoice[] = ["system", "en", "de", "fr"];
 
 export type Preferences = { colorScheme: ColorScheme; slideshowSeconds: number; showMemories: boolean; language: LanguageChoice };
 

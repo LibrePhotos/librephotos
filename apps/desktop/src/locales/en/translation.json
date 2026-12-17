@@ -554,7 +554,11 @@
   },
   "format": {
     "bytes_one": "{{count, number}} byte",
-    "bytes_other": "{{count, number}} bytes"
+    "bytes_other": "{{count, number}} bytes",
+    "kilobytes": "{{size}} KB",
+    "megabytes": "{{size}} MB",
+    "gigabytes": "{{size}} GB",
+    "terabytes": "{{size}} TB"
   },
   "sharing": {
     "reach": {
@@ -634,7 +638,8 @@
   },
   "languages": {
     "en": "English",
-    "de": "Deutsch"
+    "de": "Deutsch",
+    "fr": "Français"
   },
   "loading": "Loading...",
   "about": {

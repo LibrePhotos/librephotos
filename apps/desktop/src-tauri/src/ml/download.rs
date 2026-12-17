@@ -90,7 +90,8 @@ fn checksum_error(name: &str) -> String {
         "{name}: {}",
         tr(
             "the download is damaged (its checksum does not match), so it was deleted",
-            "der Download ist beschädigt (die Prüfsumme stimmt nicht) und wurde gelöscht"
+            "der Download ist beschädigt (die Prüfsumme stimmt nicht) und wurde gelöscht",
+            "le téléchargement est endommagé (sa somme de contrôle ne correspond pas) : il a été supprimé"
         )
     )
 }
@@ -229,7 +230,8 @@ pub fn fetch_file(
                     spec.name,
                     tr(
                         "the download ended early",
-                        "der Download brach vorzeitig ab"
+                        "der Download brach vorzeitig ab",
+                        "le téléchargement s’est terminé trop tôt"
                     )
                 ));
             }
@@ -402,6 +404,7 @@ impl Manager {
             return Err(tr(
                 "This is not available on this computer",
                 "Das ist auf diesem Computer nicht verfügbar",
+                "Ce n’est pas disponible sur cet ordinateur",
             )
             .into());
         }
@@ -437,6 +440,7 @@ impl Manager {
                     Err(tr(
                         "the download stopped unexpectedly",
                         "der Download brach unerwartet ab",
+                        "le téléchargement s’est arrêté de façon inattendue",
                     )
                     .into())
                 });
@@ -479,6 +483,7 @@ impl Manager {
                 return Err(tr(
                     "Restart the app to go on: the deleted files are still in use. The download then starts by itself.",
                     "Starte die App neu, um fortzufahren: Die gelöschten Dateien sind noch in Gebrauch. Danach beginnt der Download von selbst.",
+                    "Redémarrez l’application pour continuer : les fichiers supprimés sont encore utilisés. Le téléchargement démarre ensuite tout seul.",
                 )
                 .into());
             }
@@ -527,6 +532,7 @@ impl Manager {
                 return Err(tr(
                     "the download did not stop in time",
                     "der Download hielt nicht rechtzeitig an",
+                    "le téléchargement ne s’est pas arrêté à temps",
                 )
                 .into());
             }

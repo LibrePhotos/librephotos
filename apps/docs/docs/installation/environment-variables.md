@@ -128,7 +128,7 @@ This is for working on LibrePhotos, not for a server other people use.
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `LIBREPHOTOS_LANGUAGE` | _(the computer's language)_ | <Since version="1.8.0" /> The language of the tray menu or menu bar, the notifications, the message boxes and the start-up pages of the [Windows](windows-standalone.md#language) and [Mac](macos.md) apps, and <Since version="1.9.0" /> of the [Linux](linux.md) app: `en` or `de`. Any other value gets English. The language of LibrePhotos itself is in **Settings**. |
+| `LIBREPHOTOS_LANGUAGE` | _(the computer's language)_ | <Since version="1.8.0" /> The language of the tray menu or menu bar, the notifications, the message boxes and the start-up pages of the [Windows](windows-standalone.md#language) and [Mac](macos.md) apps, and <Since version="1.9.0" /> of the [Linux](linux.md) app: `en`, `de` or `fr`. Any other value gets English. The language of LibrePhotos itself is in **Settings**. |
 | `LIBREPHOTOS_OPEN_IN` | _(a window of its own)_ | <Since version="1.8.0" /> `browser` opens the [Windows](windows-standalone.md#app-window) and [Mac](macos.md#app-window) apps in a tab of your web browser instead of a window of their own, like `run --browser-tab`. Any other value gets the window. |
 
 ## Telling LibrePhotos its own public address {#telling-librephotos-its-own-public-address}

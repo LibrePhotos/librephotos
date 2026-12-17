@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import de from "../locales/de/translation.json";
 import en from "../locales/en/translation.json";
+import fr from "../locales/fr/translation.json";
 import { findHardcodedText } from "./hardcoded";
 import { appSources, flattenKeys, photoEditorSources } from "./sources";
 
@@ -26,25 +27,37 @@ function references(): { literals: Set<string>; patterns: RegExp[] } {
 }
 
 const enKeys = new Map(flattenKeys(en));
-const deKeys = new Map(flattenKeys(de));
+
+const TRANSLATIONS = [
+  { code: "de", name: "German", address: "German says du", keys: new Map(flattenKeys(de)) },
+  { code: "fr", name: "French", address: "French says vous", keys: new Map(flattenKeys(fr)) },
+];
 
 describe("desktop translations", () => {
-  it("German has every English key and no other", () => {
-    const missing = [...enKeys.keys()].filter(key => !deKeys.has(key));
-    const extra = [...deKeys.keys()].filter(key => !enKeys.has(key));
-    expect(missing, "Add these keys to src/locales/de/translation.json, translated (German says du)").toEqual([]);
-    expect(extra, "Delete these keys from src/locales/de/translation.json: English no longer has them").toEqual([]);
-  });
+  describe.each(TRANSLATIONS)("$name", ({ code, name, address, keys }) => {
+    it("has every English key and no other", () => {
+      const missing = [...enKeys.keys()].filter(key => !keys.has(key));
+      const extra = [...keys.keys()].filter(key => !enKeys.has(key));
+      expect(missing, `Add these keys to src/locales/${code}/translation.json, translated (${address})`).toEqual([]);
+      expect(extra, `Delete these keys from src/locales/${code}/translation.json: English no longer has them`).toEqual([]);
+    });
 
-  it("German keeps the placeholders of the English text", () => {
-    const differ = [...enKeys].filter(([key, text]) => deKeys.has(key) && placeholders(text).join() !== placeholders(deKeys.get(key) ?? "").join());
-    expect(differ.map(([key]) => key), "Use the same {{placeholders}} in the German text as in the English one").toEqual([]);
+    it("keeps the placeholders of the English text", () => {
+      const differ = [...enKeys].filter(([key, text]) => keys.has(key) && placeholders(text).join() !== placeholders(keys.get(key) ?? "").join());
+      expect(differ.map(([key]) => key), `Use the same {{placeholders}} in the ${name} text as in the English one`).toEqual([]);
+    });
+
+    it("a counted text has only its plural forms", () => {
+      const counted = new Set([...keys.keys()].filter(key => PLURAL_SUFFIX.test(key)).map(key => key.replace(PLURAL_SUFFIX, "")));
+      const bare = [...keys.keys()].filter(key => counted.has(key));
+      expect(bare, `Delete these keys from src/locales/${code}: t() with a count always picks the _one/_other forms`).toEqual([]);
+    });
   });
 
   it("a counted text has only its plural forms", () => {
     const counted = new Set([...enKeys.keys()].filter(key => PLURAL_SUFFIX.test(key)).map(key => key.replace(PLURAL_SUFFIX, "")));
     const bare = [...enKeys.keys()].filter(key => counted.has(key));
-    expect(bare, "Delete these keys from src/locales/en and src/locales/de: t() with a count always picks the _one/_other forms").toEqual([]);
+    expect(bare, "Delete these keys from src/locales/en and the other languages: t() with a count always picks the _one/_other forms").toEqual([]);
   });
 
   it("every English key is used by the app", () => {
@@ -52,14 +65,14 @@ describe("desktop translations", () => {
     const unused = [...new Set([...enKeys.keys()].map(key => key.replace(PLURAL_SUFFIX, "")))].filter(
       key => !literals.has(key) && !patterns.some(pattern => pattern.test(key)),
     );
-    expect(unused, "Use these keys in the app, or delete them from src/locales/en and src/locales/de").toEqual([]);
+    expect(unused, "Use these keys in the app, or delete them from src/locales/en and the other languages").toEqual([]);
   });
 
   it("the app has no hard-coded text", () => {
     const found = appSources().flatMap(({ path, text }) => findHardcodedText(path, text));
     expect(
       found.map(f => `${f.path}:${f.line} ${f.text}`),
-      "Move this text to src/locales/en/translation.json and src/locales/de/translation.json and show it with t(key)",
+      "Move this text to src/locales/en/translation.json and the other languages and show it with t(key)",
     ).toEqual([]);
   });
 });

@@ -1,5 +1,6 @@
 import { act, fireEvent, waitFor } from "@testing-library/react-native";
 import { jsonResponse, makeMockClient, renderWithProviders } from "@/test/test-utils";
+import i18n from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
 import SELF_USER from "../../../../../packages/api-client/src/__tests__/fixtures/user.json";
 import SITE_SETTINGS from "../../../../../packages/api-client/src/__tests__/fixtures/siteSettings.json";
@@ -36,6 +37,22 @@ describe("WhatsNewPrompt", () => {
     await waitFor(() => expect(getByTestId(`whats-new-${newest?.release}`)).toBeTruthy());
     fireEvent.press(getByTestId("whats-new-close"));
     await waitFor(() => expect(patches).toEqual([{ last_seen_release: newest?.versions[0] }]));
+  });
+
+  it("shows the releases in the app language when they are translated", async () => {
+    await act(async () => {
+      await i18n.changeLanguage("de");
+    });
+    try {
+      const user = { show_whats_new: true, last_seen_release: oldest?.versions[0], is_superuser: true };
+      const { getByText } = renderWithProviders(<WhatsNewPrompt />, client(user, []));
+      await waitFor(() => expect(getByText(newest?.translations?.de?.title ?? "missing")).toBeTruthy());
+      expect(getByText(newest?.translations?.de?.title ?? "missing").props.accessibilityLanguage).toBe("de");
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage("en");
+      });
+    }
   });
 
   it("stays quiet when the user turned it off", async () => {

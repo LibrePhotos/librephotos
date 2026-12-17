@@ -16,33 +16,43 @@ afterEach(async () => {
 const systemLanguages = (tags: readonly string[]) => vi.spyOn(navigator, "languages", "get").mockReturnValue(tags);
 
 describe("the app language", () => {
-  it("follows the system language unless English or German was chosen", () => {
+  it("follows the system language unless a language was chosen", () => {
     expect(resolveLanguage("system", ["de-AT", "en-US"])).toBe("de");
-    expect(resolveLanguage("system", ["fr-FR", "de-DE"])).toBe("de");
-    expect(resolveLanguage("system", ["fr-FR", "es"])).toBe("en");
+    expect(resolveLanguage("system", ["fr-FR", "de-DE"])).toBe("fr");
+    expect(resolveLanguage("system", ["it-IT", "de-DE"])).toBe("de");
+    expect(resolveLanguage("system", ["it-IT", "es"])).toBe("en");
     expect(resolveLanguage("system", [])).toBe("en");
     expect(resolveLanguage("en", ["de-DE"])).toBe("en");
     expect(resolveLanguage("de", ["en-US"])).toBe("de");
+    expect(resolveLanguage("fr", ["de-DE"])).toBe("fr");
   });
 
-  it("switches text, plurals and number formats together", async () => {
+  it.each([
+    { language: "de", none: "0 Fotos", one: "1 Foto", many: "1.234 Fotos", million: "1.000.000 Fotos", kilobytes: "1,50 KB", filter: "Fotos, nur Favoriten" },
+    { language: "fr", none: "0 photo", one: "1 photo", many: "1\u202f234 photos", million: "1\u202f000\u202f000 photos", kilobytes: "1,50\u00a0Ko", filter: "photos et favoris uniquement" },
+  ] as const)("switches text, plurals and number formats together in $language", async ({ language, none, one, many, million, kilobytes, filter }) => {
     expect(t("count.photos", { count: 1234 })).toBe("1,234 photos");
-    await i18n.changeLanguage("de");
-    expect(intlLocale()).toBe("de");
-    expect(t("count.photos", { count: 1 })).toBe("1 Foto");
-    expect(t("count.photos", { count: 1234 })).toBe("1.234 Fotos");
+    await i18n.changeLanguage(language);
+    expect(intlLocale()).toBe(language);
+    expect(t("count.photos", { count: 0 })).toBe(none);
+    expect(t("count.photos", { count: 1 })).toBe(one);
+    expect(t("count.photos", { count: 1234 })).toBe(many);
+    expect(t("count.photos", { count: 1_000_000 })).toBe(million);
     expect(formatNumber(1.5, 2)).toBe("1,50");
-    expect(formatBytes(1536)).toBe("1,50 KB");
-    expect(describeFilter({ ...NO_LIBRARY_FILTER, media: "photos", favorites: true })).toBe("Fotos, nur Favoriten");
+    expect(formatBytes(1536)).toBe(kilobytes);
+    expect(describeFilter({ ...NO_LIBRARY_FILTER, media: "photos", favorites: true })).toBe(filter);
   });
 
   it("formats in the system's region of the chosen language, and in English with the system's region when it fell back to English", () => {
     expect(formatLocaleFor("en", "system", ["en-GB", "de-DE"])).toBe("en-GB");
     expect(formatLocaleFor("de", "system", ["de-CH", "en-US"])).toBe("de-CH");
     expect(formatLocaleFor("de", "de", ["en-AU", "de-AT"])).toBe("de-AT");
-    expect(formatLocaleFor("en", "system", ["fr-FR", "es"])).toBe("en-FR");
+    expect(formatLocaleFor("fr", "system", ["fr-CA", "en-US"])).toBe("fr-CA");
+    expect(formatLocaleFor("fr", "fr", ["de-CH", "fr-CH"])).toBe("fr-CH");
+    expect(formatLocaleFor("fr", "fr", ["en-US"])).toBe("fr");
+    expect(formatLocaleFor("en", "system", ["it-IT", "es"])).toBe("en-IT");
     expect(formatLocaleFor("en", "system", ["ar-EG"])).toBe("en-EG");
-    expect(formatLocaleFor("en", "system", ["fr"])).toBe("en-FR");
+    expect(formatLocaleFor("en", "system", ["it"])).toBe("en-IT");
     expect(formatLocaleFor("en", "system", ["not a tag"])).toBe("en");
     expect(formatLocaleFor("en", "en", ["fr-FR"])).toBe("en");
     expect(formatLocaleFor("de", "de", ["en-IN"])).toBe("de");
@@ -50,15 +60,15 @@ describe("the app language", () => {
     expect(formatLocaleFor("en", "system", [])).toBe("en");
   });
 
-  it("gives a British system its own dates, and a French one English words in French formats", () => {
+  it("gives a British system its own dates, and an Italian one English words in Italian formats", () => {
     const day = new Date(Date.UTC(2024, 11, 24, 12));
     const options: Intl.DateTimeFormatOptions = { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" };
     systemLanguages(["en-GB"]);
     expect(formatDate(day, options)).toBe("24 December 2024");
-    systemLanguages(["fr-FR"]);
+    systemLanguages(["it-IT"]);
     expect(formatDate(day, options)).toBe("24 December 2024");
     expect(formatDate(day, { timeZone: "UTC" })).toBe("24/12/2024");
-    expect(t("count.photos", { count: 1234 })).toBe("1\u202f234 photos");
+    expect(t("count.photos", { count: 1234 })).toBe("1.234 photos");
     expect(describeFilter({ ...NO_LIBRARY_FILTER, media: "photos", favorites: true })).toBe("photos, favourites only");
   });
 
@@ -101,22 +111,40 @@ describe("the app language", () => {
     expect(t("searchfilter.activecount", { count: 1234 })).toBe("1.234 Filter aktiv");
   });
 
-  it("formats dates in the chosen language, not the machine's", async () => {
+  it.each([
+    { language: "de", date: "24. Dezember 2024" },
+    { language: "fr", date: "24 décembre 2024" },
+  ] as const)("formats dates in the chosen language, not the machine's, in $language", async ({ language, date }) => {
     const day = new Date(Date.UTC(2024, 11, 24, 12));
     const options: Intl.DateTimeFormatOptions = { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" };
     expect(formatDate(day, options)).toBe("December 24, 2024");
-    await i18n.changeLanguage("de");
-    expect(formatDate(day, options)).toBe("24. Dezember 2024");
+    await i18n.changeLanguage(language);
+    expect(formatDate(day, options)).toBe(date);
   });
 
-  it("words search filters and their numbers in the chosen language", async () => {
-    await i18n.changeLanguage("de");
-    const chips = searchChips({ iso: { min: 400, max: 1600 }, rating: 1, takenAfter: "2024-12-24", extension: "cr3" }).map(c => c.label);
-    expect(chips).toEqual(["ISO 400 bis 1.600", "1 Stern oder mehr", "Aufgenommen ab 24. Dez. 2024", ".cr3-Dateien"]);
-    const shutter = RANGE_FIELDS.find(f => f.id === "shutter");
-    expect(shutter && presetLabel(shutter, { min: 1 })).toBe("1 s oder länger");
-    expect(openedLabel({ kind: "place", id: 2, title: "Berlin" })).toBe("Ort: Berlin");
-    expect(openedLabel({ kind: "thing", id: 3, title: "Hund" })).toBe("Ding: Hund");
+  it.each([
+    {
+      language: "de",
+      chips: ["ISO 400 bis 1.600", "1 Stern oder mehr", "Aufgenommen ab 24. Dez. 2024", ".cr3-Dateien"],
+      shutter: "1 s oder länger",
+      place: "Ort: Berlin",
+      thing: "Ding: Hund",
+    },
+    {
+      language: "fr",
+      chips: ["ISO de 400 à 1\u202f600", "1 étoile ou plus", "Prises à partir du 24 déc. 2024", "Fichiers .cr3"],
+      shutter: "1 s ou plus long",
+      place: "Lieu : Berlin",
+      thing: "Objet : Hund",
+    },
+  ] as const)("words search filters and their numbers in the chosen language, in $language", async ({ language, chips, shutter, place, thing }) => {
+    await i18n.changeLanguage(language);
+    const labels = searchChips({ iso: { min: 400, max: 1600 }, rating: 1, takenAfter: "2024-12-24", extension: "cr3" }).map(c => c.label);
+    expect(labels).toEqual(chips);
+    const field = RANGE_FIELDS.find(f => f.id === "shutter");
+    expect(field && presetLabel(field, { min: 1 })).toBe(shutter);
+    expect(openedLabel({ kind: "place", id: 2, title: "Berlin" })).toBe(place);
+    expect(openedLabel({ kind: "thing", id: 3, title: "Hund" })).toBe(thing);
   });
 
   it("names a server without an address so every German case reads right", async () => {

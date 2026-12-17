@@ -6,13 +6,6 @@ import { useSettingsStore } from "@/stores/settings";
 
 export { AVAILABLE_LOCALES, PICKABLE_LOCALES, isRTL, pickableLocale } from "./locales";
 
-/**
- * i18next scaffold. Only English is bundled today; additional locales are
- * pulled from Weblate in a later phase and registered here. `compatibilityJSON:
- * "v4"` keeps plural rules aligned with the web frontend. The initial language
- * is the persisted preference (read synchronously by the settings store), so a
- * restart comes back in the language the user picked, without an English frame.
- */
 export const defaultNS = "translation";
 
 function alignDirection(code: string, always: boolean): void {

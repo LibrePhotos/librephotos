@@ -128,7 +128,9 @@ after the first start). Steps for admins get `audience: admin`. Steps that must 
 `node scripts/check-release-posts.mjs` (from `apps/docs`, also run by the docs workflow) validates the
 front matter, rejects em dashes, and from 1.3.0 on requires "Who should update", "**Upstream:**" and,
 for a release that is not a patch release, "What's new for you" and `highlights`. Every `shot` must
-exist, and after the build every `learn_more` page and anchor must exist too.
+exist, and after the build every `learn_more` page and anchor must exist too. It also fails when a
+release the **What's new** window shows has no German or French translation in
+`apps/docs/src/data/whats-new/de.json` and `fr.json` (see step 2).
 
 ## Pictures in release posts
 
@@ -164,12 +166,17 @@ Do them in this order, so the docs and their pictures are live before the releas
    only when a shot changed; close and reopen that PR to start its checks. Until the sample library
    of #2306 exists it runs on the e2e stack, whose eight photos have no faces, places or events, so
    leave the landing page tour (`timeline`, `lightbox`, `faces`, `places`, `events`) out of it.
-2. Write the post and its front matter as above, in a PR against `dev`.
+2. Write the post and its front matter as above, in a PR against `dev`. Translate its title, `summary`
+   and the `title` and `body` of every `highlights` and `after_update` id into German ("du") and French
+   ("vous") in `apps/docs/src/data/whats-new/de.json` and `fr.json`, keyed by the release, as plain
+   text. A button or page the text names gets the label the app shows in that language
+   (`apps/frontend/src/locales/<lang>/translation.json`). The app and the landing page show them to
+   people who use LibrePhotos in German or French.
 3. In `apps/docs`, run `node scripts/build-releases.mjs` and commit `src/data/releases.json` and
    `apps/frontend/src/components/whatsnew/releases.json`. The first is what flips the
    `<Since version="<tag>" />` markers and the "New in" block; the second is what the app's
    **What's new** card shows after the update (`summary`, `after_update` and the `highlights`, the 5
-   newest releases). Then run `node scripts/social-cards.mjs` and commit
+   newest releases), both with the German and French translations. Then run `node scripts/social-cards.mjs` and commit
    `apps/docs/static/img/social/<slug>.jpg`, the picture a shared link to the post shows.
 4. Run `node scripts/check-release-posts.mjs`, `yarn build` and `node scripts/check-release-posts.mjs --build build`.
 5. Merge the PR. The docs deploy from that push to `dev`.

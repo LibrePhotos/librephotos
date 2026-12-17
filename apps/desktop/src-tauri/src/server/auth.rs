@@ -14,6 +14,7 @@ pub fn normalize_url(input: &str) -> Result<String, String> {
         return Err(crate::texts::tr(
             "Enter the address of your LibrePhotos server",
             "Gib die Adresse deines LibrePhotos-Servers ein",
+            "Saisissez l’adresse de votre serveur LibrePhotos",
         )
         .into());
     }
@@ -109,6 +110,9 @@ impl SecretStore for Keychain {
             .map_err(|e| match crate::texts::language() {
                 crate::texts::Language::De => {
                     format!("die Anmeldung konnte nicht im Schlüsselbund des Systems gespeichert werden: {e}")
+                }
+                crate::texts::Language::Fr => {
+                    format!("impossible d’enregistrer la connexion dans le trousseau du système : {e}")
                 }
                 crate::texts::Language::En => format!("couldn't save the sign-in in the system keychain: {e}"),
             })

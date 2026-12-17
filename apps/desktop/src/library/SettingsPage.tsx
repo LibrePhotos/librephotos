@@ -31,6 +31,7 @@ const LANGUAGE_LABEL = {
   system: "usersettings.look.schemeauto",
   en: "languages.en",
   de: "languages.de",
+  fr: "languages.fr",
 } as const satisfies Record<LanguageChoice, string>;
 
 const isLanguageChoice = (value: string): value is LanguageChoice => (LANGUAGE_CHOICES as readonly string[]).includes(value);

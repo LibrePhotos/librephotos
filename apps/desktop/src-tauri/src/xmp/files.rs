@@ -447,6 +447,7 @@ pub fn write_unless_changed(
         return Err(crate::texts::tr(
             "it changed since it was read, so nothing was saved. Try again.",
             "die Datei hat sich seit dem Lesen geändert, daher wurde nichts gespeichert. Versuch es noch einmal.",
+            "le fichier a changé depuis sa lecture : rien n’a été enregistré. Réessayez.",
         )
         .into());
     }
@@ -461,6 +462,9 @@ pub fn write_unless_changed(
                 return Err(match crate::texts::language() {
                     crate::texts::Language::De => format!(
                         "Speichern in .{ext}-Dateien wird nicht unterstützt. Wähle in den Einstellungen „Neben dem Foto (XMP-Sidecar)“."
+                    ),
+                    crate::texts::Language::Fr => format!(
+                        "L’enregistrement dans les fichiers .{ext} n’est pas pris en charge. Choisissez « À côté de la photo (fichier annexe XMP) » dans les Paramètres."
                     ),
                     crate::texts::Language::En => format!(
                         "Saving into .{ext} files isn't supported. Choose \"Next to the photo (XMP sidecar)\" in Settings."

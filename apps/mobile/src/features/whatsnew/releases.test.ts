@@ -1,6 +1,15 @@
 import { User } from "@librephotos/api-client";
 import SELF_USER from "../../../../../packages/api-client/src/__tests__/fixtures/user.json";
-import { parseReleases, promptMayShow, releasesForMenu, selectUnseen, WHATS_NEW_RELEASES, type WhatsNewRelease } from "./releases";
+import {
+  localizeRelease,
+  parseReleases,
+  promptMayShow,
+  releasesForMenu,
+  selectUnseen,
+  whatsNewLanguage,
+  WHATS_NEW_RELEASES,
+  type WhatsNewRelease,
+} from "./releases";
 
 function release(version: string, date: string, audience: "all" | "admin" = "all"): WhatsNewRelease {
   return {
@@ -76,4 +85,47 @@ it("falls back to no releases when the release list changes shape", () => {
   expect(parseReleases({ releases: [{ release: "2026w50" }] })).toEqual([]);
   expect(parseReleases(null)).toEqual([]);
   expect(parseReleases({ releases: [release("2026w50", "2026-12-10")] })).toHaveLength(1);
+});
+
+function inFrench(base: WhatsNewRelease): WhatsNewRelease {
+  const items = base.highlights.map((item) => ({
+    id: item.id,
+    title: "Nouveau",
+    body: "Texte",
+    learn_more: "https://docs.librephotos.com/fr/docs",
+  }));
+  return { ...base, translations: { fr: { title: `LibrePhotos ${base.release} en français`, summary: "Résumé", highlights: items, after_update: [] } } };
+}
+
+describe("whatsNewLanguage", () => {
+  it("takes the base language of the app language, English when there is no translation", () => {
+    expect(["de", "de-DE", "fr", "fr_CA", "en", "pt_BR", "zh_Hans"].map(whatsNewLanguage)).toEqual(["de", "de", "fr", "fr", "en", "en", "en"]);
+  });
+});
+
+describe("localizeRelease", () => {
+  const french = inFrench(release("1.3.0", "2026-03-01T00:00:00Z"));
+
+  it("shows the translation with links to the docs in that language", () => {
+    const shown = localizeRelease(french, "fr");
+    expect(shown.lang).toBe("fr");
+    expect(shown.title).toBe("LibrePhotos 1.3.0 en français");
+    expect(shown.highlights).toEqual([
+      { id: "1.3.0-h", audience: "all", title: "Nouveau", body: "Texte", learn_more: "https://docs.librephotos.com/fr/docs" },
+    ]);
+  });
+
+  it("stays English without a full translation in that language", () => {
+    expect(localizeRelease(french, "de")).toEqual({ ...french, lang: "en" });
+    expect(localizeRelease(french, "en")).toEqual({ ...french, lang: "en" });
+    const partial = { ...french, highlights: [...french.highlights, { id: "other", audience: "all" as const, title: "New", body: "Body", learn_more: "https://docs.librephotos.com" }] };
+    expect(localizeRelease(partial, "fr")).toEqual({ ...partial, lang: "en" });
+  });
+
+  it("has every bundled release with something to show in German and French", () => {
+    for (const bundled of WHATS_NEW_RELEASES.filter((item) => item.highlights.length + item.after_update.length > 0)) {
+      expect(localizeRelease(bundled, "de").lang).toBe("de");
+      expect(localizeRelease(bundled, "fr").lang).toBe("fr");
+    }
+  });
 });

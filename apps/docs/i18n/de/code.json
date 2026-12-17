@@ -375,7 +375,7 @@
     "message": "Windows 10 und 11 (64 Bit) und jeder Mac mit macOS 12 oder neuer, auch mit Intel-Chip"
   },
   "download.overview.viewer.language": {
-    "message": "Nur Englisch"
+    "message": "Englisch, Deutsch und Französisch"
   },
   "download.action.store": {
     "message": "Aus dem Microsoft Store installieren"
@@ -477,7 +477,7 @@
     "message": "Andere Geräte hineinlassen"
   },
   "download.result.viewer.body": {
-    "message": "Es öffnet deine Bilder und zeigt deine Ordner nach Datum. Es ist nur auf Englisch. Es findet keinen Hund und keinen Strand darauf."
+    "message": "Es öffnet deine Bilder und zeigt deine Ordner nach Datum. Es gibt es auf Englisch, Deutsch und Französisch. Es findet keinen Hund und keinen Strand darauf."
   },
   "download.result.viewerWindows.requirement": {
     "message": "Kostenlos. Für Windows 10 und 11, 64 Bit."
@@ -507,7 +507,7 @@
     "message": "LibrePhotos Viewer, mit einer Einschränkung"
   },
   "download.result.intelFind.body": {
-    "message": "Das Programm, das einen Hund oder den Strand findet, läuft nicht auf Macs mit Intel-Chip. Der Viewer schon. Er findet Bilder nach Dateiname, Ordner, Datum und Stichwort, und er ist nur auf Englisch."
+    "message": "Das Programm, das einen Hund oder den Strand findet, läuft nicht auf Macs mit Intel-Chip. Der Viewer schon. Er findet Bilder nach Dateiname, Ordner, Datum und Stichwort, und es gibt ihn auf Englisch, Deutsch und Französisch."
   },
   "download.result.intelFind.note": {
     "message": "Um nach dem zu suchen, was auf einem Bild ist, brauchst du LibrePhotos auf einem Windows-PC oder einem Mac mit Apple-Chip. Wenn du dich mit Docker auskennst, läuft es auch auf deinem Mac."
@@ -1247,7 +1247,7 @@
     "message": "Kostenlos und quelloffen unter der MIT-Lizenz. Das Installationsprogramm und das Datenträgerabbild hängen ab {since} an jeder LibrePhotos-Version. {installing} nennt die Schritte und die Prüfsummen."
   },
   "viewer.download.englishOnly": {
-    "message": "Die App gibt es nur auf Englisch. Ohne LibrePhotos-Server sucht sie nicht danach, was auf einem Foto zu sehen ist, zum Beispiel ein Hund, ein Strand oder eine Person."
+    "message": "Die App gibt es auf Englisch, Deutsch und Französisch. Ohne LibrePhotos-Server sucht sie nicht danach, was auf einem Foto zu sehen ist, zum Beispiel ein Hund, ein Strand oder eine Person."
   },
   "viewer.download.packages": {
     "message": "Linux-Pakete"

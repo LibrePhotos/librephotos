@@ -60,24 +60,33 @@ A version that is not newer than the latest release and has no post fails the bu
 
 ### Languages
 
-The site is English (`/`) and German (`/de/`). `yarn start --locale de` serves the German site;
-`yarn build` builds both. Where things live:
+The site is English (`/`), German (`/de/`) and French (`/fr/`). `yarn start --locale de` (or `--locale fr`) serves
+one translated site; `yarn build` builds all of them. German texts say "du", French texts say "vous". Where things
+live, with `<locale>` for `de` or `fr`:
 
-- German pages: `i18n/de/docusaurus-plugin-content-docs/current/<same path as in docs/>`. A page without a
-  German file shows the English page with a note, `noindex` and a canonical link to the English page
-  (`src/components/EnglishFallback`). `docs/development/` stays English and is not in the German sidebar or
-  search. The blog and the pages listed in `src/i18n/englishPages.ts` (untranslated custom pages) get the
-  same treatment; remove a page from that list once its German text is in.
+- Translated pages: `i18n/<locale>/docusaurus-plugin-content-docs/current/<same path as in docs/>`. A page without a
+  translated file shows the English page with a note, `noindex` and a canonical link to the English page
+  (`src/components/EnglishFallback`). `docs/development/` stays English and is not in the translated sidebars or
+  search. The blog and the pages listed per language in `src/i18n/englishPages.ts` (untranslated custom pages) get
+  the same treatment; remove a page from that list once its translation is in.
 - Strings of the pages and components: wrap them in `<Translate id="...">` or `translate({ id, message })`,
-  then `yarn write-translations --locale de` adds the new ids to `i18n/de/code.json`.
+  then `yarn write-translations --locale <locale>` adds the new ids to `i18n/<locale>/code.json`. Navbar, footer,
+  sidebar categories and blog titles are in the other JSON files under `i18n/<locale>/`.
 - Longer content in TSX: one file per language under `src/content/<area>/<locale>/`, picked with
-  `useLocalized({ en, de })` (`src/i18n/useLocalized.ts`). The roadmap takes `src/content/roadmap/<locale>.json`.
-- Search: each language has its own index; the German one stems German words and also covers pages not
+  `useLocalized({ en, de, fr })` (`src/i18n/useLocalized.ts`). The roadmap takes `src/content/roadmap/<locale>.json`.
+- UI labels: when a text names a button, page or setting of the web app, use the label the app shows in that
+  language (`apps/frontend/src/locales/<locale>/translation.json`).
+- Search: each language has its own index; it stems the words of that language and also covers pages not
   translated yet.
-- Language: the first visit from a browser that prefers German stores German and goes to `/de/`
-  (`src/i18n/locale-redirect.js`). From then on every English page follows the stored language, and a choice in
-  the language menu replaces it. A stored English never redirects; neither do German pages, `docs/development/`,
-  paths that already start with `/de/`, crawlers and automated browsers.
+- Language: the first visit from a browser that prefers German or French stores that language and goes to `/de/` or
+  `/fr/` (`src/i18n/locale-redirect.js`). From then on every English page follows the stored language, and a choice
+  in the language menu replaces it. A stored English never redirects; neither do translated pages,
+  `docs/development/`, paths that already start with a language, crawlers and automated browsers.
+
+To add a language: add it to `src/i18n/locales.js` and to `src/i18n/englishPages.ts`, check that
+`@easyops-cn/docusaurus-search-local` can stem it, run `yarn write-translations --locale <locale>` and translate the
+JSON files under `i18n/<locale>/`, add `src/content/use-cases/<locale>/` and `src/content/roadmap/<locale>.json` and
+import them where `useLocalized` is called, then translate the pages.
 
 Every heading below the page title carries an explicit id (`## Upload photos {#upload-photos}`), so links
 and anchors stay the same in every language. Add one to every new heading
@@ -85,6 +94,7 @@ and anchors stay the same in every language. Add one to every new heading
 
 ```
 $ node scripts/check-translation.mjs                 # all translations + heading ids (CI runs it)
+$ node scripts/check-translation.mjs --locale fr     # one language
 $ node scripts/check-translation.mjs i18n/de/...md   # one file
 ```
 

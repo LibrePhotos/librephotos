@@ -139,20 +139,23 @@ fn skip_headers(reader: &mut impl BufRead) {
 fn respond(mut stream: &TcpStream, answer: Option<&SsoAnswer>) {
     let reply = match answer {
         Some(SsoAnswer::Code { .. }) => page(
-            tr("Signed in", "Angemeldet"),
+            tr("Signed in", "Angemeldet", "Connecté"),
             tr(
                 "You can close this tab and go back to LibrePhotos Viewer.",
                 "Du kannst diesen Tab schließen und zu LibrePhotos Viewer zurückkehren.",
+                "Vous pouvez fermer cet onglet et revenir à LibrePhotos Viewer.",
             ),
         ),
         Some(_) => page(
             tr(
                 "Sign-in didn't finish",
                 "Die Anmeldung wurde nicht abgeschlossen",
+                "La connexion n’a pas abouti",
             ),
             tr(
                 "Go back to LibrePhotos Viewer to see why.",
                 "Geh zurück zu LibrePhotos Viewer, um zu sehen, warum.",
+                "Revenez à LibrePhotos Viewer pour en voir la raison.",
             ),
         ),
         None => "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".into(),
