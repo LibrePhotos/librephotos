@@ -1,5 +1,6 @@
 import { ApiError, type MovieMedia, type MovieMediaMap } from "@librephotos/api-client";
 import { describe, expect, it } from "vitest";
+import { defined } from "../../../util/defined.test-utils";
 import { appendClips, emptyDocument, setDissolve } from "../document/operations";
 import { buildTimeline } from "../document/timeline";
 import { missingClipNumbers, problemOf } from "../export/exportErrors";
@@ -33,7 +34,11 @@ function movie() {
   ]).document;
 }
 
-const ids = (document: ReturnType<typeof movie>) => document.clips.map(clip => clip.id);
+function ids(document: ReturnType<typeof movie>): [string, string, string] {
+  const [a, b, c] = document.clips.map(clip => clip.id);
+  if (a === undefined || b === undefined || c === undefined) throw new Error("three clips");
+  return [a, b, c];
+}
 
 describe("selection", () => {
   it("replaces, toggles and selects a range in timeline order", () => {
@@ -65,9 +70,9 @@ describe("commands", () => {
   it("deleting a cut removes only its dissolve", () => {
     const [a] = ids(movie());
     const document = setDissolve(movie(), a, 0.5);
-    const first = document.clips[0];
+    const first = defined(document.clips[0]);
     const edit = deleteSelection(document, { kind: "cut", clipId: first.id });
-    expect(edit.document.clips[0].dissolve).toBe(0);
+    expect(edit.document.clips[0]?.dissolve).toBe(0);
     expect(edit.document.clips).toHaveLength(3);
   });
 
@@ -76,7 +81,7 @@ describe("commands", () => {
     const [a] = ids(document);
     const edit = duplicateClips(document, clipsSelection([a]));
     expect(edit.document.clips).toHaveLength(4);
-    const copy = edit.document.clips[1];
+    const copy = defined(edit.document.clips[1]);
     expect(copy.id).not.toBe(a);
     expect(copy.photo_id).toBe(VIDEO);
     expect(selectedClipIds(edit.selection)).toEqual([copy.id]);
@@ -99,20 +104,25 @@ describe("export problems", () => {
   it("names missing clips by their number in the timeline", () => {
     expect(missingClipNumbers(document, map)).toEqual([2]);
     const error = new ApiError(400, "/api/movies/1/export/", "clips missing", {
-      errors: [{ code: "clips_missing", clip_ids: document.clips[2].id }],
+      errors: [{ code: "clips_missing", clip_ids: defined(document.clips[2]).id }],
     });
     expect(problemOf(error, document, map)).toEqual({ kind: "missing", numbers: [3] });
   });
 
   it("treats a network error as a failure to retry", () => {
-    expect(problemOf(new TypeError("offline"), document, map)).toEqual({ kind: "failed", code: "network" });
+    expect(problemOf(new TypeError("offline"), document, map)).toEqual({
+      kind: "failed",
+      code: "network",
+      reason: null,
+    });
   });
 });
 
 describe("phone tools", () => {
   it("shows tools for what is selected", () => {
     const document = movie();
-    const [video, photo] = document.clips;
+    const video = defined(document.clips[0]);
+    const photo = defined(document.clips[1]);
     expect(toolsFor(NOTHING, undefined).map(tool => tool.id)).toEqual(["add", "text", "music", "ratio"]);
     expect(toolsFor(clipsSelection([video.id]), video).map(tool => tool.id)).toContain("speed");
     const photoTools = toolsFor(clipsSelection([photo.id]), photo).map(tool => tool.id);

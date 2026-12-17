@@ -1,4 +1,10 @@
 .timeline {
+  --trim-handle-width: 12px;
+  --trim-handle-frame: 3px;
+  --trim-handle-radius: 6px;
+  --trim-grip-width: 3px;
+  --trim-grip-height: 18px;
+
   position: relative;
   padding: 0 16px;
   touch-action: none;
@@ -62,14 +68,19 @@
   pointer-events: none;
 }
 
+.preroll {
+  background: repeating-linear-gradient(135deg, var(--app-scrim-black-60) 0 6px, var(--app-scrim-black-40) 6px 12px);
+  box-shadow: inset 0 -3px 0 var(--app-video-selection);
+}
+
 .selection {
   position: absolute;
   top: -4px;
   bottom: -4px;
-  border: 3px solid var(--app-video-selection);
-  border-right-width: 14px;
-  border-left-width: 14px;
-  border-radius: 8px;
+  border: var(--trim-handle-frame) solid var(--app-video-selection);
+  border-right-width: var(--trim-handle-width);
+  border-left-width: var(--trim-handle-width);
+  border-radius: var(--trim-handle-radius);
   pointer-events: none;
 }
 
@@ -78,7 +89,6 @@
   top: -4px;
   bottom: -4px;
   z-index: 2;
-  width: 24px;
   cursor: ew-resize;
   pointer-events: auto;
   touch-action: none;
@@ -88,8 +98,8 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 3px;
-  height: 18px;
+  width: var(--trim-grip-width);
+  height: var(--trim-grip-height);
   border-radius: 2px;
   background: var(--app-video-on-selection);
   content: "";
@@ -155,5 +165,5 @@
 }
 
 .compact {
-  padding: 0 4px;
+  padding: 0 14px;
 }

@@ -1,11 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useEditor, useTimelineView } from "./EditorContext";
+import { keyBelongsToControl, releaseFocus, typing } from "./keyTargets";
 import type { EditorActions } from "./useEditorActions";
-
-function typing(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
-}
 
 export function useEditorKeys(actions: EditorActions, enabled: boolean) {
   const editor = useEditor();
@@ -18,12 +14,13 @@ export function useEditorKeys(actions: EditorActions, enabled: boolean) {
     if (!enabled) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || typing(event.target) || event.altKey) return;
-      if (event.key === " " && event.target instanceof HTMLButtonElement) return;
+      if (keyBelongsToControl(event)) return;
       const { editor: current, view: zoom, actions: act } = latest.current;
       const command = event.ctrlKey || event.metaKey;
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
       const run = (action: () => void) => {
         event.preventDefault();
+        releaseFocus(event.target);
         action();
       };
       if (command) {
@@ -85,7 +82,14 @@ export function useEditorKeys(actions: EditorActions, enabled: boolean) {
         default:
       }
     };
+    const onClick = (event: MouseEvent) => {
+      if (event.detail > 0) releaseFocus(event.target, true);
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("click", onClick);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("click", onClick);
+    };
   }, [enabled]);
 }

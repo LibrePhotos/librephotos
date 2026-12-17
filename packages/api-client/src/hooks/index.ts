@@ -15,6 +15,7 @@ import type {
   JobsResponse,
   Movie,
   MovieCreate,
+  MovieDuplicate,
   MovieExportStart,
   MovieListResponse,
   MetadataValueField,
@@ -560,6 +561,19 @@ export function useCreateMovieMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (movie: MovieCreate) => endpoints.createMovie(client, movie),
+    onSuccess: movie => {
+      queryClient.setQueryData(movieKeys.detail(movie.id), movie);
+      void queryClient.invalidateQueries({ queryKey: movieKeys.list() });
+    },
+  });
+}
+
+export function useDuplicateMovieMutation() {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ movieId, title }: { movieId: string } & MovieDuplicate) =>
+      endpoints.duplicateMovie(client, movieId, title === undefined ? {} : { title }),
     onSuccess: movie => {
       queryClient.setQueryData(movieKeys.detail(movie.id), movie);
       void queryClient.invalidateQueries({ queryKey: movieKeys.list() });

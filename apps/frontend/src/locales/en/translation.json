@@ -742,6 +742,9 @@
     "making": "Making the movie",
     "percent": "{{percent}}%",
     "made": "Made",
+    "madeHint": "The video is in your library",
+    "openVideo": "Open video",
+    "download": "Download",
     "starting": "Starting the movie",
     "pickOneByOne": "Pick the photos one by one",
     "onlyOwn": "Only your own photos",
@@ -1456,6 +1459,9 @@
       "edited": "Download edited",
       "original": "Download original",
       "editedFailed": "The edited photo could not be made at full size. Open the editor and save again.",
+      "trimmed": "Download trimmed",
+      "trimming": "The trimmed video is still being made",
+      "trimFailed": "The trimmed video could not be made. Open the trim editor and save again.",
       "failed": "The download did not work. Try again."
     }
   },
@@ -4586,7 +4592,37 @@
     "onaface": "On a face of the Faces page",
     "faceconfirm": "Confirm the suggested name",
     "faceselect": "Select or unselect the face",
-    "facemove": "Go to the next face"
+    "facemove": "Go to the next face",
+    "editor": {
+      "play": "Play or pause",
+      "jkl": "Back 1 s, pause, play",
+      "frame": "One frame back or on",
+      "undo": "Undo",
+      "redo": "Redo"
+    },
+    "movie": {
+      "heading": "In the movie editor",
+      "title": "Add a title",
+      "tenFrames": "Ten frames back or on",
+      "cut": "Previous or next cut",
+      "startEnd": "Start or end",
+      "split": "Split at the playhead",
+      "trimToPlayhead": "Trim to the playhead",
+      "delete": "Delete",
+      "duplicate": "Duplicate",
+      "snapping": "Snapping on or off",
+      "zoom": "Zoom in or out",
+      "fit": "Fit the timeline",
+      "deselect": "Deselect"
+    },
+    "trim": {
+      "heading": "In the trim editor",
+      "pausePlay": "Pause, play",
+      "inOut": "Set In or Out to the playhead",
+      "second": "One second back or on",
+      "save": "Save",
+      "close": "Close"
+    }
   },
   "whatsnew": {
     "menu": "What's new",
@@ -5623,7 +5659,6 @@
     "music": "Music",
     "searchLibrary": "Search library",
     "nothingFound": "Nothing found",
-    "retry": "Retry",
     "addToMovie": "Add to movie",
     "libraryVideo": "Video, {{length}}",
     "libraryPhoto": "Photo",
@@ -5725,10 +5760,9 @@
       "remove": "Remove"
     },
     "conflict": {
-      "title": "Changed elsewhere",
-      "text": "This movie was saved in another window.",
-      "reload": "Reload",
-      "replace": "Keep mine"
+      "title": "Replace the movie saved elsewhere?",
+      "message": "This movie was changed in another tab or app after you opened it here.",
+      "reload": "Load that version"
     },
     "export": {
       "making": "Making movie",
@@ -5738,7 +5772,9 @@
       "hide": "Hide",
       "keepEditing": "Keep editing",
       "open": "Open",
+      "openVideo": "Open video",
       "download": "Download",
+      "made": "Finished movie",
       "close": "Close",
       "retry": "Try again",
       "empty": "Add clips first",
@@ -5750,6 +5786,12 @@
     },
     "nothingToUndo": "Nothing to undo",
     "nothingToRedo": "Nothing to redo",
-    "nothingSelected": "Nothing selected"
+    "nothingSelected": "Nothing selected",
+    "leave": {
+      "title": "Not saved",
+      "text": "Your last changes could not be saved.",
+      "stay": "Stay",
+      "leave": "Leave without saving"
+    }
   }
 }

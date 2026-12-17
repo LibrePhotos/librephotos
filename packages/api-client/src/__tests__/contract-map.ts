@@ -236,6 +236,7 @@ export const CONTRACT_MAP: Readonly<Record<string, ContractEntry>> = {
   MovieMusicFile: { schema: S.MovieMusicFile, components: ["MovieMusicFile"] },
   Movie: { schema: S.Movie, components: ["Movie"] },
   MovieCreate: { schema: S.MovieCreate, components: ["MovieCreateRequestRequest"] },
+  MovieDuplicate: { schema: S.MovieDuplicate, components: ["MovieDuplicateRequestRequest"] },
   MovieUpdate: { schema: S.MovieUpdate, components: ["MovieUpdateRequestRequest"] },
   MovieMediaRequest: { schema: S.MovieMediaRequest, components: ["MovieMediaRequestRequest"] },
   MovieMediaResponse: { schema: S.MovieMediaResponse, components: ["MovieMediaResponse"] },

@@ -24,13 +24,13 @@ export type TitleCanvas = Pick<
 const WEIGHT = 700;
 const FALLBACK_FAMILY = "sans-serif";
 
-export function titleFontFamily(): string {
+function titleFontFamily(): string {
   if (typeof document === "undefined") return FALLBACK_FAMILY;
   const family = getComputedStyle(document.documentElement).getPropertyValue("--lp-font-family").trim();
   return family.length > 0 ? family : FALLBACK_FAMILY;
 }
 
-export const fontOf = (fontSize: number, family: string) => `${WEIGHT} ${fontSize.toFixed(2)}px ${family}`;
+const fontOf = (fontSize: number, family: string) => `${WEIGHT} ${fontSize.toFixed(2)}px ${family}`;
 
 export function drawTitle(context: TitleCanvas, title: TitleLook, frame: FrameSize, family = titleFontFamily()): void {
   const measure = (text: string, fontSize: number) => {
@@ -58,7 +58,7 @@ export function drawTitle(context: TitleCanvas, title: TitleLook, frame: FrameSi
   context.restore();
 }
 
-export async function loadTitleFont(texts: readonly string[], family = titleFontFamily()): Promise<void> {
+async function loadTitleFont(texts: readonly string[], family = titleFontFamily()): Promise<void> {
   if (typeof document === "undefined" || !("fonts" in document)) return;
   const sample = texts.join(" ").slice(0, 2000) || "A";
   try {
@@ -73,7 +73,7 @@ export function frameOf(document: Pick<MovieDocument, "aspect">): FrameSize {
   return { width, height };
 }
 
-export async function titlePng(
+async function titlePng(
   document: Pick<MovieDocument, "aspect">,
   title: TitleLook,
   frame: FrameSize = frameOf(document)

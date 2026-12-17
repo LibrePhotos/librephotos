@@ -1,4 +1,5 @@
 import type { ParseKeys } from "i18next";
+import { fullScreenEditorOpen } from "./fullScreenEditor";
 
 /** The pages a `g` chord goes to (#2037). */
 export type GoToPath = "/" | "/library" | "/settings" | "/admin" | "/jobs";
@@ -58,6 +59,10 @@ export function readKey(press: KeyPress, pending: boolean, isAdmin: boolean): Ch
     return { kind: "start" };
   }
   return press.key === HELP_KEY ? { kind: "help" } : NOTHING;
+}
+
+export function silencedByEditor(step: ChordStep, doc: Document = document): boolean {
+  return (step.kind === "start" || step.kind === "go") && fullScreenEditorOpen(doc);
 }
 
 const TYPING_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);

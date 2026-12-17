@@ -28,6 +28,8 @@ export function fakeMedia<E extends HTMLMediaElement>(element: E, controllableVo
     paused: { get: () => paused },
     readyState: { get: () => readyState },
     seeking: { get: () => seeking },
+    videoWidth: { get: () => (readyState >= 2 ? 1920 : 0) },
+    videoHeight: { get: () => (readyState >= 2 ? 1080 : 0) },
     duration: { get: () => duration },
     volume: {
       get: () => volume,
@@ -100,4 +102,18 @@ export function fakeFrames(onAdvance: (seconds: number) => void): FakeFrames {
       }
     },
   };
+}
+
+export type FakeCanvas = Readonly<{ element: HTMLCanvasElement; drawn: () => readonly CanvasImageSource[] }>;
+
+export function fakeCanvas(): FakeCanvas {
+  const element = document.createElement("canvas");
+  const drawn: CanvasImageSource[] = [];
+  const context = {
+    globalAlpha: 1,
+    clearRect: () => undefined,
+    drawImage: (source: CanvasImageSource) => drawn.push(source),
+  };
+  Object.defineProperty(element, "getContext", { value: () => context });
+  return { element, drawn: () => drawn };
 }

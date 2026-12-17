@@ -3,12 +3,37 @@ import { mediaUrl } from "../../../api_client/media/mediaUrl";
 import { needsConversion } from "../../../util/videoPlayback";
 import { createMediaReader, type MediaReader, type VideoFile } from "../media/mediaReader";
 import { untrimmedVideoUrl } from "../playback/sources";
+import { clearPictureBitmaps } from "./pictureBitmap";
+
+const RELEASE_DELAY_MS = 2000;
 
 let shared: MediaReader | null = null;
+let holders = 0;
+let releaseTimer: ReturnType<typeof setTimeout> | null = null;
 
 export function sharedMediaReader(): MediaReader {
   shared ??= createMediaReader();
   return shared;
+}
+
+export function retainSharedMediaReader(): () => void {
+  holders += 1;
+  if (releaseTimer !== null) clearTimeout(releaseTimer);
+  releaseTimer = null;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    holders -= 1;
+    if (holders > 0) return;
+    releaseTimer = setTimeout(() => {
+      releaseTimer = null;
+      if (holders > 0) return;
+      shared?.dispose();
+      shared = null;
+      clearPictureBitmaps();
+    }, RELEASE_DELAY_MS);
+  };
 }
 
 export function pictureUrlOf(media: Pick<MovieMedia, "image_hash" | "thumbnail_version">): string {

@@ -34,6 +34,7 @@ from api.movies.document import DocumentError
 from api.serializers import movie_answers
 from api.serializers.movies import (
     MovieCreateRequest,
+    MovieDuplicateRequest,
     MovieExportRequest,
     MovieExportSerializer,
     MovieMediaRequest,
@@ -47,6 +48,7 @@ from api.serving.http_range import file_size, ranged_response
 
 MOVED_ON: Final = "The movie was saved somewhere else since you opened it."
 NOT_AUDIO: Final = "The file is not a sound file LibrePhotos can read."
+CONVERT_TIMEOUT: Final = "Converting the file took too long. Try a shorter one."
 MUSIC_TYPE: Final = "audio/mp4"
 
 
@@ -140,7 +142,7 @@ class MovieView(APIView):
             )
         except DocumentError as error:
             raise _invalid(error) from error
-        except store.MovieMovedOnError as error:
+        except exports.MovieMovedOnError as error:
             raise MovieMovedOn(MOVED_ON, error.version) from error
         return Response(_detail(request, movie_id))
 
@@ -153,6 +155,25 @@ class MovieView(APIView):
         movie = _movie(request, movie_id)
         store.delete_movie(movie.pk, request_user(request))
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class MovieDuplicateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        operation_id="movie_duplicate",
+        description=(
+            "Copy the movie with its document and its music file, titled title or as "
+            "the movie is; the export is not copied."
+        ),
+        request=MovieDuplicateRequest,
+        responses={201: MovieSerializer},
+    )
+    def post(self, request: Request, movie_id: uuid.UUID) -> Response:
+        movie = _movie(request, movie_id)
+        data = parse_body(request, MovieDuplicateRequest)
+        copy = store.duplicate_movie(movie.pk, request_user(request), data.get("title"))
+        return Response(_detail(request, copy.pk), status=status.HTTP_201_CREATED)
 
 
 class MovieMediaView(APIView):
@@ -226,7 +247,8 @@ class MovieMusicView(APIView):
         operation_id="movie_music_update",
         description=(
             "Upload the music (multipart file, at most 100 MB and 60 minutes); it is "
-            "converted to AAC. 400 not_audio."
+            "converted to AAC. 400 not_audio, too_large, or convert_timeout when "
+            "converting it takes over 50 s."
         ),
         request={"multipart/form-data": MovieMusicRequest},
         responses={200: MovieSerializer},
@@ -252,6 +274,10 @@ class MovieMusicView(APIView):
         except music.NotAudioError as error:
             raise serializers.ValidationError(
                 {"file": [NOT_AUDIO]}, code="not_audio"
+            ) from error
+        except music.ConvertTimeoutError as error:
+            raise serializers.ValidationError(
+                {"file": [CONVERT_TIMEOUT]}, code="convert_timeout"
             ) from error
         finally:
             files.remove_path(converted)
@@ -299,7 +325,7 @@ class MovieExportView(APIView):
             ) from error
         except DocumentError as error:
             raise _invalid(error) from error
-        except exports.ExportMovedOnError as error:
+        except exports.MovieMovedOnError as error:
             raise MovieMovedOn(MOVED_ON, error.version) from error
         except exports.ExportRunningError as error:
             raise ExportRunning() from error

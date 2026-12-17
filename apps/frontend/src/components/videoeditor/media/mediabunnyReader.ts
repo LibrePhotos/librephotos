@@ -41,11 +41,11 @@ export type DemuxReader = Readonly<{
   dispose: () => void;
 }>;
 
-export function hasWebCodecsVideo(): boolean {
+function hasWebCodecsVideo(): boolean {
   return typeof globalThis.VideoDecoder === "function";
 }
 
-export function hasWebCodecsAudio(): boolean {
+function hasWebCodecsAudio(): boolean {
   return typeof globalThis.AudioDecoder === "function";
 }
 

@@ -1,4 +1,4 @@
-import { Button, Group, Progress, Text } from "@mantine/core";
+import { Button, CloseButton, Group, Progress, Text } from "@mantine/core";
 import { IconAlertTriangle, IconDownload, IconPlayerPlay } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ParseKeys } from "i18next";
@@ -33,9 +33,14 @@ function ProblemBody({ problem, make }: Readonly<{ problem: ExportProblem; make:
     <>
       <Group gap="sm" wrap="nowrap" align="flex-start">
         <IconAlertTriangle size={20} className={classes.warn} />
-        <Text size="sm" className={classes.grow}>
-          {text}
-        </Text>
+        <div className={classes.grow}>
+          <Text size="sm">{text}</Text>
+          {problem.kind === "failed" && problem.reason !== null && (
+            <Text size="xs" c="dimmed" mt={4}>
+              {problem.reason}
+            </Text>
+          )}
+        </div>
       </Group>
       <Group justify="flex-end" gap="xs" mt="sm">
         <Button variant="subtle" color="gray" onClick={make.dismiss}>
@@ -79,7 +84,20 @@ export function ExportCard({ make }: Readonly<{ make: MakeMovie }>) {
                     ? t("movieEditor.export.failed")
                     : t("movieEditor.export.making")}
               </Text>
+              {failed && exported.state === "failed" && exported.error !== null && exported.error !== "" && (
+                <Text size="xs" c="dimmed" mt={4}>
+                  {exported.error}
+                </Text>
+              )}
             </div>
+            {(done || failed) && (
+              <CloseButton
+                size={layout === "phone" ? 44 : "md"}
+                aria-label={t("movieEditor.export.close")}
+                onClick={make.hide}
+                className={classes.close}
+              />
+            )}
             {!done && !failed && (
               <Text fw={700} size={layout === "phone" ? "xl" : "lg"} className={classes.percent}>
                 {progress}%
@@ -89,7 +107,7 @@ export function ExportCard({ make }: Readonly<{ make: MakeMovie }>) {
           {!done && !failed && (
             <Progress value={progress} mt="sm" size="sm" aria-label={t("movieEditor.export.making")} />
           )}
-          <Group justify="space-between" mt="sm" gap="xs" grow={layout === "phone"}>
+          <Group justify={failed ? "flex-end" : "space-between"} mt="sm" gap="xs" grow={layout === "phone"}>
             {done && exported.image_hash !== null ? (
               <>
                 <Button
@@ -109,14 +127,9 @@ export function ExportCard({ make }: Readonly<{ make: MakeMovie }>) {
                 </Button>
               </>
             ) : failed ? (
-              <>
-                <Button variant="subtle" color="gray" onClick={make.hide}>
-                  {t("movieEditor.export.close")}
-                </Button>
-                <Button variant="light" onClick={make.make}>
-                  {t("movieEditor.export.retry")}
-                </Button>
-              </>
+              <Button variant="light" onClick={make.make}>
+                {t("movieEditor.export.retry")}
+              </Button>
             ) : (
               <>
                 <Button

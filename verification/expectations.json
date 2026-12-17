@@ -13246,12 +13246,58 @@
     },
     {
       "spec": "metadata/VideoTrim.tla",
+      "config": "metadata/VideoTrimThumbsUngated.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoCutAwayThumbsToOthers"
+      },
+      "mutation": "hides_footage serves the thumbnails of a trimmed video without checking which cut they were made from: between a cut being ready and its thumbnails, or after their render failed, a share gets the poster and clip of the cut-away footage"
+    },
+    {
+      "spec": "metadata/VideoTrim.tla",
       "config": "metadata/VideoTrimOthersGetOriginal.cfg",
       "expect": {
         "status": "invariant",
         "name": "NoUncutFootageToOthers"
       },
       "mutation": "served_cut falls back to the original while no cut is on disk: a share sees the footage the owner cut away before the first cut is ready"
+    },
+    {
+      "spec": "caches/VideoCutCache.tla",
+      "config": "caches/VideoCutCache.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "caches/VideoCutCache.tla",
+      "config": "caches/VideoCutCacheHeuristic.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PlayShowsServed"
+      },
+      "mutation": "video responses without Cache-Control: a browser holds the old cut fresh by heuristic and plays it after the owner changed the trim"
+    },
+    {
+      "spec": "derived/MovieDuplicate.tla",
+      "config": "derived/MovieDuplicate.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/MovieDuplicate.tla",
+      "config": "derived/MovieDuplicateNoCleanup.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStrayFile"
+      },
+      "mutation": "duplicate_movie does not remove the copy's folder when it fails: a music file stays behind without a movie"
+    },
+    {
+      "spec": "derived/MovieDuplicate.tla",
+      "config": "derived/MovieDuplicateCommitFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CopyMusicOnDisk"
+      },
+      "mutation": "duplicate_movie commits the copy before it links the music: the copy says it has music that is not on disk, for good when the link fails"
     },
     {
       "spec": "derived/MovieExport.tla",

@@ -1,9 +1,9 @@
 import { MOVIE_FPS } from "@librephotos/api-client";
 import { createStore, type Store } from "./store";
 
-export type TrimStatus = "loading" | "ready" | "converting" | "failed";
+type TrimStatus = "loading" | "ready" | "converting" | "failed";
 
-export type TrimPlayerState = Readonly<{
+type TrimPlayerState = Readonly<{
   playing: boolean;
   buffering: boolean;
   status: TrimStatus;

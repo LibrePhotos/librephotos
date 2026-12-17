@@ -62,6 +62,13 @@ def remove_path(path: str) -> None:
         logger.warning("could not remove %s", path, exc_info=True)
 
 
+def link_or_copy(source: str, target: str) -> None:
+    try:
+        os.link(source, target)
+    except OSError:
+        shutil.copyfile(source, target)
+
+
 def remove_after_commit(path: str) -> None:
     transaction.on_commit(partial(remove_path, path), robust=True)
 

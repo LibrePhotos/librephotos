@@ -21,6 +21,7 @@ export type SaveMovie = (draft: MovieDraft, baseVersion: number) => Promise<Save
 export type MovieAutosave = Readonly<{
   edit: (draft: MovieDraft) => void;
   flush: () => Promise<boolean>;
+  draft: () => MovieDraft | null;
   replace: () => void;
   reloaded: (draft: MovieDraft, version: number) => void;
   state: Store<AutosaveState>;
@@ -36,8 +37,8 @@ export type AutosaveOptions = Readonly<{
   clearTimer?: (handle: number) => void;
 }>;
 
-export const AUTOSAVE_DELAY_MS = 1500;
-export const AUTOSAVE_RETRY_MS = 10000;
+const AUTOSAVE_DELAY_MS = 1500;
+const AUTOSAVE_RETRY_MS = 10000;
 
 export function createMovieAutosave(options: AutosaveOptions): MovieAutosave {
   const setTimer = options.setTimer ?? ((callback, ms) => window.setTimeout(callback, ms));
@@ -104,6 +105,7 @@ export function createMovieAutosave(options: AutosaveOptions): MovieAutosave {
       if (flight === null && state.get().conflict === null) schedule(delay);
     },
     flush,
+    draft: () => draft,
     replace: () => {
       dispatch({ type: "replace" });
       if (canSend(state.get())) void send();

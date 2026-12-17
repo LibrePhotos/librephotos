@@ -5,7 +5,7 @@ import type { VideoFile } from "../media/mediaReader";
 import { drawTiles } from "./drawTiles";
 import classes from "./Filmstrip.module.css";
 import { filmstripLayout } from "./filmstripLayout";
-import { sharedMediaReader } from "./mediaReader";
+import { retainSharedMediaReader, sharedMediaReader } from "./mediaReader";
 import { pictureBitmap } from "./pictureBitmap";
 import { sizeCanvas, useFrameScheduler } from "./useCanvas";
 
@@ -50,6 +50,8 @@ export function Filmstrip({ source, from, to, width, height, visibleLeft, visibl
     if (context !== null) drawTiles(context, layout.tiles, frames.current, left, height);
   });
 
+  useEffect(() => retainSharedMediaReader(), []);
+
   useEffect(() => {
     frames.current = new Map();
   }, [key]);
@@ -57,7 +59,7 @@ export function Filmstrip({ source, from, to, width, height, visibleLeft, visibl
   useEffect(() => {
     draw();
     const times = layout.tiles.map(tile => tile.time);
-    if (times.length === 0 || times.every(time => frames.current.has(time))) return;
+    if (times.length === 0 || times.every(time => (frames.current.get(time)?.width ?? 0) > 0)) return;
     const controller = new AbortController();
     const store = (time: number, frame: ImageBitmap) => {
       frames.current.set(time, frame);

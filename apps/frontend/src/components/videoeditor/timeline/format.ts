@@ -31,3 +31,14 @@ export function rulerLabel(seconds: number, step: number): string {
 export function seconds(value: number): string {
   return `${(Math.round(value * 10) / 10).toFixed(1)} s`;
 }
+
+export function formatPosition(seconds: number): string {
+  const centis = Math.max(0, Math.round((Number.isFinite(seconds) ? seconds : 0) * 100));
+  const minutes = Math.floor(centis / 6000);
+  const rest = (centis % 6000) / 100;
+  return `${minutes}:${rest.toFixed(2).padStart(5, "0")}`;
+}
+
+export function formatLength(seconds: number): string {
+  return shortTime(seconds);
+}

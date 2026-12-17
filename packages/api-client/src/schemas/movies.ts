@@ -178,6 +178,11 @@ export const MovieCreate = z.object({
 });
 export type MovieCreate = z.infer<typeof MovieCreate>;
 
+export const MovieDuplicate = z.object({
+  title: z.string().min(1).max(200).optional(),
+});
+export type MovieDuplicate = z.infer<typeof MovieDuplicate>;
+
 export const MovieUpdate = z.object({
   title: z.string().min(1).max(200),
   document: MovieDocument,

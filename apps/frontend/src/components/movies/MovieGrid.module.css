@@ -1,5 +1,5 @@
 .grid {
-  --movie-row: 220px;
+  --movie-row: 196px;
 
   display: flex;
   flex-wrap: wrap;
@@ -17,6 +17,11 @@
 .cell {
   flex-shrink: 1;
   min-width: 0;
+}
+
+.loading {
+  flex-basis: 348px;
+  flex-grow: 1;
 }
 
 @media (max-width: 47.99em) {

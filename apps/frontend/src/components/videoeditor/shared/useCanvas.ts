@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
-export function devicePixels(): number {
+function devicePixels(): number {
   return typeof window === "undefined" ? 1 : Math.min(2, window.devicePixelRatio || 1);
 }
 
@@ -37,5 +37,3 @@ export function useFrameScheduler(draw: () => void): () => void {
     });
   }, []);
 }
-
-export type CanvasRef = RefObject<HTMLCanvasElement | null>;

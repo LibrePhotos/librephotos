@@ -2,7 +2,7 @@ import type { MovieClip, MovieDocument, MovieMedia, MovieVideoClip } from "@libr
 import { describe, expect, it } from "vitest";
 import type { AudioRouter } from "./audioRouter";
 import { createMovieEngine, type EngineOptions } from "./engine";
-import { fakeFrames, fakeImage, fakeMedia, type FakeMedia } from "./fakeMedia.test-utils";
+import { fakeCanvas, fakeFrames, fakeImage, fakeMedia, type FakeMedia } from "./fakeMedia.test-utils";
 import type { MediaUrls } from "./sources";
 
 const A = "4f1c2d3e-0000-4000-8000-00000000000a";
@@ -62,7 +62,9 @@ function setup(options: Partial<EngineOptions> = {}, controllableVolume = true) 
   const audios: FakeMedia<HTMLAudioElement>[] = [];
   const frames = fakeFrames(seconds => [...videos, ...audios].forEach(media => media.advance(seconds)));
   const timers: Array<() => void> = [];
+  const canvas = fakeCanvas();
   const engine = createMovieEngine({
+    createCanvas: () => canvas.element,
     urls,
     now: frames.now,
     requestFrame: frames.requestFrame,
@@ -84,10 +86,11 @@ function setup(options: Partial<EngineOptions> = {}, controllableVolume = true) 
     ...options,
   });
   const stage = document.createElement("div");
+  Object.defineProperties(stage, { clientWidth: { value: 640 }, clientHeight: { value: 360 } });
   engine.attach(stage);
   const visible = () => videos.filter(media => media.element.style.visibility === "visible");
   const bySrc = (src: string) => videos.find(media => media.element.getAttribute("src") === src);
-  return { engine, videos, audios, frames, timers, stage, visible, bySrc };
+  return { engine, videos, audios, frames, timers, stage, visible, bySrc, canvas };
 }
 
 const media = { [A]: entry("ha"), [B]: entry("hb"), [P]: entry("hp", { type: "image", duration: null }) };
@@ -135,6 +138,59 @@ describe("movie engine", () => {
     expect(over?.volume).toBeCloseTo(0.5);
     expect(under?.volume).toBeCloseTo(0.4);
     expect(over?.currentTime).toBeCloseTo(0.5);
+  });
+
+  it("holds the last picture while the frame of a seek decodes, and drops it once the frame is there", () => {
+    const { engine, bySrc, canvas, visible } = setup();
+    engine.load({ document: doc([video("a", A, 0, 4), video("b", B, 0, 4)]), media, musicUrl: null });
+    const shown = bySrc("/v/ha");
+    const next = bySrc("/v/hb");
+    next?.setReady(1);
+    next?.setSeeking(true);
+    engine.seek(5);
+    expect(visible()).toEqual([]);
+    expect(canvas.element.style.visibility).toBe("visible");
+    expect(canvas.drawn()).toContain(shown?.element);
+    next?.setReady(4);
+    next?.setSeeking(false);
+    next?.fire("seeked");
+    expect(visible().map(media => media.element.getAttribute("src"))).toEqual(["/v/hb"]);
+    expect(canvas.element.style.visibility).toBe("hidden");
+  });
+
+  it("keeps the held picture through a run of seeks that never decode", () => {
+    const { engine, bySrc, canvas } = setup();
+    engine.load({ document: doc([video("a", A, 0, 8)]), media, musicUrl: null });
+    const only = bySrc("/v/ha");
+    engine.seek(1);
+    only?.setReady(1);
+    only?.setSeeking(true);
+    for (const time of [2, 3, 4, 5]) engine.seek(time);
+    expect(canvas.element.style.visibility).toBe("visible");
+    expect(canvas.drawn()).toHaveLength(1);
+  });
+
+  it("shows no held picture from before playback while playback buffers", () => {
+    const { engine, bySrc, canvas, frames } = setup();
+    engine.load({ document: doc([video("a", A, 0, 8)]), media, musicUrl: null });
+    engine.seek(1);
+    engine.play();
+    bySrc("/v/ha")?.setReady(1);
+    frames.run(0.2);
+    expect(engine.state.get().buffering).toBe(true);
+    expect(canvas.element.style.visibility).toBe("hidden");
+  });
+
+  it("shows one clip alone without its dissolve when asked to", () => {
+    const { engine, bySrc } = setup();
+    engine.load({ document: doc([video("a", A, 0, 4, { dissolve: 1 }), video("b", B, 0, 4)]), media, musicUrl: null });
+    engine.seek(3.9, "a");
+    expect(bySrc("/v/ha")?.element.style.visibility).toBe("visible");
+    expect(bySrc("/v/ha")?.element.style.opacity).toBe("1");
+    expect(bySrc("/v/hb")?.element.style.visibility).toBe("hidden");
+    engine.seek(3, "b");
+    expect(bySrc("/v/hb")?.element.style.opacity).toBe("1");
+    expect(bySrc("/v/ha")?.element.style.visibility).toBe("hidden");
   });
 
   it("plays a clip at its speed", () => {

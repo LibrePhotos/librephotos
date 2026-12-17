@@ -41,3 +41,8 @@
 .progressButton {
   font-variant-numeric: tabular-nums;
 }
+
+.close {
+  flex: none;
+  align-self: flex-start;
+}

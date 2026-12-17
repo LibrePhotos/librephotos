@@ -7873,6 +7873,65 @@
         }
       }
     },
+    "/api/movies/{movie_id}/duplicate/": {
+      "post": {
+        "operationId": "movie_duplicate",
+        "description": "Copy the movie with its document and its music file, titled title or as the movie is; the export is not copied.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "movie_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovieDuplicateRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/MovieDuplicateRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/MovieDuplicateRequestRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Movie"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/movies/{movie_id}/export/": {
       "post": {
         "operationId": "movie_export_create",
@@ -8010,7 +8069,7 @@
       },
       "put": {
         "operationId": "movie_music_update",
-        "description": "Upload the music (multipart file, at most 100 MB and 60 minutes); it is converted to AAC. 400 not_audio.",
+        "description": "Upload the music (multipart file, at most 100 MB and 60 minutes); it is converted to AAC. 400 not_audio, too_large, or convert_timeout when converting it takes over 50 s.",
         "parameters": [
           {
             "in": "path",
@@ -27045,6 +27104,16 @@
           "titles",
           "version"
         ]
+      },
+      "MovieDuplicateRequestRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
       },
       "MovieExport": {
         "type": "object",

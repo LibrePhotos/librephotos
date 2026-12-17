@@ -1,6 +1,7 @@
-import { Button, Center, Text } from "@mantine/core";
+import { Center, Text } from "@mantine/core";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { ErrorState } from "../../common/ErrorState";
 import { PageLoader } from "../../common/PageLoader";
 import classes from "./Library.module.css";
 import { LibraryTile } from "./LibraryTile";
@@ -52,9 +53,7 @@ export function LibraryGrid({
   if (failed) {
     return (
       <Center className={classes.message}>
-        <Button variant="subtle" onClick={() => void retry()}>
-          {t("movieEditor.retry")}
-        </Button>
+        <ErrorState compact failure={{ onRetry: () => void retry(), retrying: false }} />
       </Center>
     );
   }

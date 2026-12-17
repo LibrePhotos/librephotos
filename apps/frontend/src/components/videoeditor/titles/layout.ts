@@ -13,7 +13,7 @@ export type TitleLayout = Readonly<{
   maxWidth: number;
 }>;
 
-export const SIZE_SCALE: Readonly<Record<MovieTitle["size"], number>> = { small: 0.045, medium: 0.07, large: 0.1 };
+const SIZE_SCALE: Readonly<Record<MovieTitle["size"], number>> = { small: 0.045, medium: 0.07, large: 0.1 };
 const LINE_HEIGHT = 1.25;
 const WIDTH_SHARE = 0.86;
 const HEIGHT_SHARE = 0.8;

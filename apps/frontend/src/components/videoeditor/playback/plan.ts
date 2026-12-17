@@ -16,8 +16,8 @@ export type Plan = Readonly<{
   music: Readonly<{ time: number; gain: number }> | null;
 }>;
 
-export const MUSIC_FADE_SECONDS = 2;
-export const LOOKAHEAD_SECONDS = 4;
+const MUSIC_FADE_SECONDS = 2;
+const LOOKAHEAD_SECONDS = 4;
 
 export function musicAt(music: MovieMusic | null, total: number, time: number) {
   if (music === null || time >= total) return null;
@@ -25,8 +25,8 @@ export function musicAt(music: MovieMusic | null, total: number, time: number) {
   return { time: music.start + time, gain: music.volume * fade };
 }
 
-export function planAt(document: MovieDocument, timeline: Timeline, time: number): Plan {
-  const layers = layersAt(timeline, time).flatMap(layer => {
+export function planAt(document: MovieDocument, timeline: Timeline, time: number, solo: string | null = null): Plan {
+  const mixed = layersAt(timeline, time).flatMap(layer => {
     const clip = document.clips[layer.index];
     if (clip === undefined) return [];
     return [
@@ -40,9 +40,12 @@ export function planAt(document: MovieDocument, timeline: Timeline, time: number
       },
     ];
   });
-  const after = Math.max(clipIndexAt(timeline, time), ...layers.map(layer => layer.index));
-  const upcoming: MovieClip[] = [];
-  for (let index = after + 1; index < document.clips.length && upcoming.length < 2; index++) {
+  const alone = solo === null ? undefined : mixed.find(layer => layer.clip.id === solo);
+  const layers = alone === undefined ? mixed : [{ ...alone, opacity: 1, weight: 1 }];
+  const after = Math.max(clipIndexAt(timeline, time), ...mixed.map(layer => layer.index));
+  const hidden = alone === undefined ? [] : mixed.filter(layer => layer !== alone).map(layer => layer.clip);
+  const upcoming: MovieClip[] = [...hidden];
+  for (let index = after + 1; index < document.clips.length && upcoming.length < 2 + hidden.length; index++) {
     const clip = document.clips[index];
     if (clip === undefined || (timeline.begins[index] ?? 0) - time > LOOKAHEAD_SECONDS) break;
     upcoming.push(clip);

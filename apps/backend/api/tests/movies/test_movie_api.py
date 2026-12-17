@@ -9,7 +9,8 @@ import numpy as np
 from django.core.files.uploadedfile import SimpleUploadedFile
 
 from api.models import Movie, Photo, PhotoEdit
-from api.movies import files
+from api.movies import files, music, store
+from api.runtime import binaries
 from api.tests.movies.fixtures import (
     MovieTestCase,
     image_photo,
@@ -219,6 +220,29 @@ class MovieMusicTest(MovieTestCase):
         self.assertEqual(code(response), "not_audio")
         self.assertEqual(os.listdir(files.movie_dir(movie["id"])), [])
 
+    def test_a_conversion_that_takes_too_long_is_refused(self):
+        movie = self.create([self.red])
+        real = binaries.run_tool
+        timeouts: list[float] = []
+
+        def slow_ffmpeg(name: str, args: list[str], **kwargs: Any) -> Any:
+            if name != "ffmpeg":
+                return real(name, args, **kwargs)
+            timeouts.append(kwargs["timeout"])
+            raise binaries.ToolFailedError(name, None, "", timeout=kwargs["timeout"])
+
+        with (
+            open(self.song, "rb") as handle,
+            mock.patch.object(binaries, "run_tool", side_effect=slow_ffmpeg),
+        ):
+            response = self.upload(movie["id"], handle.read())
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(code(response), "convert_timeout")
+        self.assertEqual(timeouts, [music.CONVERT_TIMEOUT])
+        self.assertLessEqual(music.CONVERT_TIMEOUT, 50)
+        self.assertEqual(os.listdir(files.movie_dir(movie["id"])), [])
+        self.assertIsNone(Movie.objects.get().music_duration)
+
     def test_a_video_without_sound_is_refused(self):
         movie = self.create([self.red])
         silent = make_video(
@@ -227,6 +251,78 @@ class MovieMusicTest(MovieTestCase):
         with open(silent, "rb") as handle:
             response = self.upload(movie["id"], handle.read(), "silent.mp4")
         self.assertEqual(code(response), "not_audio")
+
+
+class MovieDuplicateTest(MovieTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.movie = self.create([self.red, self.still])
+        document = self.movie["document"]
+        document["aspect"] = "9:16"
+        document["music"] = {"volume": 0.5, "start": 1, "fade_out": False}
+        saved = self.save(self.movie, document, title="Summer")
+        self.assertEqual(saved.status_code, 200, saved.content)
+        with open(self.song, "rb") as handle:
+            upload = SimpleUploadedFile("song.m4a", handle.read(), "audio/mp4")
+        self.client.put(
+            f"/api/movies/{self.movie['id']}/music/",
+            {"file": upload},
+            format="multipart",
+        )
+        self.source = Movie.objects.get(pk=self.movie["id"])
+
+    def duplicate(self, movie_id: str, body: dict[str, Any] | None = None) -> Any:
+        return self.client.post(
+            f"/api/movies/{movie_id}/duplicate/", body or {}, format="json"
+        )
+
+    def test_a_copy_keeps_the_document_and_the_music(self):
+        response = self.duplicate(self.movie["id"], {"title": "Summer again"})
+        self.assertEqual(response.status_code, 201, response.content)
+        copy = response.json()
+        self.assertNotEqual(copy["id"], self.movie["id"])
+        self.assertEqual(copy["title"], "Summer again")
+        self.assertEqual(copy["aspect"], "9:16")
+        self.assertEqual(
+            copy["document"], Movie.objects.get(pk=self.movie["id"]).document
+        )
+        self.assertEqual(copy["version"], 1)
+        self.assertEqual(copy["export"]["state"], "none")
+        self.assertEqual(copy["music_file"]["name"], "song.m4a")
+        stored = Movie.objects.get(pk=copy["id"])
+        self.assertNotEqual(stored.music_file, self.source.music_file)
+        copied = files.music_path(stored.pk, stored.music_file)
+        original = files.music_path(self.source.pk, self.source.music_file)
+        assert copied is not None and original is not None
+        with open(copied, "rb") as mine, open(original, "rb") as theirs:
+            self.assertEqual(mine.read(), theirs.read())
+        served = self.client.get(f"/api/movies/{copy['id']}/music/")
+        self.assertEqual(served.status_code, 200)
+        served.close()
+
+    def test_a_copy_without_a_title_keeps_the_movies(self):
+        response = self.duplicate(self.movie["id"])
+        self.assertEqual(response.json()["title"], "Summer")
+
+    def test_only_the_owner_copies(self):
+        theirs = Movie.objects.create(owner=self.other, title="Theirs")
+        self.assertEqual(self.duplicate(str(theirs.pk)).status_code, 404)
+        self.assertEqual(Movie.objects.count(), 2)
+
+    def test_a_failed_copy_leaves_nothing_behind(self):
+        def half_copy(source: str, target: str) -> None:
+            with open(target, "wb") as out:
+                out.write(b"half")
+            raise OSError("disk full")
+
+        before = set(os.listdir(files.movies_root()))
+        with (
+            mock.patch.object(files, "link_or_copy", side_effect=half_copy),
+            self.assertRaises(OSError),
+        ):
+            store.duplicate_movie(self.source.pk, self.user, None)
+        self.assertEqual(Movie.objects.count(), 1)
+        self.assertEqual(set(os.listdir(files.movies_root())), before)
 
 
 class MovieExportApiTest(MovieTestCase):

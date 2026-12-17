@@ -36,7 +36,10 @@ export function useTrimDrag() {
         const nextBegin = nextTimeline.begins[nextIndex] ?? 0;
         const nextLength = nextTimeline.lengths[nextIndex] ?? 0;
         setLabel({ clipId, edge, length: nextLength });
-        editor.skimming.show(edge === "start" ? nextBegin : Math.max(nextBegin, nextBegin + nextLength - 1 / 30));
+        editor.skimming.show(
+          edge === "start" ? nextBegin : Math.max(nextBegin, nextBegin + nextLength - 1 / 30),
+          clipId
+        );
       };
       show(document);
       trackDrag(point, {

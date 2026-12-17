@@ -10,7 +10,7 @@ from api.models.photo import Photo
 from api.models.user import User
 from api.movies import exports
 from api.movies.document import DocumentError, parse_document
-from api.movies.media import describe_all
+from api.movies.media import describe_all, owned_photos
 from api.movies.timeline import build
 from api.serializers.fields import loaded_count
 from api.serializers.simple import THUMBNAIL_VERSION, thumbnail_version_annotation
@@ -20,10 +20,9 @@ MAX_COVERS: Final = 4
 
 def _photos(user: User, photo_ids: Iterable[str]) -> list[Photo]:
     return list(
-        Photo.objects.owned_by(user)
-        .filter(pk__in=list(dict.fromkeys(photo_ids)))
-        .select_related("main_file", "metadata")
-        .annotate(**{THUMBNAIL_VERSION: thumbnail_version_annotation()})
+        owned_photos(user, photo_ids).annotate(
+            **{THUMBNAIL_VERSION: thumbnail_version_annotation()}
+        )
     )
 
 
