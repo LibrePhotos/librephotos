@@ -14,6 +14,7 @@ import { useEditor, useEditorLayout, useTimelineView } from "../editor/EditorCon
 import { NOTHING } from "../editor/selection";
 import { ClipLane } from "./ClipLane";
 import { trackDrag } from "./drag";
+import { followScroll, movieFits } from "./follow";
 import { formatPosition } from "./format";
 import { timeAtClientX, type TimelineFrame } from "./frame";
 import { clampPps, clipBoxes } from "./geometry";
@@ -86,9 +87,12 @@ export function Timeline({ onAdd, onMusic }: TimelineProps) {
     element.scrollLeft = target;
   }, []);
 
+  const lastPlayhead = useRef(Number.NaN);
   useEffect(() => {
     const place = () => {
       const time = skimming.playheadTime();
+      const moved = time !== lastPlayhead.current;
+      lastPlayhead.current = time;
       if (phone) {
         setScroll(time * pps);
         return;
@@ -96,10 +100,10 @@ export function Timeline({ onAdd, onMusic }: TimelineProps) {
       const x = origin + time * pps;
       if (playhead.current !== null) playhead.current.style.transform = `translateX(${x}px)`;
       const element = scroller.current;
-      if (element !== null && engine.state.get().playing) {
-        const right = element.scrollLeft + element.clientWidth;
-        if (x > right - 24 || x < element.scrollLeft) setScroll(x - 40);
-      }
+      const playing = engine.state.get().playing;
+      if (element === null || (!playing && !moved)) return;
+      const next = followScroll(x, element.scrollLeft, element.clientWidth, playing);
+      if (next !== null) setScroll(next);
     };
     place();
     return engine.time.subscribe(place);
@@ -120,8 +124,12 @@ export function Timeline({ onAdd, onMusic }: TimelineProps) {
     }
     const anchor = zoomAnchor.current ?? { time, x: origin + time * previous - element.scrollLeft };
     zoomAnchor.current = null;
+    if (movieFits(origin, timeline.total, pps, element.clientWidth)) {
+      setScroll(0);
+      return;
+    }
     setScroll(origin + anchor.time * pps - anchor.x);
-  }, [pps, phone, origin, engine, setScroll]);
+  }, [pps, phone, origin, engine, setScroll, timeline.total]);
 
   const onLongPress = usePhoneScroll({
     phone,
