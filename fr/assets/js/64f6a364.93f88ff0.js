@@ -1,0 +1,1 @@
+"use strict";(globalThis.webpackChunklibrephotos_docs||=[]).push([[3419],{21687(e){e.exports=JSON.parse('{"metadata":{"permalink":"/fr/blog/page/2","page":2,"postsPerPage":10,"totalPages":5,"totalCount":49,"previousPage":"/fr/blog","nextPage":"/fr/blog/page/3","blogDescription":"Blog","blogTitle":"Blog"}}')}}]);

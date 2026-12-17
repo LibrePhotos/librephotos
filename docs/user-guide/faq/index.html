@@ -10,8 +10,8 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de","fr"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.6662916b.css">
-<script src="/assets/js/runtime~main.7a583f7d.js" defer="defer"></script>
-<script src="/assets/js/main.ce620e53.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.181d72a9.js" defer="defer"></script>
+<script src="/assets/js/main.0187fbd5.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -138,7 +138,7 @@ the files. A photo you delete goes to the Trash first.</li>
 <a class="since_Hom5" data-since="1.7.0" data-released="true" href="/blog/1-7-0">New in 1.7.0</a>
 <p>No. The <a class="" href="/docs/user-guide/editing-photos">photo editor</a> stores your edit as a list of settings and shows an edited copy that LibrePhotos makes in its own folder. The original file stays as it was, you can download it with <strong>Download original</strong>, and <strong>Revert to original...</strong> removes the edit.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="font">Which font does LibrePhotos use?<a href="#font" class="hash-link" aria-label="Direct link to Which font does LibrePhotos use?" title="Direct link to Which font does LibrePhotos use?" translate="no">​</a></h2>
-<p>On Windows, Mac and Android it uses the font of your system. <span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> On Linux it uses
+<p>On Windows, Mac and Android it uses the font of your system. <a class="since_Hom5" data-since="1.9.0" data-released="true" href="/blog/1-9-0">New in 1.9.0</a> On Linux it uses
 <a href="https://rsms.me/inter/" target="_blank" rel="noopener noreferrer" class="">Inter</a>, which comes with LibrePhotos, so text looks the same on every Linux desktop. Before,
 most Linux desktops showed an old stand-in for Helvetica with uneven gaps between the letters. Nothing is loaded from
 the internet for it, and languages Inter has no letters for, such as Chinese, Arabic or Hindi, use a font of your system.

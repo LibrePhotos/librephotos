@@ -10,8 +10,8 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"de",defaultLocale:"en",locales:["en","de","fr"],baseUrl:"/de/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/de/assets/css/styles.b3967586.css">
-<script src="/de/assets/js/runtime~main.3085ab66.js" defer="defer"></script>
-<script src="/de/assets/js/main.c39b0778.js" defer="defer"></script>
+<script src="/de/assets/js/runtime~main.b795fe3f.js" defer="defer"></script>
+<script src="/de/assets/js/main.b9b4f20c.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -34,7 +34,7 @@ Viewer</a>. <a class="" href="/de/download">Welches Programm brauche ich?</a> hi
 <p>Lade <code>LibrePhotos-Server-macos-arm64.dmg</code> herunter (siehe oben) und öffne die Datei.</p>
 </li>
 <li class="">
-<p>Ziehe <strong>LibrePhotos Server</strong> in dem Fenster, das sich öffnet, auf den Ordner <strong>Programme</strong>. <span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span>
+<p>Ziehe <strong>LibrePhotos Server</strong> in dem Fenster, das sich öffnet, auf den Ordner <strong>Programme</strong>. <a class="since_Hom5" data-since="1.9.0" data-released="true" href="/de/blog/1-9-0">Neu in 1.9.0</a>
 Ein Pfeil zeigt, wohin.</p>
 <p><img decoding="async" loading="lazy" alt="Das Fenster des Disk-Image: links LibrePhotos Server, in der Mitte ein Pfeil, rechts der Ordner Programme. Darüber steht: LibrePhotos auf den Ordner ziehen" src="/de/assets/images/mac-disk-image-4fb0c0afc2f6a71b7d5c4ff2b5c288d3.webp" width="680" height="468" class="img_ev3q"></p>
 </li>
@@ -46,7 +46,7 @@ Ein Pfeil zeigt, wohin.</p>
 </li>
 </ol>
 <p>Um es schnell wiederzufinden, ziehe <strong>LibrePhotos Server</strong> aus dem Ordner Programme in das Dock.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Statt zu ziehen kannst du <strong>LibrePhotos Server</strong> in diesem Fenster auch doppelklicken. Es fragt
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/de/blog/1-9-0">Neu in 1.9.0</a> Statt zu ziehen kannst du <strong>LibrePhotos Server</strong> in diesem Fenster auch doppelklicken. Es fragt
 dann <strong>LibrePhotos auf diesem Mac installieren?</strong> Klicke auf <strong>Installieren</strong>: LibrePhotos legt sich selbst in den Ordner
 Programme, öffnet sich von dort und wirft das Disk-Image aus. Dieselbe Frage kommt, wenn du es im Ordner Downloads öffnest.</p>
 <p>Bis 1.8.0 fragte es nicht. Es startete vom Disk-Image und war weg, sobald das Disk-Image ausgeworfen oder der Mac neu
@@ -55,7 +55,7 @@ gestartet wurde, siehe <a href="#cannot-find-it" class="">Ich habe LibrePhotos s
 (<code>~/Applications</code>). Dann kann sich LibrePhotos selbst aktualisieren. Im allgemeinen Ordner Programme kann es das ohne
 Administrator nicht.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="without-installing">Kann ich es benutzen, ohne es zu installieren?<a href="#without-installing" class="hash-link" aria-label="Direkter Link zur Kann ich es benutzen, ohne es zu installieren?" title="Direkter Link zur Kann ich es benutzen, ohne es zu installieren?" translate="no">​</a></h3>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Ja. Doppelklicke im Fenster des Disk-Image auf <strong>LibrePhotos Server</strong> und wähle <strong>Nur dieses Mal
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/de/blog/1-9-0">Neu in 1.9.0</a> Ja. Doppelklicke im Fenster des Disk-Image auf <strong>LibrePhotos Server</strong> und wähle <strong>Nur dieses Mal
 öffnen</strong>. Deine Bibliothek bleibt auf deinem Mac. Sie ist beim nächsten Mal wieder da, auch wenn du LibrePhotos später
 installierst. Solange du es nicht installierst:</p>
 <ul>
@@ -117,7 +117,7 @@ Damit sich LibrePhotos immer in einem Tab öffnet, starte die App mit <code>run 
 LibrePhotos ein App-Fenster von Microsoft Edge, Google Chrome oder Brave, und ohne alle drei einen Tab deines
 Webbrowsers.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="saved-passwords">Wie benutze ich ein Passwort aus Apple Passwörter?<a href="#saved-passwords" class="hash-link" aria-label="Direkter Link zur Wie benutze ich ein Passwort aus Apple Passwörter?" title="Direkter Link zur Wie benutze ich ein Passwort aus Apple Passwörter?" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Klicke im Feld für den Namen oder das Passwort auf den Schlüssel und wähle deine Anmeldung für
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/de/blog/1-9-0">Neu in 1.9.0</a> Klicke im Feld für den Namen oder das Passwort auf den Schlüssel und wähle deine Anmeldung für
 LibrePhotos. macOS fragt vorher nach Touch ID oder dem Passwort deines Macs. Die Liste zeigt alle deine Anmeldungen; suche nach <code>127.0.0.1</code> oder
 nach dem Namen, unter dem du sie gesichert hast.</p>
 <p>Ein neues Passwort kann das Fenster nicht für dich sichern. Trage es in der App <strong>Passwörter</strong> ein, oder wähle <strong>Im
@@ -196,7 +196,7 @@ Fotos und Ordner enthalten.</p>
 <p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> LibrePhotos öffnet sich nur auf diesem Mac, bis du andere hineinlässt. Für ein Handy, ein
 Tablet oder einen anderen Computer in deinem Heimnetzwerk:</p>
 <ol>
-<li class=""><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Klicke auf diesem Mac oben rechts auf das Handy-Symbol (<strong>Phone and family</strong>, Handy und Familie). Bis 1.8.0 öffnest du
+<li class=""><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/de/blog/1-9-0">Neu in 1.9.0</a> Klicke auf diesem Mac oben rechts auf das Handy-Symbol (<strong>Phone and family</strong>, Handy und Familie). Bis 1.8.0 öffnest du
 <strong>Kontomenü &gt; Administration</strong> und klickst unter <strong>Handy und andere Geräte</strong> auf <strong>Zeig mir, wie</strong>.</li>
 <li class="">Wähle ein Passwort, falls du keins hast, und klicke auf <strong>Für andere Geräte öffnen</strong>. Fragt macOS, ob
 <strong>LibrePhotos Server</strong> eingehende Netzwerkverbindungen annehmen darf, klicke auf <strong>Erlauben</strong>.</li>
@@ -228,7 +228,7 @@ in der App liegt. Was ein Update neben der App tut, steht unter <a href="#update
 <ol>
 <li class="">Beende LibrePhotos (Menüleiste: <strong>LibrePhotos beenden</strong>).</li>
 <li class="">Lade das neue Disk-Image herunter und ziehe <strong>LibrePhotos Server</strong> noch einmal auf <strong>Programme</strong>. Wähle
-<strong>Ersetzen</strong>. <span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Oder doppelklicke es in diesem Fenster und klicke auf <strong>Ersetzen</strong>. Die ältere
+<strong>Ersetzen</strong>. <a class="since_Hom5" data-since="1.9.0" data-released="true" href="/de/blog/1-9-0">Neu in 1.9.0</a> Oder doppelklicke es in diesem Fenster und klicke auf <strong>Ersetzen</strong>. Die ältere
 Version bleibt daneben liegen, damit du <a href="#going-back" class="">zurück</a> kannst.</li>
 <li class="">Öffne es. Eine Version, die die Datenbank verändert, sichert sie zuerst in <code>db/backups</code> im Datenordner.</li>
 </ol>
@@ -281,7 +281,7 @@ App</a>, können ihn auch nutzen, sobald du sie <a href="#other-devices" class="
 lizenziert (Version 2 oder später), derselbe Build, den die <a class="" href="/de/docs/installation/windows-standalone">Windows-App</a> hat.</p>
 <p>Die Dienste, bei denen du kein Modell wählen musst, laufen von Anfang an, wie unter Windows: Metadaten (ExifTool),
 Vorschaubilder, ähnliche Fotos und das Modell für Tags, Suche und Ähnlichkeit. Gesichter und Bildbeschreibungen sind
-standardmäßig auch an, und <span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> die Texterkennung ebenfalls.</p>
+standardmäßig auch an, und <a class="since_Hom5" data-since="1.9.0" data-released="true" href="/de/blog/1-9-0">Neu in 1.9.0</a> die Texterkennung ebenfalls.</p>
 <p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Die Menüleiste, die Benachrichtigungen, die Meldungsfenster und die Seiten, die LibrePhotos beim Start
 oder nach einem fehlgeschlagenen Start zeigt, nutzen die Sprache des Mac, bisher Englisch, Deutsch oder Französisch. Jede andere Sprache bekommt Englisch.
 <code>LIBREPHOTOS_LANGUAGE=en</code>, <code>=de</code> oder <code>=fr</code> überschreibt das. Die Sprache von LibrePhotos selbst steht in den <strong>Einstellungen</strong>, und die Logs
@@ -301,7 +301,7 @@ erneutes Öffnen, sodass sich das Fenster öffnen kann.</p>
 <p>Beende die App zuerst über die Menüleiste, wenn du sie von Hand startest, oder nutze einen anderen Datenordner.
 <code>manage &lt;command&gt;</code> führt jeden <code>manage.py</code>-Befehl mit demselben Datenordner aus. Optionen wie
 <code>--data-dir</code> stehen vor <code>manage</code>. <code>start-at-login</code> nimmt <code>on</code>, <code>off</code> oder <code>status</code>.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> <code>install</code>, aus der App auf dem Disk-Image gestartet, macht dasselbe wie <strong>Installieren</strong>, aber ohne
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/de/blog/1-9-0">Neu in 1.9.0</a> <code>install</code>, aus der App auf dem Disk-Image gestartet, macht dasselbe wie <strong>Installieren</strong>, aber ohne
 zu fragen: Es kopiert die App nach <code>/Applications</code>, oder nach <code>~/Applications</code>, wenn du dort nicht schreiben darfst,
 öffnet sie und wirft das Disk-Image aus. Eine ältere Version dort wird zu <code>LibrePhotos Server.app-old</code>. Solange diese
 ältere Version geöffnet ist, tut es nichts.</p>

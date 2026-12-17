@@ -10,8 +10,8 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"fr",defaultLocale:"en",locales:["en","de","fr"],baseUrl:"/fr/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/fr/assets/css/styles.48f3cdfb.css">
-<script src="/fr/assets/js/runtime~main.8a8d6e1a.js" defer="defer"></script>
-<script src="/fr/assets/js/main.b4ed7922.js" defer="defer"></script>
+<script src="/fr/assets/js/runtime~main.d6fa8113.js" defer="defer"></script>
+<script src="/fr/assets/js/main.7e9187d4.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -24,7 +24,7 @@ attaches the Mac assets. It never marks a release Latest; <code>standalone-windo
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="building-it">Building it<a href="#building-it" class="hash-link" aria-label="Lien direct vers Building it" title="Lien direct vers Building it" translate="no">​</a></h2>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f8f9fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f8f9fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token builtin class-name">cd</span><span class="token plain"> apps/backend</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">python3.14 </span><span class="token parameter variable" style="color:#36acaa">-m</span><span class="token plain"> venv .venv </span><span class="token operator" style="color:#393A34">&amp;&amp;</span><span class="token plain"> </span><span class="token builtin class-name">.</span><span class="token plain"> .venv/bin/activate</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">pip </span><span class="token function" style="color:#d73a49">install</span><span class="token plain"> </span><span class="token parameter variable" style="color:#36acaa">-r</span><span class="token plain"> requirements.txt </span><span class="token parameter variable" style="color:#36acaa">-r</span><span class="token plain"> requirements.standalone.txt</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">pip </span><span class="token function" style="color:#d73a49">install</span><span class="token plain"> --no-deps </span><span class="token parameter variable" style="color:#36acaa">-r</span><span class="token plain"> requirements.nodeps.txt</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">python scripts/build_standalone.py </span><span class="token parameter variable" style="color:#36acaa">--zip</span><br></div></code></pre></div></div>
 <p>Xcode&#x27;s command line tools provide <code>clang</code>, <code>codesign</code>, <code>hdiutil</code>, <code>iconutil</code> and <code>sips</code>.
-<span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> ffmpeg comes from <code>requirements.txt</code> like on Linux and Windows: the
+<a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> ffmpeg comes from <code>requirements.txt</code> like on Linux and Windows: the
 <a href="https://github.com/LibrePhotos/librephotos/releases/tag/ffmpeg-bin-9.0.2" target="_blank" rel="noopener noreferrer" class=""><code>ffmpeg-bin-9.0.2</code></a> release has a
 <code>macosx_14_0_arm64</code> wheel, which <code>scripts/ffmpeg/build.sh macos-arm64</code> builds with the same sources and switches as
 the other wheels (<a class="" href="/fr/docs/development/contribution/backend/ffmpeg-build">The ffmpeg build</a>), with <code>--install-name-dir=@rpath</code> and <code>@loader_path</code> run
@@ -71,7 +71,7 @@ the API key it signs with the Developer ID and does not notarize. Pull requests 
 submitted and stapled too. Only the maintainer can create the Developer ID (an Apple Developer Program
 membership), the certificate and the API key.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-disk-image">The disk image<a href="#the-disk-image" class="hash-link" aria-label="Lien direct vers The disk image" title="Lien direct vers The disk image" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> <code>scripts/macos_dmg.py</code> makes the disk image of the server and of the
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> <code>scripts/macos_dmg.py</code> makes the disk image of the server and of the
 <a class="" href="/fr/docs/development/desktop-macos">Viewer</a> with <a href="https://github.com/dmgbuild/dmgbuild" target="_blank" rel="noopener noreferrer" class="">dmgbuild</a>: a window of 680 x 440 points with
 the app on the left, an arrow, and the Applications folder on the right. dmgbuild writes the window&#x27;s <code>.DS_Store</code>
 itself; <code>hdiutil</code> alone leaves the window to Finder&#x27;s defaults, and Tauri&#x27;s own disk image skips the layout when
@@ -79,7 +79,7 @@ itself; <code>hdiutil</code> alone leaves the window to Finder&#x27;s defaults, 
 <code>background.png</code> and <code>background@2x.png</code>, which dmgbuild joins for Retina screens. Finder writes the two names in black or in white, after
 the Mac&#x27;s appearance, so the blue is one on which both can be read. Keep that when changing it.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="installing-itself">Installing itself<a href="#installing-itself" class="hash-link" aria-label="Lien direct vers Installing itself" title="Lien direct vers Installing itself" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Someone who double-clicks the app on the disk image instead of dragging it used to get a
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Someone who double-clicks the app on the disk image instead of dragging it used to get a
 LibrePhotos that was gone after the next restart. <code>librephotos/self_install.py</code> asks instead. <code>standalone.main</code> calls
 <code>handed_over</code> before it touches the environment, and only for <code>run</code> without <code>--no-browser</code>, started by Launch Services,
 from a place that is not installed (<code>is_installed</code>): a read-only volume, which a disk image is and an app that macOS
@@ -150,7 +150,7 @@ delegates handle <code>target=_blank</code> and other websites (<code>NSWorkspac
 <code>WKDownload</code>s into <code>~/Downloads</code>, revealed in Finder), <code>&lt;input type=&quot;file&quot;&gt;</code> (<code>NSOpenPanel</code>) and <code>alert</code>, <code>confirm</code>
 and <code>prompt</code> (<code>NSAlert</code>). <code>Info.plist</code> sets <code>NSAllowsLocalNetworking</code>; a load refused by App Transport Security
 (-1022) and any exception while building the window fall back to the Chromium window below.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> macOS fills saved passwords into web pages only in Safari and in browsers Apple approved, not in
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> macOS fills saved passwords into web pages only in Safari and in browsers Apple approved, not in
 the <code>WKWebView</code> of another app, whatever the fields&#x27; <code>autocomplete</code> says. An associated domain would not help either:
 the page is <code>http://127.0.0.1</code>. AppKit&#x27;s own list does open for a web field, though: it is what <strong>Edit &gt; AutoFill &gt;
 Passwords…</strong> sends, <code>_handleInsertFromPasswordsCommand:</code>, answered by <code>NSApplication</code> (the menu item itself is greyed
@@ -203,7 +203,7 @@ framework, works with an ad hoc signature, and <code>launchctl</code> can prove 
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-proof">The proof<a href="#the-proof" class="hash-link" aria-label="Lien direct vers The proof" title="Lien direct vers The proof" translate="no">​</a></h2>
 <p><code>scripts/smoke_macos.py</code> runs on the runner, scripted and asserting, in this order:</p>
 <ul>
-<li class=""><strong>self-install</strong> <span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span>: attaches the disk image like Finder and takes a picture of its window
+<li class=""><strong>self-install</strong> <a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a>: attaches the disk image like Finder and takes a picture of its window
 (<code>disk-image</code>), checks that a copy of an app marked as downloaded loses the mark, opens the app, takes a picture of the question (<code>install-question</code>) and presses Return, or runs <code>install</code> where the
 runner may not press keys. Then the copy in <code>/Applications</code> must run, with a valid signature, and the disk image must be gone.
 Opening the app on the disk image again must show the installed one without a question. It ends with <code>uninstall.sh --delete-data</code>, so
@@ -246,7 +246,7 @@ Chromium). The <code>from-source</code> job runs <code>smoke_standalone.py --fro
 same code without the two-hour build. <code>REUSE_BUILD_FROM_RUN</code> at the top of the workflow, set to a run ID,
 skips the build and tests that run&#x27;s app, to iterate on packaging and the smoke test; it must stay empty
 on <code>dev</code> (<code>api/tests/infra/test_macos_app.py</code> checks).</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> A pull request builds the C with <code>CCFLAGS=-O0</code> and runs the same smoke test; <code>dev</code>, manual
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> A pull request builds the C with <code>CCFLAGS=-O0</code> and runs the same smoke test; <code>dev</code>, manual
 runs and releases build it optimized. With the libraries that ship as bytecode (see the <a class="" href="/fr/docs/development/contribution/backend/windows-installer#ci">Windows app</a>),
 the C compile of a pull request takes about two minutes instead of ten. Both write Nuitka&#x27;s
 compilation report (<code>--report</code>), uploaded as <code>nuitka-report-macos-arm64</code>, which lists every module and whether it is

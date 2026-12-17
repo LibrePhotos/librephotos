@@ -10,8 +10,8 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de","fr"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.6662916b.css">
-<script src="/assets/js/runtime~main.7a583f7d.js" defer="defer"></script>
-<script src="/assets/js/main.ce620e53.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.181d72a9.js" defer="defer"></script>
+<script src="/assets/js/main.0187fbd5.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -176,7 +176,7 @@ directory holds, and only when the provider says it is verified (see
 LibrePhotos account the same email as in the directory, or turn on sign-ups over
 SSO so that a first login creates the account.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="mobile-app">Mobile app<a href="#mobile-app" class="hash-link" aria-label="Direct link to Mobile app" title="Direct link to Mobile app" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> The <a class="" href="/docs/user-guide/mobile/librephotos-mobile#first-login">mobile app</a> shows the same
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/blog/1-9-0">New in 1.9.0</a> The <a class="" href="/docs/user-guide/mobile/librephotos-mobile#first-login">mobile app</a> shows the same
 buttons on its login screen. It opens the provider in a browser inside the app; after the sign-in the
 server sends the app a one-time code, and the app trades it for its session. Up to 1.7.0 the app only
 signed in with a username and password.</p>
@@ -194,7 +194,7 @@ leave the variable empty to turn single sign-on in the app off.</p>
 <p>A user who only ever signed in through the provider has no LibrePhotos password; they can set one
 with <strong>Forgot password?</strong> on the login page (this needs email to be configured).</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="desktop-app">Desktop app<a href="#desktop-app" class="hash-link" aria-label="Direct link to Desktop app" title="Direct link to Desktop app" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> The <a class="" href="/docs/user-guide/desktop/server#signing-in">desktop app</a> shows the same buttons once
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/blog/1-9-0">New in 1.9.0</a> The <a class="" href="/docs/user-guide/desktop/server#signing-in">desktop app</a> shows the same buttons once
 it has found your server. It opens the provider in your usual browser, never in a window of its own.
 After the sign-in the server sends the one-time code to an address on the computer itself,
 <code>http://127.0.0.1:&lt;port&gt;/sso</code>, where the app listens until the sign-in ends, and the app trades the code

@@ -10,8 +10,8 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"fr",defaultLocale:"en",locales:["en","de","fr"],baseUrl:"/fr/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/fr/assets/css/styles.48f3cdfb.css">
-<script src="/fr/assets/js/runtime~main.8a8d6e1a.js" defer="defer"></script>
-<script src="/fr/assets/js/main.b4ed7922.js" defer="defer"></script>
+<script src="/fr/assets/js/runtime~main.d6fa8113.js" defer="defer"></script>
+<script src="/fr/assets/js/main.7e9187d4.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -39,7 +39,7 @@ with <code>auditwheel show</code>; on Windows only system DLLs, checked by the b
 SHA-256 (tarballs) or commit (git).</li>
 <li class=""><code>scripts/ffmpeg/build.sh &lt;target&gt;</code> builds zlib, x264, dav1d, zimg, libwebp and FFmpeg: <code>linux-x86_64</code> and
 <code>linux-aarch64</code> in <code>quay.io/pypa/manylinux_2_28_*</code> on native runners, <code>win64</code> with mingw-w64 (win32 threads)
-on Ubuntu, <span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> <code>macos-arm64</code> natively on a Mac (Homebrew&#x27;s bash, autoconf, automake,
+on Ubuntu, <a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> <code>macos-arm64</code> natively on a Mac (Homebrew&#x27;s bash, autoconf, automake,
 libtool and pkgconf; <code>--install-name-dir=@rpath</code>). There is no reference wheel for the Mac, so its compat job
 runs <code>compat check</code> but not the matrix. It writes <code>LICENSE.txt</code>, <code>licenses/</code> and <code>BUILD.txt</code> (versions, toolchain, the configure line) into the
 staged folder.</li>

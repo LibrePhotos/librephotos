@@ -10,8 +10,8 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de","fr"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.6662916b.css">
-<script src="/assets/js/runtime~main.7a583f7d.js" defer="defer"></script>
-<script src="/assets/js/main.ce620e53.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.181d72a9.js" defer="defer"></script>
+<script src="/assets/js/main.0187fbd5.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -66,7 +66,7 @@ really is not a role, such as the histogram&#x27;s red, green and blue channels 
 <p>Their props leave out <code>radius</code>, <code>shadow</code> and <code>withBorder</code>, so a page cannot restyle one. A new kind of surface is a
 new component in that folder.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="interface-font">The interface font<a href="#interface-font" class="hash-link" aria-label="Direct link to The interface font" title="Direct link to The interface font" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> <code>packages/photo-editor/src/font/interfaceFont.css</code> defines <code>--lp-font-family</code>, the one list of
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/blog/1-9-0">New in 1.9.0</a> <code>packages/photo-editor/src/font/interfaceFont.css</code> defines <code>--lp-font-family</code>, the one list of
 fonts behind all text in the web app, the desktop app, the photo editor in both, and this site. The web app&#x27;s theme sets
 <code>fontFamily</code> to it, and Mantine passes that on to headings, inputs and buttons.</p>
 <table><thead><tr><th>System</th><th>Font</th><th>Reached through</th></tr></thead><tbody><tr><td>macOS, iOS</td><td>San Francisco</td><td><code>-apple-system</code>, <code>BlinkMacSystemFont</code></td></tr><tr><td>Windows</td><td>Segoe UI</td><td><code>&quot;Segoe UI&quot;</code></td></tr><tr><td>Android, ChromeOS, Linux with Roboto installed</td><td>Roboto</td><td><code>Roboto</code></td></tr><tr><td>every other Linux</td><td>Inter 4.1</td><td>the <code>woff2</code> files next to the stylesheet</td></tr></tbody></table>
@@ -160,7 +160,7 @@ changed) keeps the old file, so a second run changes nothing. The run says per f
 kept or wrote it, and how much changed.</li>
 <li class="">Shots are WebP at quality 80, or at 70 or 60 when that is what it takes to fit the budget: a
 desktop shot over 200 KB or a phone shot over 120 KB even at 60 fails its test.</li>
-<li class=""><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> A shot of a screen the app no longer has gets <code>retired: true</code>: its files stay for the
+<li class=""><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/blog/1-9-0">New in 1.9.0</a> A shot of a screen the app no longer has gets <code>retired: true</code>: its files stay for the
 release post that shows them, and no run takes it again.</li>
 <li class="">The browser clock and the Memories strip are fixed to <code>SHOTS_DAY</code> (default <code>2026-05-12</code>), so the
 memories are the same in every run.</li>

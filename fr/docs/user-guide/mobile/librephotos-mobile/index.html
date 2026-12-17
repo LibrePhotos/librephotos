@@ -10,8 +10,8 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"fr",defaultLocale:"en",locales:["en","de","fr"],baseUrl:"/fr/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/fr/assets/css/styles.48f3cdfb.css">
-<script src="/fr/assets/js/runtime~main.8a8d6e1a.js" defer="defer"></script>
-<script src="/fr/assets/js/main.b4ed7922.js" defer="defer"></script>
+<script src="/fr/assets/js/runtime~main.d6fa8113.js" defer="defer"></script>
+<script src="/fr/assets/js/main.7e9187d4.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -63,21 +63,21 @@ protocole est facultatif.</li>
 <li class="">Attendez que la vérification de la connexion réussisse.</li>
 <li class="">Connectez-vous avec votre <strong>nom d’utilisateur et mot de passe</strong> LibrePhotos.</li>
 </ol>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Après une première connexion, le champ <strong>URL du serveur</strong>
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Après une première connexion, le champ <strong>URL du serveur</strong>
 commence par l’adresse que l’application a utilisée en dernier, même après une déconnexion. Le bouton en forme d’œil
 à côté du mot de passe affiche ce que vous avez saisi, et le masque de nouveau.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Quand votre serveur propose l’<a class="" href="/fr/docs/user-guide/settings/single-sign-on#mobile-app">authentification unique</a>,
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Quand votre serveur propose l’<a class="" href="/fr/docs/user-guide/settings/single-sign-on#mobile-app">authentification unique</a>,
 ses boutons apparaissent sous <strong>Se connecter</strong> dès que l’adresse du serveur est saisie. Un bouton ouvre votre fournisseur
 d’identité dans un navigateur à l’intérieur de l’application ; après votre connexion là-bas, le navigateur se ferme et l’application est connectée.
 Si le fournisseur ou le serveur refuse, l’application en donne la raison, avec les mêmes messages que sur le web. Si le
 navigateur a été fermé avant la fin de la connexion, l’application affiche sa propre adresse : quand le navigateur a affiché
 une erreur, votre administrateur doit d’abord autoriser cette adresse.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> <strong>Mot de passe oublié ?</strong> sous <strong>Se connecter</strong> demande à votre serveur d’envoyer par e-mail un lien
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> <strong>Mot de passe oublié ?</strong> sous <strong>Se connecter</strong> demande à votre serveur d’envoyer par e-mail un lien
 de réinitialisation à l’adresse que vous saisissez. Sans e-mail, la personne qui gère LibrePhotos peut définir un nouveau mot de passe.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Quand la connexion échoue, l’application indique si le nom ou le mot de passe était incorrect,
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Quand la connexion échoue, l’application indique si le nom ou le mot de passe était incorrect,
 si aucun serveur LibrePhotos ne répond à cette adresse, ou si le serveur n’a pas pu être joint.
 Le formulaire de connexion défile au-dessus du clavier.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> <strong>Changer le mot de passe</strong> dans la carte <strong>Compte</strong> des paramètres de l’application demande d’abord votre mot de passe actuel, puis le nouveau, et reconnecte l’application avec le nouveau mot de passe ; l’application attend, pour tout le reste, d’y être parvenue, pendant une minute au plus. Vos autres appareils et navigateurs sont déconnectés. Si la nouvelle connexion échoue, l’application indique que le mot de passe a changé et vous demande de vous connecter. Se déconnecter pendant que le changement est encore en cours vous déconnecte pour de bon : l’application ne se reconnecte pas ensuite d’elle-même.</p>
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> <strong>Changer le mot de passe</strong> dans la carte <strong>Compte</strong> des paramètres de l’application demande d’abord votre mot de passe actuel, puis le nouveau, et reconnecte l’application avec le nouveau mot de passe ; l’application attend, pour tout le reste, d’y être parvenue, pendant une minute au plus. Vos autres appareils et navigateurs sont déconnectés. Si la nouvelle connexion échoue, l’application indique que le mot de passe a changé et vous demande de vous connecter. Se déconnecter pendant que le changement est encore en cours vous déconnecte pour de bon : l’application ne se reconnecte pas ensuite d’elle-même.</p>
 <p>Votre identifiant est stocké de façon sécurisée sur l’appareil. Après la première connexion, l’application
 commence à télécharger une copie de votre bibliothèque en arrière-plan (voir
 <a href="#offline-mode" class="">Mode hors ligne</a>).</p>
@@ -167,10 +167,10 @@ vous appuyez. La vidéo vient du serveur : il faut donc une connexion.</p>
 <strong>Enregistrer la version modifiée sur l’appareil</strong> et <strong>Enregistrer l’original sur l’appareil</strong> au lieu d’un seul
 <strong>Enregistrer sur l’appareil</strong>. Tant que l’image modifiée est en cours de création, sa ligne
 l’indique.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> La barre du haut affiche la date courte, avec l’heure en dessous.
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> La barre du haut affiche la date courte, avec l’heure en dessous.
 <strong>Plus</strong> → <strong>Diaporama</strong> passe à la photo suivante toutes les 4 secondes ; touchez la
 photo pour arrêter. Les menus et le panneau d’informations sont sombres, comme la visionneuse.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Quand le panneau d’informations est ouvert, la photo remonte pour
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Quand le panneau d’informations est ouvert, la photo remonte pour
 rester visible au-dessus, et la date ne s’affiche que dans le panneau. <strong>Modifier</strong> dans la
 barre d’actions fait pivoter une photo ; la date, le lieu et les tags se modifient depuis le
 panneau d’informations.</p>
@@ -200,7 +200,7 @@ dessus ensemble, comme dans la chronologie.</p>
 seuls le type (photos ou vidéos) et la date de prise de vue s’y appliquent ; les autres
 sont grisés avec « Nécessite une connexion », et une recherche par filtres seuls attend
 une connexion.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Avant que vous saisissiez quoi que ce soit, la recherche affiche vos recherches récentes,
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Avant que vous saisissiez quoi que ce soit, la recherche affiche vos recherches récentes,
 <strong>Filtres</strong> et des raccourcis vers <strong>Favoris</strong>, <strong>Vidéos</strong>, <strong>Ajoutées récemment</strong> et
 <strong>Lieux</strong>, puis vos personnes, tags, lieux et objets à toucher. Les résultats commencent juste
 sous le champ de recherche. Quand rien ne correspond, un seul message l’indique, avec <strong>Effacer les
@@ -255,24 +255,24 @@ ont été supprimées, et lesquelles restent dans la corbeille parce que leur di
 ou que leurs fichiers ne sont pas reconnus. Si elle perd la trace de la tâche, elle l’indique.
 Elle synchronise ensuite, et les photos supprimées quittent
 le téléphone. Si vous quittez la vue avant, elles partent à la synchronisation suivante.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Les photos gardent leur propre forme dans toutes les grilles, comme sur le
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Les photos gardent leur propre forme dans toutes les grilles, comme sur le
 web : les photos en paysage et en portrait se placent côte à côte sur des lignes qui remplissent la largeur
 de l’écran, au lieu d’être découpées en carrés. Pincez la chronologie avec deux
 doigts pour des photos plus grandes ou plus petites ; elle reste sur les photos que vous regardiez.
 Tant qu’une photo n’est pas chargée, sa vignette affiche un aperçu flou de celle-ci, y compris hors ligne.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Le haut de l’onglet <strong>Photos</strong> indique combien de photos
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Le haut de l’onglet <strong>Photos</strong> indique combien de photos
 contient la chronologie. Les jours qui n’ont qu’une photo ou deux partagent une ligne, chacun avec sa propre
 date. <strong>Favoris</strong>, <strong>Vidéos</strong> et <strong>Ajoutées récemment</strong> sont regroupés par jour
 (<strong>Ajoutées récemment</strong> par jour d’ajout), et <strong>Vidéos</strong> et <strong>Ajoutées
 récemment</strong> ont un bouton pour afficher les plus anciennes d’abord. Chaque vue affiche son total sous
 son nom. Les vignettes de vidéos affichent leur durée dans le coin du haut. Pendant la sélection, le
 total et <strong>Tout sélectionner</strong> se placent en haut et les actions sur une ligne en bas.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Les photos sans date terminent l’onglet <strong>Photos</strong> sous
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Les photos sans date terminent l’onglet <strong>Photos</strong> sous
 <strong>Sans horodatage</strong>, et le total en haut les inclut (« 219 photos · 18
 jours »). La barre d’onglets se masque pendant la sélection. Une photo pour laquelle le serveur n’a pas de miniature
 affiche une vignette grise avec une icône.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="people-and-faces">Personnes et visages<a href="#people-and-faces" class="hash-link" aria-label="Lien direct vers Personnes et visages" title="Lien direct vers Personnes et visages" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> La page <strong>Personnes</strong> liste toutes les personnes que l’application connaît,
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> La page <strong>Personnes</strong> liste toutes les personnes que l’application connaît,
 celles qui ont le plus de visages en premier. Le bouton de tri les ordonne par nom ou par nombre de visages.
 Appuyez longuement sur une personne pour la renommer, la fusionner avec une autre personne ou
 la supprimer ; fusionner et supprimer exigent une connexion. Le bouton des visages à côté du
@@ -286,7 +286,7 @@ dans l’onglet <strong>Nommés</strong>.</p>
 <p>Si vous renommez une personne avec un nom qu’une autre de vos personnes porte déjà, le
 serveur refuse le renommage. L’application indique que le nom est déjà utilisé et réaffiche
 l’ancien nom de la personne ; fusionnez plutôt les deux personnes.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Les <a class="" href="/fr/docs/user-guide/albums#groups-of-people">groupes de personnes</a> sont
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Les <a class="" href="/fr/docs/user-guide/albums#groups-of-people">groupes de personnes</a> sont
 les mêmes que sur le web. Dès que vous en avez un, la page <strong>Personnes</strong> affiche une rangée
 au-dessus des personnes : <strong>Tous</strong> et une entrée par groupe, chacune avec le nombre de
 ses personnes. Touchez-en une pour n’afficher que ses personnes. Le bouton des personnes dans l’en-tête
@@ -295,7 +295,7 @@ quand vous le touchez. Supprimer un groupe demande d’abord confirmation et con
 longuement sur une personne, ou ouvrez <strong>⋯</strong> sur sa page, et choisissez <strong>Groupes…</strong> pour cocher les
 groupes dont elle fait partie : chaque case cochée est enregistrée aussitôt, et <strong>Nouveau groupe</strong> crée un groupe
 avec la personne dedans.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> <strong>Partager…</strong> dans le menu <strong>⋯</strong> d’une personne
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> <strong>Partager…</strong> dans le menu <strong>⋯</strong> d’une personne
 <a class="" href="/fr/docs/user-guide/sharing#sharing-a-person">partage la personne</a> avec d’autres utilisateurs de votre
 serveur, comme sur le web. Touchez un utilisateur pour partager la personne avec lui, touchez-le de nouveau
 pour arrêter. <strong>Où les photos ont été prises</strong> et <strong>Noms des autres personnes sur
@@ -303,12 +303,12 @@ ces photos</strong> ajoutent des informations à ce qu’ils voient. Quand des p
 le partage attendent votre vérification, la page de la personne indique combien ; <strong>Vérifier</strong> les
 affiche, chacune cochée, et <strong>Partager</strong> partage les photos cochées. Une photo décochée
 est retenue définitivement.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Les personnes que d’autres ont partagées avec vous s’affichent sous <strong>Partagés
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Les personnes que d’autres ont partagées avec vous s’affichent sous <strong>Partagés
 avec vous</strong> dans la rangée de la page <strong>Personnes</strong>, avec le nom de la personne à qui elles appartiennent. Touchez-en une
 pour voir les photos partagées avec vous sur lesquelles elle figure.</p>
 <p>Les groupes et le partage exigent une connexion : hors ligne, la rangée ne s’affiche pas tant que
 l’application n’a pas chargé les groupes une première fois, et les modifier affiche <em>Nécessite une connexion</em>.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Le marquage des visages s’appelle <strong>Visages</strong>, comme sur le web. Ouvrez-le
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Le marquage des visages s’appelle <strong>Visages</strong>, comme sur le web. Ouvrez-le
 depuis <strong>Personnes</strong> dans <strong>Collections</strong>, où le lien indique combien de visages attendent
 une vérification. Chaque onglet indique combien de visages il contient. Au-dessus des visages, le nom
 du groupe, ou <strong>Ajouter un nom</strong> pour un groupe que personne n’a encore nommé, nomme chaque visage
@@ -356,7 +356,7 @@ voir.</li>
 <li class="">Définissez les conditions avec <strong>Wi‑Fi uniquement</strong> et/ou <strong>En charge uniquement</strong>.</li>
 <li class="">Activez <strong>Sauvegarder mes photos</strong>.</li>
 </ol>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Sans accès aux photos, l’écran Sauvegarde indique <strong>Pas d’accès aux photos</strong> et
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Sans accès aux photos, l’écran Sauvegarde indique <strong>Pas d’accès aux photos</strong> et
 propose <strong>Autoriser l’accès</strong> : l’application redemande au téléphone, ou ouvre les réglages de l’application quand le
 téléphone ne demande plus. L’application ne demande que les photos et les vidéos. <strong>Sauvegarder maintenant</strong> s’affiche dès que la sauvegarde
 est activée et que l’application a l’accès ; la file d’attente ne s’affiche que lorsqu’il y a quelque chose en attente.</p>
@@ -376,7 +376,7 @@ de sauvegarder un album qui les contient.</p>
 enregistrée dans vos photos en même temps que l’accès aux photos. Sans lui, Android
 retire la position GPS de chaque photo que l’application lit, et les photos sauvegardées
 arrivaient sur le serveur sans lieu.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Android donne la position à l’application chaque fois qu’il lui donne
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Android donne la position à l’application chaque fois qu’il lui donne
 les photos, avec <strong>Toujours tout autoriser</strong> comme avec <strong>Autoriser l’accès limité</strong>. Si le
 téléphone retient quand même la position, l’application sauvegarde vos photos sans elle, et
 l’écran Sauvegarde indique <strong>Sauvegarde sans le lieu</strong>. Touchez-le pour autoriser la
@@ -441,7 +441,7 @@ ses photos auprès du serveur d’elle-même et envoie celles que le serveur n�
 pas. Après que vous avez restauré le serveur à partir d’une ancienne sauvegarde, touchez <strong>Revérifier toutes les
 photos</strong> dans l’onglet Sauvegarde : l’application fait la même vérification. Les deux renvoient aussi les
 photos que vous avez supprimées sur le serveur.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Cela vaut aussi pour une photo qui était sur le serveur avant que l’application ne la
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Cela vaut aussi pour une photo qui était sur le serveur avant que l’application ne la
 sauvegarde, par exemple une que vous avez envoyée depuis un autre appareil : une fois que l’application l’a vue sur le serveur,
 la supprimer là-bas la garde supprimée.</p>
 <p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/fr/blog/1-8-0">Nouveau dans 1.8.0</a> Juste avant chaque envoi, l’application revérifie vos choix d’albums,
@@ -455,7 +455,7 @@ prochaine synchronisation, ou quand vous touchez <strong>Sauvegarder maintenant<
 pas une photo déjà en cours d’envoi, et tant que l’application ne peut voir que les
 photos que vous avez sélectionnées pour elle sur iOS, elle ne peut pas voir dans quels albums se trouve une photo : seules
 comptent donc les exclusions qu’elle a apprises avant.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Quand vous limitez l’accès de l’application à des photos sélectionnées, les photos en file d’attente qu’elle ne
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Quand vous limitez l’accès de l’application à des photos sélectionnées, les photos en file d’attente qu’elle ne
 peut plus lire attendent au lieu d’échouer : l’onglet Sauvegarde indique combien et pourquoi. L’application réessaie
 au plus tôt après 15 minutes, ou quand vous touchez <strong>Sauvegarder maintenant</strong>. Autorisez l’accès à toutes les photos pour les
 sauvegarder.</p>
@@ -499,12 +499,12 @@ l’application tourne de nouveau. Si le proxy refuse ne serait-ce qu’une part
 l’application cesse d’essayer cette photo et l’onglet Sauvegarde l’indique. Augmentez la
 limite du proxy (<code>client_max_body_size</code> dans nginx), par exemple à <code>2m</code>, puis touchez <strong>Réessayer les échecs</strong>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="account-and-library">Compte et bibliothèque<a href="#account-and-library" class="hash-link" aria-label="Lien direct vers Compte et bibliothèque" title="Lien direct vers Compte et bibliothèque" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Touchez votre nom en haut de l’écran <strong>Compte</strong> pour
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Touchez votre nom en haut de l’écran <strong>Compte</strong> pour
 modifier votre profil : prénom, nom, adresse e-mail et <strong>Partage public</strong>.
 Changer l’adresse e-mail demande d’abord votre mot de passe actuel. <strong>Choisir à partir d’un
 visage</strong> liste les personnes ayant un visage, et <strong>Envoyer</strong> fait du visage que vous avez choisi
 votre photo de profil. Ces modifications exigent une connexion.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> <strong>Paramètres</strong> contient aussi les préférences que l’application web garde pour
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> <strong>Paramètres</strong> contient aussi les préférences que l’application web garde pour
 votre compte : comment vous marquez vos meilleures photos (favoris ou étoiles), combien d’
 objets LibrePhotos nomme dans une photo, combien de photos qui ressemblent seulement à ce que vous avez
 recherché une recherche affiche, si les personnes avec qui vous partagez voient les noms des
@@ -513,7 +513,7 @@ une mise à jour. Chacune est enregistrée sur le serveur dès que vous la chois
 <strong>Langue</strong> n’affiche que les langues pour lesquelles l’application a une traduction :
 anglais, allemand et français. Si vous aviez choisi une autre langue dans une version
 antérieure, l’application repasse à l’anglais.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> <strong>Bibliothèque</strong> sur l’écran Compte est là pour chaque
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> <strong>Bibliothèque</strong> sur l’écran Compte est là pour chaque
 utilisateur, pas seulement pour les administrateurs. Elle affiche :</p>
 <ul>
 <li class="">les totaux que la page Bibliothèque de l’application web affiche (photos et jours, personnes et visages,
@@ -539,20 +539,20 @@ lancent une tâche sont désactivés, et le haut de l’écran en donne la raiso
 l’analyse attend qu’un administrateur en définisse un. Quand une carte ne peut pas joindre le serveur alors
 que le téléphone est en ligne, elle indique <strong>Impossible de charger ceci.</strong> avec <strong>Réessayer</strong> ; hors ligne,
 elle vous demande de vous connecter.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Après la mise à jour du serveur, l’application affiche une fois ce qui
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Après la mise à jour du serveur, l’application affiche une fois ce qui
 est nouveau dans les versions depuis votre dernière visite, comme le fait l’application web. <strong>Nouveautés</strong>
 sur l’écran Compte les affiche à tout moment. Les notes décrivent toute la
 version : certaines de leurs étapes concernent donc l’application web. Désactivez-le avec <strong>Nouveautés
 après les mises à jour</strong> dans les paramètres.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> L’écran Compte bascule entre un aspect clair et un
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> L’écran Compte bascule entre un aspect clair et un
 aspect sombre (<strong>Système</strong> suit le téléphone) et renvoie vers la <strong>Corbeille</strong>.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> L’écran Compte indique aussi le taux de remplissage du disque du serveur, et la
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> L’écran Compte indique aussi le taux de remplissage du disque du serveur, et la
 version du serveur à côté de son adresse. Touchez un nombre sous <strong>Statistiques de la bibliothèque</strong> pour ouvrir ces photos.
 <strong>Photos</strong> compte les photos et vidéos sans les masquées et les archivées, comme le font le web et la
 page Bibliothèque. Dans les paramètres, <strong>Sauvegarde</strong> ouvre l’écran Sauvegarde, qui contient les règles de Wi‑Fi et de
 charge ; <strong>Favori à partir de</strong> ne s’affiche que si vous marquez vos meilleures photos avec des étoiles ; et
 <strong>Rangée de souvenirs dans Photos</strong> se trouve à côté du rappel des souvenirs.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Le choix clair ou sombre se trouve uniquement dans les paramètres. Les tailles utilisent les mêmes unités que
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Le choix clair ou sombre se trouve uniquement dans les paramètres. Les tailles utilisent les mêmes unités que
 le web (1 To fait 1000 Go), de sorte que la barre de stockage se lit comme celle du web. <strong>À propos</strong> sur l’écran Compte
 indique la version du serveur et renvoie vers la documentation et vers <strong>Soutenez-nous</strong>. Les paramètres comportent
 <strong>Diaporama</strong> (secondes par photo dans un souvenir), et <strong>Avancé</strong> contient <strong>Objets par photo</strong>,
@@ -581,10 +581,10 @@ détient le serveur.</p>
 de favori, de masquage, d’archivage, de corbeille ou de note encore en attente d’envoi.
 Si le serveur rejette une modification, l’application rétablit la valeur du serveur dès qu’aucune
 autre modification en file d’attente n’affecte cette valeur.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> <strong>Problèmes</strong> liste chaque étape en échec une fois, avec le nombre d’échecs et une
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> <strong>Problèmes</strong> liste chaque étape en échec une fois, avec le nombre d’échecs et une
 courte raison comme <strong>Pas d’accès aux photos</strong> ; touchez-la pour voir l’erreur complète et <strong>Copier les détails</strong>. Quand
 l’accès aux photos est la raison, <strong>Autoriser l’accès</strong> ouvre les réglages de l’application sur le téléphone.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Le haut de l’écran indique <strong>À jour</strong>, <strong>Synchronisation</strong> avec ce qui est mis à
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Le haut de l’écran indique <strong>À jour</strong>, <strong>Synchronisation</strong> avec ce qui est mis à
 jour, ou ce qui bloque la synchronisation (<strong>En pause · Pas d’accès aux photos</strong>). Le nombre à côté de <strong>Problèmes</strong> est
 la somme de ses lignes. <strong>Détails</strong> ouvre les tâches, la progression par étape, ce qui se trouve sur ce téléphone, le
 journal et <strong>Réparer la synchronisation</strong>. L’écran Compte ne liste <strong>Synchronisation</strong> que lorsque quelque chose a échoué ou attend
@@ -611,7 +611,7 @@ prochaine synchronisation. Le <strong>⋯</strong> d’un tag le renomme, y fusi
 (ses photos restent) ; appuyez longuement sur un tag dans la liste Tags pour le même menu. Dans
 Objets, Lieux et Tags, appuyez longuement sur une photo pour sélectionner des photos, comme dans la
 chronologie. Tout cela exige une connexion.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Sous le nom d’un album, l’application affiche combien de photos
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Sous le nom d’un album, l’application affiche combien de photos
 il contient et les mois où elles ont été prises, et avec qui il est partagé. Un événement
 affiche sa date et son nombre de photos, et un tag, un objet ou un lieu ses photos et ses jours.
 Sur vos propres albums, un bouton de partage se trouve à côté de <strong>⋯</strong>. Les vignettes de photos affichent la durée d’une
@@ -626,7 +626,7 @@ rangée <strong>Partagés avec vous</strong>. Les tags et les événements sont 
 chaque carte d’événement affiche sa date. Les vignettes carrées gardent la partie haute d’une photo
 en hauteur, là où se trouvent d’ordinaire les visages.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="collections">Collections<a href="#collections" class="hash-link" aria-label="Lien direct vers Collections" title="Lien direct vers Collections" translate="no">​</a></h3>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Les <a class="" href="/fr/docs/user-guide/albums#grouping-albums-into-collections">collections</a>
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Les <a class="" href="/fr/docs/user-guide/albums#grouping-albums-into-collections">collections</a>
 sont vos propres groupes d’albums, les mêmes que sur le web. Elles ne sont pas l’onglet
 <strong>Collections</strong> en bas de l’application. Dès que vous en avez une, <strong>Mes albums</strong>
 affiche une rangée au-dessus des albums : <strong>Toutes</strong>, une entrée par collection et <strong>Dans
@@ -641,7 +641,7 @@ que quelqu’un d’autre a partagé avec vous n’a pas de <strong>Collections�
 connexion : hors ligne, la rangée ne s’affiche pas tant que l’application ne les a pas chargées une première fois,
 et les modifier affiche <em>Nécessite une connexion</em>.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="comments-and-likes">Commentaires et mentions J’aime<a href="#comments-and-likes" class="hash-link" aria-label="Lien direct vers Commentaires et mentions J’aime" title="Lien direct vers Commentaires et mentions J’aime" translate="no">​</a></h3>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Une photo ouverte depuis l’un de vos albums, ou depuis un
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Une photo ouverte depuis l’un de vos albums, ou depuis un
 album que quelqu’un a partagé avec vous, affiche <strong>Commentaires</strong> à la fin de ses détails,
 le même fil que sur le web (voir
 <a class="" href="/fr/docs/user-guide/sharing#comments-and-likes">Commentaires et mentions J’aime</a>). Le cœur à côté du
@@ -654,7 +654,7 @@ l’indiquent et n’offrent ni champ ni cœur. Le fil appartient à la photo da
 une photo vers laquelle vous balayez et qui n’est pas dans l’album n’en affiche aucun. Les commentaires et les mentions J’aime
 exigent une connexion ; hors ligne, la section l’indique.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="places-map-and-your-places">Carte des lieux et vos lieux<a href="#places-map-and-your-places" class="hash-link" aria-label="Lien direct vers Carte des lieux et vos lieux" title="Lien direct vers Carte des lieux et vos lieux" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> La liste <strong>Lieux</strong> commence par une carte <strong>Carte</strong>. La
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> La liste <strong>Lieux</strong> commence par une carte <strong>Carte</strong>. La
 carte affiche des tuiles OpenStreetMap avec vos photos dessus : les photos proches sont
 regroupées sous une seule miniature avec un nombre. Faites glisser pour déplacer la carte, pincez ou utilisez
 <strong>+</strong> et <strong>−</strong> pour zoomer. Toucher un groupe zoome jusqu’à ce qu’il se divise ; toucher une
@@ -670,7 +670,7 @@ un nom et touchez <strong>Enregistrer le lieu</strong> ; le panneau indique com
 dedans. Vos lieux s’affichent sur la carte comme des cercles bleus, et en toucher un l’ouvre.
 Vos lieux, ainsi que leur ajout, leur renommage et leur suppression, exigent une connexion. Le téléphone
 ne modifie pas encore le cercle ou l’icône d’un lieu : faites-le sur le web.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> La carte s’intitule <strong>Lieux</strong>. Quand aucune de vos photos
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> La carte s’intitule <strong>Lieux</strong>. Quand aucune de vos photos
 n’a de lieu, le titre l’indique.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="memories-and-rewind">Souvenirs et Rewind<a href="#memories-and-rewind" class="hash-link" aria-label="Lien direct vers Souvenirs et Rewind" title="Lien direct vers Souvenirs et Rewind" translate="no">​</a></h2>
 <p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/fr/blog/1-8-0">Nouveau dans 1.8.0</a> Au-dessus de la chronologie <strong>Photos</strong>, <strong>Souvenirs</strong> affiche les
@@ -680,7 +680,7 @@ proches d’aujourd’hui (« il y a 2 ans »), ou, un jour où il n’y en a 
 année à la suite. Sans connexion, ou avec un serveur trop ancien pour envoyer des
 souvenirs, l’application affiche à la place les photos qu’elle a synchronisées de ce jour des années
 passées, et un toucher les ouvre dans la visionneuse.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> <strong>Rangée de souvenirs dans Photos</strong> dans la carte <strong>Souvenirs</strong> des
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> <strong>Rangée de souvenirs dans Photos</strong> dans la carte <strong>Souvenirs</strong> des
 paramètres désactive cette rangée ou la réactive. C’est le même
 réglage que <strong>Afficher les souvenirs au-dessus de la chronologie</strong> sur le web : le désactiver sur
 l’un le désactive sur les deux. La rangée ne s’affiche que lorsque l’application a les réglages de votre compte
@@ -703,14 +703,14 @@ qui ouvre LibrePhotos sur GitHub pour lui donner une étoile. Tant que le serveu
 réglage du site <strong>Afficher la Rétrospective autour de Noël</strong>), l’application ouvre d’elle-même une fois une année d’au
 moins 10 photos, quand vous êtes sur l’onglet Photos sans rien d’ouvert par-dessus. L’ouvrir depuis l’application ou le web pendant la
 saison compte comme vu sur les deux. Rewind exige une connexion.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Ouvert en dehors de la saison, Rewind affiche la dernière
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Ouvert en dehors de la saison, Rewind affiche la dernière
 année d’au moins 10 photos. Si aucune année n’en a assez, il l’indique, et si le
 serveur est injoignable, il propose <strong>Réessayer</strong>.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Un souvenir est lu en plein écran. <strong>Partager</strong> et <strong>Ouvrir la
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Un souvenir est lu en plein écran. <strong>Partager</strong> et <strong>Ouvrir la
 photo</strong> en bas partagent la photo à l’écran ou l’ouvrent dans la visionneuse ; maintenez
 la photo pour mettre en pause.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="duplicates-and-stacks">Doublons et piles<a href="#duplicates-and-stacks" class="hash-link" aria-label="Lien direct vers Doublons et piles" title="Lien direct vers Doublons et piles" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> <strong>Collections</strong> a une liste <strong>Organisation</strong> avec
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> <strong>Collections</strong> a une liste <strong>Organisation</strong> avec
 <strong>Doublons</strong> et <strong>Piles</strong>, comme sur le web (voir
 <a class="" href="/fr/docs/user-guide/duplicate-detection">Détection des doublons</a> et
 <a class="" href="/fr/docs/user-guide/stacks-and-file-variants">Piles et variantes de fichiers</a>). Les deux exigent une
@@ -724,7 +724,7 @@ les autres de la corbeille. Les onglets <strong>Résolus</strong> et <strong>Ign
 montrent les groupes que vous avez déjà vérifiés ; un groupe résolu peut être annulé ou
 résolu de nouveau avec une autre photo. <strong>Rechercher les doublons</strong> dans le menu <strong>⋯</strong> lance
 la recherche de doublons sur le serveur.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Les onglets indiquent combien de groupes chacun contient, et l’onglet
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Les onglets indiquent combien de groupes chacun contient, et l’onglet
 <strong>Pas des doublons</strong> s’appelle <strong>Ignorés</strong>. Quand il n’y a rien à vérifier, la page
 propose <strong>Rechercher les doublons</strong>, et une page <strong>Piles</strong> vide propose <strong>Rechercher les piles</strong>.</p>
 <p><strong>Piles</strong> liste vos rafales, vos séries d’expositions et les piles que vous avez créées. Ouvrez-en une pour
@@ -745,7 +745,7 @@ et les photos d’autres personnes, sont écartées, et l’application indique 
 s’il a changé depuis que vous l’avez vu, rien n’est mis à la corbeille et la carte
 affiche le groupe tel qu’il est maintenant.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="sharing">Partage<a href="#sharing" class="hash-link" aria-label="Lien direct vers Partage" title="Lien direct vers Partage" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> <strong>Partager l’album</strong> dans le menu <strong>⋯</strong> de l’un de vos
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> <strong>Partager l’album</strong> dans le menu <strong>⋯</strong> de l’un de vos
 albums ouvre son partage. <strong>Lien public</strong> active ou désactive le lien de l’album
 (le désactiver demande d’abord confirmation, et l’ancien lien ne fonctionne plus jamais) ; tant qu’il
 est activé, <strong>Copier le lien</strong> et <strong>Partager le lien</strong> le transmettent, ce dernier par la
@@ -762,7 +762,7 @@ ont partagé avec vous. Dans <strong>Partagé par moi</strong>, appuyez longueme
 elle demande avec qui, ou avec tout le monde. <strong>Partager</strong> dans la barre de sélection de n’importe quelle grille
 propose aussi <strong>Ne plus partager avec…</strong>.</p>
 <p><strong>Liens publics</strong> liste vos albums avec un lien public (touchez-en un pour modifier son
-partage) et vos liens de photos. <span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> Le <strong>⋮</strong> d’un album copie ou partage son
+partage) et vos liens de photos. <a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> Le <strong>⋮</strong> d’un album copie ou partage son
 lien, ou arrête de le partager. Chaque lien de photo peut être copié, partagé, doté d’une
 expiration (dans 7, 30 ou 90 jours, ou jamais), remplacé par un nouveau lien, ou révoqué. Pour
 créer un lien pour l’une de vos propres photos, ouvrez-la et choisissez <strong>Plus › Lien de la photo</strong>.
@@ -772,7 +772,7 @@ Un lien expiré l’indique sous son adresse.</p>
 informations sur l’appareil, légendes, fichiers originaux). Touchez une personne pour changer cela ou
 pour <strong>Arrêter le partage</strong>. Les bibliothèques que d’autres partagent avec vous sont listées dessous :
 touchez-en une pour la parcourir, ou touchez l’icône de sortie pour la quitter.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> <strong>Partagé par moi</strong> affiche chaque album avec sa couverture, son nombre de photos et
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> <strong>Partagé par moi</strong> affiche chaque album avec sa couverture, son nombre de photos et
 les personnes avec qui il est partagé. <strong>Liens publics</strong> indique combien de liens vous avez, et <strong>Partage de
 bibliothèque</strong> avec combien de personnes vous partagez votre bibliothèque.</p>
 <p>Dans <strong>Partagé avec moi</strong>, les personnes, lieux et objets des photos que d’autres ont
@@ -800,9 +800,9 @@ commutateur <strong>Sauvegarde</strong> ne couvre que la pellicule. Elles attend
 le chargeur quand <strong>Wi‑Fi uniquement</strong> ou <strong>En charge uniquement</strong> est activé. Partager
 de nouveau le même fichier après son envoi le revérifie : un fichier modifié est
 envoyé, et un fichier inchangé est indiqué comme déjà sur le serveur.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> <strong>Partager</strong> dans la visionneuse fonctionne aussi pour une photo que vous avez partagée vers LibrePhotos : l’
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> <strong>Partager</strong> dans la visionneuse fonctionne aussi pour une photo que vous avez partagée vers LibrePhotos : l’
 application la copie d’abord, car les autres applications ne prennent que des fichiers.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Pas encore publié (arrive après 1.8.0)</span> <strong>Ajouter à un album</strong> sur l’écran de partage choisit l’un de vos albums ou en nomme un nouveau,
+<p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> <strong>Ajouter à un album</strong> sur l’écran de partage choisit l’un de vos albums ou en nomme un nouveau,
 comme déposer des fichiers sur un album sur le web. Les photos y entrent une fois que tous les envois du partage
 sont terminés, y compris celles qui étaient déjà sur le serveur ; un nouvel album est alors créé, avec les
 photos dedans, et rien n’est créé quand aucun envoi n’a réussi. Une photo dont l’envoi a échoué définitivement, ou qui
