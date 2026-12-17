@@ -1,4 +1,48 @@
 {
+  "1.9.0": {
+    "title": "1.9.0: LibrePhotos für Linux, eine Suche, die filtert, und Tags, die mehr Fotos finden",
+    "summary": "LibrePhotos läuft jetzt unter Linux, das Suchfeld ist auch der Filter, Tags finden mehr Fotos wie ihre eigenen, und die Seite Personen schlägt Zusammenführungen vor. Alle sollten das Update installieren.",
+    "highlights": {
+      "linux": {
+        "title": "LibrePhotos für Linux",
+        "body": "Ein Befehl installiert LibrePhotos auf einem Linux-Computer, ohne Docker. Es aktualisiert sich aus der App heraus. LibrePhotos Viewer gibt es jetzt auch für Linux, als .deb, .rpm und AppImage."
+      },
+      "search-is-the-filter": {
+        "title": "Die Suche ist der Filter",
+        "body": "Klicke in das Suchfeld für Vorschläge und deine letzten Suchen. Das Filtersymbol findet Fotos nach Person, Kamera, Objektiv, Datum oder Ort, ganz ohne Worte. Was die Zeitleiste zeigt, steht in den Ansichtsoptionen."
+      },
+      "merge-and-hide-people": {
+        "title": "Personen zusammenführen und ausblenden",
+        "body": "Vorgeschlagene Zusammenführungen auf der Seite Personen listet Personen, die wahrscheinlich dieselbe Person sind. Blende Personen aus, die du dort nicht sehen willst. Personen mit Geburtsdatum bekommen Geburtstags-Erinnerungen."
+      },
+      "smart-tags": {
+        "title": "Tags, die mehr Fotos finden",
+        "body": "Mehr finden bei einem Tag zeigt Fotos, die wie die Fotos des Tags aussehen. Antworte mit Gehört dazu oder Das nicht, und der Tag lernt dazu. Fotos können außerdem ausgewählt oder abgelehnt werden und eine Farbmarkierung tragen."
+      },
+      "bursts-and-live-photos": {
+        "title": "Serienbilder stapeln sich von selbst",
+        "body": "Neue Serienbilder werden nach jedem Scan und Upload gestapelt. Ein Video gehört nur dann zu einem Foto, wenn es ein Live Photo ist. Entfernst du einen Favoriten, bekommt das Foto seine Sterne von vorher zurück."
+      }
+    },
+    "after_update": {
+      "videos-show-again": {
+        "title": "Videos, die in einem Foto versteckt waren, erscheinen wieder",
+        "body": "Bis 1.8.0 war ein Video mit dem Namen eines Fotos in diesem Foto versteckt. Nach dem nächsten Scan oder Upload ist es ein eigenes Element. Live Photos bleiben ein Foto."
+      },
+      "stack-older-bursts": {
+        "title": "Ältere Serienbilder einmal stapeln",
+        "body": "Nur Serienbilder, die nach dem Update dazukommen, stapeln sich von selbst. Für ältere öffne das Menü im Titel Fotos, wähle Stapel und dann Fotostapel erkennen."
+      },
+      "text-recognition-on": {
+        "title": "Die Texterkennung ist an",
+        "body": "Nach dem nächsten Scan lädt LibrePhotos ein Modell von 26 MB herunter und liest den Text in jedem Foto. Um sie auszuschalten: Administration > Seiteneinstellungen > Modell für Texterkennung (OCR) > Keine."
+      },
+      "uploads-on-docker": {
+        "title": "Docker: Uploads können angehen",
+        "body": "Mit der neuen Compose-Datei sind Uploads an, außer Uploads erlauben wurde schon einmal gespeichert. Dann kann jeder Benutzer Dateien hinzufügen. Um sie auszulassen, schalte Uploads erlauben in den Seiteneinstellungen aus."
+      }
+    }
+  },
   "1.8.0": {
     "title": "1.8.0: Neue Fotos von selbst, Gesichter in einfachen Worten und ein LibrePhotos, das jeder einrichten kann",
     "summary": "Neue Fotos erscheinen von selbst, die Seite Gesichter spricht einfache Worte, die Einstellungen sind einfacher, und die Apps für Windows und Mac brauchen auf deinem eigenen Computer kein Passwort. Alle sollten das Update installieren.",

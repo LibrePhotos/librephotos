@@ -15,7 +15,7 @@ L’**application de bureau LibrePhotos** (sa fenêtre s’appelle *LibrePhotos 
 
 Pour un aperçu avec des captures d’écran et les téléchargements, voir la [page LibrePhotos Viewer](/viewer).
 
-Elle fonctionne sans serveur, mais elle ne cherche alors que par nom de fichier, dossier, date, appareil photo, légende et mot-clé, pas par ce que contient une image : trouver un chien, une plage ou une personne demande un serveur LibrePhotos (voir [Rechercher](./library.md#searching)). L’application parle anglais, allemand et français ; voir [Langue](./settings.md#language).
+Elle fonctionne sans serveur. Elle cherche alors par nom de fichier, dossier, date, appareil photo, légende et mot-clé, et, avec la [recherche intelligente](./library.md#smart-search) activée, aussi par ce que montre une image, comme un chien ou une plage. Trouver une personne demande un serveur LibrePhotos (voir [Rechercher](./library.md#searching)). L’application parle anglais, allemand et français ; voir [Langue](./settings.md#language).
 
 Tout ce que vous faites à vos propres images reste sur votre ordinateur et dans les fichiers mêmes des images, donc les autres applications de photos (et le serveur LibrePhotos, s’il analyse les mêmes dossiers) le voient aussi. Quand vous connectez un serveur, l’application affiche aussi ce que le serveur sait d’une image, comme les personnes qui s’y trouvent et ses albums.
 
