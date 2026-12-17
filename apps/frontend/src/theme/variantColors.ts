@@ -33,5 +33,8 @@ export const appVariantColorResolver: VariantColorsResolver = input => {
       color: "var(--mantine-color-white)",
     };
   }
+  if (input.variant === "filled" && input.color !== undefined && input.color in input.theme.colors) {
+    return { ...colors, color: `light-dark(${colors.color}, var(--mantine-color-${input.color}-9))` };
+  }
   return colors;
 };

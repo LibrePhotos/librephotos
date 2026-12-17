@@ -128,7 +128,7 @@ export function JobList({ variant = "admin" }: IJobList) {
                   <JobStatusChip job={job} />
                 </Table.Td>
                 <Table.Td className={classes.actionsCell} onClick={e => e.stopPropagation()}>
-                  <Group gap={4} wrap="nowrap" justify="flex-end">
+                  <Group gap={4} wrap="nowrap" justify="flex-end" className={classes.actions}>
                     <CancelJobButton job={job} />
                     <JobActionsMenu job={job} />
                   </Group>

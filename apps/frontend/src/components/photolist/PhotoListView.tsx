@@ -16,7 +16,7 @@ import { useAccessToken } from "../../api_client/auth/hooks";
 import { mediaUrl } from "../../api_client/media/mediaUrl";
 import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks";
 import { PAGE_GUTTER_PX, TOP_MENU_HEIGHT } from "../../uiConstants";
-import { formatDateForPhotoGroups, type GroupNote } from "../../util/util";
+import { formatDateForPhotoGroups, isDatedGroup, type GroupNote } from "../../util/util";
 import { whenIdle } from "../common/lazyWithPreload";
 import type { ListFailure } from "../common/useListFailure";
 import { useDemoSite } from "../demo/useDemoSite";
@@ -292,6 +292,11 @@ function PhotoListViewComponent({
     [isDateView, photoset, groupNote]
   );
 
+  const numDatedDays = useMemo(
+    () => (isDateView && isDateGroupList(photoset) ? photoset.filter(isDatedGroup).length : undefined),
+    [isDateView, photoset]
+  );
+
   const idx2hashRef = useRef(idx2hash);
 
   useEffect(() => {
@@ -346,6 +351,7 @@ function PhotoListViewComponent({
               <DefaultHeader
                 loading={isLoading}
                 numPhotosetItems={photos.length || 0}
+                numDatedDays={numDatedDays}
                 numPhotos={getNumPhotos()}
                 title={title}
                 titleBadge={titleBadge}

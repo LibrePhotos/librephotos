@@ -7,13 +7,18 @@ import { useTranslation } from "react-i18next";
 export function isDetailPath(pathname: string): boolean {
   const segments = pathname.split("/").filter(Boolean);
   if (segments[0] === "album") return segments.length >= 3;
-  return segments.length >= 2 && ["search", "sharing", "jobs"].includes(segments[0] ?? "");
+  return segments.length >= 2 && ["search", "sharing"].includes(segments[0] ?? "");
 }
 
-/** Where a detail page goes back to without history: its path one level up. */
-function parentOf(pathname: string): string {
+export function parentOf(pathname: string): string {
   const segments = pathname.split("/").filter(Boolean);
-  return segments.length > 1 ? `/${segments.slice(0, -1).join("/")}` : "/";
+  const [hub, section] = segments;
+  if (!hub) return "/";
+  if (hub === "album" && section) return `/album/${section}`;
+  if (hub === "sharing" && (section === "byme" || section === "withme") && segments.length > 3) {
+    return `/${segments.slice(0, 3).join("/")}`;
+  }
+  return `/${hub}`;
 }
 
 /**

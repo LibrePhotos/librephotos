@@ -64,8 +64,10 @@ def with_event_cover(queryset: QuerySet[AlbumAuto]) -> QuerySet[AlbumAuto]:
 
 
 def with_event_photos(queryset: QuerySet[AlbumAuto]) -> QuerySet[AlbumAuto]:
-    photos = Photo.visible.select_related("thumbnail").annotate(
-        **{THUMBNAIL_VERSION: thumbnail_version_annotation()}
+    photos = (
+        Photo.visible.select_related("thumbnail")
+        .prefetch_related("files")
+        .annotate(**{THUMBNAIL_VERSION: thumbnail_version_annotation()})
     )
     return queryset.prefetch_related(Prefetch("photos", queryset=photos))
 

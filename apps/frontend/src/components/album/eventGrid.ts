@@ -10,6 +10,7 @@ export function eventGridPhoto(photo: PhotoSimple) {
     timestamp: photo.exif_timestamp,
     image_hash: photo.image_hash,
     exif_timestamp: photo.exif_timestamp,
+    date: photo.exif_timestamp,
     rating: photo.rating,
     public: photo.public,
     geolocation_json: photo.geolocation_json,
@@ -24,10 +25,10 @@ export function eventGridPhoto(photo: PhotoSimple) {
     animated_preview: photo.animated_preview,
     video_poster: photo.video_poster,
     projection_type: photo.projection_type,
+    has_raw_variant: photo.has_raw_variant ?? false,
     // The grid fields an event photo has no source for
     shared_to: [],
     isTemp: false,
-    has_raw_variant: false,
     style: {
       width: 200,
       height: 200,

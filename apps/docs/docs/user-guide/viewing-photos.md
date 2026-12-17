@@ -16,9 +16,13 @@ The buttons at the right of a page's header, such as the media type, **Sort** an
 
 <Since version="1.7.0" /> They also turn into icons on a wider screen when their names would leave the page's title too little room, for example on a tablet or in a narrow window with the sidebar open, so a long title such as a search for several words stays readable.
 
+<Since version="1.9.0" /> On a computer, a page opened from a list, such as an album, an event, a search or something shared with you, has a round back arrow before its title. It takes you back the way you came. If you opened the page from a link, it takes you to the list the page belongs to, for example **Sharing** for a shared library. A job's page has its own **Back** link instead.
+
 ### Timeline (Home) {#timeline-home}
 
 The default view showing all your photos grouped by date, from newest to oldest. A **scroll scrubber** on the right edge lets you quickly jump to any date — click or drag it to navigate through large libraries.
+
+<Since version="1.9.0" /> The count under a title, such as *211 photos · 17 days*, counts only the days with a date: the **Without timestamp** group at the end is not a day.
 
 #### Newest or oldest first {#photo-order}
 

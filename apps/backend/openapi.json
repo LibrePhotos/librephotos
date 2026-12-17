@@ -30465,6 +30465,10 @@
             "type": "boolean",
             "readOnly": true
           },
+          "has_raw_variant": {
+            "type": "boolean",
+            "readOnly": true
+          },
           "projection_type": {
             "type": "string",
             "readOnly": true,
@@ -30479,6 +30483,7 @@
           "exif_gps_lon",
           "exif_timestamp",
           "geolocation_json",
+          "has_raw_variant",
           "id",
           "image_hash",
           "is_hdr",

@@ -199,7 +199,7 @@ docker compose exec backend python manage.py measure_faces --user anna
 
 When you are logged in as an admin, click on the profile picture in the top right corner and then navigate to **Admin area**. You should see the jobs at the bottom of the page in a table called **Worker logs**.
 
-Click a row in the **Worker logs** table to open that job's detail page. It shows the job's ID and status, when it was queued, started and finished, how long it ran, who started it, and the current progress step. If the job failed, an **Error details** section shows the captured error message and the full result data. The page has the same **Cancel** (while the job is unfinished) as its row, and a **Remove** button, which the row offers as **Remove entry** in its **⋮** menu, with the same confirmation; after **Remove** it goes back to the list.
+Click a row in the **Worker logs** table to open that job's detail page. It shows the job's ID and status, when it was queued, started and finished, how long it ran, who started it, and the current progress step. If the job failed, an **Error details** section shows the captured error message and the full result data. The page has the same **Cancel** (while the job is unfinished) as its row, and a **Remove** button, which the row offers as **Remove entry** in its **⋮** menu, with the same confirmation; after **Remove** it goes back to the list. <Since version="1.9.0" /> The page has one **Back** link above the title. On a phone, the **Cancel** of an unfinished job sits above the row's **⋮**, so both stay on the screen.
 
 ## Earlier versions {#earlier-versions}
 

@@ -35,6 +35,8 @@ Constants: `Picks`; switches `Fixed`, `HalfFixed` (mutation: only the second sav
 
 Not modelled: an Event deleted while a job holds it. Its narrowed save then fails instead of inserting the row again; the title job skips that Event (`_unless_deleted`) and the Event job runs that group once more (`_with_one_retry`), so the job goes on (`EventDeletedDuringGenerationTest`).
 
+Also not modelled: `with_event_photos` in `apps/backend/api/serializers/album_auto.py`. It only reads: the photos an Event's page shows, with their thumbnails and files (for the RAW badge), and writes nothing these models cover.
+
 ## PlaceMembership
 
 Promise: once nothing runs, the photo is linked to the place exactly when its position is inside the circle, and no refresh failed.

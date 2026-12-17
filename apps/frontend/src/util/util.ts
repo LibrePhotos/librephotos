@@ -47,12 +47,18 @@ function formatGroupDay(date: DateTime): string {
   return date.toLocaleString(date.year === DateTime.now().year ? DAY_THIS_YEAR : DAY_OTHER_YEAR);
 }
 
+export function isDatedGroup<G extends Pick<DatePhotosGroup, "date">>(
+  photoGroup: G
+): photoGroup is G & { date: string } {
+  return photoGroup.date !== null && photoGroup.date !== LEGACY_UNDATED_GROUP_DATE;
+}
+
 export function formatDateForPhotoGroups(
   photoGroups: DatePhotosGroup[],
   note?: GroupNote
 ): (DatePhotosGroup & { note?: string | null })[] {
   return photoGroups.map(photoGroup => {
-    if (photoGroup.date === null || photoGroup.date === LEGACY_UNDATED_GROUP_DATE) {
+    if (!isDatedGroup(photoGroup)) {
       return { ...photoGroup, date: i18n.t("sidemenu.withouttimestamp") };
     }
     // Group dates are the first photo's exif_timestamp: wall-clock time tagged
