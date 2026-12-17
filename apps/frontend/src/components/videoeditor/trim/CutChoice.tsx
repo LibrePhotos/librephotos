@@ -13,7 +13,7 @@ type Props = Readonly<{
   onChange: (exact: boolean) => void;
 }>;
 
-export function cutNote(exact: boolean, start: number, keyframe: number | null): "exact" | "keyframe" | null {
+function cutNote(exact: boolean, start: number, keyframe: number | null): "exact" | "keyframe" | null {
   if (exact) return "exact";
   if (keyframe !== null && start - keyframe > 0.005) return "keyframe";
   return null;

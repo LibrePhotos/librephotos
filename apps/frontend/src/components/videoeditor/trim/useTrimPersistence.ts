@@ -28,7 +28,7 @@ export type TrimPersistence = Readonly<{
 
 type SaveRequest = Readonly<{ range: TrimRange; base: number }>;
 
-export function shownTrim(photo: Photo, trim: PhotoTrim | null): Photo {
+function shownTrim(photo: Photo, trim: PhotoTrim | null): Photo {
   if (trim === null || trim.start === null || trim.end === null) return { ...photo, trim: null, edit: null };
   const width = photo.edit?.width ?? photo.width ?? 0;
   const height = photo.edit?.height ?? photo.height ?? 0;

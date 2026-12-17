@@ -5,7 +5,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { pickedPhotos, type Selected } from "../photolist/photoListSelection";
 import { useNewMovie } from "./useNewMovie";
 
-export function ownPhotos(items: readonly PigPhoto[], userId: number | null): PigPhoto[] {
+function ownPhotos(items: readonly PigPhoto[], userId: number | null): PigPhoto[] {
   return items.filter(item => item.owner === undefined || item.owner.id === userId);
 }
 
