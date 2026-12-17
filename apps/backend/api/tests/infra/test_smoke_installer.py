@@ -110,7 +110,9 @@ class BuildInstallerTest(SimpleTestCase):
         self.assertFalse(any(part.startswith("/S") for part in command))
 
     def test_setup_speaks_every_language_the_texts_have(self):
-        self.assertEqual(installer.spoken_languages(), {"en": "en", "de": "de"})
+        self.assertEqual(
+            installer.spoken_languages(), {"en": "en", "de": "de", "fr": "fr"}
+        )
         texts = installer.inno_texts()
         self.assertIn(
             'Name: "de"; MessagesFile: "compiler:Languages\\German.isl"\n', texts
