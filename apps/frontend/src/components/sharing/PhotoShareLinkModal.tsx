@@ -25,7 +25,7 @@ import { usePhotoShareMutation } from "../../api_client/photos/hooks";
 import { shareAddress } from "../../api_client/urls";
 import { DisabledReason } from "../common/DisabledReason";
 import { downloadPhotoFile } from "../lightbox/downloadPhotoFile";
-import { photoToGiveAway, WAITING_REASONS } from "../lightbox/editedDownloads";
+import { photoToGiveAway, waitingReason } from "../lightbox/editedDownloads";
 import { DIALOG_SIZE } from "../modals/dialogSize";
 import { ConfirmPopover } from "./ConfirmPopover";
 import { isLinkExpired, linkExpiryCaption } from "./linkExpiry";
@@ -224,7 +224,7 @@ function DownloadPhotoButton({ photo }: Readonly<{ photo: Photo }>) {
     </Button>
   );
   if (shown.kind === "ready") return button;
-  return <DisabledReason reason={t(WAITING_REASONS[shown.kind])}>{button}</DisabledReason>;
+  return <DisabledReason reason={t(waitingReason(photo, shown.kind))}>{button}</DisabledReason>;
 }
 
 type ShownLinkProps = Readonly<{
