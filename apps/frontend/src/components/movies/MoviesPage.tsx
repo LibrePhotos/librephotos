@@ -1,6 +1,7 @@
 import { useMoviesQuery, type MovieSummary } from "@librephotos/api-client";
 import { Skeleton } from "@mantine/core";
 import { IconMovie } from "@tabler/icons-react";
+import cx from "clsx";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EmptyState } from "../common/EmptyState";
@@ -19,7 +20,7 @@ function LoadingGrid() {
   return (
     <div className={gridClasses.grid} aria-hidden>
       {[1, 2, 3, 4, 5, 6].map(key => (
-        <Skeleton key={key} className={gridClasses.cell} radius={12} h={220} style={{ flexBasis: 360, flexGrow: 1 }} />
+        <Skeleton key={key} className={cx(gridClasses.cell, gridClasses.loading)} radius={12} h={196} />
       ))}
     </div>
   );

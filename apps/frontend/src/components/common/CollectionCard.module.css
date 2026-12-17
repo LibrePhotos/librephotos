@@ -203,3 +203,29 @@ a.frame:hover .image {
     user-select: none;
   }
 }
+
+@media (hover: none), (max-width: 47.99em) {
+  .card[data-menu-shown] .menu {
+    top: 6px;
+    right: 6px;
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .card[data-menu-shown] .menuButton,
+  .card[data-menu-shown] .menuButton:hover {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+    background-color: var(--app-scrim-black-60);
+    backdrop-filter: blur(8px);
+    filter: none;
+  }
+
+  .card[data-menu-shown] .menuButton::before {
+    position: absolute;
+    inset: -6px;
+    content: "";
+  }
+}

@@ -1,13 +1,15 @@
 import { movieExportIsActive, type MovieSummary } from "@librephotos/api-client";
 import { Menu, Progress, Tooltip } from "@mantine/core";
-import { IconCircleCheck, IconCopy, IconEdit, IconMovie, IconTrash } from "@tabler/icons-react";
-import { Link } from "@tanstack/react-router";
+import { IconCopy, IconDownload, IconEdit, IconMovie, IconPlayerPlay, IconTrash } from "@tabler/icons-react";
+import { Link, useNavigate } from "@tanstack/react-router";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { mediaUrl } from "../../api_client/media/mediaUrl";
 import { ICON_SIZE } from "../../uiConstants";
 import { formatDuration } from "../../util/exifFormat";
 import { CollectionCard, collectionCardImageClass } from "../common/CollectionCard";
+import { downloadPhotoFile } from "../lightbox/downloadPhotoFile";
+import { editedOn, madeMovie } from "./madeMovie";
 import { aspectRatioOf } from "./movieAspect";
 import classes from "./MovieCard.module.css";
 
@@ -54,13 +56,15 @@ function ExportProgress({ progress }: Readonly<{ progress: number }>) {
 
 export function MovieCard({ movie, width, onRename, onDuplicate, onDelete }: Props) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const active = movieExportIsActive(movie.export);
-  const made = movie.export.state === "done";
+  const made = madeMovie(movie);
   const length = formatDuration(movie.duration) ?? "0:00";
+  const date = editedOn(movie.updated_at);
   return (
     <CollectionCard
       title={movie.title}
-      meta={active ? undefined : length}
+      meta={active ? undefined : date === null ? length : `${length} · ${date}`}
       size={width}
       aspect={aspectRatioOf(movie.aspect)}
       media={movie.covers.length > 0 ? <Cover movie={movie} width={width} /> : undefined}
@@ -71,17 +75,33 @@ export function MovieCard({ movie, width, onRename, onDuplicate, onDelete }: Pro
         <>
           <span className={classes.aspect}>{movie.aspect}</span>
           {made && (
-            <Tooltip label={t("movies.made")}>
-              <span role="img" aria-label={t("movies.made")}>
-                <IconCircleCheck size={16} />
-              </span>
+            <Tooltip label={t("movies.madeHint")}>
+              <span className={classes.aspect}>{t("movies.made")}</span>
             </Tooltip>
           )}
         </>
       }
       menuLabel={t("movies.actions", { title: movie.title })}
+      menuShown
       menuItems={
         <>
+          {made && (
+            <>
+              <Menu.Item
+                leftSection={<IconPlayerPlay size={ICON_SIZE.menu} />}
+                onClick={() => void navigate({ to: "/photo/$id", params: { id: made.photoId } })}
+              >
+                {t("movies.openVideo")}
+              </Menu.Item>
+              <Menu.Item
+                leftSection={<IconDownload size={ICON_SIZE.menu} />}
+                onClick={() => downloadPhotoFile(made.file)}
+              >
+                {t("movies.download")}
+              </Menu.Item>
+              <Menu.Divider />
+            </>
+          )}
           <Menu.Item leftSection={<IconEdit size={ICON_SIZE.menu} />} onClick={() => onRename(movie)}>
             {t("rename")}
           </Menu.Item>
