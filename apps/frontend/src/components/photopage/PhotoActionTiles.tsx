@@ -10,6 +10,7 @@ import {
   IconBookmarkPlus,
   IconCopy,
   IconCursorText,
+  IconCut,
   IconDotsVertical,
   IconDownload,
   IconEye,
@@ -41,6 +42,7 @@ import { MovePhotosModal } from "../movephotos/MovePhotosModal";
 import { RenamePhotosModal } from "../movephotos/RenamePhotosModal";
 import { FileActionItems } from "../photolist/FileActionItems";
 import { PhotoShareLinkModal } from "../sharing/PhotoShareLinkModal";
+import { LazyTrimEditor, trimEditor } from "../videoeditor/trim/LazyTrimEditor";
 import classes from "./PhotoActionTiles.module.css";
 import { fileNameOf } from "./photoPageText";
 
@@ -147,7 +149,7 @@ function EditTile({ photo }: Readonly<{ photo: Photo }>) {
   const { t } = useTranslation();
   const [editing, { open, close }] = useDisclosure(false);
   const supported = useMemo(canEdit, []);
-  if (photo.video) return null;
+  if (photo.video) return <TrimTile photo={photo} />;
   return (
     <>
       <DisabledReason reason={!supported && t("editor.unsupported.short")}>
@@ -162,6 +164,24 @@ function EditTile({ photo }: Readonly<{ photo: Photo }>) {
         </UnstyledButton>
       </DisabledReason>
       {editing && <LazyPhotoEditor photo={photo} onClose={close} />}
+    </>
+  );
+}
+
+function TrimTile({ photo }: Readonly<{ photo: Photo }>) {
+  const { t } = useTranslation();
+  const [editing, { open, close }] = useDisclosure(false);
+  return (
+    <>
+      <UnstyledButton
+        className={classes.tile}
+        onClick={open}
+        onPointerEnter={trimEditor.prefetch}
+        onFocus={trimEditor.prefetch}
+      >
+        <TileFace icon={<IconCut size={TILE_ICON} />} label={t("trim.title")} />
+      </UnstyledButton>
+      {editing && <LazyTrimEditor photo={photo} onClose={close} />}
     </>
   );
 }

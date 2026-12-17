@@ -5,6 +5,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { FeatureBoundary, FeatureFallback } from "../common/FeatureBoundary";
 import { afterDelayWhenIdle } from "../common/lazyWithPreload";
 import { LazyPhotoEditor } from "../editor/LazyPhotoEditor";
+import { LazyTrimEditor } from "../videoeditor/trim/LazyTrimEditor";
 import { ContentViewer } from "./ContentViewer";
 import { captionInput } from "./Description";
 import { DiscardDraftsModal } from "./DiscardDraftsModal";
@@ -215,7 +216,9 @@ function LightboxViewer(props: ExtendedLightBoxProps) {
       <VideoStartContext.Provider value={videoStartFor(items, lightboxImageId)}>
         <PhotoEditorLauncherContext.Provider value={readOnly ? null : openEditor}>
           <EditorClosedContext.Provider value={editorClosed}>
-            {editedPhoto ? (
+            {editedPhoto?.video ? (
+              <LazyTrimEditor photo={editedPhoto} onClose={closeEditor} />
+            ) : editedPhoto ? (
               <LazyPhotoEditor photo={editedPhoto} onClose={closeEditor} />
             ) : (
               <ContentViewer

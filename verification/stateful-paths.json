@@ -32,6 +32,7 @@
     "apps/frontend/src/components/auth/useOpenKeyEntry.ts",
     "apps/frontend/src/api_client/ownWindow.ts",
     "apps/frontend/src/components/editor/shell/{useEditorPersistence,useEditorLeaveGuard}.ts",
+    "apps/frontend/src/components/videoeditor/trim/useTrimPersistence.ts",
     "apps/frontend/src/components/videoeditor/persistence/{autosaveState,movieAutosave,useMovieAutosave}.ts",
     "packages/photo-editor/src/state/**/*.ts",
     "packages/photo-editor/src/shell/useCopyPaste.ts",

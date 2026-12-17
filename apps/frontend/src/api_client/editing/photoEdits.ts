@@ -67,7 +67,7 @@ function firstErrorEntry(body: unknown): unknown {
   return Array.isArray(errors) ? errors.at(0) : null;
 }
 
-function editMovedOnVersion(error: unknown): number | null {
+export function editMovedOnVersion(error: unknown): number | null {
   if (!(error instanceof ApiError) || error.status !== 409 || error.serverCode !== "edit_moved_on") return null;
   const entry = firstErrorEntry(error.body);
   const version = typeof entry === "object" && entry !== null && "version" in entry ? Number(entry.version) : NaN;

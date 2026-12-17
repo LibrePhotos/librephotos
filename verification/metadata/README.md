@@ -78,6 +78,8 @@ Constants: `Tabs = {t1, t2}`, `MaxVer = 4`.
 | EditorBaseVersionBlindReplace | TRUE | FALSE | FALSE | mutation | NoUnseenOverwrite |
 | EditorBaseVersionKeepAdopts | TRUE | TRUE | TRUE | mutation (the first version of this fix) | NoUnseenOverwrite |
 
+The trim editor takes the same steps on the same row: `useTrimPersistence` (`apps/frontend/src/components/videoeditor/trim/`) opens on the version of `GET /api/photos/<id>/trim/`, saves with that `base_version`, answers a 409 `edit_moved_on` with **Replace with mine** on the version it names, and keeps its base on **Keep editing**, so `Open`, `Send`, `Replace` and `KeepEditing` stand for it unchanged and its conflict tests are in `useTrimPersistence.test.tsx`.
+
 The regression tests are `apps/backend/api/tests/editing/test_edit_base_version.py` and the conflict tests in `apps/frontend/src/components/editor/PhotoEditor.test.tsx`. Older clients that send no `base_version` still overwrite; the model's promise holds for the web editor.
 
 ## RatingWriteBack

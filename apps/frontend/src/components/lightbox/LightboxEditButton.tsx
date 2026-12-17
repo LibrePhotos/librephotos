@@ -1,11 +1,12 @@
 import type { Photo } from "@librephotos/api-client";
 import { canEdit } from "@librephotos/photo-editor/engine/canEdit";
 import { ActionIcon } from "@mantine/core";
-import { IconPhotoEdit } from "@tabler/icons-react";
+import { IconCut, IconPhotoEdit } from "@tabler/icons-react";
 import React, { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { DisabledReason } from "../common/DisabledReason";
 import { photoEditor } from "../editor/LazyPhotoEditor";
+import { trimEditor } from "../videoeditor/trim/LazyTrimEditor";
 import { useLightboxCommands } from "./lightboxCommands";
 import { TOOLBAR_BUTTON, TOOLBAR_ICON_SIZE } from "./LightboxToolbarButton";
 import { useEditorJustClosed, usePhotoEditorLauncher } from "./photoEditorLauncher";
@@ -13,7 +14,6 @@ import { useEditorJustClosed, usePhotoEditorLauncher } from "./photoEditorLaunch
 type Props = Readonly<{
   /** The viewer's own photo with its details loaded. */
   photo: Photo;
-  /** What the lightbox shows it as: a video is not edited. */
   type: string;
 }>;
 
@@ -28,8 +28,9 @@ export function LightboxEditButton({ photo, type }: Props) {
   const commands = useLightboxCommands();
   const editorClosed = useEditorJustClosed();
   const supported = useMemo(canEdit, []);
-  const editable = open !== null && type !== "video" && !photo.video;
-  const usable = editable && supported;
+  const video = type === "video" || photo.video;
+  const editable = open !== null;
+  const usable = editable && (video || supported);
 
   useEffect(() => {
     if (!usable || open === null) return;
@@ -37,11 +38,13 @@ export function LightboxEditButton({ photo, type }: Props) {
   }, [usable, open, commands]);
 
   if (!editable) return null;
-  // An edited photo: the button is drawn switched on, and its name says so.
-  const edited = photo.edit !== null && photo.edit !== undefined && photo.edit.rendition !== "none";
-  const label = edited ? t("editor.openEdited") : t("editor.open");
+  const edited = video
+    ? photo.trim !== null && photo.trim !== undefined
+    : photo.edit !== null && photo.edit !== undefined && photo.edit.rendition !== "none";
+  const label = video ? t(edited ? "trim.openTrimmed" : "trim.open") : t(edited ? "editor.openEdited" : "editor.open");
+  const prefetch = video ? trimEditor.prefetch : photoEditor.prefetch;
   return (
-    <DisabledReason reason={!supported && t("editor.unsupported.short")} label={label} position="bottom">
+    <DisabledReason reason={!video && !supported && t("editor.unsupported.short")} label={label} position="bottom">
       <ActionIcon
         {...TOOLBAR_BUTTON}
         aria-label={label}
@@ -50,10 +53,10 @@ export function LightboxEditButton({ photo, type }: Props) {
         data-autofocus={editorClosed || undefined}
         onClick={open}
         // The editor is its own chunk: fetched once the pointer or the focus says it may be wanted.
-        onPointerEnter={photoEditor.prefetch}
-        onFocus={photoEditor.prefetch}
+        onPointerEnter={prefetch}
+        onFocus={prefetch}
       >
-        <IconPhotoEdit size={TOOLBAR_ICON_SIZE} />
+        {video ? <IconCut size={TOOLBAR_ICON_SIZE} /> : <IconPhotoEdit size={TOOLBAR_ICON_SIZE} />}
       </ActionIcon>
     </DisabledReason>
   );
