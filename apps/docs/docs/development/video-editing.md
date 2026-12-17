@@ -52,6 +52,27 @@ A trim is kept in the photo's `PhotoEdit` row, so `version`, `rendition`, `thumb
 
 The owner plays the whole video with `/media/photos/<image_hash>?untrimmed=1`, which may be combined with `transcode=1`; from anyone else the parameter is ignored. Nobody else ever gets footage that was cut away.
 
+### The cut
+
+The cut is a background task (`api/editing/trims.py`, `cut_trim`, deduplicated by `trim:<photo_id>:<version>`). A cut of an older version writes nothing, and the hourly sweep fails a pending cut whose task was lost, as for a rendition.
+
+- A fast trim stores the keyframe at or before the asked start as `trim_start`, found by reading only the packets around it. The cut is the original's container with the streams copied (`-ss` before the input, `-c copy`, `-avoid_negative_ts make_zero`): the file holds no footage from before the start, not even behind an edit list. Rotation and colour metadata stay.
+- An exact trim, and a fast one whose container or codecs cannot be copied, is encoded again: H.264 and AAC in MP4, at the original's size, HDR mapped to SDR; `trim_exact` is then `true`.
+- The cut is `protected_media/edits/<image_hash>.trim<version><extension>`. When it is ready the older cuts, the library copies and the cached conversions of older cuts are removed, and the thumbnails, poster and preview clip are made from the cut. Reverting removes every cut and makes them from the original again.
+
+### Who gets which file
+
+| | Owner | Anyone else (shares, album members, library shares, public links) |
+| --- | --- | --- |
+| Cut ready | the cut; the original with `untrimmed=1` or `original=1` | the cut, whatever the parameters |
+| Cut pending or failed | the original | the earlier cut if there is one, else 404 (thumbnails, posters and clips too) |
+
+`transcode=1` converts the file that would be served; each cut is cached apart (`<image_hash>.trim<version>.mp4`). Zip downloads keep their rule: the owner's original files. `video_length` in the details, the summaries and the sync feed is the trimmed length; the details carry `trim` (`{start, end, exact}`) for the owner only. Videos are not rotated, trimmed or not.
+
+### Rescan
+
+A rescan treats a trim like a photo edit: a metadata write keeps the cut, a changed file is cut again with the same trim (reverted if it no longer fits), and a new picture forgets the trim.
+
 ## Movie
 
 A `Movie` row holds the project: `id` (UUID), `owner`, `title`, `document`, `version`, the music file's name and length, and the state of the last export. Only the owner reads or writes it.
