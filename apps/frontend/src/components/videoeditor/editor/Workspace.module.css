@@ -1,0 +1,105 @@
+.root {
+  position: fixed;
+  inset: 0;
+  z-index: 250;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--mantine-color-body);
+  color: var(--mantine-color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.desktop {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.upper {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+.timelineArea {
+  position: relative;
+  display: flex;
+  flex: none;
+  height: 256px;
+}
+
+.desktop[data-compact] .timelineArea {
+  height: 200px;
+}
+
+.empty {
+  flex: 1;
+  background: var(--mantine-color-dark-8);
+}
+
+.phone {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding-top: env(safe-area-inset-top);
+}
+
+.phoneBar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 56px;
+  padding: 0 10px 0 4px;
+}
+
+.phoneStage {
+  position: relative;
+  display: flex;
+  flex: 0 0 38%;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  background: var(--mantine-color-black);
+}
+
+.phoneTransport {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 56px;
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+.phoneTime {
+  flex: 1;
+  color: var(--mantine-color-dimmed);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.phoneNow {
+  color: var(--mantine-color-white);
+  font-weight: 700;
+}
+
+.phoneEnd {
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+}
+
+.phoneTimeline {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}

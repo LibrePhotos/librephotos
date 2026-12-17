@@ -1,0 +1,224 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 4px 12px 12px;
+}
+
+.grid[data-columns="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+}
+
+.grid[data-columns="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px 12px;
+}
+
+.tile {
+  position: relative;
+}
+
+.tileButton {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 6px;
+  background: var(--mantine-color-dark-6);
+  cursor: pointer;
+  aspect-ratio: 16 / 10;
+}
+
+.grid[data-columns="3"] .tileButton {
+  aspect-ratio: 1;
+  border-radius: 2px;
+}
+
+.picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tile:hover .tileButton {
+  outline: 2px solid var(--mantine-color-dark-1);
+  outline-offset: -2px;
+}
+
+.tile[data-selected] .tileButton {
+  outline: 3px solid var(--mantine-primary-color-filled);
+  outline-offset: -3px;
+}
+
+.badge {
+  position: absolute;
+  right: 4px;
+  bottom: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--app-scrim-black-70);
+  color: var(--mantine-color-white);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.used {
+  position: absolute;
+  bottom: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--app-video-clip);
+}
+
+.order {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 12px;
+  background: var(--mantine-primary-color-filled);
+  color: var(--mantine-primary-color-contrast);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.add {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--mantine-primary-color-filled);
+  color: var(--mantine-primary-color-contrast);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.tile:hover .add,
+.add:focus-visible {
+  opacity: 1;
+}
+
+.message {
+  min-height: 120px;
+}
+
+.sentinel {
+  grid-column: 1 / -1;
+  height: 1px;
+}
+
+.browser {
+  display: flex;
+  flex-direction: column;
+  width: 296px;
+  flex: none;
+  min-height: 0;
+  border-right: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-body);
+}
+
+.browserHead {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 12px 8px;
+}
+
+.browserBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.musicPane {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 8px 12px;
+}
+
+.musicWave {
+  position: relative;
+  height: 48px;
+  overflow: hidden;
+  border: 1px solid var(--app-video-music-edge);
+  border-radius: 6px;
+  background: var(--app-video-music-bg);
+  color: var(--app-video-music);
+}
+
+.musicWave canvas {
+  color: var(--app-video-music);
+}
+
+.picker {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top);
+  background: var(--mantine-color-body);
+}
+
+.pickerBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 0 8px;
+}
+
+.pickerTitle {
+  flex: 1;
+  color: var(--mantine-color-white);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.pickerHead {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 12px 8px;
+}
+
+.pickerFoot {
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+@media (min-width: 900px) {
+  .picker {
+    inset: 5vh 15vw;
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: 12px;
+    box-shadow: 0 20px 60px var(--app-scrim-black-70);
+  }
+}
+
+.tabLabel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}

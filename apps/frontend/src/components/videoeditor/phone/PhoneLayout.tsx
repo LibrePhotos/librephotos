@@ -1,0 +1,96 @@
+import { ActionIcon } from "@mantine/core";
+import { IconMaximize, IconX } from "@tabler/icons-react";
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { LayoutProps } from "../editor/DesktopLayout";
+import { useEditor } from "../editor/EditorContext";
+import { EmptyMovie } from "../editor/EmptyMovie";
+import classes from "../editor/Workspace.module.css";
+import { ExportCard } from "../export/ExportCard";
+import { MakeMovieButton } from "../export/MakeMovieButton";
+import { shortTime } from "../timeline/format";
+import { Timeline } from "../timeline/Timeline";
+import { AspectMenu } from "../topbar/AspectMenu";
+import { UndoRedo } from "../topbar/UndoRedo";
+import { Stage } from "../viewer/Stage";
+import { PlayButton } from "../viewer/Transport";
+import { PhoneToolBar } from "./PhoneToolBar";
+import { ToolPanel } from "./ToolPanel";
+import type { PanelTool } from "./tools";
+
+function PhoneTime() {
+  const { engine, timeline } = useEditor();
+  const now = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const show = () => {
+      if (now.current !== null) now.current.textContent = shortTime(engine.time.get());
+    };
+    show();
+    return engine.time.subscribe(show);
+  }, [engine]);
+  return (
+    <span className={classes.phoneTime}>
+      <span ref={now} className={classes.phoneNow} /> / {shortTime(timeline.total)}
+    </span>
+  );
+}
+
+export function PhoneLayout({ actions, make, onAdd, onMusic, onClose }: LayoutProps) {
+  const { t } = useTranslation();
+  const editor = useEditor();
+  const stage = useRef<HTMLDivElement>(null);
+  const [tool, setTool] = useState<PanelTool | null>(null);
+  const selectionKey =
+    editor.selection.kind === "clips"
+      ? editor.selection.ids.join(",")
+      : editor.selection.kind === "title"
+        ? editor.selection.id
+        : editor.selection.kind;
+  const [shownFor, setShownFor] = useState(selectionKey);
+  if (shownFor !== selectionKey) {
+    setShownFor(selectionKey);
+    if (tool !== "titleEdit" && tool !== "ratio") setTool(null);
+  }
+  const empty = editor.document.clips.length === 0;
+  return (
+    <div className={classes.phone}>
+      <header className={classes.phoneBar}>
+        <ActionIcon variant="subtle" color="gray" size={44} aria-label={t("movieEditor.close")} onClick={onClose}>
+          <IconX size={24} />
+        </ActionIcon>
+        <span className={classes.phoneEnd}>
+          <AspectMenu compact />
+        </span>
+        <MakeMovieButton make={make} compact />
+      </header>
+      <div className={classes.phoneStage} ref={stage}>
+        <Stage />
+      </div>
+      <div className={classes.phoneTransport}>
+        <PhoneTime />
+        <PlayButton size="xl" />
+        <span className={classes.phoneEnd}>
+          <UndoRedo size="xl" />
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            size="xl"
+            aria-label={t("movieEditor.fullScreen")}
+            onClick={() => void stage.current?.requestFullscreen?.()}
+          >
+            <IconMaximize size={20} />
+          </ActionIcon>
+        </span>
+      </div>
+      <div className={classes.phoneTimeline}>
+        {empty ? <EmptyMovie onAdd={onAdd} /> : <Timeline onAdd={onAdd} onMusic={onMusic} />}
+      </div>
+      {tool !== null ? (
+        <ToolPanel tool={tool} onDone={() => setTool(null)} />
+      ) : (
+        <PhoneToolBar actions={actions} onPanel={setTool} onAdd={onAdd} />
+      )}
+      <ExportCard make={make} />
+    </div>
+  );
+}

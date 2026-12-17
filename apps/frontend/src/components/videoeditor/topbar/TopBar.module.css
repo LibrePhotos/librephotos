@@ -1,0 +1,50 @@
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 56px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-body);
+}
+
+.name {
+  max-width: 320px;
+  overflow: hidden;
+  padding: 4px 6px;
+  border-radius: 6px;
+  color: var(--mantine-color-white);
+  font-size: 16px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+.nameInput {
+  width: 260px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.separator {
+  width: 1px;
+  height: 24px;
+  margin: 0 6px;
+  background: var(--mantine-color-default-border);
+}

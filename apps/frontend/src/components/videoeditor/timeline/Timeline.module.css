@@ -1,0 +1,541 @@
+.timeline {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: var(--mantine-color-dark-8);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.scroller {
+  position: absolute;
+  inset: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  touch-action: pan-x;
+}
+
+.timeline[data-layout="phone"] .scroller {
+  scrollbar-width: none;
+}
+
+.timeline[data-layout="phone"] .scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.content {
+  position: relative;
+  contain: layout style;
+}
+
+.rulerArea {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 24px;
+  cursor: text;
+  border-bottom: 1px solid var(--mantine-color-dark-5);
+}
+
+.timeline[data-layout="phone"] .rulerArea {
+  height: 26px;
+  border-bottom: 0;
+}
+
+.ruler {
+  position: sticky;
+  left: 0;
+  display: block;
+  color: var(--mantine-color-dimmed);
+  border-color: var(--mantine-color-dark-3);
+  font-family: inherit;
+}
+
+.clipLane {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+
+.clipLane[data-edge="true"] {
+  cursor: col-resize;
+}
+
+.clip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--app-video-clip-edge);
+  border-radius: 6px;
+  background: var(--app-video-clip-bg);
+  cursor: grab;
+  outline: none;
+  will-change: transform;
+}
+
+.clip:focus-visible {
+  box-shadow: 0 0 0 2px var(--mantine-color-white);
+}
+
+.photoClip {
+  border-color: var(--app-video-photo-edge);
+  background: var(--app-video-photo-bg);
+}
+
+.missingClip {
+  border-color: var(--app-video-missing-edge);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--app-video-missing-bg) 0 8px,
+    var(--mantine-color-dark-8) 8px 16px
+  );
+}
+
+.clip[data-selected] {
+  border-color: var(--app-video-selection);
+  box-shadow: inset 0 0 0 1px var(--app-video-selection);
+}
+
+.clip[data-dragging] {
+  visibility: hidden;
+}
+
+.strip {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sound {
+  position: relative;
+  height: 22px;
+  flex: none;
+  overflow: hidden;
+  border-top: 1px solid var(--app-video-clip-edge);
+  background: var(--app-video-clip-sound);
+}
+
+.photoClip .sound {
+  border-top-color: var(--app-video-photo-edge);
+  background: var(--app-video-photo-sound);
+}
+
+.clipLabel {
+  position: absolute;
+  left: 6px;
+  top: 4px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--app-scrim-black-50);
+  color: var(--mantine-color-white);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.clip[data-selected] .clipLabel {
+  left: 12px;
+}
+
+.converting {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--app-scrim-black-60);
+  color: var(--mantine-color-white);
+  font-size: 12px;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.chip {
+  position: absolute;
+  top: 0;
+  left: -13px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: var(--mantine-color-dark-1);
+  color: var(--mantine-color-dark-7);
+  box-shadow: 0 1px 3px var(--app-scrim-black-60);
+  cursor: pointer;
+  opacity: 0.55;
+}
+
+.chip[data-on],
+.chip:hover,
+.chip:focus-visible {
+  opacity: 1;
+}
+
+.chip[data-selected] {
+  background: var(--app-video-selection);
+  color: var(--app-video-on-selection);
+  opacity: 1;
+}
+
+.timeline[data-layout="phone"] .chip {
+  left: -15px;
+  width: 30px;
+  height: 24px;
+}
+
+.handle {
+  position: absolute;
+  top: 0;
+  left: -7px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.handle::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  background: var(--app-video-selection);
+}
+
+.handle[data-edge="start"]::before {
+  right: 0;
+  border-radius: 5px 0 0 5px;
+}
+
+.handle[data-edge="end"]::before {
+  left: 0;
+  border-radius: 0 5px 5px 0;
+}
+
+.handle[data-edge="start"] {
+  left: -6px;
+}
+
+.handle[data-edge="end"] {
+  left: -8px;
+}
+
+.handle:focus-visible::before {
+  box-shadow: 0 0 0 2px var(--mantine-color-white);
+}
+
+.handle[data-layout="phone"] {
+  width: 28px;
+  color: var(--app-video-on-selection);
+}
+
+.handle[data-layout="phone"][data-edge="start"] {
+  left: -22px;
+}
+
+.handle[data-layout="phone"][data-edge="end"] {
+  left: -6px;
+}
+
+.handle[data-layout="phone"]::before {
+  width: 22px;
+}
+
+.handle[data-layout="phone"] svg {
+  position: relative;
+}
+
+.handle[data-layout="phone"][data-edge="start"] svg {
+  left: 3px;
+}
+
+.handle[data-layout="phone"][data-edge="end"] svg {
+  left: -3px;
+}
+
+.trimLabel {
+  position: absolute;
+  top: -26px;
+  left: 0;
+  z-index: 6;
+  translate: -50% 0;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--app-video-selection);
+  color: var(--app-video-on-selection);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.ghost {
+  position: absolute;
+  top: -4px;
+  left: 0;
+  z-index: 7;
+  border: 2px solid var(--app-video-selection);
+  border-radius: 6px;
+  background: var(--app-scrim-white-20);
+  box-shadow: 0 8px 20px var(--app-scrim-black-60);
+  pointer-events: none;
+}
+
+.addEnd {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+  border: 1.5px dashed var(--mantine-color-dark-3);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mantine-color-dark-1);
+  cursor: pointer;
+}
+
+.addEnd:hover {
+  border-color: var(--mantine-color-dark-1);
+  color: var(--mantine-color-white);
+}
+
+.titleChip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: 1px solid var(--app-video-title-edge);
+  border-radius: 6px;
+  background: var(--app-video-title-bg);
+  color: var(--app-video-title-text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: grab;
+  touch-action: none;
+}
+
+.titleChip[data-selected] {
+  border-color: var(--app-video-selection);
+  box-shadow: inset 0 0 0 1px var(--app-video-selection);
+}
+
+.chipText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stem {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2px;
+  background: var(--app-video-title-edge);
+  pointer-events: none;
+}
+
+.musicBar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--app-video-music-edge);
+  border-radius: 6px;
+  background: var(--app-video-music-bg);
+  cursor: pointer;
+  text-align: start;
+}
+
+.musicBar[data-selected] {
+  border-color: var(--app-video-selection);
+  box-shadow: inset 0 0 0 1px var(--app-video-selection);
+}
+
+.musicWave {
+  top: 1px;
+  color: var(--app-video-music);
+  opacity: 0.85;
+}
+
+.musicLabel {
+  position: sticky;
+  left: 8px;
+  top: 3px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 3px 8px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--app-scrim-black-40);
+  color: var(--app-video-music-text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.addMusic {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px dashed var(--app-video-music-edge);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--app-video-music-text);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.playhead {
+  position: absolute;
+  top: 0;
+  left: -1px;
+  bottom: 0;
+  z-index: 8;
+  width: 2px;
+  background: var(--app-video-playhead);
+  cursor: ew-resize;
+  will-change: transform;
+}
+
+.playhead::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -6px;
+  border: 7px solid transparent;
+  border-top: 9px solid var(--app-video-playhead);
+}
+
+.playhead::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  width: 12px;
+}
+
+.skimmer {
+  position: absolute;
+  top: 24px;
+  left: 0;
+  bottom: 0;
+  z-index: 7;
+  width: 1px;
+  background: var(--app-video-skimmer);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.skimmer[data-shown="true"] {
+  visibility: visible;
+}
+
+.skimmerLabel {
+  position: absolute;
+  top: -22px;
+  left: 0;
+  translate: -50% 0;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--app-video-skimmer);
+  color: var(--app-video-on-skimmer);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.centerLine {
+  position: absolute;
+  top: 4px;
+  bottom: 0;
+  left: 50%;
+  z-index: 8;
+  width: 2px;
+  translate: -1px 0;
+  background: var(--app-video-playhead-phone);
+  pointer-events: none;
+}
+
+.centerLine::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 0 0 6px 6px;
+  background: var(--app-video-playhead-phone);
+}
+
+.phoneAdd {
+  position: absolute;
+  top: 40px;
+  right: 8px;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--mantine-color-white);
+  color: var(--mantine-color-black);
+  box-shadow: 0 2px 10px var(--app-scrim-black-60);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}

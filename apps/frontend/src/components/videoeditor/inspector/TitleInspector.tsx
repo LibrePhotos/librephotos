@@ -1,0 +1,108 @@
+import { MOVIE_TITLE_POSITIONS, MOVIE_TITLE_SIZES, type MovieTitle } from "@librephotos/api-client";
+import { PanelSection } from "@librephotos/photo-editor/controls/PanelSection";
+import { ValueSlider } from "@librephotos/photo-editor/controls/ValueSlider";
+import { SegmentedControl, Stack, Textarea } from "@mantine/core";
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { editTitle, trimTitle } from "../document/operations";
+import { useEditor } from "../editor/EditorContext";
+import { TITLE_SECONDS_SPEC } from "./specs";
+import { useLiveEdit } from "./useLiveEdit";
+
+export function TitleText({ title, autoFocus = false }: Readonly<{ title: MovieTitle; autoFocus?: boolean }>) {
+  const { t } = useTranslation();
+  const { commands } = useEditor();
+  const [draft, setDraft] = useState(title.text);
+  useEffect(() => setDraft(title.text), [title.text]);
+  const commit = () => {
+    if (draft.trim().length > 0 && draft !== title.text) {
+      commands.change(document => editTitle(document, title.id, { text: draft }));
+    } else setDraft(title.text);
+  };
+  return (
+    <Textarea
+      autosize
+      minRows={1}
+      maxRows={4}
+      maxLength={200}
+      autoFocus={autoFocus}
+      aria-label={t("movieEditor.titleText")}
+      value={draft}
+      onChange={event => setDraft(event.currentTarget.value)}
+      onBlur={commit}
+      onKeyDown={event => {
+        event.stopPropagation();
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          event.currentTarget.blur();
+        }
+      }}
+    />
+  );
+}
+
+export function TitleStyle({ title }: Readonly<{ title: MovieTitle }>) {
+  const { t } = useTranslation();
+  const { commands } = useEditor();
+  return (
+    <Stack gap="xs">
+      <SegmentedControl
+        fullWidth
+        aria-label={t("movieEditor.size")}
+        value={title.size}
+        onChange={value => {
+          const size = MOVIE_TITLE_SIZES.find(option => option === value);
+          if (size !== undefined) commands.change(document => editTitle(document, title.id, { size }));
+        }}
+        data={MOVIE_TITLE_SIZES.map(size => ({ value: size, label: t(`movieEditor.titleSize.${size}`) }))}
+      />
+      <SegmentedControl
+        fullWidth
+        aria-label={t("movieEditor.position")}
+        value={title.position}
+        onChange={value => {
+          const position = MOVIE_TITLE_POSITIONS.find(option => option === value);
+          if (position !== undefined) commands.change(document => editTitle(document, title.id, { position }));
+        }}
+        data={MOVIE_TITLE_POSITIONS.map(position => ({
+          value: position,
+          label: t(`movieEditor.titlePosition.${position}`),
+        }))}
+      />
+    </Stack>
+  );
+}
+
+export function TitleDuration({ title }: Readonly<{ title: MovieTitle }>) {
+  const { t } = useTranslation();
+  const duration = useLiveEdit((document, value) => {
+    const current = document.titles.find(other => other.id === title.id);
+    return current === undefined ? document : trimTitle(document, title.id, "end", value - current.duration);
+  }, 3);
+  return (
+    <ValueSlider
+      label={t("movieEditor.duration")}
+      spec={TITLE_SECONDS_SPEC}
+      value={title.duration}
+      unit="s"
+      {...duration}
+    />
+  );
+}
+
+export function TitleInspector({ title }: Readonly<{ title: MovieTitle }>) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <PanelSection title={t("movieEditor.text")}>
+        <TitleText title={title} />
+      </PanelSection>
+      <PanelSection title={t("movieEditor.style")}>
+        <TitleStyle title={title} />
+      </PanelSection>
+      <PanelSection title={t("movieEditor.duration")}>
+        <TitleDuration title={title} />
+      </PanelSection>
+    </>
+  );
+}

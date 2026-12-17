@@ -1,0 +1,43 @@
+.card {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 300;
+  width: 308px;
+  padding: 16px;
+}
+
+.card[data-layout="phone"] {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: auto;
+  padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+  border-radius: 20px 20px 0 0;
+}
+
+.cover {
+  width: 64px;
+  height: 36px;
+  flex: none;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.percent {
+  font-variant-numeric: tabular-nums;
+}
+
+.warn {
+  flex: none;
+  color: var(--mantine-color-orange-5);
+}
+
+.progressButton {
+  font-variant-numeric: tabular-nums;
+}

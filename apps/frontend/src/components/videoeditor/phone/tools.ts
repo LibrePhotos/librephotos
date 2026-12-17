@@ -1,0 +1,54 @@
+import type { MovieClip } from "@librephotos/api-client";
+import type { Selection } from "../editor/selection";
+
+export type PanelTool =
+  | "speed"
+  | "volume"
+  | "frame"
+  | "dissolve"
+  | "duration"
+  | "titleEdit"
+  | "titleStyle"
+  | "titleDuration"
+  | "musicVolume"
+  | "fadeOut"
+  | "ratio";
+
+export type ActionTool = "add" | "text" | "music" | "split" | "duplicate" | "delete" | "replace" | "remove";
+
+export type PhoneTool = Readonly<{ id: PanelTool; panel: true }> | Readonly<{ id: ActionTool; panel: false }>;
+
+const panel = (id: PanelTool): PhoneTool => ({ id, panel: true });
+const action = (id: ActionTool): PhoneTool => ({ id, panel: false });
+
+export function toolsFor(selection: Selection, clip: MovieClip | undefined): PhoneTool[] {
+  switch (selection.kind) {
+    case "none":
+    case "cut":
+      return [action("add"), action("text"), action("music"), panel("ratio")];
+    case "clips":
+      if (clip === undefined) return [action("split"), action("duplicate"), action("delete")];
+      return clip.kind === "video"
+        ? [
+            action("split"),
+            panel("speed"),
+            panel("volume"),
+            panel("frame"),
+            panel("dissolve"),
+            action("duplicate"),
+            action("delete"),
+          ]
+        : [
+            action("split"),
+            panel("duration"),
+            panel("frame"),
+            panel("dissolve"),
+            action("duplicate"),
+            action("delete"),
+          ];
+    case "title":
+      return [panel("titleEdit"), panel("titleStyle"), panel("titleDuration"), action("delete")];
+    case "music":
+      return [panel("musicVolume"), panel("fadeOut"), action("replace"), action("remove")];
+  }
+}

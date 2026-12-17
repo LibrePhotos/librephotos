@@ -1,0 +1,71 @@
+.inspector {
+  display: flex;
+  flex-direction: column;
+  width: 320px;
+  flex: none;
+  overflow-y: auto;
+  border-left: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-body);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 12px 12px 16px;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+.thumb {
+  width: 64px;
+  height: 36px;
+  flex: none;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.titleIcon,
+.musicIcon,
+.cutIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 8px;
+}
+
+.titleIcon {
+  background: var(--app-video-title-bg);
+  color: var(--app-video-title);
+}
+
+.musicIcon {
+  background: var(--app-video-music-bg);
+  color: var(--app-video-music);
+}
+
+.cutIcon {
+  background: var(--mantine-color-dark-5);
+  color: var(--mantine-color-dark-0);
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.gap {
+  height: 12px;
+}
+
+.timeField input {
+  font-variant-numeric: tabular-nums;
+}
+
+.fieldKey {
+  color: var(--mantine-color-dimmed);
+  font-size: 12px;
+}
