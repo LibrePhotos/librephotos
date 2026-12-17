@@ -20,4 +20,9 @@ describe("phone tools", () => {
     expect(panelFits("duration", { kind: "clips", ids: ["a"] }, photo)).toBe(true);
     expect(panelFits("cutDuration", { kind: "clips", ids: ["a"] }, photo)).toBe(false);
   });
+
+  it("offer only removal for a missing clip", () => {
+    expect(toolsFor({ kind: "clips", ids: ["a"] }, photo, true).map(tool => tool.id)).toEqual(["delete"]);
+    expect(panelFits("duration", { kind: "clips", ids: ["a"] }, photo, true)).toBe(false);
+  });
 });

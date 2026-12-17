@@ -10,7 +10,7 @@ import { deleteSelection } from "../editor/commands";
 import { useEditor } from "../editor/EditorContext";
 import { NOTHING } from "../editor/selection";
 import { pictureUrlOf } from "../shared/mediaReader";
-import { clipName } from "../timeline/clipName";
+import { clipName, mediaMissing } from "../timeline/clipName";
 import { formatLength, seconds } from "../timeline/format";
 import { AspectMenu } from "../topbar/AspectMenu";
 import { ClipInspector } from "./ClipInspector";
@@ -129,7 +129,15 @@ export function Inspector() {
     const clip = document.clips[index];
     const entry = clip === undefined ? undefined : media[clip.photo_id];
     const number = t("movieEditor.clipNumber", { index: index + 1 });
-    if (clip !== undefined) {
+    if (clip !== undefined && mediaMissing(entry)) {
+      body = (
+        <Header
+          picture={null}
+          title={t("movieEditor.missingClip", { index: index + 1 })}
+          detail={t("movieEditor.missing")}
+        />
+      );
+    } else if (clip !== undefined) {
       body = (
         <>
           <Header

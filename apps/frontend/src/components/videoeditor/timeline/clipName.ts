@@ -10,3 +10,7 @@ export function clipName(media: Pick<MovieMedia, "name" | "taken_at"> | undefine
   const day = parsePhotoTimestamp(taken);
   return day.isValid ? day.toLocaleString(DateTime.DATE_MED) : null;
 }
+
+export function mediaMissing(media: Pick<MovieMedia, "available"> | undefined): boolean {
+  return media === undefined || !media.available;
+}

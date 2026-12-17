@@ -6,6 +6,7 @@ import { useEditor } from "../editor/EditorContext";
 import { NOTHING } from "../editor/selection";
 import type { EditorActions } from "../editor/useEditorActions";
 import { MUSIC_ACCEPT, useMusicFile } from "../inspector/useMusicFile";
+import { mediaMissing } from "../timeline/clipName";
 import classes from "./Phone.module.css";
 import { TOOL_LOOKS } from "./toolLooks";
 import { toolsFor, type ActionTool, type PanelTool, type PhoneTool } from "./tools";
@@ -20,10 +21,10 @@ export function PhoneToolBar({ actions, onPanel, onAdd }: PhoneToolBarProps) {
   const { t } = useTranslation();
   const editor = useEditor();
   const music = useMusicFile();
-  const { selection, document } = editor;
+  const { selection, document, media } = editor;
   const clipId = selection.kind === "clips" ? selection.ids[0] : undefined;
   const clip = clipId === undefined ? undefined : document.clips.find(other => other.id === clipId);
-  const tools = toolsFor(selection, clip);
+  const tools = toolsFor(selection, clip, clip !== undefined && mediaMissing(media[clip.photo_id]));
   const run = (id: ActionTool) => {
     switch (id) {
       case "add":

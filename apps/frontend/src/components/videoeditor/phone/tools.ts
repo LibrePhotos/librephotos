@@ -23,13 +23,14 @@ export type PhoneTool = Readonly<{ id: PanelTool; panel: true }> | Readonly<{ id
 const panel = (id: PanelTool): PhoneTool => ({ id, panel: true });
 const action = (id: ActionTool): PhoneTool => ({ id, panel: false });
 
-export function toolsFor(selection: Selection, clip: MovieClip | undefined): PhoneTool[] {
+export function toolsFor(selection: Selection, clip: MovieClip | undefined, missing = false): PhoneTool[] {
   switch (selection.kind) {
     case "none":
       return [action("add"), action("text"), action("music"), panel("ratio")];
     case "cut":
       return [panel("cutDuration"), action("removeDissolve")];
     case "clips":
+      if (missing) return [action("delete")];
       if (clip === undefined) return [action("split"), action("duplicate"), action("delete")];
       return clip.kind === "video"
         ? [
@@ -56,6 +57,11 @@ export function toolsFor(selection: Selection, clip: MovieClip | undefined): Pho
   }
 }
 
-export function panelFits(tool: PanelTool, selection: Selection, clip: MovieClip | undefined): boolean {
-  return tool === "ratio" || toolsFor(selection, clip).some(other => other.id === tool);
+export function panelFits(
+  tool: PanelTool,
+  selection: Selection,
+  clip: MovieClip | undefined,
+  missing = false
+): boolean {
+  return tool === "ratio" || toolsFor(selection, clip, missing).some(other => other.id === tool);
 }

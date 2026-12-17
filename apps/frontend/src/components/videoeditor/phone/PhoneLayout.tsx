@@ -7,6 +7,7 @@ import { useEditor } from "../editor/EditorContext";
 import { EmptyMovie } from "../editor/EmptyMovie";
 import { ExportCard } from "../export/ExportCard";
 import { MakeMovieButton } from "../export/MakeMovieButton";
+import { mediaMissing } from "../timeline/clipName";
 import { formatLength, formatPosition } from "../timeline/format";
 import { Timeline } from "../timeline/Timeline";
 import { AspectMenu } from "../topbar/AspectMenu";
@@ -54,7 +55,8 @@ export function PhoneLayout({ actions, make, onAdd, onMusic, onClose }: LayoutPr
   const [shownFor, setShownFor] = useState(selectionKey);
   if (shownFor !== selectionKey) {
     setShownFor(selectionKey);
-    if (tool !== null && !panelFits(tool, editor.selection, clip)) setTool(null);
+    const missing = clip !== undefined && mediaMissing(editor.media[clip.photo_id]);
+    if (tool !== null && !panelFits(tool, editor.selection, clip, missing)) setTool(null);
   }
   const empty = editor.document.clips.length === 0;
   return (

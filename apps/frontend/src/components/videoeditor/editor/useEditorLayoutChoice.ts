@@ -1,7 +1,7 @@
 import { useMediaQuery } from "@mantine/hooks";
 import type { EditorLayout } from "./EditorContext";
 
-const DESKTOP_QUERY = "(min-width: 900px) and (min-height: 600px) and (pointer: fine)";
+const DESKTOP_QUERY = "(min-width: 900px) and (min-height: 600px)";
 
 export function useEditorLayoutChoice(): EditorLayout {
   const desktop = useMediaQuery(DESKTOP_QUERY, true, { getInitialValueInEffect: false }) ?? true;

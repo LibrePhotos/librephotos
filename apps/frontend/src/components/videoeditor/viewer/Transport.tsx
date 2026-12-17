@@ -14,7 +14,7 @@ import { neighbourCut } from "../editor/commands";
 import { EditorButton } from "../editor/EditorButton";
 import { useEditor } from "../editor/EditorContext";
 import { useStore } from "../playback/useStore";
-import { timecode } from "../timeline/format";
+import { formatPosition } from "../timeline/format";
 import { Timecode } from "./Timecode";
 import classes from "./Viewer.module.css";
 
@@ -62,7 +62,7 @@ export function Transport({ stage }: Readonly<{ stage: () => HTMLElement | null 
         </Tooltip>
       </div>
       <div className={classes.transportEnd}>
-        <span className={classes.total}>{timecode(timeline.total)}</span>
+        <span className={classes.total}>{formatPosition(timeline.total)}</span>
         <Tooltip label={muted ? t("movieEditor.unmute") : t("movieEditor.mute")}>
           <ActionIcon
             variant="subtle"

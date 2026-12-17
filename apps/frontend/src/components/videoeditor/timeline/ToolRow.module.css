@@ -41,3 +41,14 @@
   width: 96px;
   margin: 0 4px;
 }
+
+@media (pointer: coarse) {
+  .row {
+    height: 52px;
+  }
+
+  .row button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

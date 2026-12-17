@@ -94,7 +94,7 @@
   min-width: 0;
 }
 
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 599.98px) {
   .phone {
     display: grid;
     grid-template-areas:

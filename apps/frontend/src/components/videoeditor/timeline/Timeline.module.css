@@ -248,14 +248,15 @@
 }
 
 .handle {
-  --handle-bar: 12px;
+  --trim-handle-width: 12px;
+  --trim-handle-radius: 6px;
+  --trim-grip-width: 3px;
+  --trim-grip-height: 18px;
   --handle-hit: 24px;
-  --handle-grip-width: 3px;
-  --handle-grip-height: 18px;
 
   position: absolute;
   top: 0;
-  left: calc((var(--handle-hit) - var(--handle-bar)) / -2);
+  left: calc((var(--handle-hit) - var(--trim-handle-width)) / -2);
   z-index: 9;
   width: var(--handle-hit);
   cursor: ew-resize;
@@ -264,7 +265,7 @@
 }
 
 .handle[data-edge="end"] {
-  left: calc((var(--handle-hit) + var(--handle-bar)) / -2);
+  left: calc((var(--handle-hit) + var(--trim-handle-width)) / -2);
 }
 
 .handle[data-layout="phone"] {
@@ -276,17 +277,17 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  left: calc((var(--handle-hit) - var(--handle-bar)) / 2);
-  width: var(--handle-bar);
+  left: calc((var(--handle-hit) - var(--trim-handle-width)) / 2);
+  width: var(--trim-handle-width);
   background: var(--app-video-selection);
 }
 
 .handle[data-edge="start"]::before {
-  border-radius: 5px 0 0 5px;
+  border-radius: var(--trim-handle-radius) 0 0 var(--trim-handle-radius);
 }
 
 .handle[data-edge="end"]::before {
-  border-radius: 0 5px 5px 0;
+  border-radius: 0 var(--trim-handle-radius) var(--trim-handle-radius) 0;
 }
 
 .handle::after {
@@ -294,8 +295,8 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: var(--handle-grip-width);
-  height: var(--handle-grip-height);
+  width: var(--trim-grip-width);
+  height: var(--trim-grip-height);
   border-radius: 2px;
   background: var(--app-video-on-selection);
   transform: translate(-50%, -50%);
@@ -598,4 +599,35 @@
   border-radius: 2px;
   background: var(--app-video-selection);
   pointer-events: none;
+}
+
+@media (pointer: coarse) {
+  .handle {
+    --handle-hit: 44px;
+  }
+
+  .chip::before {
+    content: "";
+    position: absolute;
+    inset: -12px -9px;
+  }
+
+  .titleChip,
+  .musicBar,
+  .addMusic {
+    overflow: visible;
+  }
+
+  .titleChip::before {
+    content: "";
+    position: absolute;
+    inset: -8px 0;
+  }
+
+  .musicBar::before,
+  .addMusic::before {
+    content: "";
+    position: absolute;
+    inset: -5px 0;
+  }
 }

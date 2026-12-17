@@ -46,12 +46,14 @@ async function layoutOn(screen: Screen): Promise<EditorLayout | null> {
 }
 
 describe("useEditorLayoutChoice", () => {
-  it("gives the desktop layout only to a wide and tall screen with a fine pointer", async () => {
+  it("gives the desktop layout to every wide and tall screen, a tablet included", async () => {
     expect(await layoutOn({ width: 1440, height: 900, pointer: "fine" })).toBe("desktop");
     expect(await layoutOn({ width: 1024, height: 768, pointer: "fine" })).toBe("desktop");
     expect(await layoutOn({ width: 844, height: 390, pointer: "coarse" })).toBe("phone");
     expect(await layoutOn({ width: 932, height: 430, pointer: "coarse" })).toBe("phone");
     expect(await layoutOn({ width: 390, height: 844, pointer: "coarse" })).toBe("phone");
-    expect(await layoutOn({ width: 1180, height: 820, pointer: "coarse" })).toBe("phone");
+    expect(await layoutOn({ width: 1180, height: 820, pointer: "coarse" })).toBe("desktop");
+    expect(await layoutOn({ width: 1024, height: 768, pointer: "coarse" })).toBe("desktop");
+    expect(await layoutOn({ width: 768, height: 1024, pointer: "coarse" })).toBe("phone");
   });
 });
