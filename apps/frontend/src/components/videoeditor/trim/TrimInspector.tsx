@@ -14,6 +14,7 @@ type Props = Readonly<{
   duration: number;
   keyframe: number | null;
   kept: number;
+  exactCut: boolean;
   onStart: (time: number) => void;
   onEnd: (time: number) => void;
   onExact: (exact: boolean) => void;
@@ -21,7 +22,18 @@ type Props = Readonly<{
   changed: boolean;
 }>;
 
-export function TrimInspector({ range, duration, keyframe, kept, onStart, onEnd, onExact, onReset, changed }: Props) {
+export function TrimInspector({
+  range,
+  duration,
+  keyframe,
+  kept,
+  exactCut,
+  onStart,
+  onEnd,
+  onExact,
+  onReset,
+  changed,
+}: Props) {
   const { t } = useTranslation();
   return (
     <aside className={classes.inspector} aria-label={t("trim.title")}>
@@ -42,7 +54,7 @@ export function TrimInspector({ range, duration, keyframe, kept, onStart, onEnd,
       </PanelSection>
       <PanelSection title={t("trim.cut")}>
         <CutSwitch exact={range.exact} onChange={onExact} />
-        <CutNote exact={range.exact} start={range.start} keyframe={keyframe} />
+        <CutNote exact={exactCut} start={range.start} keyframe={keyframe} />
       </PanelSection>
     </aside>
   );

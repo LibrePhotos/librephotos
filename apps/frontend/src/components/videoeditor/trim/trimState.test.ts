@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { formatPosition } from "../timeline/format";
-import { clampRange, cutStart, isWhole, keptLength, trimHistory, trimReducer, wholeVideo } from "./trimState";
+import {
+  clampRange,
+  cutsExactly,
+  cutStart,
+  isWhole,
+  keptLength,
+  trimHistory,
+  trimReducer,
+  wholeVideo,
+} from "./trimState";
 import { formatKeep, parseTimecode, rulerText } from "./trimTime";
 
 describe("trim range", () => {
@@ -20,10 +29,18 @@ describe("trim range", () => {
 describe("what a save keeps", () => {
   it("starts a fast cut at the keyframe before In and an exact one at In", () => {
     const fast = { start: 4.8, end: 10.6, exact: false };
-    expect(cutStart(fast, 3.04)).toBe(3.04);
-    expect(keptLength(fast, 3.04)).toBeCloseTo(7.56);
-    expect(keptLength({ ...fast, exact: true }, 3.04)).toBeCloseTo(5.8);
-    expect(keptLength(fast, null)).toBeCloseTo(5.8);
+    expect(cutStart(fast, 3.04, 15)).toBe(3.04);
+    expect(keptLength(fast, 3.04, 15)).toBeCloseTo(7.56);
+    expect(keptLength({ ...fast, exact: true }, 3.04, 15)).toBeCloseTo(5.8);
+    expect(keptLength(fast, null, 15)).toBeCloseTo(5.8);
+  });
+
+  it("encodes a fast cut again when its keyframe would keep the whole video", () => {
+    const tail = { start: 0.5, end: 15, exact: false };
+    expect(cutsExactly(tail, 0, 15)).toBe(true);
+    expect(keptLength(tail, 0, 15)).toBeCloseTo(14.5);
+    expect(cutsExactly({ ...tail, end: 12 }, 0, 15)).toBe(false);
+    expect(keptLength({ ...tail, end: 12 }, 0, 15)).toBeCloseTo(12);
   });
 });
 

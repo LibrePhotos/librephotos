@@ -25,6 +25,7 @@ type Props = Readonly<{
   range: TrimRange;
   keyframe: number | null;
   kept: number;
+  exactCut: boolean;
   onExact: (exact: boolean) => void;
   canUndo: boolean;
   canRedo: boolean;
@@ -36,7 +37,7 @@ type Props = Readonly<{
 const ICON = 22;
 
 export function TrimPhonePanel(props: Props) {
-  const { player, playing, muted, onMute, range, keyframe, kept, onExact, timeline } = props;
+  const { player, playing, muted, onMute, range, keyframe, kept, exactCut, onExact, timeline } = props;
   const { t } = useTranslation();
   const playLabel = playing ? t("trim.pause") : t("trim.play");
   const muteLabel = muted ? t("trim.unmute") : t("trim.mute");
@@ -85,7 +86,7 @@ export function TrimPhonePanel(props: Props) {
         <div className={classes.phoneCut}>
           <CutSwitch exact={range.exact} onChange={onExact} />
           <div className={classes.noteSlot}>
-            <CutNote exact={range.exact} start={range.start} keyframe={keyframe} />
+            <CutNote exact={exactCut} start={range.start} keyframe={keyframe} />
           </div>
         </div>
       </div>

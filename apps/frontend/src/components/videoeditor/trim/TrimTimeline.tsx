@@ -120,7 +120,7 @@ export function TrimTimeline(props: Props) {
 
   const startX = xOf(range.start);
   const endX = xOf(range.end);
-  const prerollX = xOf(cutStart(range, keyframe));
+  const prerollX = xOf(cutStart(range, keyframe, duration));
   const laneStyle = { height: stripHeight };
   const waveStyle = { height: WAVE_HEIGHT };
   const before = { left: 0, width: prerollX };

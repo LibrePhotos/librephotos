@@ -40,7 +40,8 @@ choice below it. Turn the phone sideways to see the video on the left and the to
 - **Fast** copies the video without encoding it again. It is quick and keeps the full quality, but a
   video can only start at a keyframe, so the cut may start a little earlier than your handle. The
   editor shows where, *Starts at 0:03.04*, marks that extra part on the strip and counts it in
-  **Keep**. When you open the editor again, **In** stands where the cut really starts.
+  **Keep**. If that keyframe is the very first frame and you keep the end, the video is encoded
+  again instead, and the editor says so. When you open the editor again, **In** stands where the cut really starts.
 - **Exact** encodes the video again, so it starts and ends exactly at your handles. It takes longer
   and makes an H.264 video.
 
@@ -86,5 +87,5 @@ the movie's cover in its shape, its name, its length and the day you last change
 is being made, the card shows how far it got; **Made** means its video is in your library.
 
 The **⋮** on a card has **Rename**, **Duplicate** and **Delete movie**, and once the movie is made
-**Open video** and **Download**. A copy keeps the clips but
-not the music. Deleting a movie keeps the videos already made from it in your library.
+**Open video** and **Download**. A copy keeps the clips and
+the music. Deleting a movie keeps the videos already made from it in your library.

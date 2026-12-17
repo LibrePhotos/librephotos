@@ -13,6 +13,7 @@ import { TrimPhonePanel } from "./TrimPhonePanel";
 import { fileNameOf, trimMediaOf } from "./trimSource";
 import {
   clampRange,
+  cutsExactly,
   isWhole,
   keptLength,
   sameRange,
@@ -72,7 +73,8 @@ export function TrimWorkspace({ photo, trim, duration, onClose }: Props) {
   const newMovie = useNewMovie();
   const peaks = useSourcePeaks(compact ? null : media.file.url, duration);
   const keyframe = useKeyframe(media.file.url, range.start, !range.exact && media.file.playable);
-  const kept = keptLength(range, keyframe);
+  const kept = keptLength(range, keyframe, duration);
+  const exactCut = cutsExactly(range, keyframe, duration);
   const persistence = useTrimPersistence({
     photoId: photo.id,
     imageHash: photo.image_hash,
@@ -182,6 +184,7 @@ export function TrimWorkspace({ photo, trim, duration, onClose }: Props) {
               range={range}
               keyframe={keyframe}
               kept={kept}
+              exactCut={exactCut}
               onExact={exact => set({ ...present, exact })}
               canUndo={history.past.length > 0}
               canRedo={history.future.length > 0}
@@ -210,6 +213,7 @@ export function TrimWorkspace({ photo, trim, duration, onClose }: Props) {
               duration={duration}
               keyframe={keyframe}
               kept={kept}
+              exactCut={exactCut}
               onStart={time => set(moveEdge("start", time))}
               onEnd={time => set(moveEdge("end", time))}
               onExact={exact => set({ ...present, exact })}

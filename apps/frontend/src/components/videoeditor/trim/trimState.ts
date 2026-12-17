@@ -62,10 +62,18 @@ export function trimReducer(history: TrimHistory, action: TrimAction): TrimHisto
   }
 }
 
-export function cutStart(range: TrimRange, keyframe: number | null): number {
-  return !range.exact && keyframe !== null && keyframe < range.start ? keyframe : range.start;
+const KEYFRAME_EDGE = 0.05;
+
+export function cutsExactly(range: TrimRange, keyframe: number | null, duration: number): boolean {
+  if (range.exact) return true;
+  return keyframe !== null && keyframe <= KEYFRAME_EDGE && range.end >= duration - KEYFRAME_EDGE;
 }
 
-export function keptLength(range: TrimRange, keyframe: number | null): number {
-  return range.end - cutStart(range, keyframe);
+export function cutStart(range: TrimRange, keyframe: number | null, duration: number): number {
+  if (cutsExactly(range, keyframe, duration)) return range.start;
+  return keyframe !== null && keyframe < range.start ? keyframe : range.start;
+}
+
+export function keptLength(range: TrimRange, keyframe: number | null, duration: number): number {
+  return range.end - cutStart(range, keyframe, duration);
 }
