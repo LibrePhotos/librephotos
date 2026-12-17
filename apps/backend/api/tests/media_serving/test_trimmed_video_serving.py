@@ -179,6 +179,16 @@ class TrimmedVideoAudienceTest(TrimmedVideoTestCase):
         self.assertEqual(response["Content-Type"], "video/mp4")
         self.assertEqual(len(_content(response)), 100)
 
+    def test_a_download_is_named_after_the_video(self):
+        self.ready()
+        for client, name in (
+            (self._client(self.owner), "clip-trimmed.mp4"),
+            (self.direct_share(), "clip.mp4"),
+        ):
+            response = client.get(self.media_url)
+            _content(response)
+            self.assertIn(f'filename="{name}"', response["Content-Disposition"])
+
     def test_the_legacy_video_path_serves_the_cut(self):
         client = self.direct_share()
         self.ready()

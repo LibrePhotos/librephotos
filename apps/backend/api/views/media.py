@@ -862,12 +862,17 @@ class MediaServingView(APIView):
         self, photo: Photo, cut: str, use_proxy: bool, inline: bool
     ) -> HttpResponseBase:
         content_type = self._file_content_type(cut)
+        stem = os.path.splitext(os.path.basename(_original_path(photo)))[0]
+        suffix = "-trimmed" if self._is_owner(photo) else ""
+        name = f"{stem}{suffix}{os.path.splitext(cut)[1]}"
+        disposition = content_disposition_header(False, name)
         if not use_proxy:
-            return self._serve_file_direct(cut, content_type)
+            served = self._serve_file_direct(cut, content_type)
+            if disposition is not None and served.has_header("Content-Disposition"):
+                served["Content-Disposition"] = disposition
+            return served
         response = HttpResponse()
         response["Content-Type"] = content_type
-        stem = os.path.splitext(os.path.basename(_original_path(photo)))[0]
-        disposition = content_disposition_header(False, stem + os.path.splitext(cut)[1])
         if inline and disposition is not None:
             response["Content-Disposition"] = disposition
         response["X-Accel-Redirect"] = self._protected_media_url(
