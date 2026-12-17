@@ -174,10 +174,12 @@ Promise: an app that names an account right after its sign-in holds the token of
 
 A video the system cannot play, converted on the fly by the ffmpeg on the computer (`apps/desktop/src/stage/convertedVideo.ts`, `src-tauri/src/ffmpeg/convert.rs`, `src-tauri/src/video_stream.rs`). Every request of the page is a turn with its own ffmpeg: the first from the start, and one more for every seek outside of what is ready.
 
-Promise: the video never mixes pieces of two turns (`OneTurnShown`); ffmpeg is never further ahead of the page than `Ahead` (`Bounded`); no ffmpeg outlives its request (`NoLeftover`); a turn the page stays with is read to its end (`PlaysOn`).
+Promise: the video never mixes pieces of two turns (`OneTurnShown`); ffmpeg is never further ahead of the page than `Ahead` (`Bounded`); no ffmpeg outlives its request (`NoLeftover`); a turn the page stays with is read to its end (`PlaysOn`); the page either plays or gives up, also when WebKit never opens the MediaSource (`Settles`), and gives up only on a source that never opened (`FailsUnopened`).
 
 | Action | Code |
 |---|---|
+| `Open` | `opened`, on `sourceopen`: the buffer is added and the first request starts; WebKit may never fire it, so it has no fairness |
+| `GiveUp` | the `OPEN_MS` timer (10 s): `fail` closes the video and calls `onFailed`, which starts the conversion once more (see VideoPlayer) |
 | `Seek` | `convertFrom`: `turn` grows, the request before is aborted, the buffer is emptied, a new request starts |
 | `Close` | `close`: another video, the window closes, or the page process ends |
 | `Start` | `send`: the server starts ffmpeg, also for a request the page has left already |
@@ -193,6 +195,7 @@ Promise: the video never mixes pieces of two turns (`OneTurnShown`); ffmpeg is n
 | ConvertedVideoUnwatched | Watched FALSE | mutation | liveness |
 | ConvertedVideoNoWait | Waits FALSE | mutation | Bounded |
 | ConvertedVideoUntold | Tells FALSE | mutation | liveness |
+| ConvertedVideoNoDeadline | GivesUp FALSE | mutation | liveness (`Settles`) |
 
 Left out: the end of the whole app, where the kernel ends every ffmpeg with its parent thread (`PR_SET_PDEATHSIG` in `ffmpeg/running.rs`, tested by `ffmpeg_ends_with_the_thread_that_started_it`), and the pause of the page while twenty seconds are ready, which only delays `Read`.
 

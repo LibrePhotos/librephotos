@@ -5951,6 +5951,14 @@
       "mutation": "a lost report of how far the page is goes unnoticed, and the video stops while both sides wait"
     },
     {
+      "spec": "desktop-io/ConvertedVideo.tla",
+      "config": "desktop-io/ConvertedVideoNoDeadline.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "nothing waits for WebKit to open the MediaSource, so a source it never opens leaves the spinner on the screen for good"
+    },
+    {
       "spec": "desktop-io/VideoPlayer.tla",
       "config": "desktop-io/VideoPlayer.cfg",
       "expect": "ok"
