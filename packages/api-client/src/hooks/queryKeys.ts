@@ -219,6 +219,7 @@ export const photoKeys = {
     [...photoRoot, "renamePreview", selection, pattern] as const,
   /** A photo's edit (recipe, history, rendition state), by the photo's id. */
   edit: (photoId: string) => [...photoRoot, "edit", photoId] as const,
+  trim: (photoId: string) => [...photoRoot, "trim", photoId] as const,
 };
 
 // The album lists and pickers. An album's photos are a grid: photoGridKeys.
