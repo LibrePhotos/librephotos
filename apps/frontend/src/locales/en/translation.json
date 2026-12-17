@@ -5634,6 +5634,7 @@
     "chooseMusic": "Choose a music file",
     "notAudio": "This file has no sound LibrePhotos can play",
     "musicFailed": "The music could not be added",
+    "musicTooSlow": "This track takes too long to convert. Try a shorter one.",
     "play": "Play",
     "pause": "Pause",
     "previousCut": "Previous cut",

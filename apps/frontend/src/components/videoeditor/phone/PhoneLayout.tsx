@@ -16,7 +16,7 @@ import { Stage } from "../viewer/Stage";
 import { PlayButton } from "../viewer/Transport";
 import { PhoneToolBar } from "./PhoneToolBar";
 import { ToolPanel } from "./ToolPanel";
-import type { PanelTool } from "./tools";
+import { panelFits, type PanelTool } from "./tools";
 
 function PhoneTime() {
   const { engine, timeline } = useEditor();
@@ -46,10 +46,12 @@ export function PhoneLayout({ actions, make, onAdd, onMusic, onClose }: LayoutPr
       : editor.selection.kind === "title"
         ? editor.selection.id
         : editor.selection.kind;
+  const clipId = editor.selection.kind === "clips" ? editor.selection.ids[0] : undefined;
+  const clip = clipId === undefined ? undefined : editor.document.clips.find(other => other.id === clipId);
   const [shownFor, setShownFor] = useState(selectionKey);
   if (shownFor !== selectionKey) {
     setShownFor(selectionKey);
-    if (tool !== "titleEdit" && tool !== "ratio") setTool(null);
+    if (tool !== null && !panelFits(tool, editor.selection, clip)) setTool(null);
   }
   const empty = editor.document.clips.length === 0;
   return (

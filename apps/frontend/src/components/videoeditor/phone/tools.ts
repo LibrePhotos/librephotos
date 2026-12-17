@@ -12,9 +12,11 @@ export type PanelTool =
   | "titleDuration"
   | "musicVolume"
   | "fadeOut"
+  | "cutDuration"
   | "ratio";
 
-export type ActionTool = "add" | "text" | "music" | "split" | "duplicate" | "delete" | "replace" | "remove";
+export type ActionTool =
+  "add" | "text" | "music" | "split" | "duplicate" | "delete" | "replace" | "remove" | "removeDissolve";
 
 export type PhoneTool = Readonly<{ id: PanelTool; panel: true }> | Readonly<{ id: ActionTool; panel: false }>;
 
@@ -24,8 +26,9 @@ const action = (id: ActionTool): PhoneTool => ({ id, panel: false });
 export function toolsFor(selection: Selection, clip: MovieClip | undefined): PhoneTool[] {
   switch (selection.kind) {
     case "none":
-    case "cut":
       return [action("add"), action("text"), action("music"), panel("ratio")];
+    case "cut":
+      return [panel("cutDuration"), action("removeDissolve")];
     case "clips":
       if (clip === undefined) return [action("split"), action("duplicate"), action("delete")];
       return clip.kind === "video"
@@ -51,4 +54,8 @@ export function toolsFor(selection: Selection, clip: MovieClip | undefined): Pho
     case "music":
       return [panel("musicVolume"), panel("fadeOut"), action("replace"), action("remove")];
   }
+}
+
+export function panelFits(tool: PanelTool, selection: Selection, clip: MovieClip | undefined): boolean {
+  return tool === "ratio" || toolsFor(selection, clip).some(other => other.id === tool);
 }

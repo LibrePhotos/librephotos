@@ -40,4 +40,6 @@ export const TOOL_LOOKS: Record<PhoneTool["id"], Readonly<{ icon: ReactNode; lab
   fadeOut: { icon: <IconWaveSine size={24} />, label: "movieEditor.tool.fadeOut" },
   replace: { icon: <IconReplace size={24} />, label: "movieEditor.tool.replace" },
   remove: { icon: <IconTrash size={24} />, label: "movieEditor.tool.remove" },
+  cutDuration: { icon: <IconClock size={24} />, label: "movieEditor.tool.duration" },
+  removeDissolve: { icon: <IconTrash size={24} />, label: "movieEditor.tool.remove" },
 };

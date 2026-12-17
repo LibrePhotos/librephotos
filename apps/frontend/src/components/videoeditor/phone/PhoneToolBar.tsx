@@ -1,6 +1,7 @@
 import { FileButton, UnstyledButton } from "@mantine/core";
 import { IconChevronLeft } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
+import { setDissolve } from "../document/operations";
 import { useEditor } from "../editor/EditorContext";
 import { NOTHING } from "../editor/selection";
 import type { EditorActions } from "../editor/useEditorActions";
@@ -39,7 +40,13 @@ export function PhoneToolBar({ actions, onPanel, onAdd }: PhoneToolBarProps) {
         return actions.remove();
       case "remove":
         return music.drop();
+      case "removeDissolve": {
+        if (selection.kind !== "cut") return undefined;
+        const cutId = selection.clipId;
+        return editor.commands.change(current => setDissolve(current, cutId, 0), NOTHING);
+      }
       case "music":
+        return document.music === null ? undefined : editor.commands.select({ kind: "music" });
       case "replace":
         return undefined;
     }
@@ -52,7 +59,7 @@ export function PhoneToolBar({ actions, onPanel, onAdd }: PhoneToolBarProps) {
         <span>{t(look.label)}</span>
       </>
     );
-    if (tool.id === "music" || tool.id === "replace") {
+    if ((tool.id === "music" && document.music === null) || tool.id === "replace") {
       return (
         <FileButton key={tool.id} accept={MUSIC_ACCEPT} onChange={file => file !== null && music.choose(file)}>
           {props => (
@@ -78,7 +85,7 @@ export function PhoneToolBar({ actions, onPanel, onAdd }: PhoneToolBarProps) {
   };
   return (
     <nav className={classes.toolbar} aria-label={t("movieEditor.tools")}>
-      {selection.kind !== "none" && selection.kind !== "cut" && (
+      {selection.kind !== "none" && (
         <>
           <UnstyledButton
             className={classes.back}

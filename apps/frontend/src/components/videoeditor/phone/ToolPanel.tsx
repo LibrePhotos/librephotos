@@ -117,6 +117,8 @@ function Controls({ tool, clip }: Readonly<{ tool: PanelTool; clip: MovieClip | 
       return title === undefined ? null : <TitleStyle title={title} />;
     case "titleDuration":
       return title === undefined ? null : <TitleDuration title={title} />;
+    case "cutDuration":
+      return selection.kind === "cut" ? <DissolveSlider clipId={selection.clipId} /> : null;
     case "musicVolume":
       return <MusicVolume />;
     case "fadeOut":
@@ -132,6 +134,7 @@ export function ToolPanel({ tool, onDone }: Readonly<{ tool: PanelTool; onDone: 
   const clip = clipId === undefined ? undefined : document.clips.find(other => other.id === clipId);
   const entry = clip === undefined ? undefined : media[clip.photo_id];
   let heading: ReactNode = <Text fw={600}>{t(TOOL_LOOKS[tool].label)}</Text>;
+  if (selection.kind === "cut") heading = <Text fw={600}>{t("movieEditor.dissolve")}</Text>;
   if (clip !== undefined) {
     heading = (
       <>
