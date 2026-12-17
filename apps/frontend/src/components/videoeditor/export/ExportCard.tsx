@@ -91,7 +91,12 @@ export function ExportCard({ make }: Readonly<{ make: MakeMovie }>) {
               )}
             </div>
             {(done || failed) && (
-              <CloseButton aria-label={t("movieEditor.export.close")} onClick={make.hide} className={classes.close} />
+              <CloseButton
+                size={layout === "phone" ? 44 : "md"}
+                aria-label={t("movieEditor.export.close")}
+                onClick={make.hide}
+                className={classes.close}
+              />
             )}
             {!done && !failed && (
               <Text fw={700} size={layout === "phone" ? "xl" : "lg"} className={classes.percent}>
