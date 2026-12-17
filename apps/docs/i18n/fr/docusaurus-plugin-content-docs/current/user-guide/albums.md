@@ -115,6 +115,8 @@ La page **Dossiers** liste les dossiers de votre dossier d’analyse. Chaque vig
 
 <Since version="1.7.0" /> Un dossier que le serveur n’a pas le droit d’explorer est écarté de la liste, et les autres dossiers sont toujours affichés. Sous Windows, c’est par exemple le lien masqué `My Documents` dans le dossier de profil d’un utilisateur.
 
+<Since version="1.9.0" /> Sous Windows, un dossier compte ses photos quelle que soit l’écriture de son chemin : avec `\` ou avec `/`. Avant, la page restait vide quand le dossier de photos était réglé sur `C:/Photos` alors que l’analyse avait enregistré les fichiers sous `C:\Photos\...`.
+
 ### Albums de lieux {#places-albums}
 Des albums générés automatiquement à partir des données de localisation GPS de vos photos.
 
