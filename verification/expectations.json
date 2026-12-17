@@ -13175,6 +13175,29 @@
         "name": "AtMostOneStrayBatch"
       },
       "mutation": "Remove leaves the running embedding job alone: it keeps writing batch after batch of nature embeddings for a pack that was removed"
+    },
+    {
+      "spec": "web-ui/MovieAutosave.tla",
+      "config": "web-ui/MovieAutosave.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/MovieAutosave.tla",
+      "config": "web-ui/MovieAutosaveSavedTakesLatest.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SavedMeansStored"
+      },
+      "mutation": "A save's answer marks the newest revision as saved instead of the one that was sent: an edit made while the save was in flight shows as saved and is never sent"
+    },
+    {
+      "spec": "web-ui/MovieAutosave.tla",
+      "config": "web-ui/MovieAutosaveAutoReplace.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoSilentOverwrite"
+      },
+      "mutation": "A 409 takes the stored version as the new base and saves again without asking: another tab's movie is overwritten unseen"
     }
   ]
 }
