@@ -1,4 +1,5 @@
 import { MOVIE_FRAME_SIZES, type MovieDocument, type MovieTitle } from "@librephotos/api-client";
+import { MOVIE_TITLE_COLOURS } from "../../../theme/palette";
 import { layoutTitle, type FrameSize, type TitleLook } from "./layout";
 
 export type TitleCanvas = Pick<
@@ -44,11 +45,11 @@ export function drawTitle(context: TitleCanvas, title: TitleLook, frame: FrameSi
   context.direction = layout.direction;
   context.lineJoin = "round";
   context.lineWidth = Math.max(1, layout.fontSize * 0.14);
-  context.strokeStyle = "rgba(0, 0, 0, 0.55)";
-  context.fillStyle = "#ffffff";
+  context.strokeStyle = MOVIE_TITLE_COLOURS.outline;
+  context.fillStyle = MOVIE_TITLE_COLOURS.fill;
   layout.lines.forEach((line, index) => {
     const y = layout.firstBaseline + index * layout.lineHeight;
-    context.shadowColor = "rgba(0, 0, 0, 0.5)";
+    context.shadowColor = MOVIE_TITLE_COLOURS.shadow;
     context.shadowBlur = layout.fontSize * 0.25;
     context.strokeText(line, layout.centerX, y, layout.maxWidth);
     context.shadowBlur = 0;

@@ -46,3 +46,9 @@ export const LIGHT_TEXT = "#1b1b1f";
 export const LIGHT_WARNING_TEXT = "#b34700";
 
 export const AVATAR_TINTS = ["blue", "indigo", "teal", "green", "grape", "cyan", "violet", "gray"] as const;
+
+export const MOVIE_TITLE_COLOURS = {
+  fill: "#ffffff",
+  outline: "rgba(0, 0, 0, 0.55)",
+  shadow: "rgba(0, 0, 0, 0.5)",
+} as const;
