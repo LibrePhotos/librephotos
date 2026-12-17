@@ -3,18 +3,16 @@ import {
   CanvasSink,
   EncodedPacketSink,
   Input,
-  MATROSKA,
   MP4,
   QTFF,
   UrlSource,
-  WEBM,
   type InputAudioTrack,
   type InputVideoTrack,
 } from "mediabunny";
 import { abortError } from "./limit";
 import { addPeaks } from "./peaks";
 
-const FORMATS = [MP4, QTFF, WEBM, MATROSKA];
+const FORMATS = [MP4, QTFF];
 const OPEN_INPUTS = 4;
 
 type Opened = Readonly<{
