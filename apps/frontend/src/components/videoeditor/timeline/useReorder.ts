@@ -4,65 +4,100 @@ import { useEditor } from "../editor/EditorContext";
 import { clipsSelection } from "../editor/selection";
 import { trackDrag } from "./drag";
 import type { TimelineFrame } from "./frame";
-import { insertionIndex, type Box } from "./geometry";
+import type { Box } from "./geometry";
+import { edgeSpeed, placeAt, type ReorderGrip } from "./reorder";
 
 export type ReorderState = Readonly<{ id: string; from: number; index: number; squares: boolean; width: number }>;
 
-const EDGE = 40;
-const SCROLL_STEP = 12;
+type Point = Readonly<{ clientX: number; clientY: number }>;
 
-function stopTouchScroll(event: TouchEvent) {
-  if (event.cancelable) event.preventDefault();
+function trackTouch(handlers: Readonly<{ move: (clientX: number) => void; end: (cancelled: boolean) => void }>) {
+  const onMove = (event: TouchEvent) => {
+    if (event.cancelable) event.preventDefault();
+    const touch = event.touches[0];
+    if (touch !== undefined) handlers.move(touch.clientX);
+  };
+  const finish = (cancelled: boolean) => {
+    window.removeEventListener("touchmove", onMove);
+    window.removeEventListener("touchend", onEnd);
+    window.removeEventListener("touchcancel", onCancel);
+    handlers.end(cancelled);
+  };
+  const onEnd = () => finish(false);
+  const onCancel = () => finish(true);
+  window.addEventListener("touchmove", onMove, { passive: false });
+  window.addEventListener("touchend", onEnd);
+  window.addEventListener("touchcancel", onCancel);
 }
 
 export function useReorder(frame: TimelineFrame) {
   const editor = useEditor();
   const [state, setState] = useState<ReorderState | null>(null);
   const ghost = useRef<HTMLDivElement>(null);
+  const active = useRef(false);
+  const isActive = useCallback(() => active.current, []);
   const start = useCallback(
-    (
-      point: Readonly<{ clientX: number; clientY: number }>,
-      clipId: string,
-      boxes: readonly Box[],
-      squares: boolean
-    ) => {
+    (point: Point, clipId: string, boxes: readonly Box[], squares: boolean) => {
       const from = editor.document.clips.findIndex(clip => clip.id === clipId);
       const box = boxes[from];
       if (box === undefined) return;
       const contentLeft = () => frame.content.current?.getBoundingClientRect().left ?? 0;
-      const grab = point.clientX - contentLeft() - box.left;
+      const grip: ReorderGrip = {
+        boxes,
+        from,
+        grab: squares ? box.width / 2 : point.clientX - contentLeft() - box.left,
+        width: box.width,
+      };
       let index = from;
+      let lastX = point.clientX;
+      let loop: number | null = null;
       const place = (clientX: number) => {
-        const left = clientX - contentLeft() - grab;
-        if (ghost.current !== null) ghost.current.style.transform = `translateX(${left}px)`;
-        const next = insertionIndex(boxes, left + box.width / 2, from);
-        if (next !== index) {
-          index = next;
+        lastX = clientX;
+        const next = placeAt(grip, clientX - contentLeft());
+        if (ghost.current !== null) ghost.current.style.transform = `translateX(${next.ghostLeft}px)`;
+        if (next.index !== index) {
+          index = next.index;
           setState(current => (current === null ? current : { ...current, index }));
         }
+      };
+      const tick = () => {
+        loop = null;
+        if (!active.current) return;
         const scroller = frame.scroller.current;
         if (scroller === null) return;
         const rect = scroller.getBoundingClientRect();
-        if (clientX < rect.left + EDGE) scroller.scrollLeft -= SCROLL_STEP;
-        else if (clientX > rect.right - EDGE) scroller.scrollLeft += SCROLL_STEP;
+        const speed = edgeSpeed(lastX, rect.left, rect.right);
+        if (speed === 0) return;
+        scroller.scrollLeft += speed;
+        place(lastX);
+        loop = requestAnimationFrame(tick);
       };
+      const end = (cancelled: boolean) => {
+        active.current = false;
+        if (loop !== null) cancelAnimationFrame(loop);
+        loop = null;
+        setState(null);
+        if (!cancelled && index !== from) {
+          editor.commands.change(document => moveClip(document, clipId, index), clipsSelection([clipId]));
+        }
+      };
+      active.current = true;
       editor.skimming.stop();
       editor.commands.select(clipsSelection([clipId]));
       setState({ id: clipId, from, index: from, squares, width: box.width });
-      window.addEventListener("touchmove", stopTouchScroll, { passive: false });
-      requestAnimationFrame(() => place(point.clientX));
-      trackDrag(point, {
-        move: (_dx, _dy, event) => place(event.clientX),
-        end: cancelled => {
-          window.removeEventListener("touchmove", stopTouchScroll);
-          setState(null);
-          if (!cancelled && index !== from) {
-            editor.commands.change(document => moveClip(document, clipId, index), clipsSelection([clipId]));
-          }
-        },
-      });
+      const follow = (clientX: number) => {
+        loop ??= requestAnimationFrame(tick);
+        place(clientX);
+      };
+      if (squares) {
+        trackTouch({ move: follow, end });
+        return;
+      }
+      trackDrag(point, { move: (_dx, _dy, event) => follow(event.clientX), end });
     },
     [editor, frame.content, frame.scroller]
   );
-  return { state, ghost, start };
+  return { state, ghost, start, isActive };
 }
+
+export type Reorder = ReturnType<typeof useReorder>;

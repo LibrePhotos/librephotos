@@ -19,11 +19,14 @@ import { timeAtClientX, type TimelineFrame } from "./frame";
 import { clampPps, clipBoxes } from "./geometry";
 import { laneMetrics } from "./metrics";
 import { MusicLane } from "./MusicLane";
+import { squaresWidth } from "./reorder";
 import { Ruler } from "./Ruler";
 import classes from "./Timeline.module.css";
 import { TitleLane } from "./TitleLane";
 import { useLibraryDrop } from "./useLibraryDrop";
+import { usePhoneScroll } from "./usePhoneScroll";
 import { usePinch } from "./usePinch";
+import { useReorder } from "./useReorder";
 import { useScrollWindow } from "./useScrollWindow";
 
 export type TimelineProps = Readonly<{ onAdd: () => void; onMusic: () => void }>;
@@ -45,7 +48,8 @@ export function Timeline({ onAdd, onMusic }: TimelineProps) {
   const metrics = laneMetrics(layout);
   const phone = layout === "phone";
   const origin = phone ? scroll.viewWidth / 2 : 16;
-  const contentWidth = origin + timeline.total * pps + (phone ? scroll.viewWidth / 2 : metrics.endPadding);
+  const tail = phone ? scroll.viewWidth / 2 : metrics.endPadding;
+  const clipCount = editor.document.clips.length;
   const boxes = useMemo(() => clipBoxes(timeline, pps, origin), [timeline, pps, origin]);
   const frame: TimelineFrame = {
     layout,
@@ -58,6 +62,11 @@ export function Timeline({ onAdd, onMusic }: TimelineProps) {
     scroller,
   };
 
+  const reorder = useReorder(frame);
+  const squares = reorder.state?.squares === true;
+  const contentWidth = squares
+    ? squaresWidth(clipCount, metrics.square, origin, tail)
+    : origin + timeline.total * pps + tail;
   const drop = useLibraryDrop(frame);
   const dropBox = drop.slot === null ? undefined : boxes[drop.slot];
   const lastBox = boxes.at(-1);
@@ -114,20 +123,17 @@ export function Timeline({ onAdd, onMusic }: TimelineProps) {
     setScroll(origin + anchor.time * pps - anchor.x);
   }, [pps, phone, origin, engine, setScroll]);
 
-  useEffect(() => {
-    if (!phone) return;
-    return scroll.subscribe(() => {
-      const element = scroller.current;
-      if (element === null) return;
-      if (programmatic.current !== null && Math.abs(element.scrollLeft - programmatic.current) < 2) {
-        programmatic.current = null;
-        return;
-      }
-      programmatic.current = null;
-      if (engine.state.get().playing) engine.pause();
-      skimming.seek(Math.min(timeline.total, element.scrollLeft / pps));
-    });
-  }, [phone, scroll, engine, skimming, timeline.total, pps]);
+  const onLongPress = usePhoneScroll({
+    phone,
+    scroller,
+    scroll,
+    programmatic,
+    reorder,
+    total: timeline.total,
+    pps,
+    squares: { count: clipCount, size: metrics.square, origin },
+    setScroll,
+  });
 
   const pinchBase = useRef<number | null>(null);
   const onPinch = useCallback(
@@ -216,7 +222,7 @@ export function Timeline({ onAdd, onMusic }: TimelineProps) {
   const contentStyle: CSSProperties = { width: Math.max(contentWidth, scroll.viewWidth), height: metrics.height };
 
   return (
-    <div className={classes.timeline} data-layout={layout}>
+    <div className={classes.timeline} data-layout={layout} data-reordering={squares || undefined}>
       <div
         ref={scroller}
         className={classes.scroller}
@@ -247,6 +253,8 @@ export function Timeline({ onAdd, onMusic }: TimelineProps) {
           <TitleLane frame={frame} top={metrics.titleTop} height={metrics.titleHeight} stem={metrics.stem} />
           <ClipLane
             frame={frame}
+            reorder={reorder}
+            onLongPress={onLongPress}
             metrics={{ top: metrics.clipTop, strip: metrics.strip, sound: metrics.sound, square: metrics.square }}
             onAdd={onAdd}
           />

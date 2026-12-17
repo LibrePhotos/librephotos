@@ -14,15 +14,17 @@ import { buildTimeline } from "../document/timeline";
 import { useEditor } from "../editor/EditorContext";
 import { clipsSelection, extendSelection, isClipSelected, singleClipId } from "../editor/selection";
 import { useStore } from "../playback/useStore";
+import { pictureUrlOf } from "../shared/mediaReader";
 import { ClipItem } from "./ClipItem";
 import { DissolveChips } from "./DissolveChips";
 import { trackDrag } from "./drag";
 import { seconds } from "./format";
 import type { TimelineFrame } from "./frame";
 import { clipBoxes, squareBoxes, visibleIndexes, type Box } from "./geometry";
+import { SQUARE_GAP } from "./reorder";
 import classes from "./Timeline.module.css";
 import { TrimHandles } from "./TrimHandles";
-import { useReorder } from "./useReorder";
+import type { Reorder } from "./useReorder";
 import { useTrimDrag } from "./useTrimDrag";
 
 export type ClipLaneMetrics = Readonly<{ top: number; strip: number; sound: number; square: number }>;
@@ -30,6 +32,8 @@ export type ClipLaneMetrics = Readonly<{ top: number; strip: number; sound: numb
 export type ClipLaneProps = Readonly<{
   frame: TimelineFrame;
   metrics: ClipLaneMetrics;
+  reorder: Reorder;
+  onLongPress: (clientX: number) => void;
   onAdd: () => void;
 }>;
 
@@ -37,12 +41,11 @@ const EDGE_PIXELS = 7;
 const LONG_PRESS_MS = 450;
 const TOUCH_SLOP = 8;
 
-export function ClipLane({ frame, metrics, onAdd }: ClipLaneProps) {
+export function ClipLane({ frame, metrics, reorder, onLongPress, onAdd }: ClipLaneProps) {
   const { t } = useTranslation();
   const editor = useEditor();
   const { document, selection } = editor;
   const engineState = useStore(editor.engine.state);
-  const reorder = useReorder(frame);
   const trim = useTrimDrag();
   const press = useRef<number | null>(null);
   const clipCount = document.clips.length;
@@ -53,7 +56,7 @@ export function ClipLane({ frame, metrics, onAdd }: ClipLaneProps) {
   );
   const boxes: readonly Box[] = useMemo(() => {
     if (preview === null || reorderState === null) return frame.boxes;
-    if (reorderState.squares) return squareBoxes(clipCount, metrics.square, 4, frame.origin);
+    if (reorderState.squares) return squareBoxes(clipCount, metrics.square, SQUARE_GAP, frame.origin);
     return clipBoxes(buildTimeline(preview), frame.pps, frame.origin);
   }, [preview, reorderState, frame.boxes, frame.pps, frame.origin, clipCount, metrics.square]);
   const shownClips = preview?.clips ?? document.clips;
@@ -127,7 +130,8 @@ export function ClipLane({ frame, metrics, onAdd }: ClipLaneProps) {
     press.current = window.setTimeout(() => {
       cancel();
       navigator.vibrate?.(10);
-      reorder.start(point, hit.clip.id, squareBoxes(clipCount, metrics.square, 4, frame.origin), true);
+      onLongPress(point.clientX);
+      reorder.start(point, hit.clip.id, squareBoxes(clipCount, metrics.square, SQUARE_GAP, frame.origin), true);
     }, LONG_PRESS_MS);
   };
 
@@ -183,7 +187,14 @@ export function ClipLane({ frame, metrics, onAdd }: ClipLaneProps) {
   const lanePosition: CSSProperties = { top: metrics.top, height: stripHeight + soundHeight + 2 };
   const draggedBox =
     reorderState === null ? undefined : { width: reorderState.squares ? metrics.square : reorderState.width };
-  const ghostStyle: CSSProperties = { width: draggedBox?.width ?? 0, height: stripHeight + soundHeight + 2 };
+  const homeBox = reorderState === null ? undefined : (reorderState.squares ? boxes : frame.boxes)[reorderState.from];
+  const ghostStyle: CSSProperties = {
+    width: draggedBox?.width ?? 0,
+    height: stripHeight + soundHeight + 2,
+    transform: `translateX(${homeBox?.left ?? 0}px)`,
+  };
+  const draggedClip = reorderState === null ? undefined : document.clips[reorderState.from];
+  const draggedMedia = draggedClip === undefined ? undefined : editor.media[draggedClip.photo_id];
   const addStyle: CSSProperties = {
     transform: `translateX(${endX + 12}px)`,
     height: metrics.strip + metrics.sound + 2,
@@ -207,8 +218,20 @@ export function ClipLane({ frame, metrics, onAdd }: ClipLaneProps) {
       onKeyDown={onKeyDown}
     >
       {items}
-      {reorderState === null && <DissolveChips boxes={boxes} first={first} last={last} top={metrics.strip / 2 - 10} />}
-      {reorderState !== null && <div ref={reorder.ghost} className={classes.ghost} style={ghostStyle} aria-hidden />}
+      {reorderState === null && <DissolveChips boxes={boxes} first={first} last={last} top={metrics.strip - 10} />}
+      {reorderState !== null && (
+        <div
+          ref={reorder.ghost}
+          className={classes.ghost}
+          style={ghostStyle}
+          data-index={reorderState.index}
+          aria-hidden
+        >
+          {draggedMedia !== undefined && (
+            <img className={classes.ghostPicture} src={pictureUrlOf(draggedMedia)} alt="" draggable={false} />
+          )}
+        </div>
+      )}
       {singleBox !== undefined && single !== null && (
         <TrimHandles
           clipId={single}

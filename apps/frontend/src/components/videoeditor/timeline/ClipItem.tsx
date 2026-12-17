@@ -28,7 +28,7 @@ export type ClipItemProps = Readonly<{
   windowRight: number;
 }>;
 
-const DETAIL_WIDTH = 28;
+const DETAIL_WIDTH = 10;
 
 function sourceOf(media: MovieMedia): FilmstripSource {
   const aspect = frameAspectOf(media);
