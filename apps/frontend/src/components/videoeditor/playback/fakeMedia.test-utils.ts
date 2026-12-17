@@ -111,8 +111,7 @@ export function fakeCanvas(): FakeCanvas {
   const drawn: CanvasImageSource[] = [];
   const context = {
     globalAlpha: 1,
-    fillStyle: "",
-    fillRect: () => undefined,
+    clearRect: () => undefined,
     drawImage: (source: CanvasImageSource) => drawn.push(source),
   };
   Object.defineProperty(element, "getContext", { value: () => context });

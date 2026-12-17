@@ -56,8 +56,7 @@ export function createHoldLayer(canvas: HTMLCanvasElement): HoldLayer {
     const context = canvas.getContext("2d");
     if (context === null) return;
     context.globalAlpha = 1;
-    context.fillStyle = "#000";
-    context.fillRect(0, 0, width, height);
+    context.clearRect(0, 0, width, height);
     for (const { element, picture } of pictures) {
       if (picture === null) continue;
       const box = placed(picture, width, height, element.style.objectFit === "cover");
