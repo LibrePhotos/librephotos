@@ -1,17 +1,48 @@
-import { useCancelMovieExportMutation, useStartMovieExportMutation, type MovieExport } from "@librephotos/api-client";
+import {
+  endpoints,
+  jobKeys,
+  movieKeys,
+  useApiClient,
+  useCancelMovieExportMutation,
+  type MovieExport,
+  type MovieExportStart,
+} from "@librephotos/api-client";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { mutationErrorMeta } from "../../../api_client/mutationErrors";
 import { useEditor } from "../editor/EditorContext";
 import { titlePngs } from "../titles/drawTitle";
+import { exportEnded, exportIsActive, saveForExport } from "./exportFlow";
 import { missingClipNumbers, problemOf, type ExportProblem } from "./exportErrors";
+
+function useStartExport(movieId: string) {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (start: MovieExportStart) => endpoints.startMovieExport(client, movieId, start),
+    meta: mutationErrorMeta({ reportsErrors: true }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: movieKeys.detail(movieId) }),
+        queryClient.invalidateQueries({ queryKey: movieKeys.list() }),
+        queryClient.invalidateQueries({ queryKey: jobKeys.all }),
+      ]),
+  });
+}
 
 export function useMakeMovie(exported: MovieExport) {
   const editor = useEditor();
-  const start = useStartMovieExportMutation(editor.movieId);
+  const start = useStartExport(editor.movieId);
   const cancel = useCancelMovieExportMutation(editor.movieId);
   const [problem, setProblem] = useState<ExportProblem | null>(null);
   const [preparing, setPreparing] = useState(false);
   const [hidden, setHidden] = useState(true);
-  const active = exported.state === "queued" || exported.state === "running";
+  const [seenState, setSeenState] = useState(exported.state);
+  const active = exportIsActive(exported.state);
+  if (seenState !== exported.state) {
+    setSeenState(exported.state);
+    if (exportEnded(seenState, exported.state)) setHidden(false);
+  }
 
   const make = async () => {
     setHidden(false);
@@ -28,13 +59,13 @@ export function useMakeMovie(exported: MovieExport) {
     }
     setPreparing(true);
     try {
-      const saved = await editor.save.autosave.flush();
-      if (!saved) {
+      const saved = await saveForExport(editor.save.autosave, document);
+      if (saved === null) {
         setProblem({ kind: "unsaved" });
         return;
       }
-      const titles = await titlePngs(document);
-      await start.mutateAsync({ baseVersion: editor.save.autosave.state.get().base, titles });
+      const titles = await titlePngs(saved.document);
+      await start.mutateAsync({ baseVersion: saved.baseVersion, titles });
     } catch (error) {
       setProblem(problemOf(error, document, media));
     } finally {

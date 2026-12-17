@@ -21,6 +21,7 @@ export type SaveMovie = (draft: MovieDraft, baseVersion: number) => Promise<Save
 export type MovieAutosave = Readonly<{
   edit: (draft: MovieDraft) => void;
   flush: () => Promise<boolean>;
+  draft: () => MovieDraft | null;
   replace: () => void;
   reloaded: (draft: MovieDraft, version: number) => void;
   state: Store<AutosaveState>;
@@ -104,6 +105,7 @@ export function createMovieAutosave(options: AutosaveOptions): MovieAutosave {
       if (flight === null && state.get().conflict === null) schedule(delay);
     },
     flush,
+    draft: () => draft,
     replace: () => {
       dispatch({ type: "replace" });
       if (canSend(state.get())) void send();

@@ -5,7 +5,7 @@ export type ExportProblem =
   | Readonly<{ kind: "empty" }>
   | Readonly<{ kind: "running" }>
   | Readonly<{ kind: "unsaved" }>
-  | Readonly<{ kind: "failed"; code: string }>;
+  | Readonly<{ kind: "failed"; code: string; reason: string | null }>;
 
 export function missingClipNumbers(document: MovieDocument, media: MovieMediaMap, ids?: readonly string[]): number[] {
   const numbers: number[] = [];
@@ -25,7 +25,7 @@ function clipIdsOf(body: unknown): string[] {
 }
 
 export function problemOf(error: unknown, document: MovieDocument, media: MovieMediaMap): ExportProblem {
-  if (!(error instanceof ApiError)) return { kind: "failed", code: "network" };
+  if (!(error instanceof ApiError)) return { kind: "failed", code: "network", reason: null };
   switch (error.serverCode) {
     case "clips_missing":
       return { kind: "missing", numbers: missingClipNumbers(document, media, clipIdsOf(error.body)) };
@@ -37,6 +37,6 @@ export function problemOf(error: unknown, document: MovieDocument, media: MovieM
       return { kind: "unsaved" };
     case null:
     default:
-      return { kind: "failed", code: error.serverCode ?? `http_${error.status}` };
+      return { kind: "failed", code: error.serverCode ?? `http_${error.status}`, reason: error.serverMessage };
   }
 }

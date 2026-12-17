@@ -22,6 +22,7 @@ function autosaveThatSaves(saved: boolean): MovieAutosave {
   return {
     edit: () => undefined,
     flush: vi.fn(async () => saved),
+    draft: () => null,
     replace: () => undefined,
     reloaded: () => undefined,
     state: createStore(initialAutosave(1)),
