@@ -614,6 +614,8 @@ class CrossTenantWriteTest(TestCase):
                 },
             ),
             ("delete", f"/api/photos/{self.v_pub.pk}/edit/", None),
+            ("put", f"/api/photos/{self.v_pub.pk}/trim/", {"start": 1, "end": 2}),
+            ("delete", f"/api/photos/{self.v_pub.pk}/trim/", None),
             ("post", f"/api/photos/{self.v_pub.pk}/show-in-folder/", {}),
             ("post", f"/api/photos/{self.v_pub.pk}/metadata/revert/{uuid.uuid4()}", {}),
             (
