@@ -58,11 +58,8 @@ describe("photo trim endpoints", () => {
     expect(photoKeys.trim(PHOTO_ID)).not.toEqual(photoKeys.edit(PHOTO_ID));
   });
 
-  it("asks for the whole video with untrimmed", () => {
+  it("asks for the video served to the person asking", () => {
     expect(videoUrl("https://demo.example.com", "abc")).toBe("https://demo.example.com/media/photos/abc.mp4");
-    expect(videoUrl("https://demo.example.com", "abc", { untrimmed: true })).toBe(
-      "https://demo.example.com/media/photos/abc.mp4?untrimmed=1"
-    );
   });
 
   it("takes a photo's trim summary", () => {

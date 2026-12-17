@@ -814,6 +814,7 @@ urlpatterns = [
     path("api/movies/", movies.MoviesView.as_view()),
     path("api/movies/media/", movies.MovieMediaView.as_view()),
     path("api/movies/<uuid:movie_id>/", movies.MovieView.as_view()),
+    path("api/movies/<uuid:movie_id>/duplicate/", movies.MovieDuplicateView.as_view()),
     path("api/movies/<uuid:movie_id>/music/", movies.MovieMusicView.as_view()),
     path("api/movies/<uuid:movie_id>/export/", movies.MovieExportView.as_view()),
     path(
