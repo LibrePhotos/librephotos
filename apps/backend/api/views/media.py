@@ -46,7 +46,12 @@ from api.photos.right_drive import drive_problem, drive_problem_text
 from api.photos.zip_downloads import zip_file_name
 from api.runtime import binaries
 from api.serializers.media import MediaQuery
-from api.serving.caching import cache_thumbnail, file_etag, not_modified
+from api.serving.caching import (
+    cache_thumbnail,
+    file_etag,
+    not_modified,
+    revalidated,
+)
 from api.serving.http_range import file_size, ranged_response
 from api.sharing.copies import (
     COPIES_DIR,
@@ -811,6 +816,17 @@ class MediaServingView(APIView):
         transcode_videos: bool,
         inline: bool = False,
     ) -> HttpResponseBase:
+        return revalidated(
+            self._video_file_response(photo, use_proxy, transcode_videos, inline)
+        )
+
+    def _video_file_response(
+        self,
+        photo: Photo,
+        use_proxy: bool,
+        transcode_videos: bool,
+        inline: bool,
+    ) -> HttpResponseBase:
         owner = self._is_owner(photo)
         query = parse_query(self.request, MediaQuery)
         if owner and query["original"]:
@@ -1141,13 +1157,14 @@ class MediaServingView(APIView):
             )
         content_type = self._file_content_type(copy) if photo.video else "image/jpeg"
         if not use_proxy:
-            return self._serve_file_direct(copy, content_type)
-        response = HttpResponse()
-        response["Content-Type"] = content_type
-        response["X-Accel-Redirect"] = self._protected_media_url(
-            f"{COPIES_DIR}/{photo.owner_id}", os.path.basename(copy)
-        )
-        return response
+            response = self._serve_file_direct(copy, content_type)
+        else:
+            response = HttpResponse()
+            response["Content-Type"] = content_type
+            response["X-Accel-Redirect"] = self._protected_media_url(
+                f"{COPIES_DIR}/{photo.owner_id}", os.path.basename(copy)
+            )
+        return revalidated(response) if photo.video else response
 
     def _metadata_free_media(
         self, photo: Photo, path: str, fname: str, use_proxy: bool

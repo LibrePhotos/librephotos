@@ -69,7 +69,7 @@ The cut is a background task (`api/editing/trims.py`, `cut_trim`, deduplicated b
 
 Anyone else gets the poster, the big thumbnail and the preview clip of a trimmed video only while they are made from the cut that person is served: `Thumbnail.cut_version` records the cut they were made from. Between a cut being ready and its thumbnails, and for as long as making them fails, those are a 404.
 
-`transcode=1` converts the file that would be served; each cut is cached apart (`<image_hash>.trim<version>.mp4`). Zip downloads keep their rule: the owner's original files. `video_length` in the details, the summaries and the sync feed is the trimmed length; the details carry `trim` (`{start, end, exact}`) for the owner only. Videos are not rotated, trimmed or not.
+A video, its conversion and its library copy are answered with `Cache-Control: private, no-cache`, also through the proxy's `X-Accel-Redirect`: the browser keeps them and answers ranges from them, but asks with the ETag before each use, so nobody keeps playing a cut that changed. `transcode=1` converts the file that would be served; each cut is cached apart (`<image_hash>.trim<version>.mp4`). Zip downloads keep their rule: the owner's original files. `video_length` in the details, the summaries and the sync feed is the trimmed length; the details carry `trim` (`{start, end, exact}`) for the owner only. Videos are not rotated, trimmed or not.
 
 ### Rescan
 

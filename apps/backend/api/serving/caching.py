@@ -57,3 +57,9 @@ def cache_thumbnail(
         return response
     response["Cache-Control"] = VERSIONED if request.GET.get("v") else REVALIDATED
     return response
+
+
+def revalidated(response: HttpResponseBase) -> HttpResponseBase:
+    if not response.has_header("Cache-Control"):
+        response["Cache-Control"] = REVALIDATED
+    return response

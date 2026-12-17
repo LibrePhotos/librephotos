@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import tempfile
 from collections.abc import Callable
 from typing import Any
@@ -311,3 +312,61 @@ class TrimmedVideoProxyTest(TrimmedVideoTestCase):
         )
         self.assertIn('filename="clip.mp4"', response["Content-Disposition"])
         self.assertNotIn("protected_media/edits", owner["X-Accel-Redirect"])
+
+
+class TrimmedVideoRevalidationTest(TrimmedVideoTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.trim(2.5, 6.0)
+        self.run_queued()
+        recipient = create_test_user()
+        self.photo.shared_to.add(recipient)
+        self.recipient = APIClient()
+        self.recipient.force_authenticate(user=recipient)
+        self.url = f"/media/photos/{self.photo.image_hash}"
+
+    def get(self, client: APIClient, url: str, **headers: str) -> Any:
+        response = client.get(url, headers=headers)
+        _content(response)
+        return response
+
+    def test_served_videos_are_revalidated_and_ranged(self):
+        for name, client, query in (
+            ("recipient", self.recipient, ""),
+            ("owner", self.client, ""),
+            ("owner untrimmed", self.client, "?untrimmed=1"),
+            ("owner original", self.client, "?original=1"),
+        ):
+            with self.subTest(name):
+                whole = self.get(client, self.url + query)
+                self.assertEqual(whole["Cache-Control"], "private, no-cache")
+                ranged = self.get(client, self.url + query, Range="bytes=0-99")
+                self.assertEqual(ranged.status_code, 206)
+                self.assertEqual(ranged["Cache-Control"], "private, no-cache")
+                again = self.get(
+                    client, self.url + query, **{"If-None-Match": whole["ETag"]}
+                )
+                self.assertEqual(again.status_code, 304)
+
+    def test_the_proxy_is_told_to_revalidate(self):
+        with override_settings(SERVE_FRONTEND=False):
+            for client, query in (
+                (self.recipient, ""),
+                (self.client, "?untrimmed=1"),
+                (self.client, "?original=1"),
+            ):
+                with self.subTest(query=query):
+                    response = self.get(client, self.url + query)
+                    self.assertIn("X-Accel-Redirect", response)
+                    self.assertEqual(response["Cache-Control"], "private, no-cache")
+
+    def test_a_cached_conversion_is_revalidated(self):
+        root = tempfile.mkdtemp(prefix="librephotos-transcodes")
+        self.addCleanup(shutil.rmtree, root, True)
+        with override_settings(TRANSCODE_CACHE_ROOT=root, TRANSCODE_CACHE_MAX_GB=1):
+            source = trims.video_source(self.photo, owner=False, untrimmed=False)
+            with open(os.path.join(root, source.key + ".mp4"), "wb") as out:
+                out.write(b"\0" * 64)
+            response = self.get(self.recipient, self.url + "?transcode=1")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Cache-Control"], "private, no-cache")
