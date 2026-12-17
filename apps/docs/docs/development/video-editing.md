@@ -57,7 +57,7 @@ The owner plays the whole video with `/media/photos/<image_hash>?untrimmed=1`, w
 The cut is a background task (`api/editing/trims.py`, `cut_trim`, deduplicated by `trim:<photo_id>:<version>`). A cut of an older version writes nothing, and the hourly sweep fails a pending cut whose task was lost, as for a rendition.
 
 - A fast trim stores the keyframe at or before the asked start as `trim_start`, found by reading only the packets around it. The cut is the original's container with the streams copied (`-ss` before the input, `-c copy`, `-avoid_negative_ts make_zero`): the file holds no footage from before the start, not even behind an edit list. Rotation and colour metadata stay.
-- An exact trim, and a fast one whose container or codecs cannot be copied, is encoded again: H.264 and AAC in MP4, at the original's size, HDR mapped to SDR; `trim_exact` is then `true`.
+- An exact trim, a fast one whose container or codecs cannot be copied, and a fast one whose keyframe would keep the whole video, is encoded again: H.264 and AAC in MP4, at the original's size, HDR mapped to SDR; `trim_exact` is then `true`.
 - The cut is `protected_media/edits/<image_hash>.trim<version><extension>`. When it is ready the older cuts, the library copies and the cached conversions of older cuts are removed, and the thumbnails, poster and preview clip are made from the cut. Reverting removes every cut and makes them from the original again.
 
 ### Who gets which file

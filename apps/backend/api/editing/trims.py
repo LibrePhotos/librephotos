@@ -220,13 +220,17 @@ def duration_of(photo: Photo) -> float | None:
     return probed.duration if probed is not None else None
 
 
+def _whole(start: float, end: float, duration: float) -> bool:
+    return start <= EDGE and end >= duration - EDGE
+
+
 def checked_trim(start: float, end: float, duration: float) -> tuple[float, float]:
     if not (math.isfinite(start) and math.isfinite(end)):
         raise InvalidTrimError("not finite")
     if start < 0 or end > duration + EDGE or end - start < MIN_LENGTH:
         raise InvalidTrimError("outside the video")
     end = min(end, duration)
-    if start <= EDGE and end >= duration - EDGE:
+    if _whole(start, end, duration):
         raise InvalidTrimError("the whole video")
     if end - start < MIN_LENGTH:
         raise InvalidTrimError("too short")
@@ -244,7 +248,7 @@ def planned_trim(
     if exact or not can_copy(path):
         return Trim(start, end, True), probed
     keyframe = keyframe_at_or_before(path, probed.start_time, start)
-    if keyframe is None:
+    if keyframe is None or _whole(keyframe, end, probed.duration):
         return Trim(start, end, True), probed
     return Trim(keyframe, end, False), probed
 

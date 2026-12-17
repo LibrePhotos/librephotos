@@ -3,10 +3,12 @@ from __future__ import annotations
 import os
 import shutil
 import tempfile
+from unittest import mock
 
 from django.test import SimpleTestCase
 
 from api.editing import trims
+from api.models import Photo
 from api.runtime import binaries
 from api.tests.editing.trimmed_video import (
     GOP,
@@ -131,3 +133,22 @@ class TrimCuttingTest(SimpleTestCase):
         self.assertLessEqual(
             {muxer for muxer, _ in trims.COPY_MUXERS.values()}, shipped
         )
+
+
+class PlannedTrimTest(SimpleTestCase):
+    def planned(self, start: float, end: float) -> trims.Trim:
+        with (
+            mock.patch.object(trims, "video_file", return_value="clip.mp4"),
+            mock.patch.object(
+                trims, "probe", return_value=trims.Probed(0.0, 10.0, 160, 120)
+            ),
+            mock.patch.object(trims, "keyframe_at_or_before", return_value=0.0),
+        ):
+            trim, _ = trims.planned_trim(Photo(), start, end, False)
+        return trim
+
+    def test_a_fast_cut_that_would_keep_the_whole_video_is_cut_exactly(self):
+        self.assertEqual(self.planned(0.5, 10.0), trims.Trim(0.5, 10.0, True))
+
+    def test_a_fast_cut_moved_back_to_the_first_keyframe_stays_fast(self):
+        self.assertEqual(self.planned(0.5, 8.0), trims.Trim(0.0, 8.0, False))
