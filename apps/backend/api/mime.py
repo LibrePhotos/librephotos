@@ -170,6 +170,14 @@ LIVE_PHOTO_VIDEO_EXTENSIONS = frozenset({".mov", ".mp4"})
 # extension to keep.
 JPEG_EXTENSION = ".jpg"
 MP4_EXTENSION = ".mp4"
+STREAM_COPY_MUXERS = {
+    ".mp4": "mp4",
+    ".m4v": "mp4",
+    ".mov": "mov",
+    ".mkv": "matroska",
+    ".webm": "webm",
+}
+CUT_EXTENSIONS = frozenset({".mp4", ".mov", ".mkv", ".webm"})
 
 
 def extension(path: str) -> str:

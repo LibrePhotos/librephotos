@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Final
 
 import PIL.Image
 
+from api.mime import CUT_EXTENSIONS as CUT_VIDEO_EXTENSIONS
 from api.mime import JPEG_EXTENSION
 from api.models.thumbnail import thumbnail_path
 
@@ -49,7 +50,7 @@ PREVIEW_JPEG: Final[dict[str, int]] = {"quality": 95, "subsampling": 0}
 # A file a save replaced, kept beside it until the save commits.
 KEPT_SUFFIX: Final = ".kept"
 CUT_INFIX: Final = ".trim"
-CUT_EXTENSIONS: Final = (".mp4", ".mov", ".mkv", ".webm")
+CUT_EXTENSIONS: Final = tuple(sorted(CUT_VIDEO_EXTENSIONS))
 
 
 def rendition_path(image_hash: str) -> str:

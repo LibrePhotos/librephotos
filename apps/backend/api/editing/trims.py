@@ -24,7 +24,7 @@ from api.editing.renditions import (
 )
 from api.editing.thumbnail_source import served_cut
 from api.jobs.queue import enqueue_task_at
-from api.mime import extension
+from api.mime import MP4_EXTENSION, STREAM_COPY_MUXERS, extension
 from api.models import Photo, PhotoEdit
 from api.photos.file_removal import lock_shown_edits
 from api.photos.right_drive import on_wrong_drive
@@ -44,18 +44,14 @@ SEEK_PAST_KEYFRAME: Final = 0.0005
 COPY_TIMEOUT: Final = 600
 EXACT_TIMEOUT_FLOOR: Final = 600
 EXACT_SECONDS_PER_SECOND: Final = 20
-EXACT_EXTENSION: Final = ".mp4"
+EXACT_EXTENSION: Final = MP4_EXTENSION
 EXACT_CRF: Final = "18"
 EXACT_PRESET: Final = "fast"
 EXACT_AUDIO_BITRATE: Final = "192k"
 EVEN_SIZE: Final = "scale='trunc(iw/2)*2':'trunc(ih/2)*2'"
 COPY_MUXERS: Final[dict[str, tuple[str, str]]] = {
-    ".mp4": ("mp4", ".mp4"),
-    ".m4v": ("mp4", ".mp4"),
-    ".mov": ("mov", ".mov"),
-    ".qt": ("mov", ".mov"),
-    ".mkv": ("matroska", ".mkv"),
-    ".webm": ("webm", ".webm"),
+    extension: (muxer, MP4_EXTENSION if muxer == "mp4" else extension)
+    for extension, muxer in STREAM_COPY_MUXERS.items()
 }
 FASTSTART_MUXERS: Final = frozenset({"mp4", "mov"})
 QUARTER_TURNS: Final = frozenset({90, 270})
