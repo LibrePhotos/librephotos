@@ -1,5 +1,4 @@
 import type { Movie } from "@librephotos/api-client";
-import { useMediaQuery } from "@mantine/hooks";
 import { useState } from "react";
 import { LibraryPicker } from "../browser/LibraryPicker";
 import { useMakeMovie } from "../export/useMakeMovie";
@@ -16,6 +15,7 @@ import {
 } from "./EditorContext";
 import { useEditorActions } from "./useEditorActions";
 import { useEditorKeys } from "./useEditorKeys";
+import { useEditorLayoutChoice } from "./useEditorLayoutChoice";
 import { useMovieEditor } from "./useMovieEditor";
 import { useTimelineViewState } from "./useTimelineViewState";
 
@@ -26,19 +26,11 @@ export type MovieWorkspaceProps = Readonly<{
   onClose: () => void;
 }>;
 
-function useLayout(): Readonly<{ layout: EditorLayout; compact: boolean }> {
-  const landscapePhone = useMediaQuery("(orientation: landscape) and (max-height: 520px)", false) ?? false;
-  const wide = useMediaQuery("(min-width: 900px)", true) ?? true;
-  if (landscapePhone) return { layout: "desktop", compact: true };
-  return { layout: wide ? "desktop" : "phone", compact: false };
-}
-
 function Layouts({
   latest,
   onClose,
   layout,
-  compact,
-}: Readonly<{ latest: Movie; onClose: () => void; layout: EditorLayout; compact: boolean }>) {
+}: Readonly<{ latest: Movie; onClose: () => void; layout: EditorLayout }>) {
   const editor = useEditor();
   const actions = useEditorActions();
   const make = useMakeMovie(latest.export);
@@ -59,7 +51,7 @@ function Layouts({
   const props = { actions, make, onAdd: openPicker, onMusic: chooseMusic, onClose };
   return (
     <>
-      {layout === "phone" ? <PhoneLayout {...props} /> : <DesktopLayout {...props} compact={compact} />}
+      {layout === "phone" ? <PhoneLayout {...props} /> : <DesktopLayout {...props} />}
       {picking !== null && <LibraryPicker at={picking} onClose={() => setPicking(null)} />}
       {editor.save.status === "conflict" && <ConflictModal />}
     </>
@@ -68,13 +60,13 @@ function Layouts({
 
 export function MovieWorkspace({ movie, latest, reload, onClose }: MovieWorkspaceProps) {
   const editor = useMovieEditor(movie, reload);
-  const { layout, compact } = useLayout();
+  const layout = useEditorLayoutChoice();
   const view = useTimelineViewState(editor.timeline.total, layout);
   return (
     <MovieEditorContext.Provider value={editor}>
       <TimelineViewContext.Provider value={view}>
         <EditorLayoutContext.Provider value={layout}>
-          <Layouts latest={latest} onClose={onClose} layout={layout} compact={compact} />
+          <Layouts latest={latest} onClose={onClose} layout={layout} />
         </EditorLayoutContext.Provider>
       </TimelineViewContext.Provider>
     </MovieEditorContext.Provider>

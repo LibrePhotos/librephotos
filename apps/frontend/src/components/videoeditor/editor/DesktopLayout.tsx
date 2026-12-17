@@ -36,14 +36,13 @@ export function DesktopLayout({
   onAdd,
   onMusic,
   onClose,
-  compact,
-}: LayoutProps & Readonly<{ compact: boolean }>) {
+}: LayoutProps) {
   const { t } = useTranslation();
   const editor = useEditor();
   const stage = useRef<HTMLDivElement>(null);
   const empty = editor.document.clips.length === 0;
   return (
-    <div className={classes.desktop} data-compact={compact || undefined}>
+    <div className={classes.desktop}>
       <header className={topClasses.bar}>
         <Tooltip label={t("movieEditor.back")}>
           <ActionIcon variant="subtle" color="gray" size="lg" aria-label={t("movieEditor.back")} onClick={onClose}>
@@ -59,12 +58,12 @@ export function DesktopLayout({
         <MakeMovieButton make={make} />
       </header>
       <div className={classes.upper}>
-        {!compact && <ClipBrowser />}
+        <ClipBrowser />
         <div className={viewerClasses.viewer} ref={stage}>
           <Stage />
           <Transport stage={() => stage.current} />
         </div>
-        {!compact && <Inspector />}
+        <Inspector />
       </div>
       <ToolRow actions={actions} onAdd={onAdd} />
       <div className={classes.timelineArea}>
