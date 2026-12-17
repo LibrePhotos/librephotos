@@ -115,6 +115,8 @@ The **Folders** page lists the folders of your scan directory. Each tile shows t
 
 <Since version="1.7.0" /> A folder the server is not allowed to look into is left out of the list, and the other folders are still shown. On Windows that is, for example, the hidden `My Documents` link in a user's profile folder.
 
+<Since version="1.9.0" /> On Windows, a folder counts its photos however its path is spelled: with `\` or with `/`. Before, a photo folder set as `C:/Photos` while the scan stored `C:\Photos\...` left the page empty.
+
 ### Places Albums {#places-albums}
 Automatically generated albums based on the GPS location data in your photos.
 
