@@ -10,7 +10,7 @@ const PHOTO_ID = "4f1c2d3e-0000-4000-8000-000000000002";
 const RANGE = { start: 1.5, end: 6, exact: false };
 const API = createApiClient({
   baseUrl: "",
-  tokens: { getAccessToken: () => null, getRefreshToken: () => null, setAccessToken: () => {} },
+  tokens: { getAccessToken: () => null, getRefreshToken: () => null, setAccessToken: () => {}, clearTokens: () => {} },
 });
 
 const stubs = vi.hoisted(() => ({
