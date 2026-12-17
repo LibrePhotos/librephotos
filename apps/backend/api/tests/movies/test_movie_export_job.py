@@ -166,3 +166,38 @@ class MovieExportJobTest(MovieTestCase):
         self.assertEqual(response.status_code, 202)
         self.assertNotEqual(response.json()["job_id"], job.job_id)
         self.assertEqual(response.json()["state"], "queued")
+
+    def test_a_cancel_after_the_import_still_shows_the_movie(self):
+        movie, job = self.start()
+        real_import = exports._import
+
+        def import_then_cancel(*args: Any) -> Any:
+            photo = real_import(*args)
+            LongRunningJob.objects.get(pk=job.pk).cancel()
+            return photo
+
+        with mock.patch("api.movies.exports._import", side_effect=import_then_cancel):
+            self.run_export(movie)
+        self.assertEqual(self.library_videos(), ["Summer.mp4"])
+        state = self.state(movie)
+        self.assertEqual(state["state"], "done")
+        self.assertIsNotNone(state["photo_id"])
+        self.assertEqual(
+            self.client.delete(f"/api/movies/{movie.pk}/export/").status_code, 204
+        )
+        self.assertEqual(self.state(movie)["state"], "done")
+
+    def test_a_task_of_a_cancelled_export_removes_its_files(self):
+        movie, job = self.start()
+        with (
+            mock.patch(
+                "api.movies.exports._import", side_effect=LeaseLostError("lost")
+            ),
+            self.assertRaises(LeaseLostError),
+        ):
+            self.run_export(movie)
+        self.reset(job)
+        LongRunningJob.objects.get(pk=job.pk).cancel()
+        self.run_export(movie)
+        self.assertFalse(os.path.exists(files.export_dir(movie.pk, job.job_id)))
+        self.assertEqual(self.library_videos(), [])

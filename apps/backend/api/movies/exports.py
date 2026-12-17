@@ -141,9 +141,9 @@ def export_state(movie: Movie, job: LongRunningJob | None) -> ExportState:
     )
     if not movie.export_job_id:
         return ExportState("none", 0, None, None, None, None, None)
+    if movie.export_photo_id is not None:
+        return done
     if job is None:
-        if movie.export_photo_id is not None:
-            return done
         return ExportState(
             "failed",
             0,
@@ -175,10 +175,11 @@ def _running_job(movie: Movie) -> LongRunningJob | None:
 
 def cancel_running(movie: Movie) -> bool:
     job = _running_job(movie)
-    if job is None:
+    if job is None or movie.export_photo_id is not None:
         return False
     cancelled = job.cancel()
-    remove_queued_tasks(job.job_id)
+    if remove_queued_tasks(job.job_id):
+        files.remove_after_commit(files.export_dir(movie.pk, job.job_id))
     return cancelled
 
 
@@ -536,6 +537,8 @@ def export_movie(movie_id: str, version: int, job_id: str) -> None:
         return
     job = LongRunningJob.claim(movie.owner, JOB_TYPE, job_id)
     if job is None:
+        if LongRunningJob.objects.filter(job_id=job_id, finished=True).exists():
+            files.remove_path(files.export_dir(movie.pk, job_id))
         return
     try:
         _finish(movie, job_id, job)
