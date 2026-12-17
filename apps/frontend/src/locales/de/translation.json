@@ -23,7 +23,7 @@
     "lastnameplaceholder": "Nachname",
     "email": "E-Mail",
     "emailplaceholder": "E-Mail",
-    "language": "Sprache auswählen",
+    "language": "Sprache",
     "german": "Deutsch",
     "english": "Englisch",
     "catalan": "Katalanisch",
@@ -117,16 +117,16 @@
     "rescanphotosdescription": "Alle Dateien erneut scannen",
     "missingphotos": "Fehlende Fotos",
     "missingphotosbutton": "Fehlende Fotos entfernen",
-    "missingphotosdescription": "Bei jedem Scan prüft LibrePhotos, ob die Dateien noch am selben Ort liegen oder verschoben wurden. Fehlen sie, werden sie als fehlend markiert.",
+    "missingphotosdescription": "LibrePhotos markiert ein Foto als fehlend, wenn seine Datei nicht mehr dort liegt, wo sie war, und findet eine verschobene Datei an ihrem neuen Ort. Jeder Scan prüft das. Solange neue Fotos von selbst erscheinen, prüft LibrePhotos es auch von selbst.",
     "eventsalbums": "Ereignisalben",
     "eventalbumsgenerate": "Ereignisalben erstellen",
     "eventsalbumsdescription": "Der Server gruppiert Fotos zuerst nach Aufnahmezeit. Werden zwei aufeinanderfolgende Fotos innerhalb von 12 Stunden aufgenommen, gelten sie als Fotos desselben Ereignisses. Nachdem die Gruppen so gebildet wurden, wird automatisch ein Titel für das Album erzeugt.",
     "eventalbumsregenerate": "Ereignistitel neu erstellen",
-    "eventalbumsregeneratedescription": "Automatisch erzeugte Alben enthalten Namen von Personen im Titel. Wenn du die Gesichtserkennung nach dem Erstellen der Ereignisalben trainiert hast, kannst du für bestehende Ereignisalben neue Titel erzeugen, damit sie die neuen Namen der Gesichter in den Fotos enthalten.",
+    "eventalbumsregeneratedescription": "Ereignisalben tragen die Namen von Personen im Titel. Wenn du seitdem weitere Personen benannt hast, bekommen die Alben damit neue Titel.",
     "faces": "Gesichter",
     "people": "Personen",
     "trainfacestitle": "Weitere Fotos dieser Personen finden",
-    "trainfacesdescription": "Das System anhand vorhandener Informationen anlernen",
+    "trainfacesdescription": "Benenne zuerst ein paar Gesichter. LibrePhotos sucht dann in all deinen Fotos nach denselben Personen und zeigt dir seine Vorschläge.",
     "facesbutton": "Finden",
     "inferred": "Vorschläge",
     "facessmall": "Gesichter",
@@ -134,7 +134,7 @@
     "unknown": "Noch nicht erkannt",
     "facedashboard": "Gesichter-Dashboard",
     "rescanfacestitle": "Gesichter erneut scannen",
-    "rescanfacesdescription": "In der Bibliothek nach Gesichtern suchen",
+    "rescanfacesdescription": "Geht alle deine Fotos noch einmal durch und fügt Gesichter hinzu, die übersehen wurden. Von dir benannte Gesichter bleiben, wie sie sind.",
     "rescanfaces": "Erneut scannen",
     "textrecognition": "Texterkennung",
     "ocrtitle": "Text erkennen",
@@ -163,14 +163,9 @@
     "daterulesofferbutton": "Auf vorhandene Fotos anwenden",
     "daterulesofferdismiss": "Verwerfen",
     "confidencelevel": "Konfidenzniveau",
-    "confidencepercent": "Konfidenz: {{percent}}",
+    "confidencepercent": "{{percent}} sicher",
     "semanticsearch": {
-      "placeholder": "Treffer der semantischen Suche",
-      "top100": "Top 100",
-      "top50": "Top 50",
-      "top10": "Top 10",
-      "top0": "Deaktiviert",
-      "description": "Wie viele Fotos eine Suche hinzufügt, weil sie zum Suchtext passen. „Deaktiviert“ sucht nur nach Text."
+      "placeholder": "Treffer der semantischen Suche"
     },
     "semanticsearchupdate": "Aktualisieren",
     "favorite": "Favoriten-Optionen",
@@ -199,7 +194,8 @@
         "caption": "Bildbeschreibungen",
         "tags": "Tags",
         "location": "Orte",
-        "rights": "Rechte"
+        "rights": "Rechte",
+        "labels": "Farbmarkierungen"
       }
     },
     "writeexisting": {
@@ -221,7 +217,8 @@
         "locations": "Orte",
         "keywords": "Tags",
         "face_tags": "Gesichtsmarkierungen",
-        "rights": "Rechte"
+        "rights": "Rechte",
+        "labels": "Markierungen und Farbmarkierungen"
       },
       "typecounts": {
         "ratings": "Bewertungen",
@@ -231,7 +228,8 @@
         "locations": "Von dir gesetzte Orte",
         "keywords": "Tags, als Schlagwörter",
         "face_tags": "Gesichtsmarkierungen",
-        "rights": "Von dir gesetzte Rechte"
+        "rights": "Von dir gesetzte Rechte",
+        "labels": "Markierungen und Farbmarkierungen"
       },
       "photos_one": "{{count}} Foto",
       "photos_other": "{{count}} Fotos",
@@ -257,6 +255,8 @@
     "experimentalupdate": "Aktualisieren",
     "showwhatsnew": "Neuigkeiten nach Updates anzeigen",
     "showwhatsnewdesc": "Nach einem Update von LibrePhotos zeigt eine kleine Karte einmalig die wichtigsten Neuerungen der neuen Version. Unter Kontomenü > Neuigkeiten findest du sie jederzeit.",
+    "showmemoriesintimeline": "Erinnerungen über der Zeitleiste zeigen",
+    "showmemoriesintimelinedesc": "Zeigt die Reihe mit Erinnerungen oben auf der Seite „Fotos“. Die eigene Seite „Erinnerungen“ gibt es immer.",
     "sensitivity": {
       "strict": "Streng",
       "normal": "Normal",
@@ -296,12 +296,7 @@
       "rule_same_camera": "gleiche Kamera erforderlich",
       "rule_threshold": "Schwellenwert: {{value}}",
       "rule_custom_pattern": "Eigenes Muster: {{pattern}}",
-      "rule_pattern_type": "Mustertyp: {{type}}",
-      "title": "Regeln für Serienaufnahmen",
-      "description": "Lege fest, wie Serienaufnahmen erkannt werden. Harte Kriterien nutzen EXIF-Daten und Dateinamensmuster (zuverlässig), weiche Kriterien nutzen zeitliche Nähe und visuelle Ähnlichkeit (Schätzung).",
-      "hard_criterion": "Hart",
-      "soft_criterion": "Weich",
-      "add_rule_description": "Wähle eine Regel zum Erkennen von Serienaufnahmen. Harte Kriterien sind zuverlässiger, übersehen aber manche Serien. Weiche Kriterien finden mehr Serien, fassen aber eventuell nicht zusammengehörige Fotos zusammen."
+      "rule_pattern_type": "Mustertyp: {{type}}"
     },
     "min_face_size_caption": "Überspringt Gesichter unter {{percent}} der kürzeren Seite: unter {{pixels}} px bei einem 1080 px hohen Foto.",
     "min_face_size_example": "Beispielfoto mit fünf unterschiedlich großen Gesichtern. Gesichter, die neue Scans überspringen würden, haben einen gestrichelten roten Rahmen.",
@@ -356,62 +351,7 @@
     "galleryShown": "Angezeigt",
     "galleryHidden": "Ausgeblendet",
     "galleryUndated": "Ohne Datum werden deine Fotos gemeinsam unter „Ohne Zeitstempel“ aufgeführt, in keiner bestimmten Reihenfolge.",
-    "changephotofolders": "Fotoordner in der Administration ändern",
-    "languagedescription": "Benennt auch die Dinge, die LibrePhotos in deinen Fotos findet, sofern es eine Übersetzung gibt. Die Suche findet Dinge weiterhin über ihren englischen Namen.",
-    "scandirectory": "Scan-Verzeichnis",
-    "scanoptions": "Scan-Optionen",
-    "sceneconfidence": "Szenen-Konfidenz",
-    "confidence": {
-      "high": "Hoch",
-      "standard": "Standard",
-      "low": "Niedrig",
-      "none": "Keine"
-    },
-    "semanticsearchheader": "Maximale Treffer der semantischen Suche",
-    "favoriteminimum": "Mindestbewertung, ab der ein Bild als Favorit gilt",
-    "ratingstyle": "Bewertungsart",
-    "ratingstyledescription": {
-      "favorite": "Markiere Fotos mit einem Favoritenstern. Beim Favorisieren wird die Bewertung des Fotos auf die unten eingestellte Mindestbewertung gesetzt; beim Entfernen auf 0, wodurch auch eine vorhandene Sternebewertung gelöscht wird.",
-      "stars": "Bewerte Fotos mit 1 bis 5 Sternen in der Fotoansicht (Tasten 0 bis 5) und im Auswahlmenü. Eine Bewertung ändert sich nur, wenn du sie setzt. Die Mindestbewertung unten bestimmt weiterhin, welche Fotos Favoriten sind."
-    },
-    "metadata": "Metadaten-Optionen",
-    "experimentaloptions": "Experimentelle Optionen",
-    "transcodevideo": "Videos immer transkodieren",
-    "publicsharingdefaults": "Standards für öffentliches Teilen",
-    "publicsharingdefaultsdesc": "Was öffentliche Links zeigen. Fotolinks verwenden immer diese Einstellungen, auch bereits erstellte Links. Albumlinks verwenden sie, sofern die Linkeinstellungen des Albums sie nicht überschreiben.",
-    "interface": "Oberfläche",
-    "slideshowinterval": "Standardintervall der Diashow",
-    "slideshowintervaldesc": "Wie lange jedes Bild in der Diashow standardmäßig angezeigt wird, bevor das nächste kommt",
-    "duplicatesensitivity": "Empfindlichkeit der Duplikaterkennung",
-    "duplicatesensitivityhelp": "Legt fest, wie ähnlich sich zwei Fotos sein müssen, um als Duplikate zu gelten. „Streng“ erkennt nur nahezu identische Fotos, „Großzügig“ erkennt mehr Fotos, meldet aber eventuell Fehltreffer.",
-    "duplicateclearexisting": "Offene Duplikate zurücksetzen",
-    "duplicateclearexistinghelp": "Wenn aktiviert, werden Duplikate, die noch auf Prüfung warten, vor einem neuen Erkennungslauf entfernt.",
-    "configdatetime": "Regeln zum Auslesen von Datum und Uhrzeit",
-    "face_options": "Gesichtsoptionen",
-    "min_face_size": "Minimale Gesichtsgröße",
-    "min_face_size_help": "Überspringt Gesichter, die kleiner als dieser Anteil der kürzeren Fotoseite sind, etwa Fremde weit im Hintergrund. Gilt für ab jetzt gescannte Fotos: Bereits gefundene Gesichter bleiben, und in der Datei gespeicherte oder von Hand gezeichnete Gesichtsbereiche werden immer behalten.",
-    "min_face_size_off_caption": "Jedes vom Modell gefundene Gesicht wird behalten.",
-    "min_cluster_size": "Minimale Clustergröße",
-    "min_cluster_size_help": "Ändert, wie Cluster gebildet werden. Ein kleinerer Wert führt dazu, dass mehr Cluster gebildet werden.",
-    "min_samples": "Minimale Samples",
-    "min_samples_help": "Ändert, wie konservativ Cluster sind. Ein kleinerer Wert bedeutet weniger konservativ.",
-    "cluster_selection_epsilon": "Cluster-Auswahl-Epsilon",
-    "cluster_selection_epsilon_help": "Fasst Cluster zusammen, deren Gesichter so nah beieinander liegen. Höhere Werte fassen mehr Cluster einer Person zusammen; „Sehr hoch“ kann auch ähnlich aussehende Personen wie Geschwister vereinen.",
-    "save_face_tags_to_disk": "Gesichtsmarkierungen in Bilddateien schreiben",
-    "save_face_tags_to_disk_help": "Wenn du ein Gesicht benennst, werden Name und Gesichtsbereich als XMP-Regionen geschrieben und der Name zu den Schlagwörtern hinzugefügt, in die Sidecar-Datei oder die Fotodatei, wie unter „Änderungen in Dateien schreiben“ gewählt. Lightroom, digiKam und XnView können sie lesen.",
-    "save_face_tags_to_disk_needs_sync": "Benötigt „In Sidecar-Datei speichern“ oder „In Mediendatei speichern“ unter „Änderungen in Dateien schreiben“. Solange dort „Aus“ gewählt ist, schreibt LibrePhotos nicht in deine Dateien.",
-    "captioncontext": "Kontext für Bildbeschreibungen",
-    "captioncontextenable": "Dem Beschreibungsmodell mitteilen, was LibrePhotos über ein Foto weiß",
-    "addperson": "Namen erkannter Personen in Bildbeschreibungen verwenden",
-    "addlocation": "Aufnahmeort in Bildbeschreibungen erwähnen",
-    "duplicatedetection": "Duplikaterkennung",
-    "sceneconfidencedescription": "Wie sicher sich das Tagging-Modell sein muss, bevor es einen Tag hinzufügt. Niedrigere Werte fügen mehr Tags hinzu, aber auch mehr falsche.",
-    "scandirectoryreadonly": "Ändere es in der Benutzerliste der Administration.",
-    "usersharing": "Teilen mit Benutzern",
-    "usersharingdesc": "Was die Benutzer sehen, mit denen du Fotos und Alben teilst. Datum, Ort und Dinge jedes Fotos sehen sie immer.",
-    "sharepeoplenamesdesc": "Nur die Personen, die du benannt hast. Unbenannte Gesichter und Vorschläge werden nie angezeigt. Öffentliche Links verwenden die Schalter unter „Standards für öffentliches Teilen“.",
-    "changescandirectories": "Scan-Verzeichnisse in der Administration ändern",
-    "galleryNever": "Nie angezeigt: Dateinamen und Ordner, der genaue Aufnahmeort in den Listen der Galerie, Personen, die du nicht benannt hast, ausgeblendete, archivierte und private Fotos, Alben, Tags, Favoriten und Bewertungen. Die Schalter oben bestimmen den Rest."
+    "changephotofolders": "Fotoordner in der Administration ändern"
   },
   "checkfilecontents": {
     "title": "Dateiinhalte prüfen",
@@ -441,7 +381,7 @@
     "uncomparable": "Geändert, kein Vergleich möglich",
     "uncomparabledescription": "Meist Videos. Vorschaubilder wurden neu erzeugt; Gesichter und andere Details bleiben erhalten.",
     "missing": "Fehlend",
-    "missingdescription": "Nicht auf dem Datenträger; der nächste Scan markiert sie als fehlend.",
+    "missingdescription": "Nicht auf dem Datenträger. Der nächste Scan markiert sie als fehlend, oder LibrePhotos tut es von selbst, solange neue Fotos von selbst erscheinen.",
     "unreadable": "Nicht lesbar",
     "unreadabledescription": "Übersprungen. Sie werden unter „Fehlgeschlagene Elemente“ aufgeführt.",
     "rescans_one": "Die Fotos der geänderten Dateien werden von {{count}} Scan erneut gelesen.",
@@ -670,7 +610,9 @@
       "rename_photos": "Fotos umbenennen",
       "repair_turned_faces": "Gedrehte Gesichter reparieren",
       "make_thumbhashes": "Foto-Platzhalter erstellen",
-      "remove_small_thumbnails": "Kleine Vorschaubilder entfernen"
+      "remove_small_thumbnails": "Kleine Vorschaubilder entfernen",
+      "embed_nature_photos": "Tier- und Pflanzenfotos ansehen",
+      "measure_faces": "Gesichter vermessen"
     },
     "queuebusy": {
       "reason": "Ein Job läuft gerade. Starte diesen, sobald er fertig ist.",
@@ -691,7 +633,6 @@
     "name": "LibrePhotos",
     "withtimestamp": "Mit Zeitstempel",
     "withouttimestamp": "Ohne Zeitstempel",
-    "withoutlocation": "Ohne Ort",
     "notinalbum": "In keinem Album",
     "recentlyadded": "Kürzlich hinzugefügt",
     "hidden": "Ausgeblendet",
@@ -747,6 +688,7 @@
     "photocount_one": "{{count}} Foto",
     "photocount_other": "{{count}} Fotos",
     "play": "Diese Erinnerung abspielen",
+    "birthday": "Geburtstag von {{name}}",
     "playall": "Alle abspielen",
     "tiles": "Kacheln",
     "gallery": "Galerie",
@@ -781,6 +723,7 @@
   },
   "sharing": {
     "subtitle": "Mit anderen geteilte Fotos und Alben",
+    "openFirst": "Um Fotos zu teilen, öffne LibrePhotos für andere Geräte oder füge eine weitere Person hinzu.",
     "userCount_one": "{{count}} Benutzer",
     "userCount_other": "{{count}} Benutzer",
     "itemCount": "{{photos}} Fotos, {{albums}} Alben",
@@ -922,8 +865,7 @@
     "sharedGroupGoneTitle": "Hier wurde nichts mit dir geteilt",
     "sharedGroupGoneDescription": "Die Fotos werden möglicherweise nicht mehr mit dir geteilt.",
     "whatRecipientsSee": "Personen, mit denen du teilst, sehen Datum, Ort und Dinge jedes Fotos. Die Namen der Personen darauf sehen sie nur, wenn du in den Einstellungen „Namen von Personen auf geteilten Fotos anzeigen“ einschaltest.",
-    "sharedByLine": "Geteilt von {{name}}",
-    "pickExpiration": "Ablaufdatum wählen"
+    "sharedByLine": "Geteilt von {{name}}"
   },
   "librarySharing": {
     "yourLibrary": "Deine Bibliothek",
@@ -1052,7 +994,7 @@
   },
   "defaultheader": {
     "welcome": "Willkommen bei LibrePhotos",
-    "setup": "Richte dein Scan-Verzeichnis ein, um deine Fotobibliothek zu organisieren.",
+    "setup": "Wähle den Ordner mit deinen Fotos. Sie bleiben, wo sie sind.",
     "gettingstarted": "Meinen Fotoordner wählen",
     "loading": "Wird geladen…",
     "noimages": "Keine Bilder gefunden",
@@ -1138,8 +1080,8 @@
     "detectfaces": "Gesichter in diesem Ordner erneut erkennen",
     "detectfacesnote": "Dieser Ordner und seine Unterordner",
     "detectfacestitle": "Gesichter in {{folder}} erneut erkennen?",
-    "detectfacesmessage_one": "Sucht erneut nach Gesichtern in {{count}} Foto dieses Ordners und seiner Unterordner. Bereits gefundene und benannte Gesichter bleiben unverändert. Von dir gelöschte Gesichter werden nicht erneut gefunden: Stelle sie im Tab „Gelöscht“ des Gesichter-Dashboards wieder her.",
-    "detectfacesmessage_other": "Sucht erneut nach Gesichtern in den {{count}} Fotos dieses Ordners und seiner Unterordner. Bereits gefundene und benannte Gesichter bleiben unverändert. Von dir gelöschte Gesichter werden nicht erneut gefunden: Stelle sie im Tab „Gelöscht“ des Gesichter-Dashboards wieder her.",
+    "detectfacesmessage_one": "Sucht erneut nach Gesichtern in {{count}} Foto dieses Ordners und seiner Unterordner. Bereits gefundene und benannte Gesichter bleiben unverändert. Von dir gelöschte Gesichter werden nicht erneut gefunden: Stelle sie im Tab „Gelöscht“ der Gesichter-Seite wieder her.",
+    "detectfacesmessage_other": "Sucht erneut nach Gesichtern in den {{count}} Fotos dieses Ordners und seiner Unterordner. Bereits gefundene und benannte Gesichter bleiben unverändert. Von dir gelöschte Gesichter werden nicht erneut gefunden: Stelle sie im Tab „Gelöscht“ der Gesichter-Seite wieder her.",
     "detectfacesconfirm": "Gesichter erkennen"
   },
   "changedatetime": {
@@ -1166,10 +1108,10 @@
     "newest": "Neuestes",
     "now": "Jetzt",
     "after": "Danach",
-    "previewcaption": "Das älteste und das neueste ausgewählte Foto, jetzt und nach der Verschiebung",
-    "skipped_one": "{{count}} der ausgewählten Fotos hat kein Datum. Beim Verschieben wird es übersprungen; mit „Festlegen“ gibst du ihm eines.",
-    "skipped_other": "{{count}} der ausgewählten Fotos haben kein Datum. Beim Verschieben werden sie übersprungen; mit „Festlegen“ gibst du ihnen eines.",
-    "nothingtoshift": "Keines der ausgewählten Fotos hat ein Datum, daher gibt es nichts zu verschieben. Mit „Festlegen“ bekommen sie eines.",
+    "previewcaption": "Das älteste und das neueste ausgewählte Foto, jetzt und nach der Änderung",
+    "skipped_one": "{{count}} der ausgewählten Fotos hat kein Datum und bleibt unverändert. Mit „Festlegen“ gibst du ihm eines.",
+    "skipped_other": "{{count}} der ausgewählten Fotos haben kein Datum und bleiben unverändert. Mit „Festlegen“ gibst du ihnen eines.",
+    "nothingtoshift": "Keines der ausgewählten Fotos hat ein Datum, daher gibt es nichts zu verschieben oder umzuwandeln. Mit „Festlegen“ bekommen sie eines.",
     "convert": "Umwandeln",
     "converthint": "Verschiebt das Datum jedes ausgewählten Fotos von einer Zeitzone in eine andere, zum Beispiel für eine Kamera, die auf der Heimatzeit geblieben ist. Die Verschiebung kann bei einzelnen Fotos unterschiedlich ausfallen, wenn sich die Zeitzonen unterscheiden.",
     "fromzone": "Von Zeitzone",
@@ -1213,6 +1155,7 @@
       "nameface": "Gesicht benennen",
       "faceactions": "Aktionen für {{name}}",
       "faceactionsunnamed": "Aktionen für dieses Gesicht",
+      "suggestionconfidence": "Vorgeschlagener Name, {{percent}} sicher",
       "submit": "Speichern",
       "generate": "Erstellen",
       "cancel": "Abbrechen",
@@ -1316,6 +1259,7 @@
       "retry": "Erneut versuchen",
       "preview": "Vorschau",
       "download": "Original herunterladen",
+      "why": "Warum?",
       "edited": {
         "loading": "Das bearbeitete Foto wird geladen",
         "shown": "Bearbeitet",
@@ -1338,6 +1282,7 @@
       "exitfullscreen": "Vollbild beenden",
       "zoomin": "Vergrößern",
       "zoomout": "Verkleinern",
+      "zoompercent": "{{percent}} %",
       "close": "Schließen (Escape)",
       "slideshow": "Diashow",
       "stopslideshow": "Diashow beenden",
@@ -1361,6 +1306,9 @@
       "sleepinghint": "Schläft bis {{time}} · Zum Aufwecken klicken oder tippen",
       "burnin": "Schutz vor Einbrennen",
       "burnindesc": "Verschiebt das Foto langsam um ein paar Pixel, damit sich feste Teile des Bildschirms nicht einbrennen.",
+      "showqr": "QR-Code anzeigen",
+      "showqrdesc": "Zeigt in der Ecke einen kleinen QR-Code, der das aktuelle Foto auf einem Handy öffnet.",
+      "qrphoto": "QR-Code, der das aktuelle Foto auf einem Handy öffnet",
       "hidecursor": "Mauszeiger ausblenden",
       "hidecursordesc": "Blendet den Mauszeiger aus, wenn er während der Diashow einige Sekunden nicht bewegt wurde."
     },
@@ -1425,8 +1373,8 @@
       "formatconverted": "Dein Browser kann dieses Video nicht dekodieren, und auch die Konvertierung für die Wiedergabe ist fehlgeschlagen. Im Serverprotokoll steht, warum die Konvertierung abgebrochen wurde.",
       "driveawaytitle": "Das Laufwerk mit diesem Video ist nicht angeschlossen",
       "driveaway": "Schließ es an, um das Video zu öffnen. Es wurde nichts gelöscht.",
-      "missingtitle": "Diese Datei ist nicht mehr auf dem Datenträger",
-      "missing": "Die Bibliothek führt dieses Video noch, aber die Datei selbst ist weg – seit dem letzten Scan verschoben, umbenannt oder gelöscht.",
+      "missingtitle": "Die Datei dieses Videos wurde nicht gefunden",
+      "missing": "Sie wurde seit dem letzten Scan verschoben, umbenannt oder gelöscht, oder ihr Laufwerk oder Netzwerkordner ist nicht verbunden.",
       "permissiontitle": "Der Server kann diese Datei nicht lesen",
       "permissionuser": "Das Video ist in deiner Bibliothek, aber dem Server wurde der Zugriff auf die Datei verweigert. Das ist ein Berechtigungsproblem auf dem Server, kein Problem mit dem Video – bitte wende dich an deinen Administrator.",
       "permissionadmin": "Dem Webserver wurde der Zugriff auf die Datei auf dem Datenträger verweigert. Originale liefert der Webserver direkt aus der Bibliothek aus, und er läuft als deutlich weniger privilegierter Benutzer als der Scanner – daher kann ein Video, das korrekt indexiert wurde und ein Vorschaubild hat, trotzdem nicht abspielbar sein.",
@@ -1451,8 +1399,7 @@
       "copyheading": "LibrePhotos – dieses Video konnte nicht abgespielt werden",
       "formatnoconversion": "Die Datei ist vollständig angekommen, es handelt sich also um ein Format, das dein Browser nicht dekodieren kann, und es kann hier nicht für die Wiedergabe konvertiert werden. Versuche, es in einem anderen Browser zu öffnen.",
       "anotherdrivetitle": "Das sieht nach einer anderen Festplatte aus, nicht nach der mit deinen Fotos",
-      "anotherdrive": "Schließ das Laufwerk mit deinen Fotos an, um das Video zu öffnen. Wenn du sie auf ein neues Laufwerk kopiert hast, scanne deine Fotos einmal. Es wurde nichts gelöscht.",
-      "format": "Die Datei ist vollständig angekommen, es handelt sich also um ein Format, das dein Browser nicht dekodieren kann. Wenn du in deinen Einstellungen „Videos immer transkodieren“ einschaltest, wird es beim Abspielen konvertiert."
+      "anotherdrive": "Schließ das Laufwerk mit deinen Fotos an, um das Video zu öffnen. Wenn du sie auf ein neues Laufwerk kopiert hast, scanne deine Fotos einmal. Es wurde nichts gelöscht."
     },
     "category": {
       "change": "Kategorie: {{category}}. Kategorie ändern",
@@ -1463,9 +1410,9 @@
       "setbyyou": "Von dir festgelegt",
       "where": {
         "shown": "Wird in deiner Zeitleiste angezeigt.",
-        "filtered": "Durch deinen Filter aus deiner Zeitleiste ausgeblendet.",
+        "filtered": "Durch deine Ansichtsoptionen aus deiner Zeitleiste ausgeblendet.",
         "screenshotshown": "Wird in deiner Zeitleiste und unter Screenshots angezeigt.",
-        "screenshothidden": "Wird unter Screenshots angezeigt. Durch deinen Filter aus deiner Zeitleiste ausgeblendet.",
+        "screenshothidden": "Wird unter Screenshots angezeigt. Durch deine Ansichtsoptionen aus deiner Zeitleiste ausgeblendet.",
         "hiddenphoto": "Ausgeblendete Elemente werden in deiner Zeitleiste nicht angezeigt.",
         "trashed": "Elemente im Papierkorb werden in deiner Zeitleiste nicht angezeigt."
       },
@@ -1761,8 +1708,8 @@
     "erroremail": "Gib eine gültige E-Mail-Adresse ein.",
     "tagline": "Ein gemütlicher Ort für deine Fotos.",
     "rememberme": "Angemeldet bleiben",
-    "remembermehint_one": "Bleib in diesem Browser {{count}} Tag lang angemeldet. Auf einem gemeinsam genutzten Computer besser ausgeschaltet lassen.",
-    "remembermehint_other": "Bleib in diesem Browser {{count}} Tage lang angemeldet. Auf einem gemeinsam genutzten Computer besser ausgeschaltet lassen.",
+    "remembermehint_one": "Bleib in diesem Browser {{count}} Tag lang angemeldet. Auf einem gemeinsam genutzten Computer das Häkchen entfernen.",
+    "remembermehint_other": "Bleib in diesem Browser {{count}} Tage lang angemeldet. Auf einem gemeinsam genutzten Computer das Häkchen entfernen.",
     "sso": {
       "divider": "oder",
       "button": "Mit SSO anmelden",
@@ -1775,6 +1722,7 @@
       "erroraccountinactive": "Dieses LibrePhotos-Konto ist ausgeschaltet. Bitte einen Administrator, es wieder einzuschalten.",
       "errorprovidercancelled": "Die Anmeldung wurde bei deinem Identitätsanbieter abgebrochen.",
       "errorprovider": "Dein Identitätsanbieter konnte die Anmeldung nicht abschließen. Details findest du in den Serverprotokollen.",
+      "errorproviderunreachable": "LibrePhotos konnte deinen Identitätsanbieter nicht erreichen. Versuch es später noch einmal oder melde dich mit deinem Passwort an.",
       "errorunknown": "Single Sign-On ist fehlgeschlagen. Bitte versuche es erneut oder verwende dein Passwort.",
       "errortitle": "Anmeldung mit Single Sign-On nicht möglich"
     },
@@ -1783,14 +1731,7 @@
     "registrationdisabled": "Registrierungen sind auf diesem Server deaktiviert. Bitte einen Administrator, ein Konto für dich zu erstellen.",
     "errorusernamecharacters": "Bitte verwende nur Buchstaben, Zahlen und die Zeichen @ . + - _, ohne Leerzeichen.",
     "nameorusername": "Name oder Benutzername",
-    "setuptitle": "LibrePhotos einrichten",
-    "setupstepaccount": "Konto",
-    "setupstepsettings": "Einstellungen",
-    "setupsteplibrary": "Bibliothek",
-    "createadmin": "Administratorkonto erstellen",
-    "setupadmin": "Erstelle das Administratorkonto für diesen Server.",
-    "setupdatadirectory": "Wähle den Ordner, den LibrePhotos nach deinen Fotos durchsucht.",
-    "setupsitesettings": "Lege fest, ob Personen Fotos hochladen und sich registrieren können."
+    "savedpasswords": "Aus „Passwörter“ ausfüllen"
   },
   "passwordreset": {
     "forgotpassword": "Passwort vergessen?",
@@ -1858,7 +1799,10 @@
     "similartitle": "Fotos wie dieses",
     "explore": "Entdecken",
     "exploresubtitle": "Personen, Orte und Dinge in deiner Bibliothek",
-    "matches": "Passende Personen, Orte und Dinge"
+    "matches": "Passende Personen, Orte und Dinge",
+    "examples": "Beispielsuchen",
+    "recent": "Letzte Suchen",
+    "suggestions": "Suchvorschläge"
   },
   "spotlight": {
     "placeholder": "Fotos suchen, Befehle ausführen…",
@@ -1922,15 +1866,7 @@
       "peopleSettings": "Personen-Einstellungen",
       "peopleSettingsDesc": "Wie Gesichter in Gruppen eingeteilt werden",
       "captionSettingsDesc": "Ob eine Bildbeschreibung sagt, wer und wo",
-      "sharingSettingsDesc": "Datum, Orte, Namen und Bildbeschreibungen hinter einem öffentlichen Link",
-      "scanSettings": "Scan-Optionen",
-      "scanSettingsDesc": "Szenen-Konfidenz, Einstellungen der semantischen Suche",
-      "metadataSettings": "Metadaten-Einstellungen",
-      "metadataSettingsDesc": "Auf Festplatte synchronisieren, Zeitzone, Favoriten",
-      "faceSettings": "Einstellungen der Gesichtserkennung",
-      "faceSettingsDesc": "Erkennungsmodell, Clustering-Optionen",
-      "llmSettings": "Kontext für Bildbeschreibungen",
-      "llmSettingsDesc": "Wer und welche Orte in generierten Bildbeschreibungen vorkommen"
+      "sharingSettingsDesc": "Datum, Orte, Namen und Bildbeschreibungen hinter einem öffentlichen Link"
     },
     "actions": {
       "scanPhotos": "Fotos scannen",
@@ -1967,6 +1903,7 @@
     "label_exif": "EXIF",
     "label_tags": "Tags und Suche",
     "label_ocr": "OCR",
+    "label_nature": "Tiere und Pflanzen",
     "actionfailed": "Dienstaktion fehlgeschlagen",
     "startfailed": "Der Dienst {{name}} konnte nicht gestartet werden",
     "stopfailed": "Der Dienst {{name}} konnte nicht gestoppt werden"
@@ -2000,7 +1937,7 @@
     "deduplicatefaces": "Doppelte Gesichter entfernen",
     "deduplicatefacesexplanation": "Findet Gesichter, die auf demselben Foto doppelt gespeichert wurden, zum Beispiel durch einen alten Scan und durch aus der Datei gelesene Gesichtsbereiche, und behält von jedem Paar eines: das mit Namen. Läuft über die Fotos aller Benutzer.",
     "deduplicatefacesconfirmtitle": "Doppelte Gesichter aller Fotos entfernen?",
-    "deduplicatefacesconfirm": "Wo sich zwei Gesichter eines Fotos überlappen, wird das ohne Namen gelöscht (oder das neuere, wenn beide oder keines einen Namen haben). Gelöschte Duplikate landen nicht im Tab „Gelöscht“ des Gesichter-Dashboards und können nicht wiederhergestellt werden.",
+    "deduplicatefacesconfirm": "Wo sich zwei Gesichter eines Fotos überlappen, wird das ohne Namen gelöscht (oder das neuere, wenn beide oder keines einen Namen haben). Gelöschte Duplikate landen nicht im Tab „Gelöscht“ der Gesichter-Seite und können nicht wiederhergestellt werden.",
     "deduplicatefacesconfirmbutton": "Duplikate entfernen",
     "checkfilecontents": "Dateiinhalte prüfen",
     "checkfilecontentsexplanation": "Liest jede Datei erneut und importiert die, deren Inhalt sich geändert hat, deren Datum aber gleich geblieben ist (cp -p, rsync --times, manche Sync-Apps). Langsam bei großen Bibliotheken.",
@@ -2176,7 +2113,7 @@
     "open": "In Ordnern öffnen",
     "remove": "Entfernen…",
     "add": "Ordner hinzufügen",
-    "mainfirst": "Lege zuerst das Scan-Verzeichnis fest: Es ist der Hauptordner der Bibliothek.",
+    "mainfirst": "Wähle zuerst den Fotoordner. Er ist der Hauptordner der Bibliothek.",
     "none": "Noch keine Bibliotheksordner.",
     "addtitle": "Ordner zur Bibliothek von {{username}} hinzufügen",
     "addexplanation": "Wähle einen Ordner auf dem Server. Er darf sich weder mit einem Ordner aus der Bibliothek eines anderen Benutzers noch mit einem Ordner überschneiden, den diese Bibliothek bereits hat. Der nächste Scan liest ihn ein.",
@@ -2190,7 +2127,7 @@
     "removetrash_other": "Außerdem seine {{count}} Fotos in den Papierkorb von {{username}} verschieben",
     "removeconfirm": "Ordner entfernen",
     "dialogheader": "Bibliotheksordner",
-    "dialoghint": "Weitere Ordner, die Scans neben dem Scan-Verzeichnis lesen. Hinzufügen oder Entfernen gilt sofort.",
+    "dialoghint": "Weitere Ordner, deren Fotos LibrePhotos neben dem Fotoordner zeigt. Hinzufügen oder Entfernen gilt sofort.",
     "leaveout": "Unterordner ausschließen…",
     "leftoutcount_one": "{{count}} Unterordner ausgeschlossen",
     "leftoutcount_other": "{{count}} Unterordner ausgeschlossen",
@@ -2213,14 +2150,7 @@
     "title": "Fotoordner von {{username}}",
     "text": "LibrePhotos zeigt {{username}} die Fotos in diesem Ordner.",
     "nofolder": "Noch kein Ordner. Wähle unten einen aus.",
-    "removed": "Nach dem Speichern sucht LibrePhotos im Ordner nicht mehr nach neuen Fotos. Die Fotos, die {{username}} schon sieht, bleiben, und im Ordner wird nichts gelöscht.",
-    "header": "Scan-Verzeichnis für Benutzer festlegen",
-    "explanation1": "Wenn der Benutzer",
-    "explanation2": "auf „Fotos scannen“ klickt, werden die Fotos in dem hier angegebenen Verzeichnis in sein Konto importiert",
-    "currentdirectory": "Aktuelles Verzeichnis des Benutzers",
-    "notset": "nicht festgelegt",
-    "explanation3": "Wähle unten ein Verzeichnis aus",
-    "pathdoesnotexist": "Pfad existiert nicht"
+    "removed": "Nach dem Speichern sucht LibrePhotos im Ordner nicht mehr nach neuen Fotos. Die Fotos, die {{username}} schon sieht, bleiben, und im Ordner wird nichts gelöscht."
   },
   "sitesettings": {
     "header": "Benutzerregistrierung erlauben",
@@ -2275,7 +2205,7 @@
     "headerskippatterns": "Ausschlussmuster",
     "skippatterns": " Kommagetrennte Liste von Mustern, die ignoriert werden sollen (z. B. „@eaDir,#recycle“ für Synology-Geräte)",
     "map_api_provider_header": "Kartenanbieter",
-    "map_api_provider_description": "Wandelt die GPS-Position eines Fotos in einen Ortsnamen um. ExifTool arbeitet offline und nennt den nächstgelegenen Ort; Online-Anbieter können Straßen nennen, erhalten dafür aber die Koordinaten deiner Fotos. Ein Wechsel benennt bereits benannte Fotos nicht um: Führe danach „Ortsnamen erneut abrufen“ in den Admin-Werkzeugen aus.",
+    "map_api_provider_description": "Wandelt die GPS-Position eines Fotos in einen Ortsnamen um. ExifTool arbeitet offline und nennt den nächstgelegenen Ort, auf Englisch; Online-Anbieter können Straßen nennen, erhalten dafür aber die Koordinaten deiner Fotos. Ein Wechsel benennt bereits benannte Fotos nicht um: Führe danach „Ortsnamen erneut abrufen“ in den Verwaltungswerkzeugen aus.",
     "map_api_key_header": "API-Schlüssel für den Kartenanbieter",
     "map_api_key_description": "Hol dir deinen API-Schlüssel unter {{url}}",
     "map_tile_provider_header": "Kartenkacheln",
@@ -2301,7 +2231,7 @@
     "face_recognition_model_header": "Modell für Gesichtserkennung",
     "face_recognition_model_description": "Wähle das InsightFace-Modellpaket für die Gesichtserkennung. Größere Modelle sind genauer, benötigen aber mehr Ressourcen.",
     "ocr_model_header": "Modell für Texterkennung (OCR)",
-    "ocr_model_description": "Überträgt lesbaren Text aus deinen Fotos in die Datenbank, damit er durchsuchbar wird. Dazu gehört Text auf Dokumenten, Quittungen und Ausweisen. Wähle „Keine“, um OCR ausgeschaltet zu lassen. Sobald ein Modell gewählt ist, wird der Text deiner gesamten Bibliothek nach dem nächsten Scan oder Upload nach und nach gelesen.",
+    "ocr_model_description": "Liest den Text in deinen Fotos, damit die Suche ihn findet. Dazu gehört Text auf Dokumenten, Quittungen und Ausweisen. Wähle „Keine“, um es auszuschalten.",
     "ocr_warning_header": "Texterkennung liest alles",
     "ocr_warning": "Die Texterkennung speichert den gesamten lesbaren Text jedes Fotos als Klartext in der Datenbank. Dazu gehören auch Dokumente, Quittungen, Briefe und Ausweise, die sich zufällig in deiner Bibliothek befinden. Größere Modelle sind genauer, brauchen aber mehr Zeit und Arbeitsspeicher pro Foto.",
     "saved": "Einstellung gespeichert",
@@ -2320,12 +2250,12 @@
     "feature_face_detection_in_videos": "Gesichter in Videos",
     "feature_face_detection_in_videos_description": "Sucht in bis zu 8 Einzelbildern über das ganze Video verteilt nach Gesichtern, nicht nur im ersten Bild.",
     "feature_face_detection_in_videos_off": "Aus: Videos werden nur im ersten Bild nach Gesichtern durchsucht.",
-    "feature_face_cluster": "Gesichtergruppierung",
+    "feature_face_cluster": "Ähnliche Gesichter gruppieren",
     "feature_face_cluster_description": "Gruppiert unbenannte Gesichter, die sich ähneln, damit du sie gemeinsam benennen kannst.",
     "feature_face_cluster_off": "Aus: Unbenannte Gesichter werden nicht gruppiert.",
     "feature_image_captioning": "Bildbeschreibungen",
-    "feature_image_captioning_description": "Schreibt eine kurze Beschreibung zu jedem neuen Foto.",
-    "feature_image_captioning_off": "Aus: Neue Fotos erhalten keine Bildbeschreibung.",
+    "feature_image_captioning_description": "Schreibt eine kurze Beschreibung zu einem Foto, wenn du darum bittest.",
+    "feature_image_captioning_off": "Aus: Niemand kann Bildbeschreibungen erzeugen.",
     "feature_scene_classification": "Dinge",
     "feature_scene_classification_description": "Benennt, was auf jedem Foto zu sehen ist, etwa Strand oder Hund, für die Dinge-Alben.",
     "feature_scene_classification_off": "Aus: Neue Fotos erhalten keine Dinge.",
@@ -2339,6 +2269,15 @@
     "feature_video_previews_description": "Spielt im Fotoraster einen kurzen, stummen Ausschnitt jedes Videos ab.",
     "feature_video_previews_off": "Aus: Das Raster zeigt ein Standbild, und Scans überspringen das Kodieren des Ausschnitts, den langsamsten Schritt beim Importieren eines Videos.",
     "feature_video_previews_existing": "Videos, die bereits eine animierte Vorschau haben, behalten sie, bis sie erneut gescannt werden; neue Videos erhalten ein Standbild.",
+    "naturepack": "Tiere und Pflanzen",
+    "naturepack_description": "Unterscheidet Arten in Smart Tags",
+    "naturepack_installed": "Installiert",
+    "naturepack_menu": "Optionen für Tiere und Pflanzen",
+    "naturepack_on": "Einschalten",
+    "naturepack_off": "Ausschalten",
+    "naturepack_remove": "Entfernen",
+    "naturepack_removetitle": "Tiere und Pflanzen entfernen?",
+    "naturepack_removemessage": "Löscht das Modell und was es in deinen Fotos gefunden hat. Smart Tags nutzen wieder das allgemeine Modell.",
     "feature_locked": "Gesperrt",
     "feature_locked_description": "Durch die Serverkonfiguration abgeschaltet: <code>{{variable}}=false</code>. Ändere das in deiner Compose- oder .env-Datei und starte neu, um die Funktion zu nutzen.",
     "workers": "Parallele Worker",
@@ -2372,7 +2311,10 @@
     "workers_faces_running_one": "Gesichtsdienste laufen jetzt: {{count}}, sie nutzen {{memory}} GB.",
     "workers_faces_running_other": "Gesichtsdienste laufen jetzt: {{count}}, sie nutzen {{memory}} GB.",
     "updatecheck": "Nach neuen Versionen suchen",
-    "updatecheck_description": "Einmal am Tag fragt LibrePhotos bei github.com nach, welche Version die neueste ist, und informiert Admins über eine neuere. Über diesen Server wird nichts gesendet: keine Fotos, keine Benutzerdaten, keine Instanz-ID.",
+    "updatecheck_release_description": "Einmal am Tag fragt LibrePhotos, welche Version die neueste ist, und informiert Admins über eine neuere. Gefragt wird stats.librephotos.app, solange „Diesen Server mitzählen“ eingeschaltet ist, sonst github.com. Es werden keine Fotos, Benutzerdaten oder Einstellungen gesendet.",
+    "updatecount": "Diesen Server mitzählen",
+    "updatecount_description": "Die tägliche Versionsprüfung sendet eine zufällige ID für diesen Server, seine Version und wie er installiert wurde an stats.librephotos.app, damit das Projekt weiß, wie viele Server LibrePhotos nutzen. Es werden keine Fotos, Benutzerdaten oder Einstellungen gesendet, und keine IP-Adresse wird gespeichert. Ist es aus, wird github.com ohne diese Angaben gefragt.",
+    "updatecount_unavailable": "Funktioniert nur, solange „Nach neuen Versionen suchen“ eingeschaltet ist. UPDATE_CHECK_COUNT=false in der Serverkonfiguration schaltet es dauerhaft aus.",
     "whatsnew": "Benutzern nach einem Update die Neuerungen zeigen",
     "whatsnew_description": "Nach einem Update sieht jeder Benutzer einmal eine kleine Karte mit den Highlights der neuen Version. Benutzer können das auch in ihren Einstellungen für sich abschalten.",
     "supportprompts": "Admins um Unterstützung für LibrePhotos bitten",
@@ -2405,6 +2347,7 @@
     "sso_no_providers": "Noch kein Identitätsanbieter. Füge einen im <admin>Django-Admin</admin> hinzu, wie in der <guide>Anleitung</guide> beschrieben.",
     "feature_model_ready": "Modell bereit",
     "feature_model_missing": "Modell noch nicht heruntergeladen. Es wird vor dem nächsten Scan heruntergeladen.",
+    "feature_model_on_demand": "Das Modell wird heruntergeladen, wenn zum ersten Mal jemand eine Bildbeschreibung anfordert.",
     "feature_model_downloading": "Modelle werden heruntergeladen: {{percent}} %",
     "feature_model_failed": "Herunterladen des Modells fehlgeschlagen.",
     "feature_view_job": "Job anzeigen",
@@ -2426,9 +2369,7 @@
     "publicGalleryNamesMore_one": "{{names}} und {{count}} weitere Person",
     "publicGalleryNamesMore_other": "{{names}} und {{count}} weitere",
     "publicGalleryConfirmNote": "Diese Fotos sind bereits öffentlich, über die eigenen Links der jeweiligen Benutzer. Benutzer können die Galerie jederzeit in ihren Einstellungen verlassen.",
-    "publicGalleryConfirmButton": "Galerie öffnen",
-    "ram_warning_header": "Hoher RAM-Bedarf möglich",
-    "heavyweight_process_warning": "Mehr als 3 rechenintensive Prozesse benötigen wahrscheinlich mehr als 16 GB RAM. Bitte bedenke das, bevor du fortfährst."
+    "publicGalleryConfirmButton": "Galerie öffnen"
   },
   "countstats": {
     "photos": "Fotos",
@@ -2502,22 +2443,24 @@
     "nameplaceholder": "Name",
     "reviewfaces": "Gesichter prüfen",
     "namepeople": "Personen benennen",
-    "facestoreview_one": "{{shown}} Gesicht zu prüfen",
-    "facestoreview_other": "{{shown}} Gesichter zu prüfen",
+    "facestoreview_one": "{{shown}} Gesicht zu benennen oder zu prüfen",
+    "facestoreview_other": "{{shown}} Gesichter zu benennen oder zu prüfen",
     "personactions": "Personenaktionen",
     "deletepersonnamed": "{{name}} löschen?",
     "deletepersonremoved": "{{name}} wird aus Personen entfernt. Die Fotos bleiben in deiner Bibliothek.",
-    "deletepersonfaces_one": "Das {{count}} als {{name}} gekennzeichnete Gesicht kommt zurück zu den unbekannten Gesichtern, wo du es neu kennzeichnen kannst.",
-    "deletepersonfaces_other": "Die {{count}} als {{name}} gekennzeichneten Gesichter kommen zurück zu den unbekannten Gesichtern, wo du sie neu kennzeichnen kannst.",
+    "deletepersonfaces_one": "Das {{count}} Gesicht mit dem Namen {{name}} hat dann keinen Namen mehr. Du kannst es auf der Gesichter-Seite wieder benennen.",
+    "deletepersonfaces_other": "Die {{count}} Gesichter mit dem Namen {{name}} haben dann keinen Namen mehr. Du kannst sie auf der Gesichter-Seite wieder benennen.",
     "removephotostitle_one": "{{count}} Foto von {{name}} entfernen?",
     "removephotostitle_other": "{{count}} Fotos von {{name}} entfernen?",
-    "removephotosdescription_one": "Die Kennzeichnung von {{name}} auf diesem Foto wird entfernt, und das Gesicht kommt zurück zu den unbekannten Gesichtern. Das Foto bleibt in deiner Bibliothek und in allen Alben.",
-    "removephotosdescription_other": "Die Kennzeichnungen von {{name}} auf diesen Fotos werden entfernt, und die Gesichter kommen zurück zu den unbekannten Gesichtern. Die Fotos bleiben in deiner Bibliothek und in allen Alben.",
+    "removephotosdescription_one": "Das Gesicht von {{name}} auf diesem Foto hat dann keinen Namen mehr. Das Foto bleibt in deiner Bibliothek und in allen Alben.",
+    "removephotosdescription_other": "Die Gesichter von {{name}} auf diesen Fotos haben dann keinen Namen mehr. Die Fotos bleiben in deiner Bibliothek und in allen Alben.",
     "mergeinto": "Mit {{name}} zusammenführen",
     "mergeintomenu": "Zusammenführen mit…",
     "mergepersontitle": "{{source}} mit {{target}} zusammenführen?",
     "mergepersonfaces_one": "Das {{count}} Gesicht von {{source}} geht an {{target}}.",
     "mergepersonfaces_other": "Alle {{count}} Gesichter von {{source}} gehen an {{target}}.",
+    "mergepersonsuggestions_one": "Das {{count}} Gesicht von {{source}} wird auf der Gesichter-Seite zum Vorschlag für {{target}}.",
+    "mergepersonsuggestions_other": "Die {{count}} Gesichter von {{source}} werden auf der Gesichter-Seite zu Vorschlägen für {{target}}.",
     "mergepersonremoved": "{{source}} wird aus Personen entfernt. {{target}} behält Namen und Titelbild.",
     "mergeperson": "Personen zusammenführen",
     "mergepickertitle": "{{name}} zusammenführen mit…",
@@ -2528,7 +2471,51 @@
     "numberofpeople_one": "{{count}} Person",
     "numberofpeople_other": "{{count}} Personen",
     "numberingroup_one": "{{count}} Person in {{name}}",
-    "numberingroup_other": "{{count}} Personen in {{name}}"
+    "numberingroup_other": "{{count}} Personen in {{name}}",
+    "filter": "Filter",
+    "filtershown": "Sichtbar",
+    "filterhidden": "Ausgeblendet",
+    "minphotos": "Mindestens so viele Fotos",
+    "numberhidden_one": "{{count}} ausgeblendete Person",
+    "numberhidden_other": "{{count}} ausgeblendete Personen",
+    "filteremptytitle": "Niemand passt",
+    "filteremptydescription": "Ausgeblendete Personen und Personen auf weniger Fotos werden weggelassen.",
+    "clearfilter": "Filter löschen",
+    "hide": "Ausblenden",
+    "unhide": "Wieder einblenden",
+    "selectperson": "{{name}} auswählen",
+    "selectedcount_one": "{{count}} Person ausgewählt",
+    "selectedcount_other": "{{count}} Personen ausgewählt",
+    "selectall": "Alle auswählen"
+  },
+  "mergesuggestions": {
+    "open": "Vorgeschlagene Zusammenführungen",
+    "title": "Vorgeschlagene Zusammenführungen",
+    "description": "Diese Personen sehen sich ähnlich. Führe ein Paar zusammen, das eine einzige Person ist: Die Person rechts geht in der Person links auf. Markierst du ein Paar als nicht dieselbe Person, wird es nicht noch einmal vorgeschlagen.",
+    "filter": "Welche Personen verglichen werden",
+    "all": "Alle",
+    "named": "Mit Namen",
+    "unnamedpeople": "Ohne Namen",
+    "unnamed": "Person ohne Namen",
+    "faces_one": "{{count}} Gesicht",
+    "faces_other": "{{count}} Gesichter",
+    "similarity": "{{percent}} % ähnlich",
+    "mergesinto": "{{source}} wird mit {{target}} zusammengeführt",
+    "select": "{{source}} und {{target}} auswählen",
+    "merge": "Zusammenführen",
+    "notsame": "Nicht dieselbe Person",
+    "mergeselected_one": "{{count}} ausgewähltes zusammenführen",
+    "mergeselected_other": "{{count}} ausgewählte zusammenführen",
+    "mergeconfident_one": "{{count}} sicheres Paar zusammenführen",
+    "mergeconfident_other": "Alle {{count}} sicheren Paare zusammenführen",
+    "confidenthint": "Sichere Paare sind zu {{percent}} % oder mehr ähnlich.",
+    "bulktitle_one": "{{count}} Personenpaar zusammenführen?",
+    "bulktitle_other": "{{count}} Personenpaare zusammenführen?",
+    "bulkmessage": "In jedem Paar wird die Person rechts mit der Person links zusammengeführt: Ihre Gesichter wandern hinüber, und sie wird aus Personen entfernt. Ein Paar, dessen Person schon zusammengeführt oder gelöscht wurde, wird übersprungen.",
+    "bulkconfirm_one": "{{count}} Paar zusammenführen",
+    "bulkconfirm_other": "{{count}} Paare zusammenführen",
+    "none": "Keine Vorschläge. Keine dieser Personen sieht einer anderen ähnlich.",
+    "done": "Fertig"
   },
   "personbirthdate": {
     "menuadd": "Geburtsdatum hinzufügen…",
@@ -2560,8 +2547,7 @@
       "days_one": "{{count}} Tag alt",
       "days_other": "{{count}} Tage alt",
       "newborn": "Neugeboren"
-    },
-    "placeholder": "Tag auswählen"
+    }
   },
   "persongroups": {
     "title": "Gruppen",
@@ -2661,7 +2647,23 @@
     "newalbumincollection": "Es kommt in die Sammlung {{name}}.",
     "share": "Teilen",
     "addphotos": "Fotos hinzufügen",
-    "clicktorename": "Zum Umbenennen klicken"
+    "clicktorename": "Zum Umbenennen klicken",
+    "selectalbum": "{{title}} auswählen",
+    "merge": "Zusammenführen",
+    "mergetitle": "Alben zusammenführen",
+    "mergeintolabel": "Album, das bleibt",
+    "mergeexplanation_one": "Die Fotos und geteilten Mitglieder des anderen ausgewählten Albums kommen in das Album, das bleibt, und das andere Album wird gelöscht. Kommentare und Likes zu seinen Fotos gehen verloren.",
+    "mergeexplanation_other": "Die Fotos und geteilten Mitglieder der anderen {{count}} ausgewählten Alben kommen in das Album, das bleibt, und diese Alben werden gelöscht. Kommentare und Likes zu ihren Fotos gehen verloren.",
+    "mergetargetrequired": "Wähle das Album, das bleiben soll",
+    "mergefailed": "Die Alben konnten nicht zusammengeführt werden",
+    "bulkdeletetitle_one": "{{count}} Album löschen?",
+    "bulkdeletetitle_other": "{{count}} Alben löschen?",
+    "bulkdeletemessage_one": "Dieses Album wird gelöscht. Seine Fotos und Videos bleiben in deiner Bibliothek.",
+    "bulkdeletemessage_other": "Diese {{count}} Alben werden gelöscht. Ihre Fotos und Videos bleiben in deiner Bibliothek.",
+    "selectedcount_one": "{{count}} Album ausgewählt",
+    "selectedcount_other": "{{count}} Alben ausgewählt",
+    "mergeinto": "Zusammenführen…",
+    "clearselection": "Auswahl aufheben"
   },
   "albumcollections": {
     "title": "Sammlungen",
@@ -2723,17 +2725,16 @@
     "selected_one": "{{count}} Gesicht",
     "selected_other": "{{count}} Gesichter",
     "newperson": "Neue Person",
-    "personname": "Name der Person",
+    "personname": "Name",
     "addperson": "Person hinzufügen",
-    "recentlytagged": "Zuletzt benannt",
-    "numberselected": "{{number}} ausgewählte(s) Gesicht(er) kennzeichnen als…"
+    "recentlytagged": "Zuletzt benannt"
   },
   "facesdashboard": {
     "showeveryone": "Gesichter aller Benutzer anzeigen",
     "oneperson": "Eine Person",
     "numberoffaces": "{{number}} Gesichter",
     "selectedfaces": "{{number}} ausgewählt",
-    "explanationdeleting": "Das Gesicht und seine Vorschaubilder löschen",
+    "explanationdeleting": "Die ausgewählten Gesichter löschen",
     "findmorehint": "Sucht in allen deinen Fotos nach den Personen, die du benannt hast. Was es findet, erscheint unter „{{tab}}“.",
     "train": "Weitere Fotos dieser Personen finden",
     "trainshort": "Weitere Fotos finden",
@@ -2744,7 +2745,8 @@
     "expandall": "Alle Gruppen ausklappen",
     "sortby": "Sortieren nach",
     "sortbyconfidence": "Sicherste zuerst",
-    "sortbydate": "Datum",
+    "sortbydate": "Älteste zuerst",
+    "sortbynewest": "Neueste zuerst",
     "personorder": "Personen ordnen",
     "personorderbyname": "A–Z",
     "personorderbycount": "Meiste Gesichter",
@@ -2754,12 +2756,12 @@
     "peopleyounamed": "Personen mit Namen",
     "everyonehint": "„Alle“ zeigt auch Gesichter, die ähnlich aussehen und noch keinen Namen haben.",
     "minconfidence": "Wie sicher ein Vorschlag sein muss",
-    "clusterscounter_one": "{{count}} Cluster",
-    "clusterscounter_other": "{{count}} Cluster",
+    "clusterscounter_one": "{{count}} Gruppe insgesamt",
+    "clusterscounter_other": "{{count}} Gruppen insgesamt",
     "personscounter_one": "{{count}} Person",
     "personscounter_other": "{{count}} Personen",
-    "assumedpersonscounter_one": "{{count}} vermutete Person",
-    "assumedpersonscounter_other": "{{count}} vermutete Personen",
+    "assumedpersonscounter_one": "{{count}} Person vorgeschlagen",
+    "assumedpersonscounter_other": "{{count}} Personen vorgeschlagen",
     "facescounter_one": "{{count}} Gesicht",
     "facescounter_other": "{{count}} Gesichter",
     "clusteredfacescounter_one": "{{count}} gruppiertes Gesicht",
@@ -2789,7 +2791,7 @@
     "legendtitle": "Wie sicher jeder Vorschlag ist",
     "legendover": "Über {{percent}}",
     "legendatmost": "{{percent}} oder weniger",
-    "legendhover": "Zeig auf ein Gesicht, um den genauen Wert zu sehen",
+    "legendhover": "Zeig auf ein Gesicht, um zu sehen, wie sicher LibrePhotos ist",
     "renameperson": "{{name}} umbenennen",
     "addname": "Namen hinzufügen",
     "addnamefor": "Namen für {{name}} hinzufügen",
@@ -2829,13 +2831,11 @@
     "selectiontools": "Ausgewählte Gesichter",
     "answerbar": "Dieses Gesicht",
     "alreadyanswered": "Zu diesem Gesicht gibt es schon eine Antwort.",
-    "explanationadding": "Zu einer bestehenden Gesichts-ID hinzufügen oder eine neue Gesichts-ID erstellen",
-    "explanationtraining": "Ähnliche Gesichter erkennen und Übereinstimmungen suchen",
-    "explanationvalidate": "Bestätigen, dass alle Gesichter dieser Gruppe zu dieser Person gehören, und sie der entsprechenden Gesichts-ID hinzufügen",
-    "clusters": "Cluster",
-    "classifications": "Klassifizierungen",
-    "movetounknown": "Nach „Unknown - Other“ verschieben",
-    "selectgroup": "Alle Gesichter von {{name}} auswählen"
+    "isthis": "Ist das {{name}}?",
+    "isthisreally": "Ist das wirklich {{name}}?",
+    "whoisthis": "Wer ist das?",
+    "restoreto": "Dieses Gesicht {{name}} zurückgeben?",
+    "restorethis": "Dieses Gesicht wiederherstellen?"
   },
   "scan": "Scannen",
   "socialgraph": "Sozialer Graph",
@@ -2843,7 +2843,7 @@
   "nodata": "Keine Daten",
   "nosocialgraph": "Kein sozialer Graph",
   "fetchingsocialgraph": "Sozialer Graph wird abgerufen…",
-  "faceclusterexplanation": "Personen mit ähnlich aussehenden Gesichtern sollten in diesem Diagramm näher beieinander liegen. Klicke auf ein Gesicht, um Details zu sehen.",
+  "faceclusterexplanation": "Jeder Punkt ist ein Gesicht. Ähnlich aussehende Gesichter liegen nah beieinander. Klicke auf einen Punkt, um mehr zu sehen.",
   "faceclusterloading": "Die Gesichter werden verglichen…",
   "all": "Alle",
   "clicktoview": "Klicken, um das Foto anzusehen",
@@ -2954,9 +2954,9 @@
     "unsharingalbumtitle": "Teilen des Albums beenden",
     "addfacestoperson_one": "{{count}} Gesicht als {{personName}} benannt",
     "addfacestoperson_other": "{{count}} Gesichter als {{personName}} benannt",
-    "addfacestopersontitle": "Gesichter zu Person hinzufügen",
-    "addfacestwins_one": "Außerdem {{count}} passendes Gesicht in derselben Serienaufnahme oder Duplikatgruppe benannt",
-    "addfacestwins_other": "Außerdem {{count}} passende Gesichter in derselben Serienaufnahme oder Duplikatgruppe benannt",
+    "addfacestopersontitle": "Gesicht benannt",
+    "addfacestwins_one": "Dasselbe Gesicht auf {{count}} fast identischen Foto hat den Namen jetzt auch",
+    "addfacestwins_other": "Dasselbe Gesicht auf {{count}} fast identischen Fotos hat den Namen jetzt auch",
     "facefoundinbox": "Das Gesicht wurde in deinem Rahmen gefunden und als Person {{personName}} benannt",
     "deletefaces_one": "{{count}} Gesicht gelöscht",
     "deletefaces_other": "{{count}} Gesichter gelöscht",
@@ -2968,13 +2968,14 @@
     "restorefacelabels_other": "{{count}} Gesichter sind wieder wie vorher",
     "restorefacelabelstitle": "Rückgängig gemacht",
     "undounconfirmed": "Der Server hat das Rückgängigmachen noch nicht bestätigt. Lade die Seite später neu, um zu sehen, ob alles zurück ist.",
+    "saveunconfirmed": "Eine Speicherung hat nicht geantwortet. Es wird geprüft, was der Server behalten hat.",
     "keepnewerratings_one": "{{count}} Foto wurde seitdem neu bewertet und behält seine Bewertung",
     "keepnewerratings_other": "{{count}} Fotos wurden seitdem neu bewertet und behalten ihre Bewertungen",
     "keepnewerfacelabels_one": "{{count}} Gesicht wurde seitdem neu benannt und bleibt so",
     "keepnewerfacelabels_other": "{{count}} Gesichter wurden seitdem neu benannt und bleiben so",
-    "trainingstarted": "Analyse gestartet",
+    "trainingstarted": "LibrePhotos sucht. Neue Vorschläge erscheinen auf der Gesichter-Seite.",
     "trainingstartedtitle": "Weitere Fotos dieser Personen finden",
-    "trainingfailed": "Die Analyse konnte nicht gestartet werden. Die Gesichtsgruppierung ist auf diesem Server möglicherweise deaktiviert.",
+    "trainingfailed": "LibrePhotos konnte die Suche nicht starten. „Ähnliche Gesichter gruppieren“ ist in den Seiteneinstellungen möglicherweise ausgeschaltet.",
     "rescanfaces": "Scan gestartet",
     "rescanfacestitle": "Gesichter erneut scannen",
     "rescanfacesfailed": "Der Scan konnte nicht gestartet werden. Die Gesichtserkennung ist auf diesem Server möglicherweise deaktiviert.",
@@ -2998,11 +2999,18 @@
     "renamepersongroup": "Gruppe {{oldName}} heißt jetzt {{newName}}.",
     "deletepersongroup": "Gruppe {{name}} gelöscht. Die Personen darin bleiben unter Personen.",
     "persongrouptitle": "Gruppen",
-    "removefromperson_one": "{{count}} Foto. Das Gesicht darauf ist jetzt bei den unbekannten Gesichtern.",
-    "removefromperson_other": "{{count}} Fotos. Die Gesichter darauf sind jetzt bei den unbekannten Gesichtern.",
+    "removefromperson_one": "{{count}} Foto. Das Gesicht darauf hat jetzt keinen Namen mehr.",
+    "removefromperson_other": "{{count}} Fotos. Die Gesichter darauf haben jetzt keinen Namen mehr.",
     "removefrompersontitle": "Von {{name}} entfernt",
     "mergeperson": "{{sourceName}} gehört jetzt zu {{targetName}}.",
     "mergepersontitle": "Personen zusammengeführt",
+    "mergesuggestedpeoplenonetitle": "Keine Personen zusammengeführt",
+    "mergesuggestedpeople_one": "{{count}} Personenpaar zusammengeführt.",
+    "mergesuggestedpeople_other": "{{count}} Personenpaare zusammengeführt.",
+    "mergesuggestedpeopleskipped_one": "{{count}} Paar wurde übersprungen: Eine seiner Personen war schon zusammengeführt oder gelöscht.",
+    "mergesuggestedpeopleskipped_other": "{{count}} Paare wurden übersprungen: Eine ihrer Personen war schon zusammengeführt oder gelöscht.",
+    "mergesuggestedpeoplefailed_one": "{{count}} Paar konnte nicht zusammengeführt werden. Versuch es noch einmal.",
+    "mergesuggestedpeoplefailed_other": "{{count}} Paare konnten nicht zusammengeführt werden. Versuch es noch einmal.",
     "facetagsnotwritten": "Die Gesichter sind gespeichert, aber ihre Tags wurden nicht in alle Dateien geschrieben: {{error}}",
     "facetagsnotwrittentitle": "Gesichtstags nicht geschrieben",
     "setcoverphoto": "Titelbild festgelegt",
@@ -3236,12 +3244,20 @@
     "setrightskept_one": "{{count}} Foto hat seine eigenen behalten.",
     "setrightskept_other": "{{count}} Fotos haben ihre eigenen behalten.",
     "setrightsnone": "Nichts geändert.",
+    "mergealbums_one": "{{count}} Album zusammengeführt",
+    "mergealbums_other": "{{count}} Alben zusammengeführt",
+    "mergealbumstitle": "Alben zusammengeführt",
+    "deletealbumsbulk_one": "{{count}} Album gelöscht",
+    "deletealbumsbulk_other": "{{count}} Alben gelöscht",
+    "deletealbumsbulktitle": "Alben gelöscht",
     "confirmallfailed": "Nicht alle Gesichter von {{name}} konnten geladen werden. Es wurde nichts bestätigt. Versuch es noch einmal.",
     "selectallfailed": "Nicht alle Gesichter von {{name}} konnten geladen werden. Es wurde nichts ausgewählt. Versuch es noch einmal.",
-    "removefacestoperson_one": "{{count}} Gesicht nach „Unknown - Other“ verschoben",
-    "removefacestoperson_other": "{{count}} Gesichter nach „Unknown - Other“ verschoben",
-    "removefacesnotsuggested_one": "Das Gesicht wurde nach „Unknown - Other“ verschoben. {{names}} wird für dieses Gesicht nicht mehr vorgeschlagen.",
-    "removefacesnotsuggested_other": "{{count}} Gesichter wurden nach „Unknown - Other“ verschoben. {{names}} wird für diese Gesichter nicht mehr vorgeschlagen."
+    "peoplehidden_one": "{{count}} Person ausgeblendet",
+    "peoplehidden_other": "{{count}} Personen ausgeblendet",
+    "peopleshown_one": "{{count}} Person wieder eingeblendet",
+    "peopleshown_other": "{{count}} Personen wieder eingeblendet",
+    "labelled_one": "{{count}} Foto markiert.",
+    "labelled_other": "{{count}} Fotos markiert."
   },
   "rules": {
     "1": "Ortszeit aus dem EXIF-Tag DATE_TIME_ORIGINAL",
@@ -3426,7 +3442,7 @@
     },
     "people": {
       "title": "Keine Personen gefunden",
-      "description": "Scanne deine Bibliothek nach Gesichtern und benenne sie, um Fotos nach Personen zu ordnen."
+      "description": "LibrePhotos findet die Gesichter in deinen Fotos. Sag, wer sie sind, und jede Person bekommt hier eine Seite."
     },
     "places": {
       "title": "Keine Orte gefunden",
@@ -3447,7 +3463,7 @@
     },
     "faces": {
       "title": "Keine Gesichter gefunden",
-      "description": "Scanne deine Fotos, um Gesichter zu erkennen. Danach kannst du sie benennen, um deine Fotos nach Personen zu ordnen."
+      "description": "LibrePhotos sucht nach Gesichtern, wenn es deine Fotos scannt. Danach kannst du sagen, wer sie sind."
     },
     "dataviz": {
       "title": "Nicht genug Daten",
@@ -3455,7 +3471,7 @@
     },
     "socialgraph": {
       "title": "Keine sozialen Verbindungen gefunden",
-      "description": "Der soziale Graph zeigt Verbindungen zwischen Personen, die zusammen auf Fotos zu sehen sind. Benenne Gesichter, um Beziehungen zu sehen."
+      "description": "Der soziale Graph zeigt, wer zusammen auf deinen Fotos zu sehen ist. Benenne zuerst Personen."
     },
     "wordcloud": {
       "title": "Keine Daten verfügbar",
@@ -3472,9 +3488,7 @@
     "scanning": {
       "refreshButton": "Neu laden",
       "progress_one": "{{current, number}} / {{count, number}} Element verarbeitet",
-      "progress_other": "{{current, number}} / {{count, number}} Elemente verarbeitet",
-      "titlewithjob": "Scan läuft: {{job}}",
-      "refresh": "Lade die Seite neu, um neu gescannte Fotos zu sehen."
+      "progress_other": "{{current, number}} / {{count, number}} Elemente verarbeitet"
     },
     "goToLibrary": "Zur Bibliothek",
     "goToFaces": "Personen benennen",
@@ -3505,16 +3519,16 @@
     },
     "facesTab": {
       "inferred": {
-        "title": "Nichts zu prüfen",
-        "description": "Bei der aktuellen Konfidenz gibt es keine Vorschläge. Senke die Konfidenz oder trainiere die Gesichter, um neue Vorschläge zu erhalten."
+        "title": "Keine Vorschläge",
+        "description": "Benenne noch ein paar Gesichter und wähle dann „Weitere Fotos dieser Personen finden“. Oder öffne „Filter“ und senke, wie sicher ein Vorschlag sein muss."
       },
       "unknown": {
-        "title": "Keine unbekannten Gesichter",
-        "description": "Jedes erkannte Gesicht ist benannt oder einer Person vorgeschlagen."
+        "title": "Hier ist nichts mehr",
+        "description": "Jedes Gesicht hat einen Namen oder einen Vorschlag."
       },
       "labeled": {
-        "title": "Noch keine benannten Gesichter",
-        "description": "Benenne Gesichter in den Tabs mit vorgeschlagenen oder unbekannten Gesichtern, um deine Fotos nach Personen zu ordnen."
+        "title": "Du hast noch niemanden benannt",
+        "description": "Sag, wer auf deinen Fotos ist. Dann bekommt jede Person eine Seite mit all ihren Fotos."
       },
       "deleted": {
         "title": "Keine gelöschten Gesichter",
@@ -3522,8 +3536,8 @@
       },
       "show": {
         "labeled": "Benannte Gesichter anzeigen",
-        "inferred": "Vorgeschlagene Gesichter anzeigen",
-        "unknown": "Unbekannte Gesichter anzeigen",
+        "inferred": "Vorschläge anzeigen",
+        "unknown": "Noch nicht erkannte Gesichter anzeigen",
         "deleted": "Gelöschte Gesichter anzeigen"
       }
     },
@@ -3540,7 +3554,6 @@
   "skip": "Überspringen",
   "continue": "Weiter",
   "mediafilter": {
-    "all": "Alle",
     "allmedia": "Alle Medien",
     "photos": "Nur Fotos",
     "videos": "Nur Videos",
@@ -3647,39 +3660,21 @@
     }
   },
   "timelinefilter": {
-    "button": "Filter",
-    "title": "Zeitleiste filtern",
     "activecount_one": "{{count}} Filter aktiv",
     "activecount_other": "{{count}} Filter aktiv",
-    "mediatype": "Medientyp",
-    "media": {
-      "photos": "Fotos",
-      "videos": "Videos"
-    },
-    "hide": "In der Zeitleiste ausblenden",
-    "screenshots": "Screenshots",
-    "documents": "Dokumente",
-    "showonly": "Nur anzeigen",
-    "favorites": "Favoriten",
-    "isdefault": "Das ist deine Standardansicht",
-    "yourdefault": "Dein Standard: {{summary}}",
-    "reset": "Auf Standard zurücksetzen",
-    "save": "Als Standard speichern",
-    "filtered": "Gefiltert: {{summary}}",
-    "summary": {
-      "photos": "Fotos",
-      "videos": "Videos",
-      "favorites": "nur Favoriten",
-      "noscreenshots": "keine Screenshots",
-      "nodocuments": "keine Dokumente",
-      "everything": "alles"
-    },
     "empty": {
-      "title": "Nichts passt zu diesem Filter",
-      "description": "Ändere den Filter, um mehr aus deiner Bibliothek zu sehen.",
+      "title": "Nichts anzuzeigen",
+      "hint": "Deine Zeitleiste blendet manche Arten von Fotos aus. Das änderst du in den Ansichtsoptionen.",
       "action": "Alles anzeigen"
-    },
-    "savefailed": "Deine Standardansicht konnte nicht gespeichert werden. Bitte versuch es noch einmal."
+    }
+  },
+  "timelineshows": {
+    "title": "In meiner Zeitleiste",
+    "favorites": "Nur Favoriten",
+    "last": "Die Zeitleiste braucht Fotos oder Videos.",
+    "rejected": "Abgelehnte",
+    "picksonly": "Nur ausgewählte",
+    "colorlabel": "Farbmarkierung"
   },
   "numberofphotos_one": "{{count}} Foto",
   "numberofphotos_other": "{{count}} Fotos",
@@ -3848,12 +3843,10 @@
       "camera": "Kamera",
       "exposure": "Belichtung",
       "rating": "Bewertung",
-      "taken": "Aufnahmedatum",
       "location": "Standort",
       "file": "Datei"
     },
     "people": {
-      "placeholder": "Person hinzufügen",
       "hint": "Fotos, auf denen alle gemeinsam zu sehen sind",
       "nothingfound": "Keine Person mit diesem Namen",
       "facecount_one": "{{count}} Gesicht",
@@ -3872,7 +3865,6 @@
       "placeholder": "Beliebiges Objektiv"
     },
     "nosuggestions": "Keines deiner Fotos hat diesen Wert",
-    "countshint": "Die Zahlen beziehen sich auf Fotos in deiner Bibliothek, nicht auf diese Ergebnisse.",
     "range": {
       "iso": "ISO",
       "aperture": "Blende",
@@ -3907,10 +3899,11 @@
       "thisyear": "Dieses Jahr",
       "lastyear": "Letztes Jahr",
       "last12months": "Letzte 12 Monate",
-      "any": "Beliebiger Tag"
+      "without": "Kein Datum",
+      "from": "Ab {{day}}",
+      "until": "Bis {{day}}"
     },
     "location": {
-      "any": "Beliebig",
       "with": "Mit Standort",
       "without": "Ohne Standort"
     },
@@ -3925,33 +3918,11 @@
     "show_other": "{{count}} Fotos anzeigen",
     "chip": {
       "remove": "Filter entfernen: {{label}}",
-      "person": "Mit {{name}}",
       "unknownperson": "Mit einer Person, die nicht in deiner Liste ist",
       "similar": "Wie dieses Foto",
-      "make": "Hersteller: {{value}}",
-      "camera": "Kamera: {{value}}",
       "lens": "Objektiv: {{value}}",
-      "between": "{{name}} {{low}} bis {{high}}",
-      "atleast": "{{name}} {{low}} oder mehr",
-      "atmost": "{{name}} bis {{high}}",
-      "faster": "{{name}} {{high}} oder schneller",
-      "betweenseconds": "{{name}} {{low}}–{{high}} s",
-      "longer": "{{name}} {{low}} oder länger",
-      "equals": "{{name}} {{value}}",
-      "favorites": "Nur Favoriten",
       "rating_one": "{{count}} Stern oder mehr",
-      "rating_other": "{{count}} Sterne oder mehr",
-      "takenbetween": "Aufgenommen {{after}} bis {{before}}",
-      "takenafter": "Aufgenommen ab {{day}}",
-      "takenbefore": "Aufgenommen bis {{day}}",
-      "withlocation": "Mit Standort",
-      "withoutlocation": "Ohne Standort",
-      "filetype": {
-        "image": "Hauptdatei ist ein Bild",
-        "raw": "Hat eine RAW-Datei",
-        "video": "Hauptdatei ist ein Video"
-      },
-      "extension": ".{{value}}-Dateien"
+      "rating_other": "{{count}} Sterne oder mehr"
     },
     "empty": {
       "title": "Keine Fotos passen zu diesen Filtern",
@@ -3960,11 +3931,30 @@
     },
     "nofilters": {
       "title": "Filter wählen",
-      "description": "Öffne die Filter, um deine Fotos nach Personen, Kamera, Belichtung, Bewertung, Datum, Standort oder Datei aufzulisten."
+      "hint": "Mit dem Filtersymbol im Suchfeld listest du deine Fotos nach Person, Kamera, Datum, Ort und mehr auf."
     },
     "rejected": {
       "title": "Suchfilter nicht angewendet",
       "description": "{{message}}. Entferne oder ändere den Filter, um Ergebnisse zu sehen."
+    },
+    "find": "In {{group}} suchen",
+    "group": {
+      "taken": "Datum",
+      "kind": "Typ"
+    },
+    "more": "Mehr",
+    "morehint": "ISO, Bewertung, Datei",
+    "moretitle": "Weitere Filter",
+    "reset": "Zurücksetzen",
+    "showphotos": "Fotos anzeigen",
+    "scopehint": "Nur Fotos von dieser Seite",
+    "scope": {
+      "album": "Album",
+      "event": "Ereignis",
+      "thing": "Ding",
+      "tag": "Tag",
+      "place": "Ort",
+      "folder": "Ordner"
     }
   },
   "allmetadata": {
@@ -4119,7 +4109,7 @@
       "downloadingunsized": "{{version}} wird heruntergeladen: {{received}}",
       "verifying": "Die heruntergeladene Datei wird geprüft…",
       "extracting": "{{version}} wird entpackt…",
-      "ready": "{{version}} ist heruntergeladen und geprüft. Der Neustart dauert ein bis zwei Minuten, und diese Seite lädt neu, sobald LibrePhotos wieder da ist. Deine aktuelle Version bleibt im Ordner librephotos-old erhalten.",
+      "ready": "{{version}} ist heruntergeladen und geprüft. Der Neustart dauert ein bis zwei Minuten, und diese Seite lädt neu, sobald LibrePhotos wieder da ist. Deine aktuelle Version bleibt als Weg zurück daneben erhalten: librephotos-old unter Windows und Linux, LibrePhotos Server.app-old auf einem Mac.",
       "restart": "Neu starten und aktualisieren",
       "restartanyway": "Trotzdem neu starten",
       "restarting": "LibrePhotos startet neu, um auf {{version}} zu aktualisieren. Diese Seite lädt neu, sobald es wieder da ist.",
@@ -4137,7 +4127,7 @@
         "unknown": "Etwas ist schiefgelaufen ({{code}}). Versuch es noch einmal oder aktualisiere manuell."
       },
       "unsupported": {
-        "read_only": "LibrePhotos kann sich hier nicht selbst aktualisieren: Es kann nicht neben seinen Programmordner schreiben (zum Beispiel unter Program Files). Folge stattdessen der Update-Anleitung.",
+        "read_only": "LibrePhotos kann sich hier nicht selbst aktualisieren: Es kann nicht neben seinen Programmordner schreiben (zum Beispiel unter Program Files oder in einem Ordner „Programme“, den du nicht ändern darfst). Folge stattdessen der Update-Anleitung.",
         "data_in_program_folder": "LibrePhotos kann sich hier nicht selbst aktualisieren: Der Datenordner liegt im Programmordner, der bei einem Update ersetzt wird. Folge stattdessen der Update-Anleitung.",
         "library_in_program_folder": "LibrePhotos kann sich hier nicht selbst aktualisieren: Ein Fotoordner (der Fotos-Ordner, ein Scan-Verzeichnis, ein Upload- oder Bibliotheksordner) liegt im Programmordner, der bei einem Update ersetzt wird. Verschiebe die Fotos dort heraus oder folge stattdessen der Update-Anleitung."
       },
@@ -4297,6 +4287,10 @@
     "remove_small_thumbnails": {
       "title": "Die kleinen Vorschaubilder entfernen",
       "description": "LibrePhotos 1.6 und älter hat von jedem Foto ein zweites, kleineres Vorschaubild behalten, das nichts mehr zeigt. Das löscht sie und gibt Speicherplatz frei. Deine Fotos werden nicht verändert."
+    },
+    "measure_faces": {
+      "title": "Ältere Gesichter vermessen",
+      "description": "Zu jedem Gesicht wird jetzt gespeichert, wie scharf sein Vorschaubild ist und wie groß es auf dem Foto ist. Gesichter, die vor diesem Update gefunden wurden, bekommen beides jetzt, anhand ihrer Vorschaubilder. Deine Fotos werden nicht verändert."
     }
   },
   "movephotos": {
@@ -4612,9 +4606,8 @@
       "places": "Orte auf der Karte",
       "elsewhere": "Deine {{size}} anderswo zu speichern, würde etwa kosten",
       "ours": "LibrePhotos, auf deinem eigenen Server",
-      "ask": "LibrePhotos ist kostenlos und Open Source, entwickelt von einer Handvoll Freiwilliger in ihrer Freizeit. Wenn es dir Geld spart, überleg dir bitte, etwas zurückzugeben.",
-      "footer": "Oder <translate>hilf beim Übersetzen</translate>. Du siehst diese Meldung nur einmal.",
-      "done": "LibrePhotos hat deine Fotos gescannt, Gesichter und Orte gefunden und Bildbeschreibungen geschrieben."
+      "ask": "Hallo, ich bin Niaz und kümmere mich um LibrePhotos. Dahinter stehen keine Investoren und keine Werbung: Bezahlt wird es von den Menschen, die es nutzen. Wenn es für dich ein Cloud-Abo ersetzt, hält ein Teil davon für LibrePhotos es unabhängig.",
+      "footer": "Oder <translate>hilf beim Übersetzen</translate>. Du siehst diese Meldung nur einmal."
     }
   },
   "rewind": {
@@ -4652,8 +4645,8 @@
     "stayedhome": "All das ist zu Hause geblieben.",
     "private": "Jedes Gesicht, jeder Ort und jede Bildbeschreibung wurde auf deinem eigenen Server ermittelt. Keine Werbung, und niemand hat eine KI mit deinen Erinnerungen trainiert.",
     "saved": "dieses Jahr gespart im Vergleich zum günstigsten Cloud-Tarif, der für deine Bibliothek reicht",
-    "ask": "LibrePhotos wird von Freiwilligen entwickelt. Wenn dich dein Jahresrückblick zum Lächeln gebracht hat, hilf mit, dass es weitergeht.",
-    "askstar": "LibrePhotos ist kostenlos und Open Source, entwickelt von Freiwilligen. Ein Stern auf GitHub hilft anderen, es zu finden."
+    "ask": "Ein weiteres Jahr deiner Fotos, auf deinem eigenen Server. LibrePhotos wird von den Menschen finanziert, die es nutzen, und ein monatliches Sponsoring hält es unabhängig.",
+    "askstar": "Ein Stern auf GitHub hilft anderen, LibrePhotos zu finden. Das dauert nur eine Sekunde."
   },
   "yourplaces": {
     "title": "Deine Orte",
@@ -4914,9 +4907,7 @@
     "prompt_title": "Hilfst du, Bugs in LibrePhotos zu beheben?",
     "prompt_not_now": "Nicht jetzt",
     "prompt_review_one": "Den {{count}} gespeicherten Bericht ansehen",
-    "prompt_review_other": "Die {{count}} gespeicherten Berichte ansehen",
-    "setup_step": "Fehler",
-    "setup_description": "Wähle, ob Fehlerberichte geteilt werden"
+    "prompt_review_other": "Die {{count}} gespeicherten Berichte ansehen"
   },
   "editor": {
     "open": "Bearbeiten (E)",
@@ -5275,6 +5266,7 @@
     "folder_title": "Wo sind deine Fotos?",
     "folder_text": "Deine Fotos bleiben, wo sie sind. LibrePhotos verschiebt oder kopiert sie nicht.",
     "folder_family": "Wähle einen Ordner, der nur für dich ist. Die anderen bekommen ihren eigenen.",
+    "folder_server": "Nutzen auch andere LibrePhotos? Dann wähle einen Ordner, der nur für dich ist.",
     "folder_mac": "Dein Mac fragt vielleicht, ob LibrePhotos den Ordner öffnen darf. Klicke auf Erlauben.",
     "folder_later": "Du kannst den Ordner auch später wählen.",
     "folder_without": "Ohne Ordner weiter",
@@ -5363,6 +5355,15 @@
     "connect_running": "Dieser Computer muss eingeschaltet sein und LibrePhotos muss auf ihm laufen. Die Adresse kann sich ändern. Du findest sie immer hier.",
     "no_address": "LibrePhotos kennt seine Adresse nicht. Verbinde diesen Computer mit deinem Heimnetzwerk und lade diese Seite neu.",
     "qr_label": "QR-Code mit der Adresse von LibrePhotos",
+    "entry": "Handy und Familie",
+    "backup_title": "Dein Handy sichern",
+    "backup_first": "Um dein Handy zu sichern, lass es zuerst diesen Computer erreichen.",
+    "backup_android": "Android: automatisch",
+    "backup_android_text": "Installiere UhuruPhotos, melde dich bei {{address}} an und schalte Cloud backup & sync ein.",
+    "backup_android_get": "UhuruPhotos holen",
+    "backup_iphone": "iPhone: Fotos auswählen",
+    "backup_iphone_text": "Scanne den Code, melde dich an und tippe oben auf das Hochladen-Symbol. Automatische Sicherung gibt es für das iPhone noch nicht.",
+    "backup_off": "Hochladen ist ausgeschaltet.",
     "family": "Lege für jede Person einen Namen und ein Passwort an",
     "trouble_title": "Wenn dein Handy es nicht öffnen kann",
     "trouble_wifi": "Prüfe, ob dein Handy dein normales WLAN nutzt, nicht mobile Daten und nicht ein Gast-WLAN.",
@@ -5383,6 +5384,7 @@
   "usersettings": {
     "advanced": "Erweitert",
     "changed": "Anders als der Standard: {{settings}}",
+    "hideadvanced": "Erweitert ausblenden",
     "look": {
       "title": "Sprache und Aussehen",
       "languagehint": "Wird auch für die Namen der Dinge benutzt, die LibrePhotos in deinen Fotos findet.",
@@ -5414,12 +5416,19 @@
       "about": "Datum, Duplikate, Videos, Rechte und ob deine Änderungen auch in deine Dateien geschrieben werden. Die meisten brauchen das nie.",
       "rating": "Wie du deine besten Fotos markierst",
       "ratinghint": {
-        "favorite": "Ein Klick macht ein Foto zum Favoriten. Wenn du die Markierung entfernst, werden auch die Sterne gelöscht, die ein anderes Programm dem Foto gegeben hat.",
+        "favorite": "Ein Klick macht ein Foto zum Favoriten. Wenn du die Markierung entfernst, bekommt das Foto die Sterne zurück, die es vorher hatte.",
         "stars": "Gib einem Foto 1 bis 5 Sterne. Fotos mit {{stars}} oder mehr Sternen sind deine Favoriten."
+      },
+      "labels": "Auswahl und Farbmarkierungen",
+      "labelshint": "Bei „Automatisch“ erscheinen sie, sobald ein Foto eine hat, zum Beispiel aus Lightroom oder digiKam.",
+      "labelsoptions": {
+        "auto": "Automatisch",
+        "on": "An",
+        "off": "Aus"
       },
       "files": "Dateien, Favoriten und Zeitzone",
       "favoritestars": "Sterne für einen Favoriten",
-      "favoritestarshint": "Fotos mit mindestens so vielen Sternen stehen auf der Favoriten-Seite. Ein neuer Favorit bekommt so viele Sterne.",
+      "favoritestarshint": "Fotos mit mindestens so vielen Sternen stehen auf der Favoriten-Seite. Ein neuer Favorit bekommt mindestens so viele Sterne.",
       "timezone": "Zeitzone",
       "timezonehint": "Wird für Videos und Fotos benutzt, die nicht sagen, in welcher Zeitzone sie aufgenommen wurden, und um für Erinnerungen zu wissen, welcher Tag heute ist. Fotos, die du schon hast, behalten ihr Datum, bis du auf der Bibliotheksseite unter Datumsangaben Anwenden wählst.",
       "dates": "Wie LibrePhotos das Datum eines Fotos findet",
@@ -5484,6 +5493,46 @@
       "gallerynever": "Wird nie gezeigt: Dateinamen und Ordner, die genaue Stelle in den Listen der Galerie, Personen, die du nicht benannt hast, ausgeblendete, archivierte und private Fotos, Alben, Tags, Favoriten und Bewertungen. Die Schalter unter Teilen, Erweitert entscheiden über den Rest."
     }
   },
-  "defaulttimezone": "Standardzeitzone",
-  "timezoneexplain": "Wird von Datumsregeln mit „in der Standardzeitzone des Benutzers“ verwendet (zum Beispiel für Video-Aufnahmezeiten, die Kameras in UTC speichern) und um festzulegen, welcher Tag für Erinnerungen als heute gilt. Die Anzeige von Datumsangaben ändert sich dadurch nicht. Scanne nach einer Änderung erneut, um vorhandene Fotos neu zu datieren."
+  "smarttag": {
+    "findmore": "Mehr finden",
+    "title": "Mehr Fotos für „{{name}}“ finden",
+    "question": "Gehört das zu „{{name}}“?",
+    "answerbar": "Antwort für dieses Foto",
+    "belongs": "Gehört dazu",
+    "notthis": "Das nicht",
+    "sure": "{{percent}} % sicher",
+    "answeredyes": "Du hast gesagt, es gehört dazu.",
+    "answeredno": "Du hast gesagt, es gehört nicht dazu.",
+    "roundcount": "{{yes}} gehören dazu, {{no}} nicht. Jede Antwort bringt dem Tag etwas bei.",
+    "again": "Noch eine Runde",
+    "done": "Fertig",
+    "searching": "Suche nach Fotos wie denen in diesem Tag…",
+    "learned": "Gelernt aus {{examples}} Fotos im Tag und {{rejections}}, die du als nicht passend markiert hast.",
+    "noexamples": "Füge diesem Tag zuerst ein paar Fotos hinzu: Wähle sie irgendwo aus und drücke t.",
+    "nomore": "Keine weiteren Fotos passen zu diesem Tag.",
+    "unavailable": "Vorschläge sind gerade nicht verfügbar: Der Dienst für ähnliche Fotos hat nicht geantwortet.",
+    "autoapply": "Passende Fotos automatisch hinzufügen",
+    "autoapplyhelp": "Auch neue Fotos, nachdem sie gescannt wurden. Fotos, die du als nicht passend markiert hast, werden nie hinzugefügt.",
+    "needsexamples": "Braucht mindestens {{count}} Fotos im Tag; er hat {{examples}}.",
+    "needsanswers": "Beantworte zuerst eine Runde Vorschläge: Markiere die ähnlichen Fotos, die nicht dazugehören, mit ✗.",
+    "automatic_one": "{{count}} Foto wurde automatisch hinzugefügt.",
+    "automatic_other": "{{count}} Fotos wurden automatisch hinzugefügt.",
+    "strictness": {
+      "strict": "Streng",
+      "balanced": "Ausgewogen",
+      "loose": "Großzügig"
+    }
+  },
+  "labels": {
+    "title": "Markierung und Farbe",
+    "pick": "Auswählen",
+    "reject": "Ablehnen",
+    "unflag": "Markierung aufheben",
+    "none": "Keine Farbe",
+    "red": "Rot",
+    "yellow": "Gelb",
+    "green": "Grün",
+    "blue": "Blau",
+    "purple": "Lila"
+  }
 }
