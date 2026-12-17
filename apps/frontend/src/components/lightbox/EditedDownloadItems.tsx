@@ -35,7 +35,8 @@ export function EditedDownloadItems({ photo }: Readonly<{ photo: Photo }>) {
       )}
       <Menu.Item
         leftSection={photo.video ? <IconVideo size={ICON_SIZE.menu} /> : <IconPhoto size={ICON_SIZE.menu} />}
-        onClick={() => downloadPhotoFile(original)}>
+        onClick={() => downloadPhotoFile(original)}
+      >
         {t("lightbox.download.original")}
       </Menu.Item>
     </>

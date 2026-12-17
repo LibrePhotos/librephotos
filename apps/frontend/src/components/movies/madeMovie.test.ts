@@ -2,7 +2,11 @@ import { Settings } from "luxon";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { editedOn, madeMovie, movieFileName } from "./madeMovie";
 
-const exported = (state: "done" | "running" | "failed", photoId: string | null = "p1", imageHash: string | null = "h1") => ({
+const exported = (
+  state: "done" | "running" | "failed",
+  photoId: string | null = "p1",
+  imageHash: string | null = "h1"
+) => ({
   state,
   progress: 100,
   photo_id: photoId,

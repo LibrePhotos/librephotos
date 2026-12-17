@@ -13,7 +13,11 @@ export function DownloadButton({ photo }: Readonly<{ photo: Photo }>) {
   const shown = photoToGiveAway(photo);
   const label = t("sharing.reach.download");
   return (
-    <DisabledReason reason={shown.kind !== "ready" && t(waitingReason(photo, shown.kind))} label={label} position="bottom">
+    <DisabledReason
+      reason={shown.kind !== "ready" && t(waitingReason(photo, shown.kind))}
+      label={label}
+      position="bottom"
+    >
       <ActionIcon
         {...TOOLBAR_BUTTON}
         aria-label={label}
