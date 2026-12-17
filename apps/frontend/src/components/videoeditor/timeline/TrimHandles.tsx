@@ -1,4 +1,3 @@
-import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import type { CSSProperties, KeyboardEvent, PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { trimEdge, type Edge } from "../document/operations";
@@ -53,9 +52,7 @@ function Handle({ edge, box, top, height, clipId, onStart }: TrimHandlesProps & 
         event.preventDefault();
         onStart(event, edge);
       }}
-    >
-      {layout === "phone" && (edge === "start" ? <IconChevronLeft size={16} /> : <IconChevronRight size={16} />)}
-    </div>
+    />
   );
 }
 

@@ -35,7 +35,7 @@
 
 .content {
   position: relative;
-  contain: layout style;
+  contain: style;
 }
 
 .rulerArea {
@@ -69,7 +69,7 @@
 }
 
 .clipLane[data-edge="true"] {
-  cursor: col-resize;
+  cursor: ew-resize;
 }
 
 .clip {
@@ -160,6 +160,21 @@
   pointer-events: none;
 }
 
+.speedBadge {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--app-video-selection);
+  color: var(--app-video-on-selection);
+  font-weight: 700;
+}
+
+.clipName {
+  max-width: 160px;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+
 .clip[data-selected] .clipLabel {
   left: 12px;
 }
@@ -229,17 +244,27 @@
 }
 
 .handle {
+  --handle-bar: 12px;
+  --handle-hit: 24px;
+  --handle-grip-width: 3px;
+  --handle-grip-height: 18px;
+
   position: absolute;
   top: 0;
-  left: -7px;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  cursor: col-resize;
+  left: calc((var(--handle-hit) - var(--handle-bar)) / -2);
+  z-index: 9;
+  width: var(--handle-hit);
+  cursor: ew-resize;
   touch-action: none;
   outline: none;
+}
+
+.handle[data-edge="end"] {
+  left: calc((var(--handle-hit) + var(--handle-bar)) / -2);
+}
+
+.handle[data-layout="phone"] {
+  --handle-hit: 44px;
 }
 
 .handle::before {
@@ -247,75 +272,33 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 7px;
+  left: calc((var(--handle-hit) - var(--handle-bar)) / 2);
+  width: var(--handle-bar);
   background: var(--app-video-selection);
 }
 
 .handle[data-edge="start"]::before {
-  right: 0;
   border-radius: 5px 0 0 5px;
 }
 
 .handle[data-edge="end"]::before {
-  left: 0;
   border-radius: 0 5px 5px 0;
 }
 
-.handle[data-edge="start"] {
-  left: -6px;
-}
-
-.handle[data-edge="end"] {
-  left: -8px;
+.handle::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--handle-grip-width);
+  height: var(--handle-grip-height);
+  border-radius: 2px;
+  background: var(--app-video-on-selection);
+  transform: translate(-50%, -50%);
 }
 
 .handle:focus-visible::before {
   box-shadow: 0 0 0 2px var(--mantine-color-white);
-}
-
-.handle[data-layout="phone"] {
-  width: 28px;
-  color: var(--app-video-on-selection);
-}
-
-.handle[data-layout="phone"][data-edge="start"] {
-  left: -22px;
-}
-
-.handle[data-layout="phone"][data-edge="end"] {
-  left: -6px;
-}
-
-.handle[data-layout="phone"]::before {
-  width: 22px;
-}
-
-.handle[data-layout="phone"]::after {
-  content: "";
-  position: absolute;
-  top: -6px;
-  bottom: -6px;
-  width: 44px;
-}
-
-.handle[data-layout="phone"][data-edge="start"]::after {
-  right: -6px;
-}
-
-.handle[data-layout="phone"][data-edge="end"]::after {
-  left: -6px;
-}
-
-.handle[data-layout="phone"] svg {
-  position: relative;
-}
-
-.handle[data-layout="phone"][data-edge="start"] svg {
-  left: 3px;
-}
-
-.handle[data-layout="phone"][data-edge="end"] svg {
-  left: -3px;
 }
 
 .trimLabel {
