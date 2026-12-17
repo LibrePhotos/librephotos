@@ -19,6 +19,7 @@ from api.tests.utils import (
     create_test_library_share,
     create_test_user,
 )
+from api.thumbnails import render
 from api.video import transcode_cache
 
 ALL_PUBLIC_SWITCHES = dict.fromkeys(get_default_public_sharing_settings(), True)
@@ -49,6 +50,11 @@ class TrimmedVideoAudienceTest(TrimmedVideoTestCase):
         probed = trims.probe(path)
         assert probed is not None
         return probed.duration
+
+    def status(self, client: APIClient, path: str) -> int:
+        response = client.get(path)
+        _content(response)
+        return int(response.status_code)
 
     def _client(self, user: User | None) -> APIClient:
         client = APIClient()
@@ -194,15 +200,37 @@ class TrimmedVideoAudienceTest(TrimmedVideoTestCase):
         )
         for path in paths:
             with self.subTest(path=path):
-                self.assertEqual(owner.get(path).status_code, 200)
+                self.assertEqual(self.status(owner, path), 200)
                 for name, client in clients.items():
                     with self.subTest(audience=name):
-                        self.assertEqual(client.get(path).status_code, 404)
+                        self.assertEqual(self.status(client, path), 404)
         self.run_queued()
         for path in paths:
             for name, client in clients.items():
                 with self.subTest(path=path, audience=name, ready=True):
-                    self.assertEqual(client.get(path).status_code, 200)
+                    self.assertEqual(self.status(client, path), 200)
+
+    def test_thumbnails_of_the_cut_away_footage_stay_hidden(self):
+        clients = {name: make() for name, make in self.audiences().items()}
+        owner = self._client(self.owner)
+        path = f"/media/thumbnails_big/{self.photo.image_hash}"
+        failing = mock.patch.object(
+            render, "regenerate_thumbnails", side_effect=OSError("disk full")
+        )
+        for start, end in ((2.5, 6.0), (5.5, 7.0)):
+            self.trim(start, end)
+            with failing:
+                self.run_queued()
+            self.assertEqual(self.status(owner, path), 200)
+            for name, client in clients.items():
+                with self.subTest(audience=name):
+                    self.assertEqual(self.status(client, path), 404)
+                    self.assertEqual(self.status(client, self.media_url), 200)
+            self.photo.thumbnail.refresh_from_db()
+            render.regenerate_thumbnails(self.photo.thumbnail)
+            for name, client in clients.items():
+                with self.subTest(audience=name, regenerated=True):
+                    self.assertEqual(self.status(client, path), 200)
 
     def test_the_thumbnails_show_the_cut(self):
         big = os.path.join(

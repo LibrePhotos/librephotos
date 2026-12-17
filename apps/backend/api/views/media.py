@@ -1235,7 +1235,8 @@ class MediaServingView(APIView):
         transcode_videos: bool,
         use_proxy: bool,
     ) -> HttpResponseBase:
-        if not self._is_owner(photo) and trims.hides_all_footage(photo):
+        thumbnails = "thumbnail" in path
+        if not self._is_owner(photo) and trims.hides_footage(photo, thumbnails):
             return HttpResponse(status=status.HTTP_404_NOT_FOUND)
         poster = self._video_poster_name(photo, path, fname)
         if poster is not None:

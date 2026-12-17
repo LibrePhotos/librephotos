@@ -67,6 +67,8 @@ The cut is a background task (`api/editing/trims.py`, `cut_trim`, deduplicated b
 | Cut ready | the cut; the original with `untrimmed=1` or `original=1` | the cut, whatever the parameters |
 | Cut pending or failed | the original | the earlier cut if there is one, else 404 (thumbnails, posters and clips too) |
 
+Anyone else gets the poster, the big thumbnail and the preview clip of a trimmed video only while they are made from the cut that person is served: `Thumbnail.cut_version` records the cut they were made from. Between a cut being ready and its thumbnails, and for as long as making them fails, those are a 404.
+
 `transcode=1` converts the file that would be served; each cut is cached apart (`<image_hash>.trim<version>.mp4`). Zip downloads keep their rule: the owner's original files. `video_length` in the details, the summaries and the sync feed is the trimmed length; the details carry `trim` (`{start, end, exact}`) for the owner only. Videos are not rotated, trimmed or not.
 
 ### Rescan

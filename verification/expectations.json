@@ -13246,6 +13246,15 @@
     },
     {
       "spec": "metadata/VideoTrim.tla",
+      "config": "metadata/VideoTrimThumbsUngated.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoCutAwayThumbsToOthers"
+      },
+      "mutation": "hides_footage serves the thumbnails of a trimmed video without checking which cut they were made from: between a cut being ready and its thumbnails, or after their render failed, a share gets the poster and clip of the cut-away footage"
+    },
+    {
+      "spec": "metadata/VideoTrim.tla",
       "config": "metadata/VideoTrimOthersGetOriginal.cfg",
       "expect": {
         "status": "invariant",

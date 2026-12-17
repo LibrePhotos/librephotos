@@ -22,7 +22,7 @@ from api.editing.renditions import (
     lost_row_insert,
     trim_key,
 )
-from api.editing.thumbnail_source import served_cut
+from api.editing.thumbnail_source import served_cut, served_video
 from api.jobs.queue import enqueue_task_at
 from api.mime import MP4_EXTENSION, STREAM_COPY_MUXERS, extension
 from api.models import Photo, PhotoEdit
@@ -610,29 +610,26 @@ def video_source(photo: Photo, owner: bool, untrimmed: bool) -> VideoSource:
     edit = PhotoEdit.objects.filter(pk=photo.pk).first()
     if edit is None or not edit.trimmed:
         return original
-    found = served_cut(photo.image_hash, edit, owner)
-    if found is None:
-        if owner:
-            return original
-        raise NoCutError(photo.image_hash)
-    version, path = found
-    current = version == edit.version and edit.rendition == PhotoEdit.Rendition.READY
-    if not current:
-        transfer = None
-    elif edit.trim_exact:
-        transfer = ""
-    else:
-        transfer = photo.video_color_transfer
-    return VideoSource(path, cut_key(photo.image_hash, version), transfer, version)
+    found = served_video(photo, edit, owner)
+    if found is not None and found.cut is not None:
+        key = cut_key(photo.image_hash, found.cut)
+        return VideoSource(found.path, key, found.transfer, found.cut)
+    if owner:
+        return original
+    raise NoCutError(photo.image_hash)
 
 
-def hides_all_footage(photo: Photo) -> bool:
+def hides_footage(photo: Photo, thumbnails: bool) -> bool:
     if not photo.video:
         return False
     edit = PhotoEdit.objects.filter(pk=photo.pk).first()
     if edit is None or not edit.trimmed:
         return False
-    return served_cut(photo.image_hash, edit, owner=False) is None
+    found = served_cut(photo.image_hash, edit, owner=False)
+    if found is None:
+        return True
+    thumbnail = getattr(photo, "thumbnail", None)
+    return thumbnails and (thumbnail is None or thumbnail.cut_version != found[0])
 
 
 def trimmed_length(edit: PhotoEdit | None) -> float | None:
