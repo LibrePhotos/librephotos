@@ -12,7 +12,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
+  width: 44px;
   flex: none;
   color: var(--mantine-color-white);
 }
@@ -37,15 +37,16 @@
 
 .tool {
   display: flex;
-  flex: 1 0 64px;
+  flex: 1 0 auto;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  min-width: 64px;
+  min-width: 48px;
   min-height: 44px;
+  padding: 0 3px;
   color: var(--mantine-color-dark-0);
-  font-size: 12px;
+  font-size: 11px;
   white-space: nowrap;
 }
 
@@ -87,4 +88,8 @@
 .panelBody {
   min-height: 92px;
   padding: 6px 16px 18px;
+}
+
+.segments {
+  display: grid;
 }

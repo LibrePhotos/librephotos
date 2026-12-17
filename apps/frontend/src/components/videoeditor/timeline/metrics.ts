@@ -32,7 +32,7 @@ const DESKTOP: LaneMetrics = {
 
 const PHONE: LaneMetrics = {
   ruler: 26,
-  titleTop: 150,
+  titleTop: 154,
   titleHeight: 28,
   stem: 0,
   clipTop: 36,

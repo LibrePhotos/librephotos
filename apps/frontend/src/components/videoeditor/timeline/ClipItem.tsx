@@ -9,7 +9,7 @@ import { Filmstrip, type FilmstripSource } from "../shared/Filmstrip";
 import { frameAspectOf, pictureUrlOf, videoFileOf } from "../shared/mediaReader";
 import { useSourcePeaks } from "../shared/usePeaks";
 import { Waveform } from "../shared/Waveform";
-import { shortTime } from "./format";
+import { formatLength } from "./format";
 import type { Box } from "./geometry";
 import classes from "./Timeline.module.css";
 
@@ -83,7 +83,7 @@ function ClipItemView({
   const kindLabel = clip.kind === "video" ? t("movieEditor.video") : t("movieEditor.photo");
   const label = missing
     ? t("movieEditor.missingClip", { index: index + 1 })
-    : t("movieEditor.clipLabel", { index: index + 1, kind: kindLabel, length: shortTime(length) });
+    : t("movieEditor.clipLabel", { index: index + 1, kind: kindLabel, length: formatLength(length) });
   return (
     <div
       role="option"
@@ -117,7 +117,7 @@ function ClipItemView({
           ) : (
             <IconPhoto size={14} />
           )}
-          {width > 70 && (missing ? t("movieEditor.missing") : shortTime(length))}
+          {width > 70 && (missing ? t("movieEditor.missing") : formatLength(length))}
         </span>
         {converting && (
           <span className={classes.converting}>

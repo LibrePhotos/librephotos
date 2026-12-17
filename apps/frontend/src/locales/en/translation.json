@@ -5699,7 +5699,6 @@
     "file": "File",
     "replace": "Replace",
     "remove": "Remove",
-    "length": "Length",
     "cutBetween": "Clips {{first}} and {{second}}",
     "removeDissolve": "Remove dissolve",
     "lastClipNoDissolve": "The last clip has no next clip",

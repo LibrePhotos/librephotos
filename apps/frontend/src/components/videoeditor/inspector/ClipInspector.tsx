@@ -1,9 +1,10 @@
 import { MOVIE_SPEEDS, type MovieClip, type MovieFit } from "@librephotos/api-client";
 import { PanelSection } from "@librephotos/photo-editor/controls/PanelSection";
 import { ValueSlider } from "@librephotos/photo-editor/controls/ValueSlider";
-import { ActionIcon, Group, SegmentedControl, Tooltip } from "@mantine/core";
+import { ActionIcon, Group, Tooltip } from "@mantine/core";
 import { IconVolume, IconVolumeOff } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
+import { Segmented } from "../../common/Segmented";
 import { setFit, setPhotoDuration, setSpeed, setVideoRange, setVolume } from "../document/operations";
 import { sourceDurationOf } from "../editor/commands";
 import { useEditor } from "../editor/EditorContext";
@@ -17,16 +18,17 @@ export function FrameSection({ clip }: Readonly<{ clip: MovieClip }>) {
   const { commands } = useEditor();
   return (
     <PanelSection title={t("movieEditor.frame")}>
-      <SegmentedControl
-        fullWidth
-        value={clip.fit}
-        aria-label={t("movieEditor.frame")}
-        onChange={value => commands.change(document => setFit(document, clip.id, value === "fill" ? "fill" : "fit"))}
-        data={[
-          { value: "fit" satisfies MovieFit, label: t("movieEditor.fit") },
-          { value: "fill" satisfies MovieFit, label: t("movieEditor.fill") },
-        ]}
-      />
+      <div className={classes.segments}>
+        <Segmented<MovieFit>
+          value={clip.fit}
+          aria-label={t("movieEditor.frame")}
+          onChange={value => commands.change(document => setFit(document, clip.id, value))}
+          segments={[
+            { value: "fit", label: t("movieEditor.fit") },
+            { value: "fill", label: t("movieEditor.fill") },
+          ]}
+        />
+      </div>
     </PanelSection>
   );
 }
@@ -40,16 +42,17 @@ function VideoSections({ clip }: Readonly<{ clip: Extract<MovieClip, { kind: "vi
   return (
     <>
       <PanelSection title={t("movieEditor.speed")}>
-        <SegmentedControl
-          fullWidth
-          value={String(clip.speed)}
-          aria-label={t("movieEditor.speed")}
-          onChange={value => {
-            const speed = MOVIE_SPEEDS.find(option => String(option) === value);
-            if (speed !== undefined) editor.commands.change(document => setSpeed(document, clip.id, speed));
-          }}
-          data={MOVIE_SPEEDS.map(speed => ({ value: String(speed), label: `${speed}×` }))}
-        />
+        <div className={classes.segments}>
+          <Segmented
+            value={String(clip.speed)}
+            aria-label={t("movieEditor.speed")}
+            onChange={value => {
+              const speed = MOVIE_SPEEDS.find(option => String(option) === value);
+              if (speed !== undefined) editor.commands.change(document => setSpeed(document, clip.id, speed));
+            }}
+            segments={MOVIE_SPEEDS.map(speed => ({ value: String(speed), label: `${speed}×` }))}
+          />
+        </div>
       </PanelSection>
       <PanelSection title={t("movieEditor.sound")}>
         <Group gap="xs" wrap="nowrap" align="flex-end">
@@ -103,7 +106,7 @@ function PhotoSections({ clip }: Readonly<{ clip: Extract<MovieClip, { kind: "ph
   const duration = useLiveEdit((document, value) => setPhotoDuration(document, clip.id, value), 3);
   return (
     <>
-      <PanelSection title={t("movieEditor.duration")}>
+      <PanelSection title={t("movieEditor.trim")}>
         <ValueSlider
           label={t("movieEditor.duration")}
           spec={PHOTO_SECONDS_SPEC}

@@ -1,9 +1,10 @@
-import { MOVIE_ASPECTS, MOVIE_SPEEDS, type MovieClip } from "@librephotos/api-client";
+import { MOVIE_ASPECTS, MOVIE_SPEEDS, type MovieAspect, type MovieClip, type MovieFit } from "@librephotos/api-client";
 import { ValueSlider } from "@librephotos/photo-editor/controls/ValueSlider";
-import { ActionIcon, SegmentedControl, Text } from "@mantine/core";
+import { ActionIcon, Text } from "@mantine/core";
 import { IconCheck } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { Segmented } from "../../common/Segmented";
 import { setAspect, setFit, setPhotoDuration, setSpeed, setVolume } from "../document/operations";
 import { clipLength } from "../document/timeline";
 import { useEditor } from "../editor/EditorContext";
@@ -56,32 +57,29 @@ function Controls({ tool, clip }: Readonly<{ tool: PanelTool; clip: MovieClip | 
   switch (tool) {
     case "ratio":
       return (
-        <SegmentedControl
-          fullWidth
-          size="md"
-          aria-label={t("movieEditor.aspect")}
-          value={document.aspect}
-          onChange={value => {
-            const aspect = MOVIE_ASPECTS.find(option => option === value);
-            if (aspect !== undefined) commands.change(current => setAspect(current, aspect));
-          }}
-          data={[...MOVIE_ASPECTS]}
-        />
+        <div className={classes.segments}>
+          <Segmented<MovieAspect>
+            aria-label={t("movieEditor.aspect")}
+            value={document.aspect}
+            onChange={aspect => commands.change(current => setAspect(current, aspect))}
+            segments={MOVIE_ASPECTS.map(aspect => ({ value: aspect, label: aspect }))}
+          />
+        </div>
       );
     case "speed":
       if (clip?.kind !== "video") return null;
       return (
-        <SegmentedControl
-          fullWidth
-          size="md"
-          aria-label={t("movieEditor.speed")}
-          value={String(clip.speed)}
-          onChange={value => {
-            const speed = MOVIE_SPEEDS.find(option => String(option) === value);
-            if (speed !== undefined) commands.change(current => setSpeed(current, clip.id, speed));
-          }}
-          data={MOVIE_SPEEDS.map(speed => ({ value: String(speed), label: `${speed}×` }))}
-        />
+        <div className={classes.segments}>
+          <Segmented
+            aria-label={t("movieEditor.speed")}
+            value={String(clip.speed)}
+            onChange={value => {
+              const speed = MOVIE_SPEEDS.find(option => String(option) === value);
+              if (speed !== undefined) commands.change(current => setSpeed(current, clip.id, speed));
+            }}
+            segments={MOVIE_SPEEDS.map(speed => ({ value: String(speed), label: `${speed}×` }))}
+          />
+        </div>
       );
     case "volume":
       return clip === undefined ? null : <ClipVolume clip={clip} />;
@@ -90,17 +88,17 @@ function Controls({ tool, clip }: Readonly<{ tool: PanelTool; clip: MovieClip | 
     case "frame":
       if (clip === undefined) return null;
       return (
-        <SegmentedControl
-          fullWidth
-          size="md"
-          aria-label={t("movieEditor.frame")}
-          value={clip.fit}
-          onChange={value => commands.change(current => setFit(current, clip.id, value === "fill" ? "fill" : "fit"))}
-          data={[
-            { value: "fit", label: t("movieEditor.fit") },
-            { value: "fill", label: t("movieEditor.fill") },
-          ]}
-        />
+        <div className={classes.segments}>
+          <Segmented<MovieFit>
+            aria-label={t("movieEditor.frame")}
+            value={clip.fit}
+            onChange={value => commands.change(current => setFit(current, clip.id, value))}
+            segments={[
+              { value: "fit", label: t("movieEditor.fit") },
+              { value: "fill", label: t("movieEditor.fill") },
+            ]}
+          />
+        </div>
       );
     case "dissolve":
       if (clip === undefined) return null;

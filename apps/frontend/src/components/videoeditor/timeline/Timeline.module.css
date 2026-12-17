@@ -290,6 +290,22 @@
   width: 22px;
 }
 
+.handle[data-layout="phone"]::after {
+  content: "";
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  width: 44px;
+}
+
+.handle[data-layout="phone"][data-edge="start"]::after {
+  right: -6px;
+}
+
+.handle[data-layout="phone"][data-edge="end"]::after {
+  left: -6px;
+}
+
 .handle[data-layout="phone"] svg {
   position: relative;
 }
@@ -378,6 +394,25 @@
   font-weight: 600;
   cursor: grab;
   touch-action: none;
+}
+
+.timeline[data-layout="phone"] .titleChip,
+.timeline[data-layout="phone"] .musicBar,
+.timeline[data-layout="phone"] .addMusic {
+  overflow: visible;
+}
+
+.timeline[data-layout="phone"] .titleChip::before,
+.timeline[data-layout="phone"] .musicBar::before,
+.timeline[data-layout="phone"] .addMusic::before {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+
+.timeline[data-layout="phone"] .musicBar::before,
+.timeline[data-layout="phone"] .addMusic::before {
+  inset: -5px 0;
 }
 
 .titleChip[data-selected] {

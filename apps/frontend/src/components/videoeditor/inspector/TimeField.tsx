@@ -1,6 +1,6 @@
 import { TextInput } from "@mantine/core";
 import { useRef, useState } from "react";
-import { timecode } from "../timeline/format";
+import { formatPosition } from "../timeline/format";
 import classes from "./Inspector.module.css";
 
 export function parseTime(text: string): number | null {
@@ -14,7 +14,7 @@ export type TimeFieldProps = Readonly<{ label: string; value: number; onSet: (va
 export function TimeField({ label, value, onSet }: TimeFieldProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const escaped = useRef(false);
-  const shown = timecode(value);
+  const shown = formatPosition(value);
   const finish = () => {
     if (draft !== null && !escaped.current) {
       const parsed = parseTime(draft);

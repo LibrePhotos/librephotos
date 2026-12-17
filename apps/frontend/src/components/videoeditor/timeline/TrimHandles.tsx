@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { trimEdge, type Edge } from "../document/operations";
 import { sourceDurationOf } from "../editor/commands";
 import { useEditor, useEditorLayout } from "../editor/EditorContext";
-import { timecode } from "./format";
+import { formatPosition } from "./format";
 import type { Box } from "./geometry";
 import classes from "./Timeline.module.css";
 
@@ -39,7 +39,7 @@ function Handle({ edge, box, top, height, clipId, onStart }: TrimHandlesProps & 
       tabIndex={0}
       aria-label={edge === "start" ? t("movieEditor.trimStart") : t("movieEditor.trimEnd")}
       aria-valuenow={Math.round(value * 100) / 100}
-      aria-valuetext={timecode(value)}
+      aria-valuetext={formatPosition(value)}
       aria-valuemin={0}
       aria-valuemax={sourceDurationOf(editor.media, clip) ?? 30}
       className={classes.handle}

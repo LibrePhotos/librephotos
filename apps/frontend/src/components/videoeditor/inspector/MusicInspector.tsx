@@ -5,7 +5,7 @@ import { IconMusic, IconReplace, IconTrash } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { setMusic } from "../document/operations";
 import { useEditor } from "../editor/EditorContext";
-import { shortTime } from "../timeline/format";
+import { formatLength } from "../timeline/format";
 import classes from "./Inspector.module.css";
 import { MUSIC_VOLUME_SPEC } from "./specs";
 import { useLiveEdit } from "./useLiveEdit";
@@ -80,7 +80,7 @@ export function MusicInspector() {
           </Text>
           {file !== null && (
             <Text size="xs" c="dimmed">
-              {shortTime(file.duration)}
+              {formatLength(file.duration)}
             </Text>
           )}
         </div>

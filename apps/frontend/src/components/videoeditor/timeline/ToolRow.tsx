@@ -15,7 +15,7 @@ import { useEditor, useTimelineView } from "../editor/EditorContext";
 import type { EditorActions } from "../editor/useEditorActions";
 import { MUSIC_ACCEPT, useMusicFile } from "../inspector/useMusicFile";
 import { Timecode } from "../viewer/Timecode";
-import { timecode } from "./format";
+import { formatPosition } from "./format";
 import { sliderToZoom, zoomToSlider } from "./geometry";
 import classes from "./ToolRow.module.css";
 
@@ -73,7 +73,7 @@ export function ToolRow({ actions, onAdd }: Readonly<{ actions: EditorActions; o
       </EditorButton>
       <div className={classes.middle}>
         <Timecode className={classes.timecode} />
-        <span className={classes.total}>/ {timecode(editor.timeline.total)}</span>
+        <span className={classes.total}>/ {formatPosition(editor.timeline.total)}</span>
       </div>
       <EditorButton
         label={t("movieEditor.snapping")}

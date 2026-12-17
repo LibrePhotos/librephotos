@@ -10,7 +10,7 @@ import { deleteSelection } from "../editor/commands";
 import { useEditor } from "../editor/EditorContext";
 import { NOTHING } from "../editor/selection";
 import { pictureUrlOf } from "../shared/mediaReader";
-import { seconds, shortTime } from "../timeline/format";
+import { formatLength, seconds } from "../timeline/format";
 import { AspectMenu } from "../topbar/AspectMenu";
 import { ClipInspector } from "./ClipInspector";
 import classes from "./Inspector.module.css";
@@ -56,7 +56,7 @@ export function DissolveSlider({ clipId }: Readonly<{ clipId: string }>) {
   const dissolve = useLiveEdit((document, value) => setDissolve(document, clipId, value), 0.5);
   if (clip === undefined) return null;
   return (
-    <ValueSlider label={t("movieEditor.length")} spec={DISSOLVE_SPEC} value={clip.dissolve} unit="s" {...dissolve} />
+    <ValueSlider label={t("movieEditor.duration")} spec={DISSOLVE_SPEC} value={clip.dissolve} unit="s" {...dissolve} />
   );
 }
 
@@ -105,7 +105,7 @@ function MovieInspector() {
           {t("movieEditor.clipCount", { count: editor.document.clips.length })}
         </Text>
         <Text size="sm" fw={600}>
-          {shortTime(editor.timeline.total)}
+          {formatLength(editor.timeline.total)}
         </Text>
       </Group>
       <Group justify="space-between" mt="xs">

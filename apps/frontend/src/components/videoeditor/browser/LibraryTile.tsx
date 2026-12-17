@@ -2,7 +2,7 @@ import { IconPlus } from "@tabler/icons-react";
 import { memo, type CSSProperties, type DragEvent, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { pictureUrlOf } from "../shared/mediaReader";
-import { shortTime } from "../timeline/format";
+import { formatLength } from "../timeline/format";
 import classes from "./Library.module.css";
 import type { Usage } from "./usage";
 import type { LibraryItem } from "./useLibrary";
@@ -27,7 +27,7 @@ function LibraryTileView({ item, selected, order, usage, showAdd, onSelect, onAd
       ? undefined
       : { left: `${usage.from * 100}%`, width: `${Math.max(4, (usage.to - usage.from) * 100)}%` };
   const label = item.video
-    ? t("movieEditor.libraryVideo", { length: shortTime(item.seconds ?? 0) })
+    ? t("movieEditor.libraryVideo", { length: formatLength(item.seconds ?? 0) })
     : t("movieEditor.libraryPhoto");
   return (
     <div className={classes.tile} data-selected={selected || undefined}>
@@ -51,7 +51,7 @@ function LibraryTileView({ item, selected, order, usage, showAdd, onSelect, onAd
           loading="lazy"
           draggable={false}
         />
-        {item.video && item.seconds !== null && <span className={classes.badge}>{shortTime(item.seconds)}</span>}
+        {item.video && item.seconds !== null && <span className={classes.badge}>{formatLength(item.seconds)}</span>}
         {usedStyle !== undefined && <span className={classes.used} style={usedStyle} />}
         {order !== null && <span className={classes.order}>{order}</span>}
       </button>

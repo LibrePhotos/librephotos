@@ -14,7 +14,7 @@ import { useEditor, useEditorLayout, useTimelineView } from "../editor/EditorCon
 import { NOTHING } from "../editor/selection";
 import { ClipLane } from "./ClipLane";
 import { trackDrag } from "./drag";
-import { timecode } from "./format";
+import { formatPosition } from "./format";
 import { timeAtClientX, type TimelineFrame } from "./frame";
 import { clampPps, clipBoxes } from "./geometry";
 import { laneMetrics } from "./metrics";
@@ -210,7 +210,7 @@ export function Timeline({ onAdd, onMusic }: TimelineProps) {
     }
     element.dataset.shown = "true";
     element.style.transform = `translateX(${origin + time * pps}px)`;
-    if (skimmerLabel.current !== null) skimmerLabel.current.textContent = timecode(time);
+    if (skimmerLabel.current !== null) skimmerLabel.current.textContent = formatPosition(time);
     skimming.show(time);
   };
 

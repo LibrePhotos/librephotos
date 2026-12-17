@@ -1,11 +1,13 @@
 import { MOVIE_TITLE_POSITIONS, MOVIE_TITLE_SIZES, type MovieTitle } from "@librephotos/api-client";
 import { PanelSection } from "@librephotos/photo-editor/controls/PanelSection";
 import { ValueSlider } from "@librephotos/photo-editor/controls/ValueSlider";
-import { SegmentedControl, Stack, Textarea } from "@mantine/core";
+import { Stack, Textarea } from "@mantine/core";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Segmented } from "../../common/Segmented";
 import { editTitle, trimTitle } from "../document/operations";
 import { useEditor } from "../editor/EditorContext";
+import classes from "./Inspector.module.css";
 import { TITLE_SECONDS_SPEC } from "./specs";
 import { useLiveEdit } from "./useLiveEdit";
 
@@ -34,6 +36,9 @@ function TitleTextField({ title, autoFocus }: Readonly<{ title: MovieTitle; auto
       maxRows={4}
       maxLength={200}
       autoFocus={autoFocus}
+      onFocus={event => {
+        if (autoFocus) event.currentTarget.select();
+      }}
       aria-label={t("movieEditor.titleText")}
       value={draft}
       onChange={event => {
@@ -71,29 +76,25 @@ export function TitleStyle({ title }: Readonly<{ title: MovieTitle }>) {
   const { commands } = useEditor();
   return (
     <Stack gap="xs">
-      <SegmentedControl
-        fullWidth
-        aria-label={t("movieEditor.size")}
-        value={title.size}
-        onChange={value => {
-          const size = MOVIE_TITLE_SIZES.find(option => option === value);
-          if (size !== undefined) commands.change(document => editTitle(document, title.id, { size }));
-        }}
-        data={MOVIE_TITLE_SIZES.map(size => ({ value: size, label: t(`movieEditor.titleSize.${size}`) }))}
-      />
-      <SegmentedControl
-        fullWidth
-        aria-label={t("movieEditor.position")}
-        value={title.position}
-        onChange={value => {
-          const position = MOVIE_TITLE_POSITIONS.find(option => option === value);
-          if (position !== undefined) commands.change(document => editTitle(document, title.id, { position }));
-        }}
-        data={MOVIE_TITLE_POSITIONS.map(position => ({
-          value: position,
-          label: t(`movieEditor.titlePosition.${position}`),
-        }))}
-      />
+      <div className={classes.segments}>
+        <Segmented<MovieTitle["size"]>
+          aria-label={t("movieEditor.size")}
+          value={title.size}
+          onChange={size => commands.change(document => editTitle(document, title.id, { size }))}
+          segments={MOVIE_TITLE_SIZES.map(size => ({ value: size, label: t(`movieEditor.titleSize.${size}`) }))}
+        />
+      </div>
+      <div className={classes.segments}>
+        <Segmented<MovieTitle["position"]>
+          aria-label={t("movieEditor.position")}
+          value={title.position}
+          onChange={position => commands.change(document => editTitle(document, title.id, { position }))}
+          segments={MOVIE_TITLE_POSITIONS.map(position => ({
+            value: position,
+            label: t(`movieEditor.titlePosition.${position}`),
+          }))}
+        />
+      </div>
     </Stack>
   );
 }
@@ -120,12 +121,12 @@ export function TitleInspector({ title }: Readonly<{ title: MovieTitle }>) {
   return (
     <>
       <PanelSection title={t("movieEditor.text")}>
-        <TitleText title={title} />
+        <TitleText title={title} autoFocus={title.text === t("movieEditor.newTitle")} />
       </PanelSection>
       <PanelSection title={t("movieEditor.style")}>
         <TitleStyle title={title} />
       </PanelSection>
-      <PanelSection title={t("movieEditor.duration")}>
+      <PanelSection title={t("movieEditor.trim")}>
         <TitleDuration title={title} />
       </PanelSection>
     </>
