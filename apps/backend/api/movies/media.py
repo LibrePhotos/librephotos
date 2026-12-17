@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Final
 
+from django.db.models import QuerySet
+
 from api.faces.video_faces import video_seconds
 from api.models.photo import Photo
+from api.models.user import User
 from api.movies.probe import Probed, cached_probe
 from api.movies.trims import library_trim
 from api.photos.right_drive import on_wrong_drive
@@ -28,6 +31,15 @@ class MediaInfo:
     trim_start: float | None
     trim_end: float | None
     available: bool
+
+
+def owned_photos(user: User, photo_ids: Iterable[str]) -> QuerySet[Photo]:
+    photos = Photo.objects.owned_by(user).filter(pk__in=list(dict.fromkeys(photo_ids)))
+    return photos.select_related("main_file", "metadata", "thumbnail", "edit")
+
+
+def owned_photo_map(user: User, photo_ids: Iterable[str]) -> dict[str, Photo]:
+    return {str(photo.pk): photo for photo in owned_photos(user, photo_ids)}
 
 
 def file_path(photo: Photo) -> str | None:

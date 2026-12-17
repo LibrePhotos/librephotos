@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import logging
 import math
 import os
@@ -32,13 +31,13 @@ from api.runtime import binaries
 from api.sharing.copies import delete_copies
 from api.thumbnails import render as thumbnails
 from api.video import color, ffmpeg_budget, transcode_cache
+from api.video.ffprobe import finite_number, probe_json
 from api.video.transcode_cache import VideoSource, cut_key
 
 logger = logging.getLogger(__name__)
 
 MIN_LENGTH: Final = 0.1
 EDGE: Final = 0.05
-PROBE_TIMEOUT: Final = 30
 KEYFRAME_WINDOWS: Final = (10.0, 60.0)
 SEEK_PAST_KEYFRAME: Final = 0.0005
 COPY_TIMEOUT: Final = 600
@@ -103,28 +102,6 @@ def video_file(photo: Photo) -> str:
     return main_file.path
 
 
-def _number(value: object) -> float | None:
-    try:
-        number = float(str(value))
-    except ValueError:
-        return None
-    return number if math.isfinite(number) else None
-
-
-def _ffprobe_json(args: list[str]) -> dict[str, object] | None:
-    try:
-        completed = binaries.run_tool(
-            "ffprobe", ["-v", "error", *args, "-of", "json"], timeout=PROBE_TIMEOUT
-        )
-    except binaries.ToolError:
-        return None
-    try:
-        answer = json.loads(completed.stdout)
-    except ValueError:
-        return None
-    return answer if isinstance(answer, dict) else None
-
-
 def _first(items: object) -> dict[str, object]:
     if isinstance(items, list) and items and isinstance(items[0], dict):
         return items[0]
@@ -135,13 +112,13 @@ def _rotation(stream: dict[str, object]) -> int:
     found = stream.get("side_data_list")
     for side_data in found if isinstance(found, list) else []:
         if isinstance(side_data, dict) and "rotation" in side_data:
-            turn = _number(side_data["rotation"])
+            turn = finite_number(side_data["rotation"])
             return int(turn) % 360 if turn is not None else 0
     return 0
 
 
 def probe(path: str) -> Probed | None:
-    answer = _ffprobe_json(
+    answer = probe_json(
         [
             "-select_streams",
             "v:0",
@@ -154,22 +131,30 @@ def probe(path: str) -> Probed | None:
         return None
     found = answer.get("format")
     container = found if isinstance(found, dict) else {}
-    duration = _number(container.get("duration"))
+    duration = finite_number(container.get("duration"))
     if duration is None or duration <= 0:
         return None
     stream = _first(answer.get("streams"))
-    width, height = _number(stream.get("width")), _number(stream.get("height"))
+    width, height = (
+        finite_number(stream.get("width")),
+        finite_number(stream.get("height")),
+    )
     if width is None or height is None:
-        return Probed(_number(container.get("start_time")) or 0.0, duration, None, None)
+        return Probed(
+            finite_number(container.get("start_time")) or 0.0, duration, None, None
+        )
     if _rotation(stream) in QUARTER_TURNS:
         width, height = height, width
     return Probed(
-        _number(container.get("start_time")) or 0.0, duration, int(width), int(height)
+        finite_number(container.get("start_time")) or 0.0,
+        duration,
+        int(width),
+        int(height),
     )
 
 
 def _keyframes(path: str, start_time: float, since: float, until: float) -> list[float]:
-    answer = _ffprobe_json(
+    answer = probe_json(
         [
             "-select_streams",
             "v:0",
@@ -185,7 +170,7 @@ def _keyframes(path: str, start_time: float, since: float, until: float) -> list
     for packet in packets if isinstance(packets, list) else []:
         if not isinstance(packet, dict) or "K" not in str(packet.get("flags", "")):
             continue
-        seconds = _number(packet.get("pts_time"))
+        seconds = finite_number(packet.get("pts_time"))
         if seconds is not None:
             times.append(seconds - start_time)
     return times
@@ -210,7 +195,7 @@ def can_copy(path: str) -> bool:
 
 
 def duration_of(photo: Photo) -> float | None:
-    stored = _number(photo.video_length) if photo.video_length else None
+    stored = finite_number(photo.video_length) if photo.video_length else None
     if stored is not None and stored > 0:
         return stored
     main_file = photo.main_file

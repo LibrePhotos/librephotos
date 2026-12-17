@@ -33,7 +33,7 @@ from api.movies.document import (
     document_to_json,
     parse_document,
 )
-from api.movies.media import is_available
+from api.movies.media import is_available, owned_photo_map
 from api.movies.probe import cached_probe
 from api.movies.processes import RenderError
 from api.movies.renderer import ClipInput, Job, Plan, StillInput, VideoInput, render
@@ -79,7 +79,7 @@ class ExportRefusedError(Exception):
         self.field = field
 
 
-class ExportMovedOnError(Exception):
+class MovieMovedOnError(Exception):
     def __init__(self, version: int) -> None:
         super().__init__(f"the movie is at version {version}")
         self.version = version
@@ -202,16 +202,8 @@ def library_problem(user: User) -> ExportRefusedError | None:
     return ExportRefusedError(problem.code, problem.message)
 
 
-def _owned_photos(user: User, document: Document) -> dict[str, Photo]:
-    photos = Photo.objects.owned_by(user).filter(pk__in=document.photo_ids())
-    return {
-        str(photo.pk): photo
-        for photo in photos.select_related("main_file", "thumbnail", "metadata")
-    }
-
-
 def missing_clips(user: User, document: Document) -> list[str]:
-    photos = _owned_photos(user, document)
+    photos = owned_photo_map(user, document.photo_ids())
     missing = []
     for clip in document.clips:
         photo = photos.get(clip.photo_id)
@@ -257,7 +249,7 @@ def start_export(
         raise refused
     movie = Movie.objects.owned_by(user).get(pk=movie_id)
     if movie.version != base_version:
-        raise ExportMovedOnError(movie.version)
+        raise MovieMovedOnError(movie.version)
     document = parse_document(movie.document)
     if not document.clips:
         raise ExportRefusedError("empty_movie", "The movie has no clips.")
@@ -276,7 +268,7 @@ def _queue(
     with transaction.atomic():
         movie = Movie.objects.owned_by(user).select_for_update().get(pk=movie_id)
         if movie.version != base_version:
-            raise ExportMovedOnError(movie.version)
+            raise MovieMovedOnError(movie.version)
         if _running_job(movie) is not None:
             raise ExportRunningError()
         missing = missing_clips(user, document)
@@ -347,7 +339,7 @@ def _check_space(timeline: Timeline, work: str, library: str) -> None:
 
 
 def _inputs(user: User, document: Document) -> tuple[ClipInput, ...]:
-    photos = _owned_photos(user, document)
+    photos = owned_photo_map(user, document.photo_ids())
     inputs: list[ClipInput] = []
     for clip in document.clips:
         photo = photos.get(clip.photo_id)

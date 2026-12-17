@@ -142,7 +142,7 @@ class MovieView(APIView):
             )
         except DocumentError as error:
             raise _invalid(error) from error
-        except store.MovieMovedOnError as error:
+        except exports.MovieMovedOnError as error:
             raise MovieMovedOn(MOVED_ON, error.version) from error
         return Response(_detail(request, movie_id))
 
@@ -325,7 +325,7 @@ class MovieExportView(APIView):
             ) from error
         except DocumentError as error:
             raise _invalid(error) from error
-        except exports.ExportMovedOnError as error:
+        except exports.MovieMovedOnError as error:
             raise MovieMovedOn(MOVED_ON, error.version) from error
         except exports.ExportRunningError as error:
             raise ExportRunning() from error

@@ -1,19 +1,16 @@
 from __future__ import annotations
 
-import json
 import logging
-import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
 
 from django.core.cache import cache
 
-from api.runtime import binaries
+from api.video.ffprobe import finite_number, probe_json
 
 logger = logging.getLogger(__name__)
 
-PROBE_TIMEOUT: Final = 30
 CACHE_SECONDS: Final = 7 * 24 * 3600
 AUDIO_FORMATS: Final = "mp3,mov,wav,flac,ogg,aac,matroska"
 
@@ -32,25 +29,16 @@ class Probed:
     format_name: str
 
 
-def _number(value: object) -> float | None:
-    try:
-        number = float(str(value))
-    except ValueError:
-        return None
-    return number if math.isfinite(number) and number > 0 else None
+def _positive(value: object) -> float | None:
+    number = finite_number(value)
+    return number if number is not None and number > 0 else None
 
 
 def _integer(value: object) -> int | None:
     return value if isinstance(value, int) and value > 0 else None
 
 
-def _parse(output: str) -> Probed:
-    try:
-        data = json.loads(output)
-    except ValueError as error:
-        raise ProbeError("ffprobe answered no JSON") from error
-    if not isinstance(data, dict):
-        raise ProbeError("ffprobe answered no JSON object")
+def _parse(data: dict[str, object]) -> Probed:
     streams = data.get("streams")
     streams = streams if isinstance(streams, list) else []
     container = data.get("format")
@@ -61,7 +49,7 @@ def _parse(output: str) -> Probed:
         {},
     )
     return Probed(
-        duration=_number(container.get("duration")),
+        duration=_positive(container.get("duration")),
         has_audio="audio" in types,
         has_video="video" in types,
         width=_integer(video.get("width")),
@@ -71,25 +59,17 @@ def _parse(output: str) -> Probed:
 
 
 def probe(path: str, input_options: Sequence[str] = ()) -> Probed:
-    try:
-        completed = binaries.run_tool(
-            "ffprobe",
-            [
-                "-v",
-                "error",
-                *input_options,
-                "-show_entries",
-                "stream=codec_type,width,height:format=duration,format_name",
-                "-of",
-                "json",
-                path,
-            ],
-            timeout=PROBE_TIMEOUT,
-            text=True,
-        )
-    except binaries.ToolError as error:
-        raise ProbeError(str(error)) from error
-    return _parse(completed.stdout)
+    data = probe_json(
+        [
+            *input_options,
+            "-show_entries",
+            "stream=codec_type,width,height:format=duration,format_name",
+            path,
+        ]
+    )
+    if data is None:
+        raise ProbeError("ffprobe could not read the file")
+    return _parse(data)
 
 
 def audio_input_options() -> list[str]:

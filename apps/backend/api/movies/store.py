@@ -21,18 +21,12 @@ from api.movies.document import (
     VideoClip,
     document_to_json,
 )
-from api.movies.media import describe_all
+from api.movies.media import describe_all, owned_photo_map
 from api.movies.timeline import checked_timeline
 from api.movies.trims import library_trim
 
 PHOTO_CLIP_SECONDS: Final = 3.0
 UNKNOWN_VIDEO_SECONDS: Final = 5.0
-
-
-class MovieMovedOnError(Exception):
-    def __init__(self, version: int) -> None:
-        super().__init__(f"the movie is at version {version}")
-        self.version = version
 
 
 def _clip_id() -> str:
@@ -62,14 +56,8 @@ def _seeded_clip(photo: Photo, duration: float | None) -> Clip:
     )
 
 
-def _owned_photos(user: User, photo_ids: Sequence[str]) -> dict[str, Photo]:
-    photos = Photo.objects.owned_by(user).filter(pk__in=list(photo_ids))
-    found = photos.select_related("main_file", "metadata", "edit")
-    return {str(photo.pk): photo for photo in found}
-
-
 def check_photos(user: User, document: Document) -> None:
-    photos = _owned_photos(user, document.photo_ids())
+    photos = owned_photo_map(user, document.photo_ids())
     for index, clip in enumerate(document.clips):
         photo = photos.get(clip.photo_id)
         if photo is None:
@@ -89,7 +77,7 @@ def create_movie(
     user: User, title: str, photo_ids: Sequence[str], aspect: str
 ) -> Movie:
     ids = [str(uuid.UUID(str(photo_id))) for photo_id in photo_ids]
-    photos = _owned_photos(user, ids)
+    photos = owned_photo_map(user, ids)
     for index, photo_id in enumerate(ids):
         if photo_id not in photos:
             raise DocumentError(
@@ -113,7 +101,7 @@ def save_movie(
     with transaction.atomic():
         movie = Movie.objects.owned_by(user).select_for_update().get(pk=movie_id)
         if movie.version != base_version:
-            raise MovieMovedOnError(movie.version)
+            raise exports.MovieMovedOnError(movie.version)
         movie.title = title
         movie.document = document_to_json(document)
         movie.version += 1
