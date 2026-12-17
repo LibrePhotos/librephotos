@@ -2,6 +2,7 @@ import { MOVIE_FPS, type MovieClip, type MovieDocument, type MovieMediaMap } fro
 import { buildTimeline, type Timeline } from "../document/timeline";
 import { createMixer, createWebAudioRouter, type AudioMode, type AudioRouter } from "./audioRouter";
 import { createClock } from "./clock";
+import { createHoldLayer } from "./hold";
 import {
   renderMusic,
   renderPictures,
@@ -41,7 +42,7 @@ export type MovieEngine = Readonly<{
   play: () => void;
   pause: () => void;
   toggle: () => void;
-  seek: (time: number) => void;
+  seek: (time: number, solo?: string) => void;
   step: (frames: number) => void;
   setMuted: (muted: boolean) => void;
   time: Store<number>;
@@ -58,6 +59,7 @@ export type EngineOptions = Readonly<{
   createVideo?: () => HTMLVideoElement;
   createImage?: () => HTMLImageElement;
   createAudio?: () => HTMLAudioElement;
+  createCanvas?: () => HTMLCanvasElement;
   createAudioRouter?: () => AudioRouter | null;
   setTimer?: (callback: () => void, ms: number) => number;
   clearTimer?: (handle: number) => void;
@@ -112,6 +114,7 @@ export function createMovieEngine(options: EngineOptions = {}): MovieEngine {
   let buffering = false;
   let frame: number | null = null;
   let disposed = false;
+  let solo: string | null = null;
   const sources = new Map<string, Source>();
 
   const videos = slotsOf(options.videoSlots ?? 3, options.createVideo ?? defaultVideo);
@@ -123,6 +126,8 @@ export function createMovieEngine(options: EngineOptions = {}): MovieEngine {
   const [music] = slotsOf(1, options.createAudio ?? (() => document.createElement("audio")));
   if (music === undefined) throw new Error("no_audio");
   music.element.preload = "auto";
+  const hold = createHoldLayer((options.createCanvas ?? (() => document.createElement("canvas")))());
+  const layerElements = () => [...videos, ...images].map(slot => slot.element);
   const mixer = createMixer(options.createAudioRouter ?? createWebAudioRouter, volumeControllable(music.element));
 
   const sourceOf = (photoId: string): Source => {
@@ -176,13 +181,15 @@ export function createMovieEngine(options: EngineOptions = {}): MovieEngine {
   };
 
   const render = (at: number) => {
-    const plan = planAt(movie, timeline, at);
+    if (!playing) hold.capture(layerElements());
+    const plan = planAt(movie, timeline, at, solo);
     const top = plan.layers.at(-1);
     const primary = top !== undefined && usable(top.clip) ? top : undefined;
     const videoWaiting = renderVideos(videos, plan, primary, context);
     const pictureWaiting = renderPictures(images, plan, primary, context);
     renderMusic(music, musicUrl, plan, context);
     const waiting = videoWaiting || pictureWaiting;
+    hold.show(waiting);
     if (playing) clock.hold(waiting);
     if (waiting !== buffering) {
       buffering = waiting;
@@ -282,6 +289,8 @@ export function createMovieEngine(options: EngineOptions = {}): MovieEngine {
     if (playing || disposed || timeline.total <= 0) return;
     if (ended || clock.time() >= timeline.total) clock.set(0);
     ended = false;
+    solo = null;
+    hold.clear();
     mixer.prepare(loud());
     playing = true;
     clock.start();
@@ -291,9 +300,10 @@ export function createMovieEngine(options: EngineOptions = {}): MovieEngine {
     publish();
   };
 
-  const seek = (to: number) => {
+  const seek = (to: number, alone?: string) => {
     const at = Math.min(Math.max(0, Number.isFinite(to) ? to : 0), timeline.total);
     ended = false;
+    solo = alone ?? null;
     clock.set(at);
     context.lastSeen.clear();
     render(at);
@@ -330,15 +340,18 @@ export function createMovieEngine(options: EngineOptions = {}): MovieEngine {
       slot.element.load();
     }
     for (const slot of [...videos, ...images]) slot.element.remove();
+    hold.element.remove();
     mixer.close();
   };
 
   return {
     attach: target => {
+      target.append(hold.element);
       for (const slot of [...videos, ...images]) target.append(slot.element);
       redraw();
     },
     detach: () => {
+      hold.element.remove();
       for (const slot of [...videos, ...images]) slot.element.remove();
     },
     load,
