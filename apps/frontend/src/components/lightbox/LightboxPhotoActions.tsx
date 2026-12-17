@@ -23,6 +23,7 @@ import { ICON_SIZE } from "../../uiConstants";
 import { DisabledReason } from "../common/DisabledReason";
 import { menuShortcut } from "../common/menuShortcut";
 import { ShowInFolderItem } from "../desktopapp/ShowInFolder";
+import { NewMovieItem } from "../movies/NewMovieItem";
 import { FileActionItems } from "../photolist/FileActionItems";
 import { DownloadItems } from "./DownloadItems";
 import { FindSimilarPhotosItem } from "./FindSimilarPhotosItem";
@@ -179,6 +180,7 @@ export function LightboxMoreMenu(props: MoreMenuProps) {
           <>
             <Menu.Divider />
             <FindSimilarPhotosItem photoId={ownPhoto.id} />
+            {actions.isOwner && <NewMovieItem photo={ownPhoto} />}
             <VisibilityMenuItems actions={actions} />
             {photoItems.map(({ label: itemLabel, icon, onClick }) => (
               <Menu.Item key={itemLabel} leftSection={icon} onClick={onClick}>

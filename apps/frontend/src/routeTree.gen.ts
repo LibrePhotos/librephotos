@@ -41,6 +41,7 @@ import { Route as ProtectedAdminErrorReportsRouteImport } from './routes/_protec
 import { Route as ProtectedAlbumIndexRouteImport } from './routes/_protected/album/index'
 import { Route as ProtectedJobsIndexRouteImport } from './routes/_protected/jobs/index'
 import { Route as ProtectedJobsIdRouteImport } from './routes/_protected/jobs/$id'
+import { Route as ProtectedMoviesIndexRouteImport } from './routes/_protected/movies.index'
 import { Route as ProtectedOrganizingTabRouteImport } from './routes/_protected/organizing.$tab'
 import { Route as ProtectedPhotoIdRouteImport } from './routes/_protected/photo.$id'
 import { Route as ProtectedSearchIndexRouteImport } from './routes/_protected/search.index'
@@ -249,6 +250,11 @@ const ProtectedJobsIndexRoute = ProtectedJobsIndexRouteImport.update({
 const ProtectedJobsIdRoute = ProtectedJobsIdRouteImport.update({
   id: '/jobs/$id',
   path: '/jobs/$id',
+  getParentRoute: () => ProtectedRouteRoute,
+} as any)
+const ProtectedMoviesIndexRoute = ProtectedMoviesIndexRouteImport.update({
+  id: '/movies/',
+  path: '/movies/',
   getParentRoute: () => ProtectedRouteRoute,
 } as any)
 const ProtectedOrganizingTabRoute = ProtectedOrganizingTabRouteImport.update({
@@ -513,6 +519,7 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof ProtectedAdminIndexRoute
   '/album/': typeof ProtectedAlbumIndexRoute
   '/jobs/': typeof ProtectedJobsIndexRoute
+  '/movies/': typeof ProtectedMoviesIndexRoute
   '/search/': typeof ProtectedSearchIndexRoute
   '/sharing/': typeof ProtectedSharingIndexRoute
   '/statistics/': typeof ProtectedStatisticsIndexRoute
@@ -585,6 +592,7 @@ export interface FileRoutesByTo {
   '/admin': typeof ProtectedAdminIndexRoute
   '/album': typeof ProtectedAlbumIndexRoute
   '/jobs': typeof ProtectedJobsIndexRoute
+  '/movies': typeof ProtectedMoviesIndexRoute
   '/search': typeof ProtectedSearchIndexRoute
   '/sharing': typeof ProtectedSharingIndexRoute
   '/statistics': typeof ProtectedStatisticsIndexRoute
@@ -661,6 +669,7 @@ export interface FileRoutesById {
   '/_protected/admin/': typeof ProtectedAdminIndexRoute
   '/_protected/album/': typeof ProtectedAlbumIndexRoute
   '/_protected/jobs/': typeof ProtectedJobsIndexRoute
+  '/_protected/movies/': typeof ProtectedMoviesIndexRoute
   '/_protected/search/': typeof ProtectedSearchIndexRoute
   '/_protected/sharing/': typeof ProtectedSharingIndexRoute
   '/_protected/statistics/': typeof ProtectedStatisticsIndexRoute
@@ -737,6 +746,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/album/'
     | '/jobs/'
+    | '/movies/'
     | '/search/'
     | '/sharing/'
     | '/statistics/'
@@ -809,6 +819,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/album'
     | '/jobs'
+    | '/movies'
     | '/search'
     | '/sharing'
     | '/statistics'
@@ -884,6 +895,7 @@ export interface FileRouteTypes {
     | '/_protected/admin/'
     | '/_protected/album/'
     | '/_protected/jobs/'
+    | '/_protected/movies/'
     | '/_protected/search/'
     | '/_protected/sharing/'
     | '/_protected/statistics/'
@@ -1160,6 +1172,13 @@ declare module '@tanstack/react-router' {
       path: '/jobs/$id'
       fullPath: '/jobs/$id'
       preLoaderRoute: typeof ProtectedJobsIdRouteImport
+      parentRoute: typeof ProtectedRouteRoute
+    }
+    '/_protected/movies/': {
+      id: '/_protected/movies/'
+      path: '/movies'
+      fullPath: '/movies/'
+      preLoaderRoute: typeof ProtectedMoviesIndexRouteImport
       parentRoute: typeof ProtectedRouteRoute
     }
     '/_protected/organizing/$tab': {
@@ -1490,6 +1509,7 @@ interface ProtectedRouteRouteChildren {
   ProtectedStatisticsWordcloudsRoute: typeof ProtectedStatisticsWordcloudsRoute
   ProtectedAlbumIndexRoute: typeof ProtectedAlbumIndexRoute
   ProtectedJobsIndexRoute: typeof ProtectedJobsIndexRoute
+  ProtectedMoviesIndexRoute: typeof ProtectedMoviesIndexRoute
   ProtectedSearchIndexRoute: typeof ProtectedSearchIndexRoute
   ProtectedSharingIndexRoute: typeof ProtectedSharingIndexRoute
   ProtectedStatisticsIndexRoute: typeof ProtectedStatisticsIndexRoute
@@ -1552,6 +1572,7 @@ const ProtectedRouteRouteChildren: ProtectedRouteRouteChildren = {
   ProtectedStatisticsWordcloudsRoute: ProtectedStatisticsWordcloudsRoute,
   ProtectedAlbumIndexRoute: ProtectedAlbumIndexRoute,
   ProtectedJobsIndexRoute: ProtectedJobsIndexRoute,
+  ProtectedMoviesIndexRoute: ProtectedMoviesIndexRoute,
   ProtectedSearchIndexRoute: ProtectedSearchIndexRoute,
   ProtectedSharingIndexRoute: ProtectedSharingIndexRoute,
   ProtectedStatisticsIndexRoute: ProtectedStatisticsIndexRoute,
