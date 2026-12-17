@@ -58,6 +58,9 @@ fail() {
   pgrep -af "$name|WebKit" >&2 || true
   echo "log:" >&2
   tail -n 60 "$log" >&2 2>/dev/null || true
+  echo "ffmpeg calls:" >&2
+  cat "$work/ffmpeg.log" >&2 2>/dev/null || true
+  pgrep -af ffmpeg >&2 || true
   screenshot failure || true
   exit 1
 }

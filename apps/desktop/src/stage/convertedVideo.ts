@@ -12,6 +12,7 @@ const SEEK_PAUSE_MS = 150;
 const LOOK_MS = 200;
 const END_MARGIN_S = 0.5;
 const FIRST_FRAME_S = 1;
+export const OPEN_MS = 10_000;
 
 const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
@@ -36,6 +37,7 @@ export function playConverted(video: HTMLVideoElement, conversion: Conversion, o
   let turn = 0;
   let closed = false;
   let seekTimer: ReturnType<typeof setTimeout> | undefined;
+  let opening: ReturnType<typeof setTimeout> | undefined;
   let request: AbortController | null = null;
 
   const fail = () => {
@@ -114,6 +116,7 @@ export function playConverted(video: HTMLVideoElement, conversion: Conversion, o
   };
 
   const opened = () => {
+    clearTimeout(opening);
     const buffer = source.addSourceBuffer(MIME);
     if (conversion.seconds !== null) source.duration = conversion.seconds;
     void begin(buffer, 0);
@@ -130,6 +133,7 @@ export function playConverted(video: HTMLVideoElement, conversion: Conversion, o
   function close() {
     closed = true;
     clearTimeout(seekTimer);
+    clearTimeout(opening);
     listening.abort();
     request?.abort();
     video.removeAttribute("src");
@@ -138,6 +142,7 @@ export function playConverted(video: HTMLVideoElement, conversion: Conversion, o
   }
 
   source.addEventListener("sourceopen", opened, { once: true });
+  opening = setTimeout(fail, OPEN_MS);
   video.src = address;
   return () => {
     if (!closed) close();

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { holds, playConverted, startFor } from "./convertedVideo";
+import { holds, OPEN_MS, playConverted, startFor } from "./convertedVideo";
 
 const MB = 1024 * 1024;
 
@@ -233,6 +233,31 @@ describe("playConverted", () => {
     expect(onFailed).not.toHaveBeenCalled();
     stop();
     expect(element.loads).toBe(1);
+  });
+
+  it("says once when the video never opens its source, and only then", async () => {
+    const stuck = setUp();
+    stuck.start();
+    await flush(OPEN_MS - 1);
+    expect(stuck.onFailed).not.toHaveBeenCalled();
+    await flush(1);
+    expect(stuck.onFailed).toHaveBeenCalledTimes(1);
+    expect(stuck.requests).toHaveLength(0);
+    expect(stuck.element.src).toBe("");
+    await flush(OPEN_MS);
+    expect(stuck.onFailed).toHaveBeenCalledTimes(1);
+
+    const playing = setUp();
+    playing.start();
+    FakeSource.last.open();
+    await flush(2 * OPEN_MS);
+    expect(playing.onFailed).not.toHaveBeenCalled();
+
+    const left = setUp();
+    const stop = left.start();
+    stop();
+    await flush(2 * OPEN_MS);
+    expect(left.onFailed).not.toHaveBeenCalled();
   });
 
   it("says once when nothing can be played", async () => {
