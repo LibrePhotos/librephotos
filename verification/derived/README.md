@@ -474,6 +474,30 @@ Not modelled: the render itself (one task, its ffmpeg children killed on any exi
 
 Last confirmed against the code at the commit that added it (1.10.0).
 
+## MovieDuplicate
+
+Promise: a copy of a movie that says it has music has its own music file, and a duplicate that fails leaves no file behind.
+
+| Action | Backend (`apps/backend/api/movies/`) |
+|---|---|
+| `DLock` | `store.py` `duplicate_movie`: one transaction, the source's row under `select_for_update`, its `music_file` read |
+| `DLink` | `files.link_or_copy` of the music into `protected_media/movies/<copy id>/` under a new name; a file gone meanwhile raises |
+| `DCommit` | `Movie.objects.create` of the copy with that music, and the commit |
+| `DLinkAfter` | only with `CommitFirst`: the link after the commit |
+| `DFail` | any exception before the commit: rollback, and with `Cleanup` `files.remove_path` of the copy's folder |
+| `DCrash` | the process is killed before the commit |
+| `SrcClear` | `set_music` or `clear_music` on the source, under the same row lock; the old file is removed after its commit |
+
+| Config | Cleanup | CommitFirst | Kind | Expected |
+|---|---|---|---|---|
+| MovieDuplicate | TRUE | FALSE | current code | ok |
+| MovieDuplicateNoCleanup | FALSE | FALSE | mutation: a failed duplicate keeps the folder | NoStrayFile |
+| MovieDuplicateCommitFirst | TRUE | TRUE | mutation: the row is committed before the music is linked | CopyMusicOnDisk |
+
+A process killed between the link and the commit leaves the copy's folder without a row (`NoStrayFile` allows it after `DCrash`): nothing removes it, as nothing removes a music upload's part file killed the same way. Not modelled: two duplicates of one movie, which only read the source and write folders of their own.
+
+Last confirmed against the code at the commit that added it (1.10.0).
+
 ## Not modelled
 
 - The memory-mapped copies of the ONNX models (`_write_mapped` in `apps/backend/service/onnx_session.py`) are staged in a folder named after the process id and put in place by two renames, the weights and then the model. Two processes write the same bytes; two containers on one data folder can have the same process id and then share the staging folder, which is not covered.

@@ -13263,6 +13263,29 @@
       "mutation": "served_cut falls back to the original while no cut is on disk: a share sees the footage the owner cut away before the first cut is ready"
     },
     {
+      "spec": "derived/MovieDuplicate.tla",
+      "config": "derived/MovieDuplicate.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/MovieDuplicate.tla",
+      "config": "derived/MovieDuplicateNoCleanup.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStrayFile"
+      },
+      "mutation": "duplicate_movie does not remove the copy's folder when it fails: a music file stays behind without a movie"
+    },
+    {
+      "spec": "derived/MovieDuplicate.tla",
+      "config": "derived/MovieDuplicateCommitFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CopyMusicOnDisk"
+      },
+      "mutation": "duplicate_movie commits the copy before it links the music: the copy says it has music that is not on disk, for good when the link fails"
+    },
+    {
       "spec": "derived/MovieExport.tla",
       "config": "derived/MovieExport.cfg",
       "expect": "ok"
