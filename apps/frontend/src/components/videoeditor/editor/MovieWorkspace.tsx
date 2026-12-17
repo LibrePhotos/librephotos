@@ -4,6 +4,7 @@ import { LibraryPicker } from "../browser/LibraryPicker";
 import { useMakeMovie } from "../export/useMakeMovie";
 import { useMusicFile } from "../inspector/useMusicFile";
 import { PhoneLayout } from "../phone/PhoneLayout";
+import { useMovieLeaveGuard } from "../persistence/useMovieLeaveGuard";
 import { ConflictModal } from "./ConflictModal";
 import { DesktopLayout } from "./DesktopLayout";
 import {
@@ -13,6 +14,7 @@ import {
   useEditor,
   type EditorLayout,
 } from "./EditorContext";
+import { LeaveModal } from "./LeaveModal";
 import { useEditorActions } from "./useEditorActions";
 import { useEditorKeys } from "./useEditorKeys";
 import { useEditorLayoutChoice } from "./useEditorLayoutChoice";
@@ -36,7 +38,8 @@ function Layouts({
   const make = useMakeMovie(latest.export);
   const music = useMusicFile();
   const [picking, setPicking] = useState<number | undefined | null>(null);
-  useEditorKeys(actions, picking === null);
+  const guard = useMovieLeaveGuard(editor.save.autosave);
+  useEditorKeys(actions, picking === null && !guard.asking && editor.save.status !== "conflict");
   const openPicker = () => setPicking(layout === "phone" ? actions.insertionIndex() : undefined);
   const chooseMusic = () => {
     const input = document.createElement("input");
@@ -54,6 +57,7 @@ function Layouts({
       {layout === "phone" ? <PhoneLayout {...props} /> : <DesktopLayout {...props} />}
       {picking !== null && <LibraryPicker at={picking} onClose={() => setPicking(null)} />}
       {editor.save.status === "conflict" && <ConflictModal />}
+      <LeaveModal guard={guard} />
     </>
   );
 }

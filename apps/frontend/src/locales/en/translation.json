@@ -5750,6 +5750,12 @@
     },
     "nothingToUndo": "Nothing to undo",
     "nothingToRedo": "Nothing to redo",
-    "nothingSelected": "Nothing selected"
+    "nothingSelected": "Nothing selected",
+    "leave": {
+      "title": "Not saved",
+      "text": "Your last changes could not be saved.",
+      "stay": "Stay",
+      "leave": "Leave without saving"
+    }
   }
 }
