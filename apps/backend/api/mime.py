@@ -125,6 +125,8 @@ METADATA_EXTENSIONS = frozenset({XMP_EXTENSION})
 # Not a METADATA_EXTENSIONS member: the JSON is read during the scan of the
 # media file it describes and never becomes a File of its own.
 TAKEOUT_JSON_EXTENSION = ".json"
+MOVIE_EXTENSION = ".mp4"
+MOVIE_TITLE_EXTENSION = ".png"
 
 # Subset of IMAGE_EXTENSIONS: the processed images a RAW file or an Apple Live
 # Photo video attaches to as a variant (file_grouping). Every everyday camera

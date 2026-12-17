@@ -21,6 +21,7 @@ from api.directory_watcher import create_new_image
 from api.jobs import worker
 from api.jobs.queue import enqueue_job, enqueue_task, remove_queued_tasks
 from api.jobs.upload_import import attach_upload, import_uploaded_photo
+from api.mime import MOVIE_EXTENSION, MOVIE_TITLE_EXTENSION
 from api.models.long_running_job import JobCancelledError, LongRunningJob
 from api.models.movie import Movie
 from api.models.photo import Photo
@@ -56,12 +57,16 @@ logger = logging.getLogger(__name__)
 JOB_TYPE: Final = LongRunningJob.JOB_EXPORT_MOVIE
 DOCUMENT_NAME: Final = "document.json"
 MUSIC_NAME: Final = "music.m4a"
-RENDERED_NAME: Final = "movie.mp4"
+RENDERED_NAME: Final = f"movie{MOVIE_EXTENSION}"
 PARTIAL_SUFFIX: Final = ".part"
 STAGING_PREFIX: Final = ".staging-"
 VIDEO_BYTES_PER_SECOND: Final = 2_000_000
 SPARE_BYTES: Final = 256 * 1024 * 1024
 MAX_FILE_NAME: Final = 100
+
+
+def title_file_name(title_id: str) -> str:
+    return f"title-{title_id}{MOVIE_TITLE_EXTENSION}"
 
 
 class ExportRefusedError(Exception):
@@ -230,7 +235,7 @@ def _stage(movie: Movie, document: Document, titles: Mapping[str, bytes]) -> str
         ) as out:
             json.dump(document_to_json(document), out)
         for title_id, data in titles.items():
-            with open(os.path.join(folder, f"title-{title_id}.png"), "wb") as out:
+            with open(os.path.join(folder, title_file_name(title_id)), "wb") as out:
                 out.write(data)
         music = files.music_path(movie.pk, movie.music_file)
         if document.music is not None and music is not None and os.path.isfile(music):
@@ -376,7 +381,7 @@ def _plan(user: User, folder: str) -> Plan:
         document = parse_document(json.load(handle))
     timeline = checked_timeline(document)
     titles = {
-        span.title_id: os.path.join(folder, f"title-{span.title_id}.png")
+        span.title_id: os.path.join(folder, title_file_name(span.title_id))
         for span in timeline.titles
     }
     music = os.path.join(folder, MUSIC_NAME)
@@ -434,7 +439,7 @@ def file_name(title: str) -> str:
         stem = get_valid_filename(title.strip())[:MAX_FILE_NAME].strip("._")
     except SuspiciousFileOperation:
         stem = ""
-    return f"{stem or 'movie'}.mp4"
+    return f"{stem or 'movie'}{MOVIE_EXTENSION}"
 
 
 def _device_time(user: User) -> tuple[datetime.datetime, int]:
