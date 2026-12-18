@@ -50,6 +50,12 @@ export async function saveMediaFile(url: string, fileName: string, init: Request
   URL.revokeObjectURL(objectUrl);
 }
 
+export function saveBlob(blob: Blob, fileName: string): void {
+  const objectUrl = URL.createObjectURL(blob);
+  clickDownload(objectUrl, fileName);
+  URL.revokeObjectURL(objectUrl);
+}
+
 function clickDownload(url: string, fileName: string): void {
   const link = document.createElement("a");
   link.href = url;

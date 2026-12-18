@@ -5,6 +5,7 @@ import { usedPhotoIds } from "../document/query";
 import { applyLayout, layoutOfPage, layoutsFor } from "../layout/layouts";
 import { pageSizeOf } from "../layout/sizes";
 import { appendFilled, reflowAll } from "./bookChanges";
+import { addPagesAfter, deleteSpread, deleteSpreadBlock, duplicateSpread } from "./spreadChanges";
 
 const id = (n: number) => `4f1c2d3e-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
@@ -58,5 +59,34 @@ describe("fill from unused photos", () => {
     expect(new Set(usedPhotoIds(result.document))).toEqual(new Set(photos.map(photo => photo.id)));
     expect(result.placed).toBe(9);
     expect(appendFilled(document, []).document).toBe(document);
+  });
+});
+
+describe("spread menu", () => {
+  const book = (count: number): PhotoBookDocument => ({
+    ...emptyDocument("square-21"),
+    pages: Array.from({ length: count }, (_, index) => ({ id: `p${index + 1}`, background: "#ffffff", items: [] })),
+  });
+
+  it("adds two pages after a spread and moves to them", () => {
+    const result = addPagesAfter(book(3), 1);
+    expect(result.document.pages).toHaveLength(5);
+    expect(result.document.pages.slice(0, 3).map(page => page.id)).toEqual(["p1", "p2", "p3"]);
+    expect(result.spread).toBe(2);
+  });
+
+  it("duplicates both pages of a spread right after it", () => {
+    const document = book(3);
+    const result = duplicateSpread(document, 1);
+    expect(result.document.pages).toHaveLength(5);
+    expect(result.document.pages[3]?.background).toBe(document.pages[1]?.background);
+  });
+
+  it("deletes a spread but never the last pages of the book", () => {
+    const result = deleteSpread(book(3), 1);
+    expect(result.document.pages.map(page => page.id)).toEqual(["p1"]);
+    const cover = book(1);
+    expect(deleteSpreadBlock(cover, 0)).toBe("only");
+    expect(deleteSpread(cover, 0).document).toBe(cover);
   });
 });

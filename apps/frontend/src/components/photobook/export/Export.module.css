@@ -1,0 +1,44 @@
+.card {
+  padding: 4px 2px;
+}
+
+.segments > * {
+  width: 100%;
+}
+
+.switchBody {
+  justify-content: space-between;
+}
+
+.warning {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--mantine-color-orange-light);
+}
+
+.warningIcon {
+  flex: none;
+  color: var(--app-book-warning);
+}
+
+.doneIcon {
+  flex: none;
+  color: var(--mantine-color-green-filled);
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.number {
+  font-variant-numeric: tabular-nums;
+}
+
+.button {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
