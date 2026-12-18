@@ -8,17 +8,16 @@ import {
 } from "@tanstack/react-query";
 import * as endpoints from "../endpoints";
 import { pollWhile } from "../polling";
-import { Photoset } from "../schemas";
-import { movieExportIsActive } from "../schemas";
+import { movieExportIsActive, Photoset } from "../schemas";
 import type {
   IncompleteDatePhotosGroup,
   JobsResponse,
+  MetadataValueField,
   Movie,
   MovieCreate,
   MovieDuplicate,
   MovieExportStart,
   MovieListResponse,
-  MetadataValueField,
   PhotoTrim,
   PhotoTrimUpdate,
   PigPhoto,
@@ -597,7 +596,8 @@ export function useUploadMovieMusicMutation(movieId: string) {
   const client = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ file, name }: { file: Blob; name: string }) => endpoints.uploadMovieMusic(client, movieId, file, name),
+    mutationFn: ({ file, name }: { file: Blob; name: string }) =>
+      endpoints.uploadMovieMusic(client, movieId, file, name),
     onSuccess: movie => {
       queryClient.setQueryData(movieKeys.detail(movie.id), movie);
     },

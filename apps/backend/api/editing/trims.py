@@ -10,7 +10,7 @@ from functools import partial
 from typing import Final, NamedTuple
 
 from django.db import IntegrityError, transaction
-from django.db.models import QuerySet
+from django.db.models import BooleanField, Case, F, QuerySet, Value, When
 from django.utils import timezone
 
 from api.editing import files
@@ -615,6 +615,24 @@ def hides_footage(photo: Photo, thumbnails: bool) -> bool:
         return True
     thumbnail = getattr(photo, "thumbnail", None)
     return thumbnails and (thumbnail is None or thumbnail.cut_version != found[0])
+
+
+def placeholder_withheld() -> Case:
+    return Case(
+        When(
+            edit__rendition=PhotoEdit.Rendition.READY,
+            thumbnail__cut_version=F("edit__version"),
+            then=Value(False),
+        ),
+        When(
+            video=True,
+            edit__trim_start__isnull=False,
+            edit__trim_end__isnull=False,
+            then=Value(True),
+        ),
+        default=Value(False),
+        output_field=BooleanField(),
+    )
 
 
 def trimmed_length(edit: PhotoEdit | None) -> float | None:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import datetime
 from typing import Final, Literal
 
 from api.movies.timeline import FPS, SAMPLE_RATE
@@ -154,9 +155,11 @@ def encode_movie_args(
     audio: str,
     output: str,
     threads: int,
-    creation_time: str,
+    created: datetime.datetime,
 ) -> list[str]:
     width, height = size
+    utc = created.astimezone(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%S.000000Z")
+    local = created.isoformat(timespec="seconds")
     return [
         "-nostdin",
         "-v",
@@ -197,9 +200,11 @@ def encode_movie_args(
         "-map_metadata",
         "-1",
         "-metadata",
-        f"creation_time={creation_time}",
+        f"creation_time={utc}",
+        "-metadata",
+        f"com.apple.quicktime.creationdate={local}",
         "-movflags",
-        "+faststart",
+        "+faststart+use_metadata_tags",
         "-f",
         "mp4",
         output,

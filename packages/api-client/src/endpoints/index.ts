@@ -3552,7 +3552,11 @@ export async function createMovie(client: ApiClient, movie: S.MovieCreate): Prom
   return parseResponse(S.Movie, res, "movie");
 }
 
-export async function duplicateMovie(client: ApiClient, movieId: string, copy: S.MovieDuplicate = {}): Promise<S.Movie> {
+export async function duplicateMovie(
+  client: ApiClient,
+  movieId: string,
+  copy: S.MovieDuplicate = {}
+): Promise<S.Movie> {
   const res = await client.post<unknown>(`${moviePath(movieId)}duplicate/`, copy);
   return parseResponse(S.Movie, res, "movie");
 }
