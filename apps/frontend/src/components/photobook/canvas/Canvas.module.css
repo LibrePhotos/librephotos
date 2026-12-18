@@ -391,9 +391,16 @@
   flex: 1;
 }
 
-.textEditor {
+.textEditing {
   position: absolute;
   z-index: 2;
+}
+
+.textEditor {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -403,11 +410,13 @@
   overflow-wrap: break-word;
   white-space: pre-wrap;
   resize: none;
+  color: transparent;
+  caret-color: var(--book-text-colour);
   user-select: text;
 }
 
 .textEditor::placeholder {
-  color: inherit;
+  color: var(--book-text-colour);
   opacity: 0.45;
 }
 

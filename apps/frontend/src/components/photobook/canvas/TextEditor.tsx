@@ -8,6 +8,7 @@ import { cssFont } from "../text/fonts";
 import { layoutText } from "../text/layout";
 import { useBookView } from "../workspace/BookViewContext";
 import classes from "./Canvas.module.css";
+import { TextFace } from "./ItemFace";
 import { bookMeasure } from "./measure";
 import { textDraftChange, textDraftDirty } from "./textDraft";
 
@@ -50,17 +51,20 @@ export function TextEditor({ item, box, windowX, pxPerMm }: TextEditorProps): Re
     };
   }, [itemId, registerDraft]);
   const layout = useMemo(() => layoutText({ ...item, text: draft }, bookMeasure()), [item, draft]);
-  const style: CSSProperties = {
+  const place: CSSProperties = {
     left: (box.x - windowX) * pxPerMm,
     top: box.y * pxPerMm,
     width: box.w * pxPerMm,
     height: Math.max(layout.height, layout.lineHeight) * pxPerMm,
+  };
+  const style: CSSProperties & Record<"--book-text-colour", string> = {
     font: cssFont(item, layout.fontSize * pxPerMm),
     lineHeight: `${layout.lineHeight * pxPerMm}px`,
-    color: item.colour,
     textAlign: item.align,
     direction: layout.direction,
+    "--book-text-colour": item.colour,
   };
+  const shown = useMemo(() => ({ ...item, text: draft }), [item, draft]);
   const commitOnBlur = () => {
     const change = textDraftChange(itemId, draft, item.text, false);
     if (change === null) return;
@@ -68,26 +72,29 @@ export function TextEditor({ item, box, windowX, pxPerMm }: TextEditorProps): Re
     editor.commands.change(change);
   };
   return (
-    <textarea
-      className={classes.textEditor}
-      style={style}
-      value={draft}
-      maxLength={2000}
-      placeholder={t("photoBookEditor.canvas.textPlaceholder")}
-      aria-label={t("photoBookEditor.canvas.editText")}
-      autoFocus
-      spellCheck
-      onChange={event => setDraft(event.currentTarget.value)}
-      onFocus={event => event.currentTarget.setSelectionRange(draft.length, draft.length)}
-      onBlur={commitOnBlur}
-      onPointerDown={event => event.stopPropagation()}
-      onKeyDown={event => {
-        event.stopPropagation();
-        if (event.key === "Escape") {
-          event.preventDefault();
-          editor.commands.select(editTextSelection(editor.selection, null));
-        }
-      }}
-    />
+    <div className={classes.textEditing} style={place}>
+      <TextFace item={shown} pxPerMm={pxPerMm} />
+      <textarea
+        className={classes.textEditor}
+        style={style}
+        value={draft}
+        maxLength={2000}
+        placeholder={t("photoBookEditor.canvas.textPlaceholder")}
+        aria-label={t("photoBookEditor.canvas.editText")}
+        autoFocus
+        spellCheck
+        onChange={event => setDraft(event.currentTarget.value)}
+        onFocus={event => event.currentTarget.setSelectionRange(draft.length, draft.length)}
+        onBlur={commitOnBlur}
+        onPointerDown={event => event.stopPropagation()}
+        onKeyDown={event => {
+          event.stopPropagation();
+          if (event.key === "Escape") {
+            event.preventDefault();
+            editor.commands.select(editTextSelection(editor.selection, null));
+          }
+        }}
+      />
+    </div>
   );
 }

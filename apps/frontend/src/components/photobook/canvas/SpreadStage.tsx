@@ -38,7 +38,7 @@ export function SpreadStage({ sheet, pxPerMm, store, touch }: SpreadStageProps):
     { page: sheet.right, left: sheet.pageW },
   ].flatMap(({ page, left }) => (page === null ? [] : [{ page, left }]));
   const selectedBoxes = model.items
-    .filter(entry => selection.items.includes(entry.item.id))
+    .filter(entry => selection.items.includes(entry.item.id) && entry.item.id !== selection.editing)
     .map(entry => ({ id: entry.item.id, box: entry.box, kind: entry.item.kind }));
   const editing = model.items.find(entry => entry.item.id === selection.editing);
   const reposition = model.items.find(entry => entry.item.id === selection.reposition);
