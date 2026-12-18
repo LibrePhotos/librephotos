@@ -49,6 +49,10 @@ export function SpreadStage({ sheet, pxPerMm, store, touch }: SpreadStageProps):
     editor.commands.select(selectItems(document, selection, [itemId]));
   };
 
+  const target =
+    papers.length === 2 && selection.items.length === 0 && view.tool === "select"
+      ? papers.find(({ page }) => page.id === view.targetPage)
+      : undefined;
   const showsFold = sheet.left !== null && sheet.right !== null && sheet.windowW > sheet.pageW;
   const foldStyle: CSSProperties = { left: (sheet.pageW - sheet.windowX) * pxPerMm };
   return (
@@ -87,6 +91,7 @@ export function SpreadStage({ sheet, pxPerMm, store, touch }: SpreadStageProps):
         ))}
         {showsFold && <div className={classes.fold} style={foldStyle} />}
       </div>
+      {target !== undefined && <div className={classes.targetPage} style={place(target.left)} />}
       {view.guides && <PageGuides sheet={sheet} margin={document.margin} pxPerMm={pxPerMm} />}
       <SelectionOverlay
         boxes={selectedBoxes}

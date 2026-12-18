@@ -124,6 +124,11 @@
   cursor: copy;
 }
 
+[data-panning] .item,
+[data-panning] .stage {
+  cursor: grab;
+}
+
 .emptyPlus {
   display: inline-flex;
   align-items: center;
@@ -158,8 +163,24 @@
 .selection,
 .groupSelection {
   position: absolute;
-  border: 1.5px solid var(--app-book-selection);
+  border: 2px solid var(--app-book-selection);
   pointer-events: none;
+}
+
+.targetPage {
+  position: absolute;
+  top: 0;
+  outline: 1px solid var(--app-book-selection);
+  outline-offset: 3px;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .stage[data-tool="select"] .item:not([data-selected]):hover,
+  .stage[data-tool="swap"] .item:hover {
+    outline: 1px solid var(--app-book-selection);
+  }
 }
 
 .selection[data-swapping] {

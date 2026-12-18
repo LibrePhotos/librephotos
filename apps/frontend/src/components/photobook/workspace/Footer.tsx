@@ -48,6 +48,7 @@ export function Footer({ zoom }: Readonly<{ zoom: CanvasZoom }>): ReactNode {
         value={zoom.zoom}
         label={null}
         aria-label={t("photoBookEditor.zoom")}
+        thumbLabel={t("photoBookEditor.zoom")}
         onChange={zoom.setZoom}
       />
       <Tooltip label={t("photoBookEditor.zoomIn")}>

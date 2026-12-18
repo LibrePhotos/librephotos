@@ -53,3 +53,24 @@
 .label + .label {
   text-align: right;
 }
+
+.label[data-target] {
+  color: var(--mantine-color-text);
+  font-weight: 700;
+}
+
+.hint {
+  position: sticky;
+  bottom: 16px;
+  z-index: 6;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: -48px auto 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--mantine-color-dark-6);
+  box-shadow: 0 4px 16px var(--app-scrim-black-50);
+  color: var(--mantine-color-text);
+  font-size: 13px;
+  pointer-events: none;
+}

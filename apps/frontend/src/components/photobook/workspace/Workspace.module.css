@@ -1,3 +1,8 @@
+.desktop,
+.phone {
+  user-select: none;
+}
+
 .desktop {
   position: relative;
   display: flex;

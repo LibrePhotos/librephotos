@@ -140,6 +140,7 @@ export function RepositionLayer({ item, photo, box, windowX, pxPerMm, store }: R
           value={look.zoom}
           label={null}
           aria-label={t("photoBookEditor.canvas.photoZoom")}
+          thumbLabel={t("photoBookEditor.canvas.photoZoom")}
           onChange={value => commit.current(zoomAt(frame, pixels, fullLook, value, { x: frame.w / 2, y: frame.h / 2 }))}
         />
       </div>

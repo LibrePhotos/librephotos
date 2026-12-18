@@ -71,6 +71,7 @@ export function BookCanvas({ shows, zoom, touch = false, padding, onSwipe, child
     sheet.windowX < sheet.pageW ? sheet.left : null,
     sheet.windowX + sheet.windowW > sheet.pageW ? sheet.right : null,
   ];
+  const marksTarget = shownPages.every(page => page !== null) && selection.items.length === 0;
   return (
     <div
       ref={viewport}
@@ -88,7 +89,11 @@ export function BookCanvas({ shows, zoom, touch = false, padding, onSwipe, child
         <div className={classes.column}>
           <div className={classes.labels} style={labelWidth} aria-hidden>
             {shownPages.map((page, slot) => (
-              <span key={page?.id ?? `empty-${slot}`} className={classes.label}>
+              <span
+                key={page?.id ?? `empty-${slot}`}
+                className={classes.label}
+                data-target={(marksTarget && page?.id === view.targetPage) || undefined}
+              >
                 {page === null ? "" : pageLabel(indexOf(page.id), t)}
               </span>
             ))}
@@ -96,6 +101,11 @@ export function BookCanvas({ shows, zoom, touch = false, padding, onSwipe, child
           <SpreadStage sheet={sheet} pxPerMm={pxPerMm} store={store} touch={touch} />
         </div>
       </div>
+      {view.tool !== "select" && (
+        <div className={classes.hint} role="status">
+          {view.tool === "swap" ? t("photoBookEditor.canvas.swapHint") : t("photoBookEditor.canvas.replaceHint")}
+        </div>
+      )}
       {children}
     </div>
   );
