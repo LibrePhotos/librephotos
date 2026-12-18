@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { squareBoxes } from "./geometry";
-import { edgeSpeed, placeAt, SQUARE_GAP, squareScrollLeft, squaresWidth } from "./reorder";
+import { edgeSpeed, placeAt, shownIndexes, SQUARE_GAP, squareScrollLeft, squaresWidth } from "./reorder";
 
 const SIZE = 56;
 const ORIGIN = 195;
@@ -43,5 +43,12 @@ describe("phone reorder", () => {
     expect(edgeSpeed(40, 0, 390)).toBeLessThan(0);
     expect(edgeSpeed(388, 0, 390)).toBeGreaterThan(edgeSpeed(350, 0, 390));
     expect(edgeSpeed(350, 0, 390)).toBeGreaterThan(0);
+  });
+
+  it("keeps the dragged clip in the page when it is outside the visible window", () => {
+    expect(shownIndexes(4, 7, 12)).toEqual([4, 5, 6, 12]);
+    expect(shownIndexes(4, 7, 1)).toEqual([1, 4, 5, 6]);
+    expect(shownIndexes(4, 7, 5)).toEqual([4, 5, 6]);
+    expect(shownIndexes(4, 7, -1)).toEqual([4, 5, 6]);
   });
 });

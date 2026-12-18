@@ -24,3 +24,11 @@ export function edgeSpeed(clientX: number, left: number, right: number, edge = 5
   if (clientX > right - edge) return Math.ceil(fastest * Math.min(1, (clientX - (right - edge)) / edge));
   return 0;
 }
+
+export function shownIndexes(first: number, last: number, dragged: number): number[] {
+  const indexes: number[] = [];
+  if (dragged >= 0 && dragged < first) indexes.push(dragged);
+  for (let index = first; index < last; index++) indexes.push(index);
+  if (dragged >= last) indexes.push(dragged);
+  return indexes;
+}

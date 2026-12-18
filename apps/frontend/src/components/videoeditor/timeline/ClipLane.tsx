@@ -21,7 +21,7 @@ import { trackDrag } from "./drag";
 import { seconds } from "./format";
 import type { TimelineFrame } from "./frame";
 import { clipBoxes, squareBoxes, visibleIndexes, type Box } from "./geometry";
-import { SQUARE_GAP } from "./reorder";
+import { shownIndexes, SQUARE_GAP } from "./reorder";
 import classes from "./Timeline.module.css";
 import { TrimHandles } from "./TrimHandles";
 import type { Reorder } from "./useReorder";
@@ -160,7 +160,8 @@ export function ClipLane({ frame, metrics, reorder, onLongPress, onAdd }: ClipLa
   };
 
   const items = [];
-  for (let index = first; index < last; index++) {
+  const draggedIndex = reorderState === null ? -1 : shownClips.findIndex(clip => clip.id === reorderState.id);
+  for (const index of shownIndexes(first, last, draggedIndex)) {
     const clip = shownClips[index];
     const box = boxes[index];
     if (clip === undefined || box === undefined) continue;
