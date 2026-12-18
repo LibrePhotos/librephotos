@@ -6,12 +6,12 @@ import { BOOK_PANELS } from "../panels/panelList";
 import { useBookView, type BookPanelId } from "./BookViewContext";
 import classes from "./Workspace.module.css";
 
-export function PhoneTabs(): ReactNode {
+export function PhoneTabs({ vertical = false }: Readonly<{ vertical?: boolean }>): ReactNode {
   const { t } = useTranslation();
   const view = useBookView();
   return (
-    <nav className={classes.tabs} aria-label={t("photoBookEditor.panelsLabel")}>
-      {BOOK_PANELS.filter(entry => entry.place === "top").map(entry => {
+    <nav className={classes.tabs} data-vertical={vertical || undefined} aria-label={t("photoBookEditor.panelsLabel")}>
+      {BOOK_PANELS.map(entry => {
         const Icon = entry.icon;
         const open = view.panel === entry.id;
         return (

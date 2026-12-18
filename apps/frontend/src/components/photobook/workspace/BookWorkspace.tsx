@@ -1,7 +1,6 @@
 import type { PhotoBook } from "@librephotos/api-client";
 import { useMemo, useState, type ReactNode } from "react";
 import { LeaveModal } from "../../videoeditor/editor/LeaveModal";
-import { useEditorLayoutChoice } from "../../videoeditor/editor/useEditorLayoutChoice";
 import { useLeaveGuard } from "../../videoeditor/persistence/useLeaveGuard";
 import { useCanvasZoom } from "../canvas/zoom";
 import { BookEditorContext } from "../editor/EditorContext";
@@ -10,6 +9,7 @@ import { BookConflictModal } from "./BookConflictModal";
 import { BookViewContext } from "./BookViewContext";
 import { DesktopLayout } from "./DesktopLayout";
 import { createDrafts } from "./drafts";
+import { bookLayoutFor, phoneLandscapeFor, useScreen } from "./layoutChoice";
 import { PhoneLayout } from "./PhoneLayout";
 import { useBookKeys } from "./useBookKeys";
 import { useBookViewState } from "./useBookViewState";
@@ -24,7 +24,8 @@ export type BookWorkspaceProps = Readonly<{
 
 export function BookWorkspace({ book, reload, onClose }: BookWorkspaceProps): ReactNode {
   const editor = useBookEditor(book, reload);
-  const layout = useEditorLayoutChoice();
+  const screen = useScreen();
+  const layout = bookLayoutFor(screen);
   const [drafts] = useState(createDrafts);
   const view = useBookViewState(editor, layout, drafts);
   const zoom = useCanvasZoom();
@@ -47,7 +48,7 @@ export function BookWorkspace({ book, reload, onClose }: BookWorkspaceProps): Re
     <BookEditorContext.Provider value={editor}>
       <BookViewContext.Provider value={view}>
         {layout === "phone" ? (
-          <PhoneLayout zoom={zoom} onClose={onClose} />
+          <PhoneLayout zoom={zoom} onClose={onClose} landscape={phoneLandscapeFor(screen)} />
         ) : (
           <DesktopLayout zoom={zoom} onClose={onClose} />
         )}

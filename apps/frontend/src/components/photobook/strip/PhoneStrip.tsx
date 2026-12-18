@@ -1,9 +1,12 @@
-import { UnstyledButton } from "@mantine/core";
+import { ActionIcon, UnstyledButton } from "@mantine/core";
+import { IconPlus } from "@tabler/icons-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { PageView } from "../canvas/PageView";
 import { useBook } from "../editor/EditorContext";
+import { showSpread } from "../editor/selection";
 import { pageSizeOf } from "../layout/sizes";
+import { addPagesAfter } from "../panels/spreadChanges";
 import classes from "./Strip.module.css";
 
 const THUMB_HEIGHT = 56;
@@ -12,7 +15,7 @@ type PhoneStripProps = Readonly<{ current: number; onPick: (pageIndex: number) =
 
 export function PhoneStrip({ current, onPick }: PhoneStripProps): ReactNode {
   const { t } = useTranslation();
-  const { document, photos } = useBook();
+  const { document, photos, spreads, selection, commands } = useBook();
   const page = pageSizeOf(document);
   const width = (THUMB_HEIGHT * page.w) / page.h;
   const strip = useRef<HTMLElement>(null);
@@ -37,6 +40,21 @@ export function PhoneStrip({ current, onPick }: PhoneStripProps): ReactNode {
           </div>
         );
       })}
+      <ActionIcon
+        className={classes.add}
+        size={44}
+        radius="xl"
+        variant="default"
+        aria-label={t("photoBookEditor.strip.addPages")}
+        onClick={() => {
+          const result = addPagesAfter(document, spreads.length - 1);
+          if (result.document === document) return;
+          commands.change(() => result.document, showSpread(selection, result.spread));
+          onPick(document.pages.length);
+        }}
+      >
+        <IconPlus size={20} />
+      </ActionIcon>
     </nav>
   );
 }

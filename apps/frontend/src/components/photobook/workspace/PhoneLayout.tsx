@@ -23,8 +23,11 @@ import { usePhonePage } from "./usePhonePage";
 import classes from "./Workspace.module.css";
 
 const PHONE_PADDING = { x: 14, y: 36 };
+const LANDSCAPE_PADDING = { x: 24, y: 28 };
 
-export function PhoneLayout({ zoom, onClose }: Readonly<{ zoom: CanvasZoom; onClose: () => void }>): ReactNode {
+type PhoneLayoutProps = Readonly<{ zoom: CanvasZoom; onClose: () => void; landscape: boolean }>;
+
+export function PhoneLayout({ zoom, onClose, landscape }: PhoneLayoutProps): ReactNode {
   const { t } = useTranslation();
   const editor = useBook();
   const view = useBookView();
@@ -33,7 +36,7 @@ export function PhoneLayout({ zoom, onClose }: Readonly<{ zoom: CanvasZoom; onCl
   const last = editor.document.pages.length - 1;
   const shows = both ? ({ kind: "spread" } as const) : ({ kind: "page", pageId: pager.pageId } as const);
   return (
-    <div className={classes.phone}>
+    <div className={classes.phone} data-landscape={landscape || undefined}>
       <header className={classes.phoneBar}>
         <ActionIcon variant="subtle" color="gray" size="xl" aria-label={t("photoBookEditor.back")} onClick={onClose}>
           <IconArrowLeft size={22} />
@@ -44,58 +47,67 @@ export function PhoneLayout({ zoom, onClose }: Readonly<{ zoom: CanvasZoom; onCl
         <BookUndoRedo size="xl" />
         <DownloadPdf compact />
       </header>
-      <div className={classes.phoneCanvas}>
-        <BookCanvas shows={shows} zoom={zoom} touch padding={PHONE_PADDING}>
-          <FloatingToolbar />
-        </BookCanvas>
-        <div className={classes.pager}>
-          <ActionIcon
-            variant="subtle"
-            color="gray"
-            size="xl"
-            aria-label={t("photoBookEditor.previousPage")}
-            onClick={() => pager.go(pager.index - 1)}
+      <div className={classes.phoneMiddle}>
+        {landscape && <PhoneTabs vertical />}
+        <div className={classes.phoneCanvas}>
+          <BookCanvas
+            shows={shows}
+            zoom={zoom}
+            touch
+            padding={landscape ? LANDSCAPE_PADDING : PHONE_PADDING}
+            onSwipe={step => pager.go(both ? pager.index + 2 * step : pager.index + step)}
           >
-            <IconChevronLeft size={20} />
-          </ActionIcon>
-          <Text size="md" className={classes.pagerText}>
-            {pager.index === 0
-              ? t("photoBookEditor.cover")
-              : t("photoBookEditor.pageOf", { number: pager.index, count: last })}
-          </Text>
-          <ActionIcon
-            variant="subtle"
-            color="gray"
-            size="xl"
-            aria-label={t("photoBookEditor.nextPage")}
-            onClick={() => pager.go(pager.index + 1)}
-          >
-            <IconChevronRight size={20} />
-          </ActionIcon>
-          <ActionIcon
-            variant={both ? "light" : "subtle"}
-            color="gray"
-            size="xl"
-            aria-label={t("photoBookEditor.bothPages")}
-            aria-pressed={both}
-            onClick={() => setBoth(current => !current)}
-          >
-            <IconBook size={20} />
-          </ActionIcon>
-          <ActionIcon
-            variant="subtle"
-            color="gray"
-            size="xl"
-            aria-label={zoom.zoom > 1 ? t("photoBookEditor.fit") : t("photoBookEditor.zoomIn")}
-            onClick={zoom.zoom > 1 ? zoom.fit : () => zoom.setZoom(2)}
-          >
-            {zoom.zoom > 1 ? <IconZoomOut size={20} /> : <IconZoomIn size={20} />}
-          </ActionIcon>
+            <FloatingToolbar />
+          </BookCanvas>
+          <div className={classes.pager}>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size="xl"
+              aria-label={t("photoBookEditor.previousPage")}
+              onClick={() => pager.go(pager.index - 1)}
+            >
+              <IconChevronLeft size={20} />
+            </ActionIcon>
+            <Text size="md" className={classes.pagerText}>
+              {pager.index === 0
+                ? t("photoBookEditor.cover")
+                : t("photoBookEditor.pageOf", { number: pager.index, count: last })}
+            </Text>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size="xl"
+              aria-label={t("photoBookEditor.nextPage")}
+              onClick={() => pager.go(pager.index + 1)}
+            >
+              <IconChevronRight size={20} />
+            </ActionIcon>
+            <ActionIcon
+              variant={both ? "light" : "subtle"}
+              color="gray"
+              size="xl"
+              aria-label={t("photoBookEditor.bothPages")}
+              aria-pressed={both}
+              onClick={() => setBoth(current => !current)}
+            >
+              <IconBook size={20} />
+            </ActionIcon>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size="xl"
+              aria-label={zoom.zoom > 1 ? t("photoBookEditor.fit") : t("photoBookEditor.zoomIn")}
+              onClick={zoom.zoom > 1 ? zoom.fit : () => zoom.setZoom(2)}
+            >
+              {zoom.zoom > 1 ? <IconZoomOut size={20} /> : <IconZoomIn size={20} />}
+            </ActionIcon>
+          </div>
         </div>
         {view.panel !== null && <PanelSheet panel={view.panel} />}
       </div>
-      <PhoneStrip current={pager.index} onPick={pager.go} />
-      <PhoneTabs />
+      {!landscape && <PhoneStrip current={pager.index} onPick={pager.go} />}
+      {!landscape && <PhoneTabs />}
     </div>
   );
 }
