@@ -92,6 +92,20 @@ describe("new text", () => {
     expect(spot?.colour).toBe("#ffffff");
   });
 
+  it("stays inside one photo on a covered page, so no word falls into the gap", () => {
+    const left = photo("a", { x: 12, y: 12, w: 136, h: 276 });
+    const right = photo("b", { x: 152, y: 12, w: 136, h: 276 });
+    const document = { ...withPage([left, right]), margin: 12 };
+    const first = newTextSpot(document, "p2", 28);
+    expect(first).not.toBeNull();
+    if (first === null) return;
+    expect(first.x).toBeGreaterThanOrEqual(left.x);
+    expect(first.x + first.w).toBeLessThanOrEqual(left.x + left.w);
+    expect(first.colour).toBe("#ffffff");
+    const next = newTextSpot(addTextItem(document, "p2", { ...first, size: 28 }).document, "p2", 28);
+    expect(next?.y).not.toBe(first.y);
+  });
+
   it("never lands on top of an earlier one", () => {
     let document = withPage([photo("a", { x: 12, y: 12, w: 276, h: 200 })]);
     for (let index = 0; index < 8; index += 1) {

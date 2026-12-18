@@ -10,6 +10,7 @@ const STEP_MM = 8;
 const GRID_MM = 2;
 const ROW_GAP_MM = 2;
 const MIN_WIDTH_MM = 40;
+const PHOTO_PAD_MM = 6;
 
 function rowsFrom(start: number, step: number, top: number, bottom: number): number[] {
   const rows: number[] = [];
@@ -62,6 +63,18 @@ function besideTexts(area: Area, texts: readonly PhotoBookItem[], w: number, h: 
   return { x, y: start };
 }
 
+function largestPhoto(size: Readonly<{ w: number; h: number }>, items: readonly PhotoBookItem[]): Box | null {
+  let best: Box | null = null;
+  for (const item of items) {
+    if (item.kind !== "photo") continue;
+    const x = Math.max(0, item.x);
+    const y = Math.max(0, item.y);
+    const box = { x, y, w: Math.min(size.w, item.x + item.w) - x, h: Math.min(size.h, item.y + item.h) - y };
+    if (box.w > 0 && box.h > 0 && (best === null || box.w * box.h > best.w * best.h)) best = box;
+  }
+  return best;
+}
+
 export function newTextSpot(document: PhotoBookDocument, pageId: string, sizePt: number): TextSpot | null {
   const page = findPage(document, pageId);
   if (page === undefined) return null;
@@ -76,13 +89,18 @@ export function newTextSpot(document: PhotoBookDocument, pageId: string, sizePt:
     }
   }
   const texts = page.items.filter(item => item.kind === "text");
+  const photo = largestPhoto(size, page.items);
+  if (photo !== null) {
+    const width = Math.min(w, Math.max(photo.w - 2 * PHOTO_PAD_MM, Math.min(photo.w, MIN_WIDTH_MM)));
+    const local = texts.map(item => ({ ...item, x: item.x - photo.x, y: item.y - photo.y }));
+    const spot = besideTexts({ w: photo.w, h: photo.h, margin: PHOTO_PAD_MM }, local, width, h);
+    return {
+      x: roundMm(photo.x + spot.x),
+      y: roundMm(photo.y + spot.y),
+      w: roundMm(width),
+      colour: PHOTO_BOOK_COLOURS.onPhoto,
+    };
+  }
   const spot = besideTexts(area, texts, w, h);
-  const box = { ...spot, w, h };
-  const onPhoto = page.items.some(item => item.kind === "photo" && overlaps(item, box));
-  return {
-    x: roundMm(spot.x),
-    y: roundMm(spot.y),
-    w: roundMm(w),
-    colour: onPhoto ? PHOTO_BOOK_COLOURS.onPhoto : PHOTO_BOOK_COLOURS.ink,
-  };
+  return { x: roundMm(spot.x), y: roundMm(spot.y), w: roundMm(w), colour: PHOTO_BOOK_COLOURS.ink };
 }
