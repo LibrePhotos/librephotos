@@ -89,7 +89,7 @@ export function BookSettingsPanel() {
           value={document.size}
           data={PHOTO_BOOK_SIZES.map(size => ({ value: size, label: sizeLabel(size, t, locale) }))}
           onChange={value => {
-            if (isSize(value)) editor.commands.change(next => setBookSize(next, value));
+            if (isSize(value)) editor.commands.change(next => setBookSize(next, value, aspectOf));
           }}
           comboboxProps={{ withinPortal: true }}
         />

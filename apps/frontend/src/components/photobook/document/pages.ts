@@ -6,11 +6,12 @@ import {
   type PhotoBookSize,
 } from "@librephotos/api-client";
 import { PHOTO_BOOK_COLOURS } from "../../../theme/palette";
-import { applyLayout, layoutOfPage, layoutOfPageOn, layoutsFor } from "../layout/layouts";
+import { applyLayout, bestLayout, layoutOfPage, layoutOfPageOn, layoutsFor } from "../layout/layouts";
 import { pageSizeOf, roundMm } from "../layout/sizes";
 import { sideOfIndex } from "../layout/spreads";
 import { clamp, mapPages } from "./edit";
 import { freeId, takenIds } from "./ids";
+import type { AspectOf } from "./photos";
 
 const COLOUR = /^#[0-9a-f]{6}$/;
 export const DEFAULT_MARGIN = 12;
@@ -97,14 +98,22 @@ export function setBackground(
   );
 }
 
-function relayout(document: PhotoBookDocument, layoutIds: ReadonlyMap<string, string>): PhotoBookDocument {
+function relayout(
+  document: PhotoBookDocument,
+  layoutIds: ReadonlyMap<string, string>,
+  aspectOf: AspectOf | null = null
+): PhotoBookDocument {
+  const size = pageSizeOf(document);
   let next = document;
   for (const page of document.pages) {
     const id = layoutIds.get(page.id);
     if (id === undefined) continue;
-    const count = page.items.filter(item => item.kind === "photo").length;
-    const layout = layoutsFor(count, pageSizeOf(next), next.margin, next.gap).find(candidate => candidate.id === id);
-    if (layout !== undefined) next = applyLayout(next, page.id, layout);
+    const aspects = page.items.flatMap(item =>
+      item.kind === "photo" ? [item.photo_id === null ? 0 : (aspectOf?.(item.photo_id) ?? 0)] : []
+    );
+    const kept = layoutsFor(aspects.length, size, next.margin, next.gap).find(candidate => candidate.id === id);
+    const layout = aspectOf !== null && aspects.length > 1 ? bestLayout(aspects, size, next.margin, next.gap) : kept;
+    if (layout !== undefined && layout !== null) next = applyLayout(next, page.id, layout);
   }
   return next;
 }
@@ -130,7 +139,7 @@ function scaleItem(item: PhotoBookItem, sx: number, sy: number): PhotoBookItem {
   return { ...item, ...box, size: Math.round(clamp(item.size * Math.min(sx, sy), 6, 200) * 10) / 10 };
 }
 
-export function setBookSize(document: PhotoBookDocument, size: PhotoBookSize): PhotoBookDocument {
+export function setBookSize(document: PhotoBookDocument, size: PhotoBookSize, aspectOf: AspectOf): PhotoBookDocument {
   if (document.size === size) return document;
   const layoutIds = layoutIdsOf(document);
   const before = pageSizeOf(document);
@@ -142,7 +151,7 @@ export function setBookSize(document: PhotoBookDocument, size: PhotoBookSize): P
     size,
     pages: document.pages.map(page => ({ ...page, items: page.items.map(item => scaleItem(item, sx, sy)) })),
   };
-  return relayout(scaled, layoutIds);
+  return relayout(scaled, layoutIds, aspectOf);
 }
 
 export function setMarginGap(document: PhotoBookDocument, margin: number, gap: number): PhotoBookDocument {

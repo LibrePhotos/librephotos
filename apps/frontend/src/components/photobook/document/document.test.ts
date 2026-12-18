@@ -103,11 +103,17 @@ describe("pages", () => {
       [{ id: A, aspectRatio: 1.5 }],
       aspectOf
     );
-    const resized = setBookSize(laid.document, "a4-portrait");
+    const resized = setBookSize(laid.document, "a4-portrait", aspectOf);
     valid(resized);
     expect(layoutOfPage(resized, "a")?.id).toBe(layoutOfPage(laid.document, "a")?.id);
     const free = must(findItem(resized, "f9")).item;
     expect(free.w).toBeCloseTo((50 * 210) / 297, 1);
+    const wide = layoutsFor(2, pageSizeOf(laid.document), 12, 4).find(layout => layout.id === "side-by-side");
+    const pair = applyLayout(book(page("w", [frame("f1", A), frame("f2", A)])), "w", must(wide));
+    const tall = setBookSize(pair, "a4-portrait", aspectOf);
+    expect(layoutOfPage(tall, "w")?.id).toBe("stacked");
+    const scaledOnly = setBookSize(pair, "a4-portrait", () => null);
+    expect(layoutOfPage(scaledOnly, "w")).not.toBeNull();
     const spaced = setMarginGap(laid.document, 20, 8);
     expect(spaced.margin).toBe(20);
     expect(layoutOfPage(spaced, "a")).not.toBeNull();
