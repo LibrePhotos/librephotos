@@ -32,6 +32,12 @@
   height: 256px;
 }
 
+@media (max-height: 819.98px) {
+  .timelineArea {
+    height: 224px;
+  }
+}
+
 .empty {
   flex: 1;
   background: var(--mantine-color-dark-8);

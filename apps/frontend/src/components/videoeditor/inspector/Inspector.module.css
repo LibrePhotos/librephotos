@@ -4,8 +4,15 @@
   width: 320px;
   flex: none;
   overflow-y: auto;
+  padding-bottom: 16px;
   border-left: 1px solid var(--mantine-color-default-border);
   background: var(--mantine-color-body);
+}
+
+@media (max-width: 1279.98px) {
+  .inspector {
+    width: 280px;
+  }
 }
 
 .header {

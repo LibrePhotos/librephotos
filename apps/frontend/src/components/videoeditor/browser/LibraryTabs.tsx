@@ -33,7 +33,7 @@ export function LibraryTabs({
 function TabLabel({ icon, text }: Readonly<{ icon: React.ReactNode; text: string }>) {
   return (
     <span className={classes.tabLabel}>
-      {icon}
+      <span className={classes.tabIcon}>{icon}</span>
       {text}
     </span>
   );
