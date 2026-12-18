@@ -13223,6 +13223,29 @@
       "mutation": "The open text box keeps its own draft when undo changes the text: the box shows text the document no longer holds and puts it back on close"
     },
     {
+      "spec": "web-ui/PdfSaved.tla",
+      "config": "web-ui/PdfSaved.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/PdfSaved.tla",
+      "config": "web-ui/PdfSavedStale.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SavedIsCurrent"
+      },
+      "mutation": "The PDF popover keeps saying Saved after the book changed: Download again saves an old file"
+    },
+    {
+      "spec": "web-ui/PdfSaved.tla",
+      "config": "web-ui/PdfSavedKeepPart.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FreshIsWhole"
+      },
+      "mutation": "The part choice is stored with the other PDF choices: the next book's first download is one spread"
+    },
+    {
       "spec": "metadata/VideoTrim.tla",
       "config": "metadata/VideoTrim.cfg",
       "expect": "ok"

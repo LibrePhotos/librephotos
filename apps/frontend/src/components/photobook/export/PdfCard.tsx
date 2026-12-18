@@ -9,7 +9,6 @@ import type { DownloadPdfModel } from "./useDownloadPdf";
 function Options({ pdf }: Readonly<{ pdf: DownloadPdfModel }>) {
   const { t } = useTranslation();
   const { choices, setChoices } = pdf;
-  const set = (patch: Partial<PdfChoices>) => setChoices(previous => ({ ...previous, ...patch }));
   return (
     <Stack gap="sm">
       <Text size="xs" fw={600} c="dimmed">
@@ -19,7 +18,7 @@ function Options({ pdf }: Readonly<{ pdf: DownloadPdfModel }>) {
         <Segmented
           value={String(choices.dpi)}
           aria-label={t("photoBookEditor.export.quality")}
-          onChange={value => set({ dpi: value === "150" ? 150 : 300 })}
+          onChange={value => setChoices({ dpi: value === "150" ? 150 : 300 })}
           segments={[
             { value: "150", label: t("photoBookEditor.export.screen") },
             { value: "300", label: t("photoBookEditor.export.print") },
@@ -33,7 +32,7 @@ function Options({ pdf }: Readonly<{ pdf: DownloadPdfModel }>) {
         <Segmented<PdfChoices["pages"]>
           value={choices.pages}
           aria-label={t("photoBookEditor.export.pages")}
-          onChange={value => set({ pages: value })}
+          onChange={value => setChoices({ pages: value })}
           segments={[
             { value: "all", label: t("photoBookEditor.export.all") },
             { value: "spread", label: t("photoBookEditor.export.thisSpread") },
@@ -45,7 +44,7 @@ function Options({ pdf }: Readonly<{ pdf: DownloadPdfModel }>) {
         description={t("photoBookEditor.export.bleedSize")}
         labelPosition="left"
         checked={choices.bleed}
-        onChange={event => set({ bleed: event.currentTarget.checked })}
+        onChange={event => setChoices({ bleed: event.currentTarget.checked })}
         classNames={{ body: classes.switchBody }}
       />
       {choices.bleed && (
@@ -53,7 +52,7 @@ function Options({ pdf }: Readonly<{ pdf: DownloadPdfModel }>) {
           label={t("photoBookEditor.export.marks")}
           labelPosition="left"
           checked={choices.marks}
-          onChange={event => set({ marks: event.currentTarget.checked })}
+          onChange={event => setChoices({ marks: event.currentTarget.checked })}
           classNames={{ body: classes.switchBody }}
         />
       )}

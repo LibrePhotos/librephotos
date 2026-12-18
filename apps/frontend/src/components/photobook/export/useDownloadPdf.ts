@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { saveBlob } from "../../../api_client/media/saveMedia";
 import { STORAGE_KEYS, useStoredState } from "../../../util/storage";
@@ -12,11 +12,14 @@ import {
   IDLE,
   isAbort,
   pageCountOf,
-  PdfChoices,
   pdfFileName,
   pdfPartOf,
   pdfStep,
+  shownRun,
+  StoredPdfChoices,
   type PartWords,
+  type PdfChoices,
+  type PdfSource,
 } from "./pdfFlow";
 
 const CANCELLED_MS = 2500;
@@ -36,14 +39,27 @@ function usePartWords(): PartWords {
 export function useDownloadPdf() {
   const editor = useBook();
   const { settleDrafts } = useBookView();
-  const [choices, setChoices] = useStoredState(STORAGE_KEYS.photoBookPdfChoices, PdfChoices, DEFAULT_PDF_CHOICES);
-  const [run, dispatch] = useReducer(pdfStep, IDLE);
+  const [stored, setStored] = useStoredState(STORAGE_KEYS.photoBookPdfChoices, StoredPdfChoices, DEFAULT_PDF_CHOICES);
+  const [pages, setPages] = useState<PdfChoices["pages"]>("all");
+  const choices: PdfChoices = useMemo(() => ({ ...stored, pages }), [stored, pages]);
+  const setChoices = (patch: Partial<PdfChoices>) => {
+    const { pages: part, ...rest } = patch;
+    if (part !== undefined) setPages(part);
+    if (Object.keys(rest).length > 0) setStored(previous => ({ ...previous, ...rest }));
+  };
+  const [made, dispatch] = useReducer(pdfStep, IDLE);
   const controller = useRef<AbortController | null>(null);
   const shown = useRef(0);
   const words = usePartWords();
   const low = lowResolutionItems(editor.document, editor.photos);
   const options = exportOptionsOf(choices, editor.document, editor.selection.spread);
   const pageCount = pageCountOf(editor.document, options);
+  const current: PdfSource = { document: editor.document, title: editor.title, options };
+  const run = shownRun(made, current);
+  const latest = useRef(current);
+  useLayoutEffect(() => {
+    latest.current = current;
+  });
 
   useEffect(() => () => controller.current?.abort(), []);
   useEffect(() => {
@@ -57,9 +73,11 @@ export function useDownloadPdf() {
     controller.current?.abort();
     const abort = new AbortController();
     controller.current = abort;
-    const chosen = exportOptionsOf(choices, editor.document, editor.selection.spread);
-    const fileName = pdfFileName(editor.title, pdfPartOf(chosen), words);
-    dispatch({ kind: "start", total: pageCountOf(editor.document, chosen) });
+    const { document, title } = latest.current;
+    const chosen = exportOptionsOf(choices, document, editor.selection.spread);
+    const source = { document, title, options: chosen };
+    const fileName = pdfFileName(title, pdfPartOf(chosen), words);
+    dispatch({ kind: "start", total: pageCountOf(document, chosen) });
     try {
       const result = await editor.exportPdf(
         chosen,
@@ -68,7 +86,7 @@ export function useDownloadPdf() {
       );
       if (abort.signal.aborted) return;
       saveBlob(result.blob, fileName);
-      dispatch({ kind: "finish", fileName, result });
+      dispatch({ kind: "finish", fileName, result, source });
     } catch (error) {
       dispatch(isAbort(error) || abort.signal.aborted ? { kind: "cancel" } : { kind: "fail" });
     } finally {

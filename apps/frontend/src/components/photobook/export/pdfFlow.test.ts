@@ -6,11 +6,12 @@ import {
   exportOptionsOf,
   IDLE,
   pageCountOf,
-  PdfChoices,
   pdfFileName,
   pdfPartOf,
   pdfStep,
+  shownRun,
   spreadRange,
+  StoredPdfChoices,
 } from "./pdfFlow";
 
 const book = (pages: number): PhotoBookDocument => ({
@@ -19,14 +20,13 @@ const book = (pages: number): PhotoBookDocument => ({
 });
 
 describe("stored choices", () => {
-  it("salvages what it can from a stored value", () => {
-    expect(PdfChoices.parse({ dpi: 150, pages: "spread", bleed: true, marks: "yes" })).toEqual({
+  it("salvages what it can from a stored value and never keeps the part choice", () => {
+    expect(StoredPdfChoices.parse({ dpi: 150, pages: "spread", bleed: true, marks: "yes" })).toEqual({
       dpi: 150,
-      pages: "spread",
       bleed: true,
       marks: false,
     });
-    expect(PdfChoices.parse({})).toEqual(DEFAULT_PDF_CHOICES);
+    expect(StoredPdfChoices.parse({})).toEqual(DEFAULT_PDF_CHOICES);
   });
 });
 
@@ -57,12 +57,14 @@ describe("page range", () => {
 
 describe("run", () => {
   const result = { blob: new Blob(["%PDF"]), skipped: 1, capped: 0 };
+  const document = book(4);
+  const source = { document, title: "Summer", options: { dpi: 300, bleed: false, marks: false } } as const;
 
   it("goes from running to done with the result", () => {
     const running = pdfStep(IDLE, { kind: "start", total: 24 });
     const moved = pdfStep(running, { kind: "progress", done: 14, total: 24 });
     expect(moved).toEqual({ state: "running", done: 14, total: 24 });
-    const done = pdfStep(moved, { kind: "finish", fileName: "Summer.pdf", result });
+    const done = pdfStep(moved, { kind: "finish", fileName: "Summer.pdf", result, source });
     expect(done).toMatchObject({ state: "done", fileName: "Summer.pdf", skipped: 1, capped: 0 });
   });
 
@@ -71,8 +73,24 @@ describe("run", () => {
     const cancelled = pdfStep(running, { kind: "cancel" });
     expect(cancelled).toEqual({ state: "cancelled" });
     expect(pdfStep(cancelled, { kind: "progress", done: 2, total: 3 })).toBe(cancelled);
-    expect(pdfStep(cancelled, { kind: "finish", fileName: "x.pdf", result })).toBe(cancelled);
+    expect(pdfStep(cancelled, { kind: "finish", fileName: "x.pdf", result, source })).toBe(cancelled);
     expect(pdfStep(cancelled, { kind: "reset" })).toBe(IDLE);
+  });
+
+  it("shows Saved only while the book, its title and the choices are the ones saved", () => {
+    const done = pdfStep(pdfStep(IDLE, { kind: "start", total: 4 }), {
+      kind: "finish",
+      fileName: "Summer.pdf",
+      result,
+      source,
+    });
+    expect(shownRun(done, { ...source })).toBe(done);
+    expect(shownRun(done, { ...source, document: { ...document, margin: 20 } })).toBe(IDLE);
+    expect(shownRun(done, { ...source, title: "Winter" })).toBe(IDLE);
+    expect(shownRun(done, { ...source, options: { ...source.options, pages: [1, 2] } })).toBe(IDLE);
+    expect(shownRun(done, { ...source, options: { ...source.options, dpi: 150 } })).toBe(IDLE);
+    const failed = { state: "failed" } as const;
+    expect(shownRun(failed, { ...source, title: "Winter" })).toBe(failed);
   });
 
   it("fails only a running export", () => {

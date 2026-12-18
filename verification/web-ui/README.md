@@ -614,6 +614,34 @@ Not modelled: the autosave itself (MovieAutosave), the font fit on open, which t
 one when nothing else changed (`fitBaseline.ts`), and the drag store, whose live values are only drawn and are
 committed in one `commands.change` on pointer up.
 
+## PdfSaved
+
+The photo book editor's PDF popover (`photobook/export/useDownloadPdf.ts`, `pdfFlow.ts`). After a download it says
+"Saved ... Download again" from the run's state; `shownRun` shows the options instead as soon as the book, its title or
+the choices differ from the source the file was made from, which `start` takes after `settleDrafts()`. Quality, bleed
+and marks are stored in the browser (`StoredPdfChoices`); the part choice is editor state and starts on the whole book.
+
+Promises: "Saved" stands only for the book and choices the file holds (`SavedIsCurrent`); a freshly opened editor
+downloads the whole book until a part is picked (`FreshIsWhole`).
+
+| Action | Code |
+|---|---|
+| `Edit` | any `commands` change or a rename |
+| `Choose` | the part segmented control (`setChoices({ pages })`) |
+| `Start` | `start()`: source from the settled document |
+| `Finish` | the `finish` event carries that source into the `done` state |
+| `Reopen` | the editor unmounts and mounts again: run and part choice are new |
+
+Bounds: 3 edits.
+
+| Config | CheckSource | ForgetPart | Kind | Expected |
+|---|---|---|---|---|
+| PdfSaved | TRUE | TRUE | current code | ok |
+| PdfSavedStale | FALSE | TRUE | mutation | SavedIsCurrent |
+| PdfSavedKeepPart | TRUE | FALSE | mutation | FreshIsWhole |
+
+Not modelled: Cancel and failure, which leave no "Saved"; the stored choices, which are plain values.
+
 Last confirmed against the code with the PR that added it.
 
 ## Needs no model

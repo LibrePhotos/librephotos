@@ -11,7 +11,12 @@ export const PdfChoices = z.object({
 });
 export type PdfChoices = z.infer<typeof PdfChoices>;
 
-export const DEFAULT_PDF_CHOICES: PdfChoices = { dpi: 300, pages: "all", bleed: false, marks: false };
+export const StoredPdfChoices = PdfChoices.omit({ pages: true });
+export type StoredPdfChoices = z.infer<typeof StoredPdfChoices>;
+
+export const DEFAULT_PDF_CHOICES: StoredPdfChoices = { dpi: 300, bleed: false, marks: false };
+
+export type PdfSource = Readonly<{ document: PhotoBookDocument; title: string; options: ExportOptions }>;
 
 export function spreadRange(document: PhotoBookDocument, spread: number): readonly [number, number] | null {
   const found = spreadsOf(document)[spread];
@@ -35,14 +40,14 @@ export function exportOptionsOf(choices: PdfChoices, document: PhotoBookDocument
 export type PdfRun =
   | Readonly<{ state: "idle" }>
   | Readonly<{ state: "running"; done: number; total: number }>
-  | Readonly<{ state: "done"; fileName: string; blob: Blob; skipped: number; capped: number }>
+  | Readonly<{ state: "done"; fileName: string; blob: Blob; skipped: number; capped: number; source: PdfSource }>
   | Readonly<{ state: "failed" }>
   | Readonly<{ state: "cancelled" }>;
 
 export type PdfEvent =
   | Readonly<{ kind: "start"; total: number }>
   | Readonly<{ kind: "progress"; done: number; total: number }>
-  | Readonly<{ kind: "finish"; fileName: string; result: ExportResult }>
+  | Readonly<{ kind: "finish"; fileName: string; result: ExportResult; source: PdfSource }>
   | Readonly<{ kind: "fail" }>
   | Readonly<{ kind: "cancel" }>
   | Readonly<{ kind: "reset" }>;
@@ -63,6 +68,7 @@ export function pdfStep(run: PdfRun, event: PdfEvent): PdfRun {
             blob: event.result.blob,
             skipped: event.result.skipped,
             capped: event.result.capped,
+            source: event.source,
           }
         : run;
     case "fail":
@@ -72,6 +78,23 @@ export function pdfStep(run: PdfRun, event: PdfEvent): PdfRun {
     case "reset":
       return IDLE;
   }
+}
+
+const sameOptions = (a: ExportOptions, b: ExportOptions) =>
+  a.dpi === b.dpi &&
+  a.bleed === b.bleed &&
+  a.marks === b.marks &&
+  a.pages?.[0] === b.pages?.[0] &&
+  a.pages?.[1] === b.pages?.[1];
+
+export function shownRun(run: PdfRun, current: PdfSource): PdfRun {
+  if (run.state !== "done") return run;
+  const { source } = run;
+  const same =
+    source.document === current.document &&
+    source.title === current.title &&
+    sameOptions(source.options, current.options);
+  return same ? run : IDLE;
 }
 
 export const isAbort = (error: unknown) => error instanceof DOMException && error.name === "AbortError";
