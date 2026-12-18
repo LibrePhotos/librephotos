@@ -51,7 +51,7 @@ export const ItemView = memo(function ItemView(props: ItemViewProps): ReactNode 
     height: (item.kind === "text" && live?.kind === "resize" ? item.h : shown.h) * pxPerMm,
     transform: live?.kind === "move" ? `translate(${live.dx * pxPerMm}px, ${live.dy * pxPerMm}px)` : undefined,
   };
-  const dpi = item.kind === "photo" && photo?.available === true ? effectiveDpi(item, photo) : null;
+  const dpi = shownItem.kind === "photo" && photo?.available === true ? effectiveDpi(shownItem, photo) : null;
   return (
     <div
       className={classes.item}
