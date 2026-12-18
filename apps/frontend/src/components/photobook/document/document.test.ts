@@ -140,6 +140,16 @@ describe("photos", () => {
     expect(usedPhotoIds(second.document)).toEqual([A, B, C]);
   });
 
+  it("keeps existing texts on top of an added photo", () => {
+    const first = addPhotoItems(book(page("a")), "a", [{ id: A, aspectRatio: 1.5 }], aspectOf);
+    const texted = addTextItem(first.document, "a", { text: "Hello" }).document;
+    const laid = addPhotoItems(texted, "a", [{ id: B, aspectRatio: 0.66 }], aspectOf);
+    expect(must(laid.document.pages[0]).items.map(item => item.kind)).toEqual(["photo", "photo", "text"]);
+    const free = addTextItem(book(page("b", [frame("f1", A, { x: 3, y: 7, w: 40, h: 40 })])), "b", { text: "Hi" });
+    const dropped = addPhotoItems(free.document, "b", [{ id: C, aspectRatio: 1 }], aspectOf, { x: 20, y: 20 });
+    expect(must(dropped.document.pages[0]).items.map(item => item.kind)).toEqual(["photo", "photo", "text"]);
+  });
+
   it("places a frame at the point on a free page", () => {
     const free = book(page("a", [frame("f1", A, { x: 3, y: 7, w: 40, h: 40 })]));
     const dropped = addPhotoItems(free, "a", [{ id: B, aspectRatio: 0.5 }], aspectOf, { x: 150, y: 100 });

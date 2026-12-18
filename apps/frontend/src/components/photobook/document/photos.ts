@@ -144,13 +144,20 @@ function fillLayoutPage(
     ids.push(frame.id);
     items.push(frame);
   }
-  const filled = replacePage(document, { ...page, items });
+  const textsOnTop = [...items.filter(item => item.kind === "photo"), ...items.filter(item => item.kind === "text")];
+  const filled = replacePage(document, { ...page, items: textsOnTop });
   const aspects = items.flatMap(item =>
     item.kind === "photo" ? [item.photo_id === null ? 0 : (aspectOf(item.photo_id) ?? 0)] : []
   );
   const side = sideOfPage(document, pageId) ?? "right";
   const layout = bestLayout(aspects, pageSizeOf(document), document.margin, document.gap, ["full-bleed"], side);
   return { document: layout === null ? filled : applyLayout(filled, pageId, layout), ids };
+}
+
+function underTexts(items: readonly PhotoBookItem[], frames: readonly PhotoBookPhotoItem[]): PhotoBookItem[] {
+  const firstText = items.findIndex(item => item.kind === "text");
+  const at = firstText < 0 ? items.length : firstText;
+  return [...items.slice(0, at), ...frames, ...items.slice(at)];
 }
 
 export function addPhotoItems(
@@ -172,7 +179,7 @@ export function addPhotoItems(
   if (frames.length === 0) return { document, ids: [] };
   return {
     document: mapPages(document, other =>
-      other.id === pageId ? { ...other, items: [...other.items, ...frames] } : other
+      other.id === pageId ? { ...other, items: underTexts(other.items, frames) } : other
     ),
     ids: frames.map(frame => frame.id),
   };
