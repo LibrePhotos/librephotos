@@ -10,7 +10,7 @@ is a setting stored with the video, and a movie is a new video that LibrePhotos 
 
 ## Trim a video {#trim-a-video}
 
-![The trim editor: the video, a strip of its frames with yellow handles at 0:04.65 and 0:11.10, and on the right Keep 0:06 of 0:15, In and Out, and Fast or Exact with Starts at 0:03.04.](/img/guide/trim-video.webp)
+![The trim editor: the video, a strip of its frames with yellow handles at 0:05.00 and 0:11.44, and on the right Keep 0:08.4 of 0:15.4, In and Out, and Fast or Exact with Starts at 0:03.04.](/img/guide/trim-video.webp)
 
 1. Open one of your videos in the [photo viewer](./photo-viewer.md).
 2. Click the scissors in the toolbar (tooltip *Trim (E)*), or press `e`. On a photo's own
@@ -33,7 +33,7 @@ public link, have no trim button.
 On a phone the editor shows the video with the strip, the play button, undo and redo, and the cut
 choice below it. Turn the phone sideways to see the video on the left and the tools on the right.
 
-![The trim editor on a phone: the video, and below it the time, Keep 0:11, the strip with its yellow handles, a play button and Fast or Exact.](/img/guide/trim-video-phone.webp)
+![The trim editor on a phone: the video, and below it the time, Keep 0:08.4, the strip with its yellow handles, a play button and Fast or Exact.](/img/guide/trim-video-phone.webp)
 
 ### Fast or exact {#fast-or-exact}
 
@@ -51,6 +51,8 @@ Open the editor again to change the trim. **Revert** shows the whole video again
 was never changed, so nothing is lost.
 
 ### Keys in the trim editor {#keys-in-the-trim-editor}
+
+`?` shows this list in the app.
 
 | Key | Action |
 |-----|--------|
@@ -109,8 +111,10 @@ never the photo or video in your library.
 
 Click **Make movie**. The server makes the video in the background: you can go on editing or close
 the page, and the [job list](./job-system.md#export-movie) shows how far it got. The finished MP4 (H.264, 30
-frames a second, 1080p) is added to your library like an upload. Changes you make later are not in
-it: click **Make movie** again for a new video.
+frames a second, 1080p) is added to your library like an upload, dated the moment you made it.
+Changes you make later are not in it: click **Make movie** again for a new video.
+
+If the video could not be made, the editor says why and offers **Try again**.
 
 ### Keys in the movie editor {#keys-in-the-movie-editor}
 
@@ -136,7 +140,7 @@ it: click **Make movie** again for a new video.
 
 ## Your movies {#your-movies}
 
-![The Movies page: six movie cards in their own shapes, each with its name, its length and a 16:9, 4:3, 1:1 or 9:16 badge.](/img/guide/movies-page.webp)
+![The Movies page: five movie cards in their own shapes, each with its name, its length and a 16:9, 1:1 or 9:16 badge.](/img/guide/movies-page.webp)
 
 All your movies are on the **Movies** page: open **Albums** and click **Movies**. Each card shows
 the movie's cover in its shape, its name, its length and the day you last changed it. While a movie

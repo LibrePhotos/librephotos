@@ -2,7 +2,7 @@ import { formatLength } from "../timeline/format";
 
 export function formatKeep(seconds: number): string {
   const tenths = Math.max(0, Math.round(seconds * 10));
-  return `${formatLength(Math.floor(tenths / 10))}.${tenths % 10}`;
+  return [formatLength(Math.floor(tenths / 10)), tenths % 10].join(".");
 }
 
 export function parseTimecode(text: string): number | null {

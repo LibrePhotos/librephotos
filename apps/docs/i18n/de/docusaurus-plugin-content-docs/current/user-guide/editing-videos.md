@@ -35,6 +35,8 @@ Auf dem Handy zeigt der Editor das Video und darunter den Streifen, die Wiederga
 
 ### Tasten im Trim-Editor {#keys-in-the-trim-editor}
 
+`?` zeigt diese Liste in der App.
+
 | Taste | Aktion |
 |-----|--------|
 | `Space` | Abspielen / anhalten |
@@ -77,7 +79,7 @@ Ein Film ist höchstens 60 Minuten lang. Wenn du einen Clip trimmst, teilst oder
 
 ### Das Video machen {#make-the-video}
 
-Klicke auf **Film erstellen**. Der Server macht das Video im Hintergrund: Du kannst weiter bearbeiten oder die Seite schließen, und die [Jobliste](./job-system.md#export-movie) zeigt, wie weit er ist. Das fertige MP4 (H.264, 30 Bilder pro Sekunde, 1080p) kommt wie ein Upload in deine Bibliothek. Was du später änderst, ist nicht darin: Klicke noch einmal auf **Film erstellen**, um ein neues Video zu machen.
+Klicke auf **Film erstellen**. Der Server macht das Video im Hintergrund: Du kannst weiter bearbeiten oder die Seite schließen, und die [Jobliste](./job-system.md#export-movie) zeigt, wie weit er ist. Das fertige MP4 (H.264, 30 Bilder pro Sekunde, 1080p) kommt wie ein Upload in deine Bibliothek, mit dem Zeitpunkt, zu dem du es erstellt hast, als Datum. Was du später änderst, ist nicht darin: Klicke noch einmal auf **Film erstellen**, um ein neues Video zu machen.
 
 ### Tasten im Film-Editor {#keys-in-the-movie-editor}
 
