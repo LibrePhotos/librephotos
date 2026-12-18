@@ -1,5 +1,13 @@
-import type { PhotoBookSize, PigPhoto } from "@librephotos/api-client";
+import {
+  endpoints,
+  PHOTO_BOOK_MAX_PHOTO_IDS,
+  type ApiClient,
+  type PhotoBookPhotoMap,
+  type PhotoBookSize,
+  type PigPhoto,
+} from "@librephotos/api-client";
 import { DEFAULT_GAP, DEFAULT_MARGIN } from "../photobook/document/pages";
+import { aspectFrom } from "../photobook/editor/photoAspect";
 import { fillBook, type FillOptions, type FillPhoto, type FillResult } from "../photobook/layout/fill";
 import type { Density } from "../photobook/layout/fillGroups";
 
@@ -51,4 +59,39 @@ function fillOptions(choices: NewBookChoices, places: Readonly<Record<string, st
 
 export function planBook(photos: readonly PigPhoto[], choices: NewBookChoices): FillResult {
   return fillBook(fillPhotos(photos), fillOptions(choices, placesOf(photos)));
+}
+
+export async function fetchBookPhotos(client: ApiClient, photoIds: readonly string[]): Promise<PhotoBookPhotoMap> {
+  const known: PhotoBookPhotoMap = {};
+  for (let start = 0; start < photoIds.length; start += PHOTO_BOOK_MAX_PHOTO_IDS) {
+    const answer = await endpoints.fetchPhotoBookPhotos(
+      client,
+      photoIds.slice(start, start + PHOTO_BOOK_MAX_PHOTO_IDS)
+    );
+    Object.assign(known, answer.photos);
+  }
+  return known;
+}
+
+export function planKnownBook(
+  photos: readonly PigPhoto[],
+  choices: NewBookChoices,
+  known: PhotoBookPhotoMap
+): FillResult {
+  const fill = fillPhotos(photos).map(photo => {
+    const info = known[photo.id];
+    if (info === undefined) return photo;
+    return {
+      id: photo.id,
+      aspectRatio: aspectFrom(info) ?? photo.aspectRatio,
+      takenAt: info.taken_at ?? photo.takenAt,
+      focus: info.focus,
+    };
+  });
+  const places: Record<string, string> = placesOf(photos);
+  for (const [id, info] of Object.entries(known)) {
+    const place = info.place?.trim() ?? "";
+    if (place.length > 0) places[id] = place;
+  }
+  return fillBook(fill, fillOptions(choices, places));
 }

@@ -1,4 +1,4 @@
-import { ApiError } from "@librephotos/api-client";
+import { ApiError, useApiClient } from "@librephotos/api-client";
 import { Button, Group, Stack, Switch, Text, TextInput } from "@mantine/core";
 import { schemaResolver, useForm } from "@mantine/form";
 import { IconSparkles } from "@tabler/icons-react";
@@ -11,7 +11,7 @@ import type { BookSource } from "./bookSources";
 import { DensityPicker } from "./DensityPicker";
 import { finishedDocument } from "./finishedDocument";
 import { makeNewBookSchema, readChoices, TITLE_MAX, writeChoices } from "./newBookForm";
-import { planBook } from "./newBookPlan";
+import { fetchBookPhotos, planBook, planKnownBook } from "./newBookPlan";
 import classes from "./NewPhotoBook.module.css";
 import { useCreateBookInDialogMutation } from "./photoBookMutations";
 import { SizePicker } from "./SizePicker";
@@ -32,6 +32,7 @@ type Props = Readonly<{
 
 export function NewPhotoBookForm({ source, defaultTitle, onCancel, onCreated }: Props) {
   const { t } = useTranslation();
+  const client = useApiClient();
   const create = useCreateBookInDialogMutation();
   const [failure, setFailure] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
@@ -51,7 +52,11 @@ export function NewPhotoBookForm({ source, defaultTitle, onCancel, onCreated }: 
     setFailure(null);
     setWorking(true);
     try {
-      const document = await finishedDocument(planBook(source.photos, values));
+      const known = await fetchBookPhotos(
+        client,
+        source.photos.map(photo => photo.id)
+      );
+      const document = await finishedDocument(planKnownBook(source.photos, values, known));
       const book = await create.mutateAsync({ title: values.title.trim(), document });
       if (source.albumId !== undefined) rememberBookAlbum(book.id, source.albumId);
       writeChoices(values);

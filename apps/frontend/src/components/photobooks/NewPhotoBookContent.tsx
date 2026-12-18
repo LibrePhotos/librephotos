@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFetchUserAlbumQuery } from "../../api_client/albums/hooks";
 import { useAuth } from "../../hooks/useAuth";
+import { parsePhotoTimestamp } from "../../util/dateUtils";
 import { PageLoader } from "../common/PageLoader";
 import { defaultMovieTitle } from "../movies/movieDraft";
 import { useGroupedPhotos } from "../photolist/useGroupedPhotos";
@@ -13,7 +14,8 @@ import { NewPhotoBookForm } from "./NewPhotoBookForm";
 
 export function defaultBookTitle(source: BookSource, fallback: string): string {
   if (source.name !== null && source.name.trim().length > 0) return source.name.trim();
-  if (source.photos.length === 0) return fallback;
+  const dated = source.photos.some(photo => typeof photo.date === "string" && parsePhotoTimestamp(photo.date).isValid);
+  if (!dated) return fallback;
   return defaultMovieTitle(
     source.photos.map(photo => ({ id: photo.id, date: photo.date })),
     DateTime.now()

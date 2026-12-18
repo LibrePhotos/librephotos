@@ -1,11 +1,17 @@
-import { ApiClientProvider, createApiClient, PhotoBookCreate, PigPhoto } from "@librephotos/api-client";
+import {
+  ApiClientProvider,
+  createApiClient,
+  PhotoBookCreate,
+  PigPhoto,
+  type PhotoBookPhotoMap,
+} from "@librephotos/api-client";
 import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import i18n from "../../i18n";
-import { planBook } from "./newBookPlan";
+import { planBook, planKnownBook } from "./newBookPlan";
 import { NewPhotoBookForm } from "./NewPhotoBookForm";
 
 vi.mock("./finishedDocument", () => ({
@@ -17,13 +23,28 @@ const requests: { method: string; url: string; body: string }[] = [];
 let answer: Answer = { status: 201, body: {} };
 
 const BOOK_ID = "4f1c2d3e-0000-4000-8000-0000000000b1";
+const FACED = "4f1c2d3e-0000-4000-8000-000000000002";
+const KNOWN: PhotoBookPhotoMap = {
+  [FACED]: {
+    image_hash: "h1",
+    thumbnail_version: 0,
+    width: 3000,
+    height: 2000,
+    taken_at: "2026-07-02T10:00:00Z",
+    place: "Bergen",
+    caption: null,
+    available: true,
+    focus: { x: 0.7, y: 0.2 },
+  },
+};
 const API = createApiClient({
   baseUrl: "",
   tokens: { getAccessToken: () => null, getRefreshToken: () => null, setAccessToken: () => {}, clearTokens: () => {} },
   fetch: async (input, init) => {
     requests.push({ method: init?.method ?? "GET", url: String(input), body: String(init?.body ?? "") });
-    return new Response(JSON.stringify(answer.body), {
-      status: answer.status,
+    const photosAsked = String(input).endsWith("/photos/");
+    return new Response(JSON.stringify(photosAsked ? { photos: KNOWN } : answer.body), {
+      status: photosAsked ? 200 : answer.status,
       headers: { "content-type": "application/json" },
     });
   },
@@ -121,7 +142,8 @@ describe("NewPhotoBookForm", () => {
   });
 
   it("creates the book with the chosen size and density and hands back its id", async () => {
-    const expected = planBook(photos, { size: "a4-portrait", density: "airy", title: "Summer at sea", captions: true });
+    const choices = { size: "a4-portrait", density: "airy", title: "Summer at sea", captions: true } as const;
+    const expected = planKnownBook(photos, choices, KNOWN);
     answer = {
       status: 201,
       body: {
@@ -143,10 +165,16 @@ describe("NewPhotoBookForm", () => {
     await act(async () => radio("Airy").click());
     await submit();
 
-    const post = requests.find(request => request.method === "POST");
+    const asked = requests.find(request => request.url.endsWith("/photos/"));
+    expect(JSON.parse(asked?.body ?? "{}")).toEqual({ photo_ids: photos.map(photo => photo.id) });
+    const post = requests.find(request => request.method === "POST" && !request.url.endsWith("/photos/"));
     expect(post?.url).toMatch(/\/photo-books\/$/);
     const payload = PhotoBookCreate.parse(JSON.parse(post?.body ?? "{}"));
     expect(payload).toEqual({ title: "Summer at sea", document: expected.document });
+    const faced = payload.document.pages
+      .flatMap(page => page.items)
+      .find(item => item.kind === "photo" && item.photo_id === FACED);
+    expect(faced).toMatchObject({ focus_x: 0.7, focus_y: 0.2 });
     expect(created).toHaveBeenCalledWith(BOOK_ID);
   });
 
