@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import datetime
 import os
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -61,7 +62,7 @@ class Job:
     folder: str
     output: str
     threads: int
-    creation_time: str
+    created: datetime.datetime
     progress: Callable[[int], None]
     check: Callable[[], None]
 
@@ -219,7 +220,7 @@ def render_video(plan: Plan, job: Job, processes: Processes, sound: str) -> None
     encoder = processes.start(
         "ffmpeg (encoder)",
         ffmpeg_args.encode_movie_args(
-            plan.document.frame_size, sound, job.output, job.threads, job.creation_time
+            plan.document.frame_size, sound, job.output, job.threads, job.created
         ),
         stdin_pipe=True,
         stdout_pipe=False,

@@ -159,7 +159,7 @@ Each clip is decoded by its own ffmpeg (seeking in the input, tonemapping, scali
 
 The ffmpeg arguments are built in `api/movies/ffmpeg_args.py`, and a test checks every filter, encoder and muxer in them against the lists in `build.sh`. ffmpeg runs without a shell, within the `ffmpeg_budget` thread share, and is killed when the export is cancelled or fails.
 
-The result is an H.264 and AAC MP4 with the movie's title as its file name (made safe, and numbered when taken) in the user's uploads folder, imported the way an upload is: thumbnails, date and sync events. Its creation time is the time of the export.
+The result is an H.264 and AAC MP4 with the movie's title as its file name (made safe, and numbered when taken) in the user's uploads folder, imported the way an upload is: thumbnails, date and sync events. It carries the time of the export twice: in UTC as `creation_time`, and in the owner's time zone with its offset as the QuickTime `CreationDate` key, as a phone writes it. The import dates the row from the file before it commits, so the movie never shows without a date, and the date rule for that key (`Local time from the video's QuickTime:CreationDate tag`) gives the same date, offset and source to the import task and to every rescan; it is not a date set by hand.
 
 ### Export job
 

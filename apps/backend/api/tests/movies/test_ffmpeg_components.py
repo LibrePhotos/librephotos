@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import datetime
 import re
 from pathlib import Path
 
@@ -62,7 +63,11 @@ def built_commands() -> list[list[str]]:
         ffmpeg_args.decode_audio_args("song.m4a", 0.0, 9.0, audio_input_options()),
         ffmpeg_args.encode_audio_args("sound.m4a"),
         ffmpeg_args.encode_movie_args(
-            (1920, 1080), "sound.m4a", "out.mp4", 2, "2026-12-17T10:00:00.000000Z"
+            (1920, 1080),
+            "sound.m4a",
+            "out.mp4",
+            2,
+            datetime.datetime(2026, 12, 17, 10, tzinfo=datetime.UTC),
         ),
         music.convert_args("upload.bin", "music.m4a"),
     ]
