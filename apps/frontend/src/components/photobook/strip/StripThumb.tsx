@@ -45,7 +45,13 @@ export function StripThumb({ id, index, label, width, current, blocks, actions }
     sortable.setNodeRef(node);
   };
   return (
-    <div ref={setRef} className={classes.thumb} style={style} data-current={current || undefined}>
+    <div
+      ref={setRef}
+      className={classes.thumb}
+      style={style}
+      data-current={current || undefined}
+      data-dragging={sortable.isDragging || undefined}
+    >
       <UnstyledButton
         className={classes.picture}
         aria-label={label}

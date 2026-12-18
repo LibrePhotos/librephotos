@@ -9,7 +9,7 @@ import {
   spreadBlocks,
   spreadPageIds,
 } from "../panels/spreadChanges";
-import { spreadNumbers } from "./stripOrder";
+import { previewIndex, spreadNumbers } from "./stripOrder";
 
 const book = (count: number): PhotoBookDocument => ({
   ...emptyDocument("square-21"),
@@ -83,5 +83,11 @@ describe("spread changes", () => {
     expect(added.spread).toBe(2);
     expect(added.document.pages.slice(0, 3).map(page => page.id)).toEqual(["p0", "p1", "p2"]);
     expect(deleteSpread(book(5), 1).document.pages.map(page => page.id)).toEqual(["p0", "p3", "p4"]);
+  });
+
+  it("renumbers the spreads while one is dragged", () => {
+    expect([0, 1, 2, 3, 4].map(index => previewIndex(index, 1, 3))).toEqual([0, 3, 1, 2, 4]);
+    expect([0, 1, 2, 3, 4].map(index => previewIndex(index, 3, 1))).toEqual([0, 2, 3, 1, 4]);
+    expect(previewIndex(2, 2, 2)).toBe(2);
   });
 });

@@ -2,7 +2,7 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 14px;
+  gap: 22px;
   height: 112px;
   padding: 0 16px;
   overflow-x: auto;
@@ -64,6 +64,43 @@
 
 .add {
   flex: none;
+  margin-left: 12px;
+}
+
+.gap {
+  position: relative;
+  flex: none;
+  align-self: stretch;
+  width: 0;
+  margin: 0 -11px;
+}
+
+.addBetween {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  transform: translate(-50%, -70%);
+  opacity: 0;
+}
+
+.gap:hover .addBetween,
+.addBetween:focus-visible {
+  opacity: 1;
+}
+
+.thumb[data-dragging] {
+  z-index: 3;
+}
+
+.thumb[data-dragging] .picture {
+  box-shadow: 0 10px 24px var(--app-scrim-black-60);
+  transform: scale(1.06);
+}
+
+.strip[data-sorting] .more,
+.strip[data-sorting] .addBetween {
+  opacity: 0;
 }
 
 .phoneStrip {
