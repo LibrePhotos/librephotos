@@ -141,11 +141,44 @@
   min-width: 0;
 }
 
+.phoneMiddle {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.phone[data-landscape] .phoneMiddle {
+  flex-direction: row;
+}
+
+.phone[data-landscape] .phoneBar {
+  height: 44px;
+  padding-right: max(10px, env(safe-area-inset-right));
+  padding-left: max(4px, env(safe-area-inset-left));
+}
+
+.phone[data-landscape] .pager {
+  height: 40px;
+}
+
+.phone[data-landscape] .sheet {
+  width: min(360px, 50%);
+  height: auto;
+  border-radius: 16px 0 0 16px;
+  box-shadow: -8px 0 32px var(--app-scrim-black-50);
+}
+
+.phone[data-landscape] .sheetGrip {
+  display: none;
+}
+
 .phoneCanvas {
   position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
 }
 
@@ -186,6 +219,15 @@
   background: var(--mantine-color-body);
 }
 
+.tabs[data-vertical] {
+  flex-direction: column;
+  width: 64px;
+  height: auto;
+  padding-left: env(safe-area-inset-left);
+  border-top: 0;
+  border-right: 1px solid var(--mantine-color-default-border);
+}
+
 .tab {
   display: flex;
   flex: 1;
@@ -203,14 +245,12 @@
 }
 
 .sheet {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
+  position: relative;
   z-index: 10;
   display: flex;
+  flex: none;
   flex-direction: column;
-  height: 52%;
+  height: 50%;
   border-radius: 16px 16px 0 0;
   background: var(--mantine-color-body);
   box-shadow: 0 -8px 32px var(--app-scrim-black-50);
@@ -228,4 +268,11 @@
 .sheetBody {
   flex: 1;
   min-height: 0;
+}
+
+.portals {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 0;
+  height: 0;
 }

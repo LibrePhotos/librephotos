@@ -10,6 +10,7 @@ import { BOOK_EDITOR, FULL_SCREEN_EDITOR } from "../shortcuts/fullScreenEditor";
 import editorClasses from "../videoeditor/editor/Workspace.module.css";
 import { useFullScreenEditor } from "../videoeditor/shared/useFullScreenEditor";
 import { BookWorkspace } from "./workspace/BookWorkspace";
+import { DarkPortals } from "./workspace/DarkPortals";
 import { useOpenedBook } from "./workspace/useOpenedBook";
 
 export type BookEditorProps = Readonly<{ bookId: string; onClose: () => void }>;
@@ -44,9 +45,11 @@ export function BookEditor({ bookId, onClose }: BookEditorProps): ReactNode {
   useBookEditorMark();
   return createPortal(
     <ViewerDarkScope className={editorClasses.root}>
-      <FeatureBoundary name="photoBookEditor" fallback={({ reset }) => <FeatureFallback reset={reset} />}>
-        <Loaded key={bookId} bookId={bookId} onClose={onClose} />
-      </FeatureBoundary>
+      <DarkPortals>
+        <FeatureBoundary name="photoBookEditor" fallback={({ reset }) => <FeatureFallback reset={reset} />}>
+          <Loaded key={bookId} bookId={bookId} onClose={onClose} />
+        </FeatureBoundary>
+      </DarkPortals>
     </ViewerDarkScope>,
     document.body
   );
