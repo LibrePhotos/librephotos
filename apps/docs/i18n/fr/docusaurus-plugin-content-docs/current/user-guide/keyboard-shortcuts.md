@@ -1,6 +1,6 @@
 ---
 title: "Raccourcis clavier"
-description: "Les touches de la visionneuse de photos, et les touches qui ouvrent une page."
+description: "Les touches de la visionneuse de photos, de l’éditeur de livres photo, et les touches qui ouvrent une page."
 ---
 
 Ces touches fonctionnent quand une photo est ouverte dans la [visionneuse de photos](photo-viewer.md) :
@@ -48,3 +48,29 @@ Les raccourcis `f`, `0`-`9`, `Shift` + `p`, `x`, `u`, `h`, `a`, `p` et `d` agiss
 | `?` | La liste des raccourcis clavier |
 
 Le menu du compte affiche les mêmes touches à côté de ses pages, et **Raccourcis clavier** y ouvre la liste. <Since version="1.8.0" /> La liste contient aussi les [touches sur un visage](./face-suggestions.md#keys-on-a-face) de la page Visages. Les touches ne font rien pendant que vous saisissez du texte dans un champ ou pendant qu’une boîte de dialogue ou la visionneuse de photos est ouverte : la visionneuse a ses propres touches, listées plus haut, où `g` active le plein écran.
+
+## Éditeur de livres photo {#photo-book-editor}
+
+<Since version="1.10.0" /> Ces touches fonctionnent dans l’éditeur de [livres photo](./photo-books.md). Sur macOS, utilisez `⌘` à la place de `Ctrl`.
+
+| Touche | Action |
+|-----|--------|
+| `Ctrl` + `z` | Annuler |
+| `Ctrl` + `Shift` + `z` ou `Ctrl` + `y` | Rétablir |
+| `Suppr` ou `Retour arrière` | Supprimer la sélection |
+| `Ctrl` + `d` | Dupliquer la sélection |
+| `Ctrl` + `c` / `Ctrl` + `v` | Copier / coller la sélection, aussi sur une autre double page |
+| `←` `→` `↑` `↓` | Déplacer la sélection de 1 mm ; sans sélection, `←` / `→` vont à la double page précédente / suivante |
+| `Shift` + flèche | Déplacer la sélection de 10 mm |
+| `Shift` + `Alt` + flèche | Rendre la sélection plus large, plus étroite, plus haute ou plus basse de 1 mm |
+| `Page préc.` / `Page suiv.` ou `Alt` + `←` / `→` | Double page précédente / suivante |
+| `Ctrl` + `a` | Tout sélectionner sur la double page |
+| `Enter` | Écrire dans le texte sélectionné, ou déplacer la photo sélectionnée dans son cadre |
+| `t` | Ajouter un texte |
+| `g` | Afficher ou masquer les repères |
+| `+` / `-` | Zoomer / dézoomer |
+| `0` | Ajuster la double page à la fenêtre |
+| `Escape` | Arrêter la saisie ou le déplacement d’une photo dans son cadre, puis ne plus rien sélectionner |
+| `Espace` + glisser | Déplacer la vue |
+
+`?` affiche aussi ces touches dans l’éditeur.

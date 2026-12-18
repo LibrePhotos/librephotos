@@ -1,6 +1,6 @@
 ---
 title: "Tastenkürzel"
-description: "Die Tasten der Fotoansicht und die Tasten, die eine Seite öffnen."
+description: "Die Tasten der Fotoansicht, des Fotobuch-Editors und die Tasten, die eine Seite öffnen."
 ---
 
 Diese Tasten funktionieren, solange ein Foto in der [Fotoansicht](photo-viewer.md) offen ist:
@@ -48,3 +48,29 @@ Die Tasten `f`, `0`-`9`, `Shift` + `p`, `x`, `u`, `h`, `a`, `p` und `d` wirken a
 | `?` | Die Liste der Tastenkürzel |
 
 Das Kontomenü zeigt dieselben Tasten neben seinen Seiten. **Tastenkürzel** darin öffnet die Liste. <Since version="1.8.0" /> Die Liste enthält auch die [Tasten für ein Gesicht](./face-suggestions.md#keys-on-a-face) auf der Seite Gesichter. Die Tasten tun nichts, solange du in einem Feld tippst oder ein Dialog oder die Fotoansicht offen ist. Die Fotoansicht hat eigene Tasten, die unten stehen. Dort schaltet `g` das Vollbild um.
+
+## Fotobuch-Editor {#photo-book-editor}
+
+<Since version="1.10.0" /> Diese Tasten funktionieren im Editor für [Fotobücher](./photo-books.md). Unter macOS nimmst du `⌘` statt `Ctrl`.
+
+| Taste | Aktion |
+|-----|--------|
+| `Ctrl` + `z` | Rückgängig |
+| `Ctrl` + `Shift` + `z` oder `Ctrl` + `y` | Wiederholen |
+| `Entf` oder `Rücktaste` | Die Auswahl löschen |
+| `Ctrl` + `d` | Die Auswahl duplizieren |
+| `Ctrl` + `c` / `Ctrl` + `v` | Die Auswahl kopieren / einfügen, auch auf einer anderen Doppelseite |
+| `←` `→` `↑` `↓` | Die Auswahl um 1 mm verschieben; ohne Auswahl gehen `←` / `→` zur vorherigen / nächsten Doppelseite |
+| `Shift` + Pfeiltaste | Die Auswahl um 10 mm verschieben |
+| `Shift` + `Alt` + Pfeiltaste | Die Auswahl 1 mm breiter, schmaler, höher oder niedriger machen |
+| `Bild auf` / `Bild ab` oder `Alt` + `←` / `→` | Vorherige / nächste Doppelseite |
+| `Ctrl` + `a` | Alles auf der Doppelseite auswählen |
+| `Enter` | Im ausgewählten Text schreiben oder das ausgewählte Foto in seinem Rahmen verschieben |
+| `t` | Einen Text hinzufügen |
+| `g` | Hilfslinien zeigen oder verbergen |
+| `+` / `-` | Hinein- / herauszoomen |
+| `0` | Die Doppelseite ins Fenster einpassen |
+| `Escape` | Das Schreiben oder das Verschieben eines Fotos im Rahmen beenden, dann nichts auswählen |
+| `Leertaste` + Ziehen | Die Ansicht verschieben |
+
+`?` zeigt diese Tasten auch im Editor.

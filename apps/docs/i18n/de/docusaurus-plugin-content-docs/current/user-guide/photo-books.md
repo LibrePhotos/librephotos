@@ -26,14 +26,15 @@ Der Dialog **Neues Fotobuch** fragt dann nach:
 | Wahl | Was sie macht |
 | --- | --- |
 | **Größe** | die Seitengröße des Buchs (siehe [Größen](#sizes)); du kannst sie später ändern |
-| **Fotos pro Seite** | **Luftig** (eins oder zwei), **Ausgewogen** (zwei oder drei) oder **Dicht** (vier bis sechs) |
+| **Fotos pro Seite** | **Luftig** (eins oder zwei), **Ausgewogen** (zwei oder drei) oder **Dicht** (vier bis sechs) auf jeder Seite außer der letzten |
 | **Titel** | der Name des Albums oder die Daten der Fotos; er steht auf dem Umschlag |
 | **Bildunterschriften aus Datum und Ort** | schreibt unter jedes Foto das Datum und, wenn bekannt, den Ort |
 
-Die Zeile unten sagt, wie viele Seiten das Buch mit dieser Wahl bekommt. Klicke auf **Erstellen**:
-LibrePhotos legt die Fotos nach Datum, macht aus einem der ersten Fotos einen Umschlag, lässt ab
-und zu ein Foto eine ganze Seite füllen und endet mit den letzten Fotos, nie mit einer leeren Seite;
-unter einem einzelnen Foto auf der letzten Seite stehen die Jahre. Das Buch öffnet sich im Editor.
+Die Zeile unten sagt, wie viele Seiten das Buch mit dieser Wahl ungefähr bekommt. Jede Seitenzahl in
+LibrePhotos zählt den Umschlag mit. Klicke auf **Erstellen**: LibrePhotos legt die Fotos nach Datum,
+macht aus einem der ersten Fotos einen Umschlag, lässt bei **Luftig** ab und zu ein Foto eine ganze
+Seite füllen und endet mit den letzten Fotos, nie mit einer leeren Seite; unter einem einzelnen Foto
+auf der letzten Seite stehen die Jahre. Das Buch öffnet sich im Editor.
 
 In ein Buch kommen nur deine eigenen Fotos und keine Videos. Ist in einer Auswahl nichts davon,
 sagt der ausgegraute Menüpunkt, warum. Eine Auswahl mit **Alle auswählen** geht hier nicht: Wähle
@@ -47,10 +48,11 @@ die Fotos einzeln aus, bis zu 500 auf einmal.
 | Quadratisch | 30 x 30 cm |
 | A4 quer | 29,7 x 21 cm |
 | A4 hoch | 21 x 29,7 cm |
-| US Letter quer | 11 x 8,5 in |
+| US Letter | 11 x 8,5 in |
 
-Schau vorher nach, welche Größen deine Druckerei anbietet; ändert man die Größe später, wird jede
-Seite auf die neue umgerechnet.
+Schau vorher nach, welche Größen deine Druckerei anbietet. Die Größe änderst du später unter
+**Größe** im Bereich **Buch**: Jede Seite, die noch ein Layout hat, bekommt das beste Layout für die
+neue Größe, und Seiten, die du selbst angeordnet hast, werden umgerechnet.
 
 ## Die Seite Fotobücher {#the-photo-books-page}
 
@@ -66,18 +68,34 @@ sich die Bereiche aus der Leiste: **Layouts**, **Fotos**, **Text**, **Hintergrun
 ganz unten **Buch**. Ein erneuter Klick auf das Symbol des offenen Bereichs schließt ihn und gibt
 den Seiten mehr Platz.
 
+### Auf dem Handy oder in einem schmalen Fenster {#on-a-phone}
+
+In einem Fenster unter 900 Pixel Breite und auf dem Handy zeigt der Editor eine Seite auf einmal,
+und die sechs Bereiche, **Buch** eingeschlossen, sind Reiter unter der Seite. Wische, um
+umzublättern, und zoome mit zwei Fingern.
+
+- Tippe auf ein Foto oder einen Text, um es auszuwählen. Ziehe ein ausgewähltes Element, um es zu
+  verschieben, oder seine Griffe, um die Größe zu ändern.
+- Ein Ziehen, das auf einem nicht ausgewählten Element beginnt, blättert um oder verschiebt die
+  Ansicht, wenn du hineingezoomt hast, und lässt das Element, wo es ist.
+- Zwei Finger zoomen und verschieben nur die Ansicht: Sie ändern das Buch nie.
+
 ### Verschieben und Größe ändern {#moving-and-resizing}
 
-- Klicke auf ein Foto oder einen Text, um es auszuwählen; mit `Shift` wählst du mehr aus. Ein Klick
-  neben die Seiten hebt die Auswahl auf.
-- Ziehen verschiebt. Ziehen an einer Ecke oder Kante ändert die Größe. Linien erscheinen, wenn eine
-  Kante oder Mitte an der Seite, ihrem Rand, dem Falz oder einem anderen Element ausgerichtet ist,
-  und das Element rastet dort ein.
+- Klicke auf ein Foto oder einen Text, um es auszuwählen; mit `Shift` wählst du mehr aus. Ziehen auf
+  einer freien Stelle wählt alles aus, was der Rahmen berührt. Ein Klick neben die Seiten hebt die
+  Auswahl auf.
+- Ziehen verschiebt. Ziehen an einer Ecke oder Kante ändert die Größe; an einer Ecke behält `Shift`
+  die Proportionen eines Fotos. Linien erscheinen, wenn eine Kante oder Mitte an der Seite, ihrem
+  Rand, dem Falz oder einem anderen Element ausgerichtet ist, und das Element rastet dort ein. Mit
+  `Alt` verschiebst du oder änderst die Größe ohne Einrasten.
 - Die Pfeiltasten verschieben die Auswahl um 1 mm, mit `Shift` um 10 mm.
 - Ein Foto darf über den Falz auf die gegenüberliegende Seite reichen.
 
 Die Werkzeugleiste über den Seiten wechselt mit der Auswahl. Ihr Menü **...** hat den Rest, etwa
-ein Element nach vorn holen oder nach hinten schicken.
+ein Element nach vorn holen oder nach hinten schicken. Sind mehrere Elemente ausgewählt, richtet
+**Ausrichten** ihre Kanten oder Mitten auf sechs Arten aus, und bei drei oder mehr geben
+**Waagerecht gleichmäßig verteilen** und **Senkrecht gleichmäßig verteilen** ihnen gleiche Abstände.
 
 ### Ein Foto in seinem Rahmen {#a-photo-in-its-frame}
 
@@ -91,19 +109,25 @@ ab. **Ersetzen** holt ein anderes Foto aus dem Bereich Fotos, und **Tauschen** t
 mit dem nächsten Foto, das du anklickst.
 
 Weitere Fotos ziehst du aus dem Bereich **Fotos** auf die Seite: auf einen Rahmen, um sein Foto zu
-ersetzen, oder auf eine freie Stelle, um eines hinzuzufügen. Der Bereich zeigt die Fotos des Albums,
-aus dem das Buch gemacht wurde, oder deine ganze Bibliothek, mit einem Haken an denen, die schon im
-Buch sind.
+ersetzen, oder auf eine freie Stelle, um eines hinzuzufügen. Ein hinzugefügtes Foto liegt unter den
+Texten der Seite. **Fotos aus** wählt **Bibliothek**, **In diesem Buch** oder eines deiner Alben;
+ein Haken markiert die Fotos, die schon im Buch sind, und **Unbenutzt** zeigt nur die anderen. Der
+Bereich öffnet sich auf dem Album, aus dem das Buch gemacht wurde (dieser Browser merkt es sich),
+bei einem leeren Buch auf **Bibliothek** und sonst auf **In diesem Buch**.
 
 ### Text und Bildunterschriften {#text-and-captions}
 
-Der Bereich **Text** fügt der Seite eine Überschrift, eine Unterüberschrift oder Fließtext hinzu.
-Doppelklicke auf einen Text, um darin zu schreiben. Die Werkzeugleiste ändert die Schrift (Sans,
-Serif oder Handschrift), die Größe, die Farbe, fett, kursiv und die Ausrichtung. Ein Text, den du
-leerst, wird entfernt.
+Der Bereich **Text** fügt der Seite eine Überschrift, eine Unterüberschrift oder Fließtext hinzu,
+und `T` fügt ebenfalls einen hinzu. Ein neuer Text ist leer und gleich zum Schreiben offen; bis du
+tippst, zeigt er **Text**. Er kommt auf freies Papier der Seite, wenn dort Platz ist, sonst auf ein
+Foto, in Weiß. Bleibt er leer, wird er entfernt und hinterlässt nichts zum Rückgängigmachen.
+Doppelklicke auf einen Text, um wieder darin zu schreiben. Die Werkzeugleiste ändert die Schrift
+(Sans, Serif oder Handschrift), die Größe, die Farbe, fett, kursiv und die Ausrichtung. Ein Text,
+den du leerst, wird entfernt.
 
 **Bildunterschrift** an einem ausgewählten Foto schreibt sein Datum, seinen Ort oder seine
-Beschreibung darunter, aus dem, was LibrePhotos über das Foto weiß.
+Beschreibung darunter, aus dem, was LibrePhotos über das Foto weiß. **Deine Bildunterschrift** ist
+eine Bildunterschrift, die du selbst tippst.
 
 ### Layouts und Mischen {#layouts-and-shuffle}
 
@@ -111,23 +135,26 @@ Der Bereich **Layouts** zeigt die Layouts für ein bis sechs Fotos. Ein Klick we
 Seite an. **Mischen** probiert das nächste Layout für dieselbe Zahl Fotos, und **- 3 Fotos +** fügt
 einen leeren Rahmen hinzu oder entfernt den letzten. Unter **Buch** gibt **Alle Seiten neu
 verteilen** jeder Seite, die noch ein einfaches Layout hat, das beste für ihre Fotos, und **Mit
-unbenutzten Fotos füllen** hängt Seiten mit den Fotos an, die noch nicht im Buch sind.
+unbenutzten Fotos füllen** hängt am Ende Seiten mit den Fotos an, die noch nicht im Buch sind.
 
 ### Seiten {#pages}
 
-Der Bereich **Seiten** und der Seitenstreifen zeigen jede Doppelseite. Ein Klick springt dorthin;
-Ziehen verschiebt sie. Ihre Menüs fügen Seiten hinzu, duplizieren eine Doppelseite oder löschen
-sie. Die erste Seite ist der vordere Umschlag und steht allein, ebenso die letzte Seite, wenn die
-Seitenzahl gerade ist. **Hintergrund** färbt diese Seite oder alle Seiten.
+Der Bereich **Seiten** und der Seitenstreifen zeigen jede Doppelseite. Ein Klick springt dorthin. Im
+Seitenstreifen verschiebst du eine Doppelseite durch Ziehen; der Umschlag und eine letzte Seite, die
+allein steht, bleiben an ihrem Platz. Ihre Menüs fügen Seiten hinzu, duplizieren eine Doppelseite
+oder löschen sie; **Seiten hinzufügen** fügt zwei Seiten hinzu. Die erste Seite ist der vordere
+Umschlag und steht allein, ebenso die letzte Seite, wenn die Seitenzahl gerade ist. **Hintergrund**
+färbt diese Seite oder alle Seiten.
 
 ### Rückgängig und Speichern {#undo-and-saving}
 
-Rückgängig und Wiederholen sind in der oberen Leiste (`Ctrl+Z`, `Ctrl+Shift+Z`). Das Buch speichert
-sich kurz nach jeder Änderung selbst; die obere Leiste zeigt dann **Gespeichert**. Wurde dasselbe
+Rückgängig und Wiederholen sind in der oberen Leiste (`Ctrl+Z`, `Ctrl+Shift+Z`); beide zeigen die
+Doppelseite, die sie ändern. Das Buch speichert sich kurz nach jeder Änderung selbst; die obere Leiste zeigt dann **Gespeichert**. Wurde dasselbe
 Buch in einem anderen Fenster geändert, fragt der Editor, ob er diese Fassung behalten oder die
 andere laden soll.
 
-Die Seite [Tastenkürzel](./keyboard-shortcuts.md) listet die Tasten des Editors.
+Die Seite [Tastenkürzel](./keyboard-shortcuts.md#photo-book-editor) listet die Tasten des Editors,
+und `?` zeigt sie im Editor.
 
 ## Das PDF herunterladen {#download-the-pdf}
 
@@ -143,7 +170,9 @@ Klicke in der oberen Leiste auf **PDF herunterladen**, triff deine Wahl und klic
 | **Schnittmarken** | kleine Linien in den Ecken, die zeigen, wo geschnitten wird (nur mit Beschnitt) |
 
 Das PDF entsteht in deinem Browser, Seite für Seite, und wird unter dem Titel des Buchs gespeichert.
-Du kannst währenddessen weiterarbeiten oder abbrechen.
+Ein Teil bekommt hinter dem Titel den Teil in den Namen: den Umschlag, die Seite oder die Seiten mit
+ihren Nummern. Du kannst währenddessen weiterarbeiten oder abbrechen. Der nächste Download beginnt mit
+derselben Wahl, außer bei **Alle** oder **Diese Doppelseite**: Das beginnt immer auf **Alle**.
 
 **Beschnitt** ist das zusätzliche Papier, das die Druckerei abschneidet. Papier wird nie ganz genau
 auf der Linie geschnitten, deshalb muss ein Foto, das bis an den Rand reichen soll, etwas darüber
@@ -165,7 +194,9 @@ Pixeln.
 - Schnittmarken nur, wenn sie danach fragt.
 - Dieselbe Seitengröße wie das Buch, das du bestellst.
 - Eine gerade Seitenzahl, oft ein Vielfaches von 4, und eine Mindestzahl wie 20 oder 24 Seiten.
-  Füge Seiten hinzu oder entferne welche, bevor du herunterlädst.
+  Füge Seiten hinzu oder entferne welche, bevor du herunterlädst. LibrePhotos zählt den Umschlag als
+  Seite: Zählt deine Druckerei den Umschlag extra, hat das Buch eine Innenseite weniger, als
+  LibrePhotos zeigt.
 - Manche Druckereien wollen den Umschlag als eigene Datei: Lade den Umschlag mit **Diese
   Doppelseite** herunter, während er zu sehen ist, und die Innenseiten ab der nächsten Doppelseite.
 
@@ -176,5 +207,5 @@ Pixeln.
 - Nur deine eigenen Fotos und keine Videos. Ein Foto, das du später löschst, hinterlässt einen
   leeren Rahmen mit einem Platzhalter.
 - Der Text im PDF ist Teil des Bildes: Er wird genau so gedruckt, wie du ihn siehst, in jeder
-  Schrift, aber du kannst ihn im PDF nicht markieren oder durchsuchen.
+  Schrift und mit Emoji in ihren Farben, aber du kannst ihn im PDF nicht markieren oder durchsuchen.
 - Bücher macht und druckt man in der Web-App; die Mobil-App zeigt sie nicht.
