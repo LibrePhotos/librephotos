@@ -111,6 +111,7 @@
 }
 
 .item[data-moving] {
+  z-index: 3;
   will-change: transform;
 }
 
