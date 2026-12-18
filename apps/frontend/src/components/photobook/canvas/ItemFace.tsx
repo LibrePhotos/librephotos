@@ -13,8 +13,8 @@ export function pictureUrl(photo: PhotoBookPhoto): string {
   return `${mediaUrl.bigThumbnail(photo.image_hash)}${version}`;
 }
 
-export const radiusPx = (item: Pick<PhotoBookPhotoItem, "radius" | "w" | "h">, pxPerMm: number) =>
-  Math.min(item.radius, item.w / 2, item.h / 2) * pxPerMm;
+export const radiusPx = (item: Pick<PhotoBookPhotoItem, "radius" | "w" | "h" | "fit">, pxPerMm: number) =>
+  item.fit === "fit" ? 0 : Math.min(item.radius, item.w / 2, item.h / 2) * pxPerMm;
 
 type PhotoFaceProps = Readonly<{
   item: PhotoBookPhotoItem;

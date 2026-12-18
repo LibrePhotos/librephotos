@@ -1,8 +1,10 @@
 import { PhotoBookDocument, type PhotoBookItem } from "@librephotos/api-client";
 import { describe, expect, it } from "vitest";
+import { radiusPx } from "../canvas/ItemFace";
 import { emptyDocument } from "../document/pages";
 import { findItem } from "../document/query";
 import { layoutOfPage } from "../layout/layouts";
+import { pageDrawing } from "../pdf/page";
 import { captionDate } from "../text/caption";
 import { findCaption, setFrameCaption, setFrameCaptionText } from "./frameCaption";
 import { addFrame, addFrameBlock, frameCount, removeFrame, removeFrameBlock } from "./frameCount";
@@ -144,5 +146,33 @@ describe("typed caption", () => {
     const switched = setFrameCaption(typed, "f1", photo, ["place"], measure);
     expect(findCaption(switched, "f1", photo)).toMatchObject({ parts: ["place"], item: { text: "Lisbon" } });
     expect(switched.pages[0]?.items).toHaveLength(2);
+  });
+});
+
+describe("corners", () => {
+  const photos = {
+    [A]: {
+      image_hash: "h",
+      thumbnail_version: 1,
+      width: 4000,
+      height: 2000,
+      taken_at: null,
+      place: null,
+      caption: null,
+      available: true,
+      focus: null,
+    },
+  };
+  const rounded = (fit: "fit" | "fill") => ({ ...frame("f1", A), radius: 6, fit });
+  const pdfRadius = (fit: "fit" | "fill") => {
+    const op = pageDrawing(withItems([rounded(fit)]), 0, photos, { bleed: false, marks: false })?.ops[0];
+    return op?.kind === "photo" ? op.radius : null;
+  };
+
+  it("have no effect in Fit and come back in Fill, on screen and in the PDF", () => {
+    expect(radiusPx(rounded("fit"), 2)).toBe(0);
+    expect(radiusPx(rounded("fill"), 2)).toBe(12);
+    expect(pdfRadius("fit")).toBe(0);
+    expect(pdfRadius("fill")).toBe(6);
   });
 });

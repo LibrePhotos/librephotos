@@ -58,7 +58,7 @@ function photoOp(
     w: draw.w / placement.scale,
     h: draw.h / placement.scale,
   };
-  const radius = Math.min(item.radius, item.w / 2, item.h / 2);
+  const radius = item.fit === "fit" ? 0 : Math.min(item.radius, item.w / 2, item.h / 2);
   return { kind: "photo", itemId: item.id, photoId: item.photo_id, frame, radius, draw, source, pixels };
 }
 
