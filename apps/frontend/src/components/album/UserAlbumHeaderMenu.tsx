@@ -54,7 +54,7 @@ export function UserAlbumHeaderMenu({ album, upload, photos }: Props) {
   const toggleLocked = useToggleUserAlbumLockedMutation();
   const setCover = useSetUserAlbumCoverMutation();
   const albumId = String(album.id);
-  const newPhotoBook = useAlbumNewPhotoBook(album.title, photos);
+  const newPhotoBook = useAlbumNewPhotoBook(album.title, photos, albumId);
 
   const closeAndFocus = (close: () => void) => () => {
     close();

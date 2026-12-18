@@ -12,13 +12,13 @@ import { NewPhotoBookModal } from "./NewPhotoBookModal";
 
 export type AlbumNewPhotoBook = Readonly<{ item: ReactNode; dialog: ReactNode }>;
 
-export function useAlbumNewPhotoBook(title: string, photos: readonly PigPhoto[]): AlbumNewPhotoBook {
+export function useAlbumNewPhotoBook(title: string, photos: readonly PigPhoto[], albumId: string): AlbumNewPhotoBook {
   const { t } = useTranslation();
   const { userId } = useAuth();
   const [opened, dialog] = useDisclosure(false);
   const own = useMemo(() => bookPhotos(photos, userId), [photos, userId]);
   const reason = bookRefusal(false, own.length, t);
-  const source = useMemo(() => ({ name: title, photos: own }), [title, own]);
+  const source = useMemo(() => ({ name: title, photos: own, albumId }), [title, own, albumId]);
   return {
     item: (
       <DisabledReason reason={reason} position="left">

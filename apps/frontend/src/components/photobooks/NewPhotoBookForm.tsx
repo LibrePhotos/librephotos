@@ -6,6 +6,7 @@ import type { TFunction } from "i18next";
 import React, { useMemo, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { ICON_SIZE } from "../../uiConstants";
+import { rememberBookAlbum } from "./bookAlbum";
 import type { BookSource } from "./bookSources";
 import { DensityPicker } from "./DensityPicker";
 import { finishedDocument } from "./finishedDocument";
@@ -52,6 +53,7 @@ export function NewPhotoBookForm({ source, defaultTitle, onCancel, onCreated }: 
     try {
       const document = await finishedDocument(planBook(source.photos, values).document);
       const book = await create.mutateAsync({ title: values.title.trim(), document });
+      if (source.albumId !== undefined) rememberBookAlbum(book.id, source.albumId);
       writeChoices(values);
       onCreated(book.id);
     } catch (error) {

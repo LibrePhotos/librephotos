@@ -39,7 +39,12 @@ function AlbumForm({ album, ...done }: Done & Readonly<{ album: UserAlbumInfo }>
   const { data, isLoading } = useFetchUserAlbumQuery(String(album.id));
   const { photosFlat } = useGroupedPhotos(data?.grouped_photos);
   if (isLoading || !data) return <PageLoader />;
-  return <SourceForm source={{ name: album.title, photos: bookPhotos(photosFlat, userId) }} {...done} />;
+  return (
+    <SourceForm
+      source={{ name: album.title, photos: bookPhotos(photosFlat, userId), albumId: String(album.id) }}
+      {...done}
+    />
+  );
 }
 
 const EMPTY: BookSource = { name: null, photos: [] };

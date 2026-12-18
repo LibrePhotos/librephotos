@@ -1,7 +1,7 @@
 import { Media, PHOTO_BOOK_MAX_PHOTO_IDS, type PigPhoto } from "@librephotos/api-client";
 import type { TFunction } from "i18next";
 
-export type BookSource = Readonly<{ name: string | null; photos: readonly PigPhoto[] }>;
+export type BookSource = Readonly<{ name: string | null; photos: readonly PigPhoto[]; albumId?: string }>;
 
 export function bookPhotos(items: readonly PigPhoto[], userId: number | null): PigPhoto[] {
   return items.filter(
