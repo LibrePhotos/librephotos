@@ -82,6 +82,8 @@ function ClipItemView({
   const source = useMemo(() => (media === undefined ? null : sourceOf(media)), [media]);
   const width = Math.max(1, box.width - 2);
   const position: CSSProperties = { transform: `translateX(${box.left + 1}px)`, width };
+  const poster: CSSProperties | undefined =
+    media === undefined || missing ? undefined : { backgroundImage: `url("${pictureUrlOf(media)}")` };
   const length = clipLength(clip);
   const kindLabel = clip.kind === "video" ? t("movieEditor.video") : t("movieEditor.photo");
   const label = missing
@@ -102,7 +104,7 @@ function ClipItemView({
       data-dragging={dragging || undefined}
       style={position}
     >
-      <div className={classes.strip}>
+      <div className={classes.strip} style={poster} data-poster={poster === undefined ? undefined : true}>
         {source !== null && !missing && width >= DETAIL_WIDTH && (
           <Filmstrip
             source={source}

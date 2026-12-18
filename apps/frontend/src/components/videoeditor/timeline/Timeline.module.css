@@ -129,6 +129,12 @@
   overflow: hidden;
 }
 
+.strip[data-poster] {
+  background-repeat: repeat-x;
+  background-position: left center;
+  background-size: auto 100%;
+}
+
 .sound {
   position: relative;
   height: 22px;
