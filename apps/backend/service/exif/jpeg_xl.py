@@ -147,16 +147,20 @@ def unpacked_jpeg_xl(path: str) -> Iterator[str]:
         yield path
         return
     candidate = ""
+    readable = path
     try:
-        fd, candidate = tempfile.mkstemp(
-            prefix="librephotos-jxl-", suffix=JPEG_XL_EXTENSION
-        )
-        with os.fdopen(fd, "wb") as target:
-            with open(path, "rb") as source:
-                changed = _unpack_into(source, target)
-        yield candidate if changed else path
-    except InvalidBoxError, OSError:
-        yield path
+        try:
+            fd, candidate = tempfile.mkstemp(
+                prefix="librephotos-jxl-", suffix=JPEG_XL_EXTENSION
+            )
+            with os.fdopen(fd, "wb") as target:
+                with open(path, "rb") as source:
+                    changed = _unpack_into(source, target)
+            if changed:
+                readable = candidate
+        except InvalidBoxError, OSError:
+            pass
+        yield readable
     finally:
         if candidate:
             try:
