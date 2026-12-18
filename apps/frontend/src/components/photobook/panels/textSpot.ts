@@ -1,10 +1,15 @@
-import type { PhotoBookDocument } from "@librephotos/api-client";
+import type { PhotoBookDocument, PhotoBookItem } from "@librephotos/api-client";
+import { PHOTO_BOOK_COLOURS } from "../../../theme/palette";
 import { findPage } from "../document/edit";
 import { textLineMm } from "../document/items";
 import { pageSizeOf, roundMm, type Box, type Point } from "../layout/sizes";
 
+export type TextSpot = Readonly<{ x: number; y: number; w: number; colour: string }>;
+
 const STEP_MM = 8;
+const GRID_MM = 2;
 const ROW_GAP_MM = 2;
+const MIN_WIDTH_MM = 40;
 
 function rowsFrom(start: number, step: number, top: number, bottom: number): number[] {
   const rows: number[] = [];
@@ -15,24 +20,69 @@ function rowsFrom(start: number, step: number, top: number, bottom: number): num
 
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-export function newTextSpot(document: PhotoBookDocument, pageId: string, sizePt: number): Point | null {
-  const page = findPage(document, pageId);
-  if (page === undefined) return null;
-  const size = pageSizeOf(document);
-  const w = Math.min(size.w - 2 * document.margin, size.w * 0.6);
-  const h = textLineMm(sizePt);
-  const x = (size.w - w) / 2;
-  const start = (size.h - h) / 2;
-  const rows = rowsFrom(start, h + ROW_GAP_MM, document.margin, size.h - document.margin - h);
-  const texts = page.items.filter(item => item.kind === "text");
-  const free = (spot: Point) => !texts.some(item => overlaps(item, { ...spot, w, h }));
+const grown = (box: Box, by: number): Box => ({ x: box.x - by, y: box.y - by, w: box.w + 2 * by, h: box.h + 2 * by });
+
+function steps(from: number, to: number): number[] {
+  const values: number[] = [];
+  for (let value = from; value <= to + 1e-9; value += GRID_MM) values.push(value);
+  return values;
+}
+
+type Area = Readonly<{ w: number; h: number; margin: number }>;
+
+function freePaper(area: Area, items: readonly PhotoBookItem[], width: number, h: number): Box | null {
+  const blocked = items.map(item => grown(item, ROW_GAP_MM));
+  const centre = { x: area.w / 2, y: area.h / 2 };
+  let best: Box | null = null;
+  let bestDistance = Infinity;
+  for (const y of steps(area.margin, area.h - area.margin - h)) {
+    for (const x of steps(area.margin, area.w - area.margin - width)) {
+      const box = { x, y, w: width, h };
+      const distance = Math.hypot(x + width / 2 - centre.x, y + h / 2 - centre.y);
+      if (distance < bestDistance && !blocked.some(item => overlaps(item, box))) {
+        best = box;
+        bestDistance = distance;
+      }
+    }
+  }
+  return best;
+}
+
+function besideTexts(area: Area, texts: readonly PhotoBookItem[], w: number, h: number): Point {
+  const x = (area.w - w) / 2;
+  const start = (area.h - h) / 2;
+  const rows = rowsFrom(start, h + ROW_GAP_MM, area.margin, area.h - area.margin - h);
   for (const y of rows) {
-    const spot = { x: roundMm(x), y: roundMm(y) };
-    if (free(spot)) return spot;
+    if (!texts.some(item => overlaps(item, { x, y, w, h }))) return { x, y };
   }
   for (const shift of [STEP_MM, 2 * STEP_MM]) {
     const spot = { x: roundMm(x + shift), y: roundMm(start + shift) };
     if (!texts.some(item => Math.abs(item.x - spot.x) < 1 && Math.abs(item.y - spot.y) < 1)) return spot;
   }
-  return { x: roundMm(x), y: roundMm(start) };
+  return { x, y: start };
+}
+
+export function newTextSpot(document: PhotoBookDocument, pageId: string, sizePt: number): TextSpot | null {
+  const page = findPage(document, pageId);
+  if (page === undefined) return null;
+  const size = pageSizeOf(document);
+  const area = { w: size.w, h: size.h, margin: document.margin };
+  const w = Math.min(size.w - 2 * document.margin, size.w * 0.6);
+  const h = textLineMm(sizePt);
+  for (const width of [w, Math.min(w, MIN_WIDTH_MM)]) {
+    const free = freePaper(area, page.items, width, h);
+    if (free !== null) {
+      return { x: roundMm(free.x), y: roundMm(free.y), w: roundMm(width), colour: PHOTO_BOOK_COLOURS.ink };
+    }
+  }
+  const texts = page.items.filter(item => item.kind === "text");
+  const spot = besideTexts(area, texts, w, h);
+  const box = { ...spot, w, h };
+  const onPhoto = page.items.some(item => item.kind === "photo" && overlaps(item, box));
+  return {
+    x: roundMm(spot.x),
+    y: roundMm(spot.y),
+    w: roundMm(w),
+    colour: onPhoto ? PHOTO_BOOK_COLOURS.onPhoto : PHOTO_BOOK_COLOURS.ink,
+  };
 }
