@@ -1,5 +1,6 @@
 import { ActionIcon, Menu, Text, UnstyledButton } from "@mantine/core";
 import { IconCopy, IconDots, IconPlus, IconTrash } from "@tabler/icons-react";
+import type { ParseKeys } from "i18next";
 import { useTranslation } from "react-i18next";
 import { DisabledReason } from "../../common/DisabledReason";
 import { SpreadView } from "../canvas/PageView";
@@ -10,7 +11,21 @@ import { spreadPageIds } from "../toolbar/selected";
 import { useBookView } from "../workspace/BookViewContext";
 import { PanelFrame } from "./PanelFrame";
 import classes from "./Panels.module.css";
-import { addPagesAfter, deleteSpread, deleteSpreadBlock, duplicateSpread, type SpreadChange } from "./spreadChanges";
+import {
+  addPagesAfter,
+  deleteSpread,
+  duplicateSpread,
+  spreadBlocks,
+  type SpreadBlock,
+  type SpreadChange,
+} from "./spreadChanges";
+
+const REMOVE_REASONS: Readonly<Record<SpreadBlock, ParseKeys>> = {
+  only: "photoBookEditor.strip.lastPages",
+  cover: "photoBookEditor.strip.coverStays",
+  last: "photoBookEditor.strip.lastPages",
+  full: "photoBookEditor.strip.bookFull",
+};
 
 const THUMB_WIDTH = 132;
 
@@ -36,13 +51,15 @@ function SpreadMenu({ spread }: Readonly<{ spread: number }>) {
     if (result.document === editor.document) return;
     editor.commands.change(() => result.document, showSpread(editor.selection, result.spread));
   };
-  const blocked = deleteSpreadBlock(editor.document, spread) === null ? null : t("photoBookEditor.panels.onlyPages");
+  const blocks = spreadBlocks(editor.document, spread);
+  const blocked = blocks.remove === null ? null : t(REMOVE_REASONS[blocks.remove]);
+  const full = blocks.duplicate === "full" ? t("photoBookEditor.strip.bookFull") : null;
   return (
     <Menu position="bottom-end" withinPortal>
       <Menu.Target>
         <ActionIcon
-          variant="filled"
-          color="dark"
+          variant="subtle"
+          color="gray"
           size="sm"
           radius="xl"
           className={classes.spreadMenu}
@@ -55,9 +72,13 @@ function SpreadMenu({ spread }: Readonly<{ spread: number }>) {
         <Menu.Item leftSection={<IconPlus size={16} />} onClick={() => apply(addPagesAfter)}>
           {t("photoBookEditor.panels.addPages")}
         </Menu.Item>
-        <Menu.Item leftSection={<IconCopy size={16} />} onClick={() => apply(duplicateSpread)}>
-          {t("photoBookEditor.panels.duplicate")}
-        </Menu.Item>
+        {blocks.duplicate !== "cover" && (
+          <DisabledReason reason={full}>
+            <Menu.Item leftSection={<IconCopy size={16} />} onClick={() => apply(duplicateSpread)}>
+              {t("photoBookEditor.panels.duplicate")}
+            </Menu.Item>
+          </DisabledReason>
+        )}
         <DisabledReason reason={blocked}>
           <Menu.Item leftSection={<IconTrash size={16} />} color="red" onClick={() => apply(deleteSpread)}>
             {t("photoBookEditor.panels.delete")}
@@ -98,11 +119,13 @@ export function PagesPanel() {
                     width={spreadPages(spread).length === 1 ? THUMB_WIDTH / 2 : THUMB_WIDTH}
                   />
                 </div>
+              </UnstyledButton>
+              <div className={classes.spreadFooter}>
                 <Text size="xs" fw={current ? 700 : 500} c={current ? undefined : "dimmed"}>
                   {name}
                 </Text>
-              </UnstyledButton>
-              <SpreadMenu spread={spread.index} />
+                <SpreadMenu spread={spread.index} />
+              </div>
             </div>
           );
         })}

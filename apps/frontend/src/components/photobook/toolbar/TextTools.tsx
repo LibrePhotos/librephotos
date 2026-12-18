@@ -75,6 +75,7 @@ function SizeField({ item }: Readonly<{ item: PhotoBookTextItem }>) {
         variant="subtle"
         color="gray"
         size="md"
+        className={classes.icon}
         aria-label={t("photoBookEditor.toolbar.smaller")}
         onClick={() => void change({ size: Math.max(6, item.size - SIZE_STEP) })}
       >
@@ -98,6 +99,7 @@ function SizeField({ item }: Readonly<{ item: PhotoBookTextItem }>) {
         variant="subtle"
         color="gray"
         size="md"
+        className={classes.icon}
         aria-label={t("photoBookEditor.toolbar.larger")}
         onClick={() => void change({ size: Math.min(200, item.size + SIZE_STEP) })}
       >
@@ -120,6 +122,7 @@ function ColourButton({ item }: Readonly<{ item: PhotoBookTextItem }>) {
             variant="subtle"
             color="gray"
             size="lg"
+            className={classes.icon}
             aria-label={t("photoBookEditor.toolbar.colour")}
             onClick={toggle}
           >

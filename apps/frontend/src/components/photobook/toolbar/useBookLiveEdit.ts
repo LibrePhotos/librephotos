@@ -1,7 +1,8 @@
 import type { PhotoBookDocument } from "@librephotos/api-client";
 import type { SliderSpec } from "@librephotos/photo-editor/controls/sliderSpec";
-import { useRef } from "react";
+import { useEffect, useMemo } from "react";
 import { useBook } from "../editor/EditorContext";
+import { liveRun } from "./liveRun";
 
 export type BookLiveEdit = Readonly<{
   onLive: (value: number) => void;
@@ -24,26 +25,17 @@ export function useBookLiveEdit(
   origin: number
 ): BookLiveEdit {
   const { commands } = useBook();
-  const live = useRef(false);
+  const run = useMemo(() => liveRun(commands), [commands]);
+  useEffect(() => () => run.flush(), [run]);
   return {
-    onLive: value => {
-      if (!live.current) {
-        commands.begin();
-        live.current = true;
-      }
-      commands.preview(document => apply(document, value));
+    onLive: value => run.live(document => apply(document, value)),
+    onCommit: run.commit,
+    onSet: value => {
+      run.flush();
+      commands.change(document => apply(document, value));
     },
-    onCommit: () => {
-      if (!live.current) return;
-      live.current = false;
-      commands.end();
-    },
-    onSet: value => commands.change(document => apply(document, value)),
     onReset: () => {
-      if (live.current) {
-        live.current = false;
-        commands.cancel();
-      }
+      run.cancel();
       commands.change(document => apply(document, origin));
     },
   };

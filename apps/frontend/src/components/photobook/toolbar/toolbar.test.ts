@@ -4,7 +4,7 @@ import { emptyDocument } from "../document/pages";
 import { findItem } from "../document/query";
 import { layoutOfPage } from "../layout/layouts";
 import { captionDate } from "../text/caption";
-import { findCaption, setFrameCaption } from "./frameCaption";
+import { findCaption, setFrameCaption, setFrameCaptionText } from "./frameCaption";
 import { addFrame, addFrameBlock, frameCount, removeFrame, removeFrameBlock } from "./frameCount";
 
 const A = "4f1c2d3e-0000-4000-8000-00000000000a";
@@ -120,5 +120,29 @@ describe("frame count", () => {
     const six = withItems(["a", "b", "c", "d", "e", "f"].map(id => frame(id, null)));
     expect(addFrameBlock(six, "p1")).toBe("most");
     expect(addFrame(six, "p1", aspectOf)).toBe(six);
+  });
+});
+
+describe("typed caption", () => {
+  const bare = { taken_at: null, place: null, caption: null };
+
+  it("adds a caption typed by hand under a photo without date or place and finds it again", () => {
+    const start = withItems([frame("f1", A)]);
+    const added = setFrameCaptionText(start, "f1", bare, "  Grandma's garden ", measure);
+    valid(added);
+    const caption = findCaption(added, "f1", bare);
+    expect(caption?.item.text).toBe("Grandma's garden");
+    expect(caption?.parts).toEqual([]);
+    const changed = setFrameCaptionText(added, "f1", bare, "The garden", measure);
+    expect(findCaption(changed, "f1", bare)?.item.text).toBe("The garden");
+    expect(changed.pages[0]?.items).toHaveLength(2);
+    expect(setFrameCaptionText(changed, "f1", bare, " ", measure).pages[0]?.items).toHaveLength(1);
+  });
+
+  it("switching a part on replaces a typed caption", () => {
+    const typed = setFrameCaptionText(withItems([frame("f1", A)]), "f1", photo, "Own words", measure);
+    const switched = setFrameCaption(typed, "f1", photo, ["place"], measure);
+    expect(findCaption(switched, "f1", photo)).toMatchObject({ parts: ["place"], item: { text: "Lisbon" } });
+    expect(switched.pages[0]?.items).toHaveLength(2);
   });
 });

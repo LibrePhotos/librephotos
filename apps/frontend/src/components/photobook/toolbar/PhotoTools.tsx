@@ -61,7 +61,8 @@ function RadiusButton({ item }: Readonly<{ item: PhotoBookPhotoItem }>) {
             label={t("photoBookEditor.toolbar.corners")}
             icon={<IconBorderRadius size={16} />}
             iconOnly
-            pressed={item.radius > 0}
+            pressed={item.fit === "fill" && item.radius > 0}
+            reason={item.fit === "fit" ? t("photoBookEditor.toolbar.cornersFill") : null}
             onClick={toggle}
           />
         </span>

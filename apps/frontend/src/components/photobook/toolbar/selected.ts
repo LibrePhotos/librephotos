@@ -32,3 +32,14 @@ export function activePage(document: PhotoBookDocument, selection: BookSelection
   if (onSpread.includes(targetPage)) return targetPage;
   return onSpread[0] ?? document.pages[0]?.id ?? null;
 }
+
+export function targetPageOf(document: PhotoBookDocument, selection: BookSelection, targetPage: string): string | null {
+  const onSpread = spreadPageIds(document, selection.spread);
+  if (onSpread.includes(targetPage)) return targetPage;
+  return activePage(document, selection, targetPage);
+}
+
+export function frameToFill(document: PhotoBookDocument, selection: BookSelection): string | null {
+  const selected = selectedOf(document, selection);
+  return selected.kind === "photo" ? selected.item.id : null;
+}

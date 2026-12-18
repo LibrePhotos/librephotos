@@ -1,14 +1,14 @@
 import type { PhotoBookPhotoItem } from "@librephotos/api-client";
-import { Popover, Stack, Switch, Text } from "@mantine/core";
+import { Divider, Popover, Stack, Switch, Text, TextInput } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { IconAlignLeft, IconCalendar, IconMapPin, type Icon } from "@tabler/icons-react";
 import type { ParseKeys } from "i18next";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useBook } from "../editor/EditorContext";
 import { captionFor, type CaptionPart } from "../text/caption";
 import { sharedMeasure } from "../text/draw";
-import { CAPTION_PARTS, findCaption, setFrameCaption } from "./frameCaption";
+import { CAPTION_PARTS, findCaption, setFrameCaption, setFrameCaptionText } from "./frameCaption";
 import { keepEscape } from "./keepEscape";
 import classes from "./Toolbar.module.css";
 
@@ -59,6 +59,38 @@ function CaptionSwitches({ item }: Readonly<{ item: PhotoBookPhotoItem }>) {
   );
 }
 
+const CAPTION_MAX = 300;
+
+function TypedCaption({ item }: Readonly<{ item: PhotoBookPhotoItem }>) {
+  const { t } = useTranslation();
+  const editor = useBook();
+  const photo = (item.photo_id === null ? undefined : editor.photos[item.photo_id]) ?? NOTHING;
+  const current = findCaption(editor.document, item.id, photo)?.item.text ?? "";
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft !== null && draft.trim() !== current) {
+      editor.commands.change(document => setFrameCaptionText(document, item.id, photo, draft, sharedMeasure()));
+    }
+    setDraft(null);
+  };
+  return (
+    <TextInput
+      size="sm"
+      label={t("photoBookEditor.toolbar.ownCaption")}
+      placeholder={t("photoBookEditor.toolbar.typeCaption")}
+      maxLength={CAPTION_MAX}
+      value={draft ?? current}
+      onChange={event => setDraft(event.currentTarget.value)}
+      onBlur={commit}
+      onKeyDown={event => {
+        event.stopPropagation();
+        if (event.key === "Enter") commit();
+        if (event.key === "Escape") setDraft(null);
+      }}
+    />
+  );
+}
+
 export function CaptionPopover({
   item,
   children,
@@ -77,6 +109,8 @@ export function CaptionPopover({
       </Popover.Target>
       <Popover.Dropdown onKeyDown={keepEscape}>
         <CaptionSwitches item={item} />
+        <Divider my="sm" />
+        <TypedCaption item={item} />
       </Popover.Dropdown>
     </Popover>
   );

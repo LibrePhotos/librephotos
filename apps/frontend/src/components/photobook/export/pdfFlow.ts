@@ -1,7 +1,7 @@
 import type { PhotoBookDocument } from "@librephotos/api-client";
 import { z } from "zod";
 import { spreadPages, spreadsOf } from "../layout/spreads";
-import type { ExportOptions, ExportResult } from "../pdf/export";
+import { fileNameOf, type ExportOptions, type ExportResult } from "../pdf/export";
 
 export const PdfChoices = z.object({
   dpi: z.union([z.literal(150), z.literal(300)]).catch(300),
@@ -36,7 +36,8 @@ export type PdfRun =
   | Readonly<{ state: "idle" }>
   | Readonly<{ state: "running"; done: number; total: number }>
   | Readonly<{ state: "done"; fileName: string; blob: Blob; skipped: number; capped: number }>
-  | Readonly<{ state: "failed" }>;
+  | Readonly<{ state: "failed" }>
+  | Readonly<{ state: "cancelled" }>;
 
 export type PdfEvent =
   | Readonly<{ kind: "start"; total: number }>
@@ -67,7 +68,7 @@ export function pdfStep(run: PdfRun, event: PdfEvent): PdfRun {
     case "fail":
       return run.state === "running" ? { state: "failed" } : run;
     case "cancel":
-      return run.state === "running" ? IDLE : run;
+      return run.state === "running" ? { state: "cancelled" } : run;
     case "reset":
       return IDLE;
   }
@@ -78,4 +79,24 @@ export const isAbort = (error: unknown) => error instanceof DOMException && erro
 export function pageCountOf(document: PhotoBookDocument, options: ExportOptions): number {
   if (options.pages === undefined) return document.pages.length;
   return options.pages[1] - options.pages[0] + 1;
+}
+
+export type PdfPart = Readonly<{ from: number; to: number }> | null;
+
+export const pdfPartOf = (options: ExportOptions): PdfPart =>
+  options.pages === undefined ? null : { from: options.pages[0], to: options.pages[1] };
+
+export type PartWords = Readonly<{
+  cover: (title: string) => string;
+  page: (title: string, page: number) => string;
+  pages: (title: string, from: number, to: number) => string;
+}>;
+
+export function pdfFileName(title: string, part: PdfPart, words: PartWords): string {
+  const whole = fileNameOf(title);
+  if (part === null) return whole;
+  const name = whole.slice(0, -".pdf".length);
+  if (part.to === 0) return fileNameOf(words.cover(name));
+  if (part.from === part.to) return fileNameOf(words.page(name, part.from));
+  return fileNameOf(words.pages(name, part.from, part.to));
 }

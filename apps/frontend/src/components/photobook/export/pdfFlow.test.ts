@@ -1,7 +1,17 @@
 import type { PhotoBookDocument } from "@librephotos/api-client";
 import { describe, expect, it } from "vitest";
 import { emptyDocument } from "../document/pages";
-import { DEFAULT_PDF_CHOICES, exportOptionsOf, IDLE, PdfChoices, pdfStep, spreadRange } from "./pdfFlow";
+import {
+  DEFAULT_PDF_CHOICES,
+  exportOptionsOf,
+  IDLE,
+  pageCountOf,
+  PdfChoices,
+  pdfFileName,
+  pdfPartOf,
+  pdfStep,
+  spreadRange,
+} from "./pdfFlow";
 
 const book = (pages: number): PhotoBookDocument => ({
   ...emptyDocument("square-21"),
@@ -56,16 +66,45 @@ describe("run", () => {
     expect(done).toMatchObject({ state: "done", fileName: "Summer.pdf", skipped: 1, capped: 0 });
   });
 
-  it("goes back to the options on cancel and ignores late progress", () => {
+  it("says Cancelled on cancel, ignores late progress, and goes back to the options on reset", () => {
     const running = pdfStep(IDLE, { kind: "start", total: 3 });
     const cancelled = pdfStep(running, { kind: "cancel" });
-    expect(cancelled).toBe(IDLE);
-    expect(pdfStep(cancelled, { kind: "progress", done: 2, total: 3 })).toBe(IDLE);
-    expect(pdfStep(cancelled, { kind: "finish", fileName: "x.pdf", result })).toBe(IDLE);
+    expect(cancelled).toEqual({ state: "cancelled" });
+    expect(pdfStep(cancelled, { kind: "progress", done: 2, total: 3 })).toBe(cancelled);
+    expect(pdfStep(cancelled, { kind: "finish", fileName: "x.pdf", result })).toBe(cancelled);
+    expect(pdfStep(cancelled, { kind: "reset" })).toBe(IDLE);
   });
 
   it("fails only a running export", () => {
     expect(pdfStep(pdfStep(IDLE, { kind: "start", total: 3 }), { kind: "fail" })).toEqual({ state: "failed" });
     expect(pdfStep(IDLE, { kind: "fail" })).toBe(IDLE);
+  });
+});
+
+describe("part export", () => {
+  const words = {
+    cover: (title: string) => `${title}, cover`,
+    page: (title: string, page: number) => `${title}, page ${page}`,
+    pages: (title: string, from: number, to: number) => `${title}, pages ${from}-${to}`,
+  };
+  const spread = { dpi: 300, pages: "spread", bleed: false, marks: false } as const;
+
+  it("counts and names the pages of This spread", () => {
+    const document = book(6);
+    const options = exportOptionsOf(spread, document, 2);
+    expect(pageCountOf(document, options)).toBe(2);
+    expect(pdfFileName("Summer: Lisbon", pdfPartOf(options), words)).toBe("Summer Lisbon, pages 3-4.pdf");
+  });
+
+  it("names the cover and a last page alone, and keeps the whole book's name", () => {
+    const document = book(6);
+    const cover = exportOptionsOf(spread, document, 0);
+    expect(pageCountOf(document, cover)).toBe(1);
+    expect(pdfFileName("Summer", pdfPartOf(cover), words)).toBe("Summer, cover.pdf");
+    expect(pdfFileName("Summer", pdfPartOf(exportOptionsOf(spread, document, 3)), words)).toBe("Summer, page 5.pdf");
+    const all = exportOptionsOf({ ...spread, pages: "all" }, document, 2);
+    expect(pageCountOf(document, all)).toBe(6);
+    expect(pdfFileName("Summer", pdfPartOf(all), words)).toBe("Summer.pdf");
+    expect(pdfFileName("", pdfPartOf(cover), words)).toBe("photo-book, cover.pdf");
   });
 });

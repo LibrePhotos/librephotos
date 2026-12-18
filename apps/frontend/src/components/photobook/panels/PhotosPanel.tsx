@@ -9,7 +9,7 @@ import { Segmented } from "../../common/Segmented";
 import { useDebounced } from "../../videoeditor/browser/useDebounced";
 import { setPhoto } from "../document/photos";
 import { useBook } from "../editor/EditorContext";
-import { activePage, selectedOf } from "../toolbar/selected";
+import { frameToFill, targetPageOf } from "../toolbar/selected";
 import { useBookView } from "../workspace/BookViewContext";
 import { PanelFrame } from "./PanelFrame";
 import classes from "./Panels.module.css";
@@ -38,6 +38,10 @@ function SourceSelect({
     { value: "book", label: t("photoBookEditor.panels.inThisBook") },
     ...(albums.data ?? []).map(album => ({ value: albumSource(album.id), label: album.title })),
   ];
+  const missing = albums.isSuccess && !data.some(option => option.value === source);
+  useEffect(() => {
+    if (missing) onSource("book");
+  }, [missing, onSource]);
   return (
     <Select
       size="xs"
@@ -61,17 +65,13 @@ function usePick() {
   const view = useBookView();
   return useCallback(
     async (photo: SourcePhoto) => {
-      const selected = selectedOf(editor.document, editor.selection);
-      const frame =
-        selected.kind === "photo" && (view.tool === "replace" || selected.item.photo_id === null)
-          ? selected.item
-          : null;
+      const frame = frameToFill(editor.document, editor.selection);
       if (frame !== null) {
-        await editor.addPhotos([photo.id]);
-        editor.commands.change(document => setPhoto(document, frame.id, photo.id));
+        const known = await editor.addPhotos([photo.id]);
+        editor.commands.change(document => setPhoto(document, frame, photo.id, known[photo.id]));
         view.setTool("select");
       } else {
-        const pageId = activePage(editor.document, editor.selection, view.targetPage);
+        const pageId = targetPageOf(editor.document, editor.selection, view.targetPage);
         if (pageId !== null) await editor.addPhotosToPage(pageId, [photo.id]);
       }
       if (view.layout === "phone") view.openPanel(null);

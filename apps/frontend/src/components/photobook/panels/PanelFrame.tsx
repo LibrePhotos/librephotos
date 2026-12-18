@@ -19,7 +19,7 @@ export function PanelFrame({
         </Text>
         {action}
         {view.layout === "phone" && (
-          <CloseButton aria-label={t("photoBookEditor.panels.close")} onClick={() => view.openPanel(null)} />
+          <CloseButton size="xl" aria-label={t("photoBookEditor.panels.close")} onClick={() => view.openPanel(null)} />
         )}
       </div>
       <div className={classes.body}>{children}</div>

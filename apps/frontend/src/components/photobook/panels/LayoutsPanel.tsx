@@ -89,6 +89,7 @@ export function LayoutsPanel() {
             size="compact-sm"
             variant="default"
             radius="xl"
+            className={classes.headerButton}
             leftSection={<IconArrowsShuffle size={14} />}
             onClick={() => {
               if (pageId !== null) editor.commands.change(next => nextLayout(next, pageId));

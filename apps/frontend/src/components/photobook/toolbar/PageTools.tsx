@@ -66,6 +66,7 @@ function FrameCounter({ pageId }: Readonly<{ pageId: string }>) {
           color="gray"
           size="md"
           radius="xl"
+          className={classes.icon}
           aria-label={t("photoBookEditor.toolbar.fewerPhotos")}
           onClick={() => editor.commands.change(document => removeFrame(document, pageId, aspectOf))}
         >
@@ -81,6 +82,7 @@ function FrameCounter({ pageId }: Readonly<{ pageId: string }>) {
           color="gray"
           size="md"
           radius="xl"
+          className={classes.icon}
           aria-label={t("photoBookEditor.toolbar.morePhotos")}
           onClick={() => editor.commands.change(document => addFrame(document, pageId, aspectOf))}
         >

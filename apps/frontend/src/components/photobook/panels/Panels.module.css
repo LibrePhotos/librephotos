@@ -69,6 +69,15 @@
   background: var(--mantine-color-dark-5);
 }
 
+.layout[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.layout[data-disabled]:hover {
+  background: var(--mantine-color-dark-6);
+}
+
 .layout[data-current] {
   outline: 2px solid var(--app-book-selection);
   outline-offset: -2px;
@@ -225,10 +234,16 @@
   outline: 2px solid var(--app-book-selection);
 }
 
+.spreadFooter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 28px;
+}
+
 .spreadMenu {
-  position: absolute;
-  top: 6px;
-  right: 6px;
+  flex: none;
   opacity: 0;
 }
 
@@ -237,6 +252,14 @@
 .spreadMenu[aria-expanded="true"],
 .panel[data-layout="phone"] .spreadMenu {
   opacity: 1;
+}
+
+.panel[data-layout="phone"] .spreadMenu {
+  --ai-size: 44px;
+}
+
+.panel[data-layout="phone"] .headerButton {
+  --button-height: 44px;
 }
 
 @media (prefers-reduced-motion: reduce) {

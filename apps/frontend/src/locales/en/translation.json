@@ -5905,7 +5905,6 @@
       "library": "Library",
       "margin": "Margin",
       "noPhotos": "No photos",
-      "onlyPages": "A book keeps at least one page",
       "pages": "Pages",
       "pagesAdded_one": "{{count}} page added",
       "pagesAdded_other": "{{count}} pages added",

@@ -1,5 +1,6 @@
 import {
   PHOTO_BOOK_MAX_ITEMS,
+  PHOTO_BOOK_MAX_TEXT,
   type PhotoBookDocument,
   type PhotoBookPhoto,
   type PhotoBookTextItem,
@@ -33,20 +34,26 @@ function partsOfText(photo: CaptionPhoto, text: string): CaptionPart[] | null {
   return candidates.find(subset => captionFor(photo, subset) === text.trim()) ?? null;
 }
 
+const looksLikeCaption = (item: PhotoBookTextItem) =>
+  item.size === CAPTION_PT && item.font === "sans" && item.colour === PHOTO_BOOK_COLOURS.caption;
+
 export function findCaption(document: PhotoBookDocument, frameId: string, photo: CaptionPhoto): FrameCaption | null {
   const found = findItem(document, frameId);
   if (found === null || found.item.kind !== "photo") return null;
   const frame = found.item;
   const bottom = frame.y + frame.h;
   const reach = Math.max(document.gap, CAPTION_GAP_MM) + SLACK_MM;
-  for (const item of found.page.items) {
-    if (item.kind !== "text") continue;
+  const under = found.page.items.filter((item): item is PhotoBookTextItem => {
+    if (item.kind !== "text") return false;
     const below = item.y - bottom;
-    if (below < -SLACK_MM || below > reach || Math.abs(item.x - frame.x) > SLACK_MM) continue;
+    return below >= -SLACK_MM && below <= reach && Math.abs(item.x - frame.x) <= SLACK_MM;
+  });
+  for (const item of under) {
     const parts = partsOfText(photo, item.text);
     if (parts !== null) return { item, parts };
   }
-  return null;
+  const typed = under.find(looksLikeCaption);
+  return typed === undefined ? null : { item: typed, parts: [] };
 }
 
 function roomUnder(document: PhotoBookDocument, frameId: string): PhotoBookDocument {
@@ -62,15 +69,14 @@ function roomUnder(document: PhotoBookDocument, frameId: string): PhotoBookDocum
   return replacePage(document, { ...found.page, items });
 }
 
-export function setFrameCaption(
+export function setFrameCaptionText(
   document: PhotoBookDocument,
   frameId: string,
   photo: CaptionPhoto,
-  parts: readonly CaptionPart[],
+  typed: string,
   measure: TextMeasure
 ): PhotoBookDocument {
-  const ordered = CAPTION_PARTS.filter(part => parts.includes(part));
-  const text = captionFor(photo, ordered);
+  const text = Array.from(typed.trim()).slice(0, PHOTO_BOOK_MAX_TEXT).join("");
   const current = findCaption(document, frameId, photo);
   if (text.length === 0) return current === null ? document : removeItems(document, [current.item.id]);
   if (current !== null) {
@@ -95,4 +101,15 @@ export function setFrameCaption(
   });
   const id = added.ids[0];
   return id === undefined ? document : fitTextHeight(added.document, id, measure);
+}
+
+export function setFrameCaption(
+  document: PhotoBookDocument,
+  frameId: string,
+  photo: CaptionPhoto,
+  parts: readonly CaptionPart[],
+  measure: TextMeasure
+): PhotoBookDocument {
+  const ordered = CAPTION_PARTS.filter(part => parts.includes(part));
+  return setFrameCaptionText(document, frameId, photo, captionFor(photo, ordered), measure);
 }

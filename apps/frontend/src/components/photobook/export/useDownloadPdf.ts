@@ -1,32 +1,68 @@
-import { useCallback, useEffect, useReducer, useRef } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { saveBlob } from "../../../api_client/media/saveMedia";
 import { STORAGE_KEYS, useStoredState } from "../../../util/storage";
 import { useBook } from "../editor/EditorContext";
 import { selectItems } from "../editor/selection";
 import { lowResolutionItems } from "../layout/placement";
-import { fileNameOf } from "../pdf/export";
-import { DEFAULT_PDF_CHOICES, exportOptionsOf, IDLE, isAbort, pageCountOf, PdfChoices, pdfStep } from "./pdfFlow";
+import { useBookView } from "../workspace/BookViewContext";
+import {
+  DEFAULT_PDF_CHOICES,
+  exportOptionsOf,
+  IDLE,
+  isAbort,
+  pageCountOf,
+  PdfChoices,
+  pdfFileName,
+  pdfPartOf,
+  pdfStep,
+  type PartWords,
+} from "./pdfFlow";
+
+const CANCELLED_MS = 2500;
+
+function usePartWords(): PartWords {
+  const { t } = useTranslation();
+  return useMemo(
+    () => ({
+      cover: title => t("photoBookEditor.export.coverFile", { title }),
+      page: (title, page) => t("photoBookEditor.export.pageFile", { title, page }),
+      pages: (title, from, to) => t("photoBookEditor.export.pagesFile", { title, from, to }),
+    }),
+    [t]
+  );
+}
 
 export function useDownloadPdf() {
   const editor = useBook();
+  const { settleDrafts } = useBookView();
   const [choices, setChoices] = useStoredState(STORAGE_KEYS.photoBookPdfChoices, PdfChoices, DEFAULT_PDF_CHOICES);
   const [run, dispatch] = useReducer(pdfStep, IDLE);
   const controller = useRef<AbortController | null>(null);
   const shown = useRef(0);
+  const words = usePartWords();
   const low = lowResolutionItems(editor.document, editor.photos);
+  const options = exportOptionsOf(choices, editor.document, editor.selection.spread);
+  const pageCount = pageCountOf(editor.document, options);
 
   useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => {
+    if (run.state !== "cancelled") return;
+    const timer = setTimeout(() => dispatch({ kind: "reset" }), CANCELLED_MS);
+    return () => clearTimeout(timer);
+  }, [run.state]);
 
   const start = useCallback(async () => {
+    settleDrafts();
     controller.current?.abort();
     const abort = new AbortController();
     controller.current = abort;
-    const options = exportOptionsOf(choices, editor.document, editor.selection.spread);
-    const fileName = fileNameOf(editor.title);
-    dispatch({ kind: "start", total: pageCountOf(editor.document, options) });
+    const chosen = exportOptionsOf(choices, editor.document, editor.selection.spread);
+    const fileName = pdfFileName(editor.title, pdfPartOf(chosen), words);
+    dispatch({ kind: "start", total: pageCountOf(editor.document, chosen) });
     try {
       const result = await editor.exportPdf(
-        options,
+        chosen,
         (done, total) => dispatch({ kind: "progress", done, total }),
         abort.signal
       );
@@ -38,7 +74,7 @@ export function useDownloadPdf() {
     } finally {
       if (controller.current === abort) controller.current = null;
     }
-  }, [choices, editor]);
+  }, [choices, editor, words, settleDrafts]);
 
   const cancel = useCallback(() => {
     controller.current?.abort();
@@ -58,6 +94,7 @@ export function useDownloadPdf() {
     choices,
     setChoices,
     run,
+    pageCount,
     start,
     cancel,
     reset: () => dispatch({ kind: "reset" }),

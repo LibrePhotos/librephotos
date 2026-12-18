@@ -2,7 +2,6 @@ import { Button, Group, Progress, Stack, Switch, Text } from "@mantine/core";
 import { IconAlertTriangle, IconCheck, IconDownload } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { Segmented } from "../../common/Segmented";
-import { useBook } from "../editor/EditorContext";
 import classes from "./Export.module.css";
 import type { PdfChoices } from "./pdfFlow";
 import type { DownloadPdfModel } from "./useDownloadPdf";
@@ -96,14 +95,13 @@ function Running({ pdf, done, total }: Readonly<{ pdf: DownloadPdfModel; done: n
 
 export function PdfCard({ pdf }: Readonly<{ pdf: DownloadPdfModel }>) {
   const { t } = useTranslation();
-  const editor = useBook();
   const { run } = pdf;
   return (
     <div className={classes.card}>
       <Group justify="space-between" wrap="nowrap" mb="sm">
         <Text fw={700}>{t("photoBookEditor.export.download")}</Text>
         <Text size="xs" c="dimmed">
-          {t("photoBookEditor.export.pageCount", { count: editor.document.pages.length })}
+          {t("photoBookEditor.export.pageCount", { count: pdf.pageCount })}
         </Text>
       </Group>
       {run.state === "idle" && <Options pdf={pdf} />}
@@ -140,6 +138,14 @@ export function PdfCard({ pdf }: Readonly<{ pdf: DownloadPdfModel }>) {
             </Button>
           </Group>
         </Stack>
+      )}
+      {run.state === "cancelled" && (
+        <Group justify="space-between" wrap="nowrap" role="status">
+          <Text size="sm">{t("photoBookEditor.export.cancelled")}</Text>
+          <Button variant="subtle" size="compact-sm" color="gray" onClick={pdf.reset}>
+            {t("photoBookEditor.export.options")}
+          </Button>
+        </Group>
       )}
       {run.state === "failed" && (
         <Group justify="space-between" wrap="nowrap" role="alert">

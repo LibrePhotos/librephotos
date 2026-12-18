@@ -10,10 +10,11 @@ import { useBook } from "../editor/EditorContext";
 import { editTextSelection, selectItems } from "../editor/selection";
 import { sharedMeasure } from "../text/draw";
 import { cssFont, loadBookFonts } from "../text/fonts";
-import { activePage } from "../toolbar/selected";
+import { targetPageOf } from "../toolbar/selected";
 import { useBookView } from "../workspace/BookViewContext";
 import { PanelFrame } from "./PanelFrame";
 import classes from "./Panels.module.css";
+import { newTextSpot } from "./textSpot";
 
 type Preset = Readonly<{
   label: ParseKeys;
@@ -40,11 +41,12 @@ const BODY = PRESETS[2]?.look ?? { font: "sans", size: 11, bold: false, italic: 
 function useAddText() {
   const editor = useBook();
   const view = useBookView();
-  return async (text: string, look: Preset["look"]) => {
-    const pageId = activePage(editor.document, editor.selection, view.targetPage);
+  return async (look: Preset["look"]) => {
+    const pageId = targetPageOf(editor.document, editor.selection, view.targetPage);
     if (pageId === null) return;
-    await loadBookFonts([{ ...look, text }]);
-    const added = addTextItem(editor.document, pageId, { ...look, text });
+    await loadBookFonts([{ ...look, text: "" }]);
+    const spot = newTextSpot(editor.document, pageId, look.size);
+    const added = addTextItem(editor.document, pageId, { ...look, ...spot, text: "" });
     const id = added.ids[0];
     if (id === undefined) return;
     const document = fitTextHeight(added.document, id, sharedMeasure());
@@ -59,22 +61,13 @@ export function TextPanel() {
   return (
     <PanelFrame title={t("photoBookEditor.panels.text")}>
       <div className={classes.stack}>
-        <Button
-          fullWidth
-          radius="xl"
-          leftSection={<IconPlus size={16} />}
-          onClick={() => void add(t("photoBookEditor.panels.newText"), BODY)}
-        >
+        <Button fullWidth radius="xl" leftSection={<IconPlus size={16} />} onClick={() => void add(BODY)}>
           {t("photoBookEditor.panels.addText")}
         </Button>
         {PRESETS.map(preset => {
           const face: CSSProperties = { font: cssFont(preset.look, preset.previewPx) };
           return (
-            <UnstyledButton
-              key={preset.label}
-              className={classes.preset}
-              onClick={() => void add(t(preset.label), preset.look)}
-            >
+            <UnstyledButton key={preset.label} className={classes.preset} onClick={() => void add(preset.look)}>
               <span style={face}>{t(preset.label)}</span>
             </UnstyledButton>
           );

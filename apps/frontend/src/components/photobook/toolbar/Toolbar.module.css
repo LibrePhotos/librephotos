@@ -72,14 +72,16 @@
 .chip {
   flex: none;
   cursor: default;
+  text-transform: none;
 }
 
 .swatch {
   display: block;
   width: 18px;
   height: 18px;
-  border: 2px solid var(--mantine-color-default-border);
+  border: 2px solid var(--mantine-color-body);
   border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--mantine-color-dimmed);
 }
 
 .fontInput {
@@ -112,4 +114,17 @@
 
 .menu {
   min-width: 200px;
+}
+
+.compact .icon {
+  --ai-size: 44px;
+}
+
+.compact .counter {
+  height: 44px;
+}
+
+.compact .fontInput,
+.compact .sizeInput {
+  --input-height: 44px;
 }

@@ -78,7 +78,13 @@ export function MoreMenu({
     <Menu position="bottom-end" withinPortal>
       <Menu.Target>
         <Tooltip label={t("photoBookEditor.toolbar.more")}>
-          <ActionIcon variant="subtle" color="gray" size="lg" aria-label={t("photoBookEditor.toolbar.more")}>
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            size="lg"
+            className={classes.icon}
+            aria-label={t("photoBookEditor.toolbar.more")}
+          >
             <IconDots size={18} />
           </ActionIcon>
         </Tooltip>

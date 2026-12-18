@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { setFit } from "../document/photos";
 import { useBook } from "../editor/EditorContext";
+import { AlignMenu, AlignTools } from "./AlignTools";
 import { DeleteButton, DuplicateDelete, MoreMenu } from "./ItemActions";
 import { PageTools } from "./PageTools";
 import { DpiChip, PhotoLookTools, PhotoMainTools } from "./PhotoTools";
@@ -34,6 +35,7 @@ function DesktopToolbar() {
     return (
       <div className={classes.row}>
         <Label>{t("photoBookEditor.toolbar.itemCount", { count: selected.ids.length })}</Label>
+        <AlignTools ids={selected.ids} />
         <span className={classes.grow} />
         <DuplicateDelete ids={selected.ids} />
       </div>
@@ -94,6 +96,7 @@ function CompactToolbar() {
   if (selected.kind === "many") {
     return (
       <div className={classes.compact}>
+        <AlignMenu ids={selected.ids} />
         <DuplicateDelete ids={selected.ids} />
       </div>
     );

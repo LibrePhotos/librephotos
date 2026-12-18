@@ -12,6 +12,9 @@ export type PhotoSourceId = "library" | "book" | `album:${string}`;
 
 export const albumSource = (albumId: string | number): PhotoSourceId => `album:${albumId}`;
 
+export const defaultSource = (albumId: string | null): PhotoSourceId =>
+  albumId === null ? "book" : albumSource(albumId);
+
 export function albumIdOf(source: PhotoSourceId): string | null {
   return source.startsWith("album:") ? source.slice("album:".length) : null;
 }
