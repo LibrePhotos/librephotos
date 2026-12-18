@@ -81,6 +81,8 @@ Ein Film ist höchstens 60 Minuten lang. Wenn du einen Clip trimmst, teilst oder
 
 Klicke auf **Film erstellen**. Der Server macht das Video im Hintergrund: Du kannst weiter bearbeiten oder die Seite schließen, und die [Jobliste](./job-system.md#export-movie) zeigt, wie weit er ist. Das fertige MP4 (H.264, 30 Bilder pro Sekunde, 1080p) kommt wie ein Upload in deine Bibliothek, mit dem Zeitpunkt, zu dem du es erstellt hast, als Datum. Was du später änderst, ist nicht darin: Klicke noch einmal auf **Film erstellen**, um ein neues Video zu machen.
 
+Konnte das Video nicht erstellt werden, sagt der Editor, warum, und bietet **Erneut versuchen** an.
+
 ### Tasten im Film-Editor {#keys-in-the-movie-editor}
 
 `?` zeigt diese Liste in der App.

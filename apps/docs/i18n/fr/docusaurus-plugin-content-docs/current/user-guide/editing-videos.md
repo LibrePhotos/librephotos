@@ -81,6 +81,8 @@ Un film dure au plus 60 minutes. Couper, diviser ou supprimer un clip ne change 
 
 Cliquez sur **Créer le film**. Le serveur fabrique la vidéo en arrière-plan : vous pouvez continuer à modifier ou fermer la page, et la [liste des tâches](./job-system.md#export-movie) montre où il en est. Le MP4 terminé (H.264, 30 images par seconde, 1080p) est ajouté à votre bibliothèque comme un import, daté du moment où vous l’avez créé. Ce que vous changez ensuite n’y est pas : cliquez de nouveau sur **Créer le film** pour une nouvelle vidéo.
 
+Si la vidéo n’a pas pu être créée, l’éditeur dit pourquoi et propose **Réessayer**.
+
 ### Touches de l’éditeur de films {#keys-in-the-movie-editor}
 
 `?` affiche cette liste dans l’application.
