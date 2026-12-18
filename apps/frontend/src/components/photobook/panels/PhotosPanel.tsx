@@ -127,7 +127,7 @@ function PhotoGrid({ photos }: Readonly<{ photos: readonly SourcePhoto[] }>) {
 export function PhotosPanel() {
   const { t } = useTranslation();
   const editor = useBook();
-  const [source, setSource] = usePhotoSourceChoice(editor.bookId);
+  const [source, setSource] = usePhotoSourceChoice(editor.bookId, editor.usedPhotoIds.length === 0);
   const [term, setTerm] = useState("");
   const [filter, setFilter] = useState<PhotoFilter>("all");
   const search = useDebounced(term, 300);

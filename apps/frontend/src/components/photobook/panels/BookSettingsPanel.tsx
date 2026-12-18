@@ -25,7 +25,7 @@ const isSize = (value: string | null): value is PhotoBookSize => PHOTO_BOOK_SIZE
 function FillFromAlbum() {
   const { t } = useTranslation();
   const editor = useBook();
-  const [source] = usePhotoSourceChoice(editor.bookId);
+  const [source] = usePhotoSourceChoice(editor.bookId, editor.usedPhotoIds.length === 0);
   const state = usePhotoSource(source, "");
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<number | null>(null);

@@ -32,9 +32,11 @@ const book: PhotoBookDocument = {
 };
 
 describe("Photos panel source", () => {
-  it("opens on the book's album, else on the photos in this book", () => {
-    expect(defaultSource("42")).toBe("album:42");
-    expect(defaultSource(null)).toBe("book");
+  it("opens on the book's album, else on the photos in this book, and an empty book on the library", () => {
+    expect(defaultSource("42", false)).toBe("album:42");
+    expect(defaultSource("42", true)).toBe("album:42");
+    expect(defaultSource(null, false)).toBe("book");
+    expect(defaultSource(null, true)).toBe("library");
   });
 });
 
@@ -49,19 +51,63 @@ describe("click on a photo", () => {
   });
 });
 
+const photo = (id: string, box: Readonly<{ x: number; y: number; w: number; h: number }>): PhotoBookItem => ({
+  ...frame(id),
+  ...box,
+});
+
+const withPage = (items: PhotoBookItem[]): PhotoBookDocument => ({
+  ...book,
+  pages: [...book.pages.slice(0, 2), { id: "p2", background: "#ffffff", items }],
+});
+
+const inside = (a: Readonly<{ x: number; y: number; w: number; h: number }>, b: typeof a) =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
 describe("new text", () => {
+  it("sits in the middle of an empty page in ink", () => {
+    const spot = newTextSpot(book, "p2", 28);
+    expect(spot).not.toBeNull();
+    if (spot === null) return;
+    expect(spot.x + spot.w / 2).toBeCloseTo(150, 0);
+    expect(spot.colour).toBe("#1b1b1f");
+  });
+
+  it("takes the free paper beside the photos", () => {
+    const document = withPage([photo("a", { x: 12, y: 12, w: 276, h: 180 })]);
+    const spot = newTextSpot(document, "p2", 16);
+    expect(spot).not.toBeNull();
+    if (spot === null) return;
+    expect(spot.y).toBeGreaterThanOrEqual(192);
+    expect(spot.y).toBeLessThanOrEqual(288);
+    expect(spot.colour).toBe("#1b1b1f");
+  });
+
+  it("starts white when the page is covered by photos", () => {
+    const document = withPage([
+      photo("a", { x: 0, y: 0, w: 150, h: 300 }),
+      photo("b", { x: 150, y: 0, w: 150, h: 300 }),
+    ]);
+    const spot = newTextSpot(document, "p2", 28);
+    expect(spot?.colour).toBe("#ffffff");
+  });
+
   it("never lands on top of an earlier one", () => {
-    let document = book;
-    for (let index = 0; index < 5; index += 1) {
+    let document = withPage([photo("a", { x: 12, y: 12, w: 276, h: 200 })]);
+    for (let index = 0; index < 8; index += 1) {
       const spot = newTextSpot(document, "p2", 28);
       expect(spot).not.toBeNull();
       if (spot === null) return;
       document = addTextItem(document, "p2", { ...spot, size: 28 }).document;
     }
-    const boxes = document.pages[2]?.items ?? [];
-    expect(boxes).toHaveLength(5);
-    boxes.forEach((a, i) =>
-      boxes.slice(i + 1).forEach(b => expect(a.y + a.h <= b.y || b.y + b.h <= a.y || a.x !== b.x).toBe(true))
+    const items = document.pages[2]?.items ?? [];
+    const texts = items.filter(item => item.kind === "text");
+    expect(texts).toHaveLength(8);
+    texts.forEach((a, i) => texts.slice(i + 1).forEach(b => expect(inside(a, b)).toBe(false)));
+    const onPaper = texts.filter(text => !inside(text, items[0] ?? text));
+    expect(onPaper.length).toBeGreaterThan(0);
+    texts.forEach(text =>
+      expect(text.kind === "text" && text.colour).toBe(inside(text, items[0] ?? text) ? "#ffffff" : "#1b1b1f")
     );
     expect(newTextSpot(document, "missing", 11)).toBeNull();
   });

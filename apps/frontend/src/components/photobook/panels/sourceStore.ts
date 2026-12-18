@@ -10,16 +10,16 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-function sourceOf(bookId: string): PhotoSourceId {
+function sourceOf(bookId: string, empty: boolean): PhotoSourceId {
   const chosen = sources.get(bookId);
   if (chosen !== undefined) return chosen;
-  const first = defaultSource(albumOfBook(bookId));
+  const first = defaultSource(albumOfBook(bookId), empty);
   sources.set(bookId, first);
   return first;
 }
 
-export function usePhotoSourceChoice(bookId: string): [PhotoSourceId, (source: PhotoSourceId) => void] {
-  const source = useSyncExternalStore(subscribe, () => sourceOf(bookId));
+export function usePhotoSourceChoice(bookId: string, empty: boolean): [PhotoSourceId, (source: PhotoSourceId) => void] {
+  const source = useSyncExternalStore(subscribe, () => sourceOf(bookId, empty));
   const choose = useCallback(
     (next: PhotoSourceId) => {
       sources.set(bookId, next);
