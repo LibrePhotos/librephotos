@@ -111,6 +111,11 @@
   gap: 10px;
 }
 
+.captionRow input:disabled + * {
+  border: 1px solid var(--mantine-color-default-border);
+  background-color: light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-5));
+}
+
 .captionIcon {
   flex: none;
   color: var(--mantine-color-dimmed);

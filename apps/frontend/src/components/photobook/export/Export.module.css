@@ -8,6 +8,8 @@
 
 .segments > * {
   width: 100%;
+  border: 1px solid var(--mantine-color-default-border);
+  background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-8));
 }
 
 .switchBody {
@@ -45,9 +47,4 @@
 .button {
   flex: none;
   font-variant-numeric: tabular-nums;
-}
-
-.sheet .segments > * {
-  border: 1px solid var(--mantine-color-default-border);
-  background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-8));
 }
