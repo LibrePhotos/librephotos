@@ -6,11 +6,11 @@ export type Tree = Readonly<{
 }>;
 
 const part = (weight: number, tree: Tree | null = null) => ({ weight, tree });
-export const row = (...parts: Array<number | readonly [number, Tree]>): Tree => ({
+const row = (...parts: Array<number | readonly [number, Tree]>): Tree => ({
   split: "row",
   parts: parts.map(entry => (typeof entry === "number" ? part(entry) : part(entry[0], entry[1]))),
 });
-export const col = (...parts: Array<number | readonly [number, Tree]>): Tree => ({
+const col = (...parts: Array<number | readonly [number, Tree]>): Tree => ({
   split: "col",
   parts: parts.map(entry => (typeof entry === "number" ? part(entry) : part(entry[0], entry[1]))),
 });

@@ -13,7 +13,7 @@ export async function deflate(bytes: Bytes): Promise<Bytes> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-export type PdfPage = Readonly<{
+type PdfPage = Readonly<{
   media: PdfRect;
   trim: PdfRect;
   bleed: PdfRect;

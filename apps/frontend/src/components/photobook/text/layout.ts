@@ -2,8 +2,8 @@ import type { PhotoBookTextItem } from "@librephotos/api-client";
 import { directionOf, wrapLines } from "../../videoeditor/titles/layout";
 import { ptToMm } from "../layout/sizes";
 
-export const LINE_HEIGHT = 1.3;
-export const MEASURE_PX = 100;
+const LINE_HEIGHT = 1.3;
+const MEASURE_PX = 100;
 
 export type TextLook = Pick<PhotoBookTextItem, "text" | "font" | "size" | "align" | "bold" | "italic" | "w">;
 export type TextMeasure = (text: string, look: TextLook, px: number) => number;

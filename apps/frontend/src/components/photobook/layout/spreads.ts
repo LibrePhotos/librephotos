@@ -22,7 +22,7 @@ export function spreadsOf(document: Pick<PhotoBookDocument, "pages">): Spread[] 
   return spreads;
 }
 
-export function pageIndexOf(document: Pick<PhotoBookDocument, "pages">, pageId: string): number {
+function pageIndexOf(document: Pick<PhotoBookDocument, "pages">, pageId: string): number {
   return document.pages.findIndex(page => page.id === pageId);
 }
 
@@ -43,7 +43,7 @@ export function facingPage(document: Pick<PhotoBookDocument, "pages">, pageId: s
   return facing < 0 ? null : (document.pages[facing] ?? null);
 }
 
-export const pageOffsetX = (side: Side, pageWidth: number) => (side === "left" ? 0 : pageWidth);
+const pageOffsetX = (side: Side, pageWidth: number) => (side === "left" ? 0 : pageWidth);
 
 export function spreadPages(spread: Spread): Array<Readonly<{ page: PhotoBookPage; side: Side }>> {
   const pages: Array<Readonly<{ page: PhotoBookPage; side: Side }>> = [];

@@ -16,7 +16,7 @@ export type ItemsResult = Readonly<{ document: PhotoBookDocument; ids: readonly 
 const position = (value: number) => roundMm(clamp(value, -COORDINATE_LIMIT, COORDINATE_LIMIT));
 const length = (value: number, min: number) => roundMm(clamp(value, min, COORDINATE_LIMIT));
 
-export const TEXT_LINE_HEIGHT = 1.3;
+const TEXT_LINE_HEIGHT = 1.3;
 export const textLineMm = (sizePt: number) => ((sizePt * 25.4) / 72) * TEXT_LINE_HEIGHT;
 
 export function addTextItem(
@@ -135,7 +135,7 @@ export function arrange(document: PhotoBookDocument, id: string, how: Arrange): 
   return replacePage(document, { ...found.page, items });
 }
 
-export const DUPLICATE_OFFSET_MM = 5;
+const DUPLICATE_OFFSET_MM = 5;
 
 export function duplicateItems(document: PhotoBookDocument, ids: readonly string[]): ItemsResult {
   const taken = takenIds(document);

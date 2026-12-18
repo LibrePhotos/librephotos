@@ -39,9 +39,9 @@ export function useBookEditor(book: PhotoBook, reload: () => Promise<PhotoBook |
     save.autosave.edit({ title, document });
   }, [document, title, gesture, save.autosave]);
 
-  const latest = useRef({ document, photos, selection });
+  const latest = useRef({ document, photos, selection, title });
   useEffect(() => {
-    latest.current = { document, photos, selection };
+    latest.current = { document, photos, selection, title };
   });
 
   const addPhotos = useCallback(
@@ -92,7 +92,7 @@ export function useBookEditor(book: PhotoBook, reload: () => Promise<PhotoBook |
       exportBook({
         document: latest.current.document,
         photos: latest.current.photos,
-        title: sent.current.title,
+        title: latest.current.title,
         options,
         loadPicture: pictureLoader(client),
         onProgress,

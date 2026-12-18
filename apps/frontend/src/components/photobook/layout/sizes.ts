@@ -27,10 +27,6 @@ export function insideBox(page: Size, margin: number): Box {
   return { x: inset, y: inset, w: page.w - 2 * inset, h: page.h - 2 * inset };
 }
 
-export function bleedBox(page: Size): Box {
-  return { x: -BLEED_MM, y: -BLEED_MM, w: page.w + 2 * BLEED_MM, h: page.h + 2 * BLEED_MM };
-}
-
 export function intersect(a: Box, b: Box): Box | null {
   const x = Math.max(a.x, b.x);
   const y = Math.max(a.y, b.y);

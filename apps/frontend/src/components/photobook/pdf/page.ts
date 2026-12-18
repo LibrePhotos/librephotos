@@ -3,7 +3,7 @@ import { photoPlacement, pixelsOf } from "../layout/placement";
 import { BLEED_MM, intersect, pageSizeOf, type Box, type Size } from "../layout/sizes";
 import { facingPage, sideOfIndex } from "../layout/spreads";
 
-export const MARKS_SLUG_MM = 10;
+const MARKS_SLUG_MM = 10;
 const MARK_FROM_MM = BLEED_MM + 1;
 const MARK_TO_MM = MARKS_SLUG_MM - 1;
 
@@ -17,9 +17,9 @@ export type PhotoOp = Readonly<{
   source: Box;
   pixels: Readonly<{ width: number; height: number }>;
 }>;
-export type TextOp = Readonly<{ kind: "text"; item: PhotoBookTextItem; box: Box }>;
-export type DrawOp = PhotoOp | TextOp;
-export type Line = Readonly<{ x1: number; y1: number; x2: number; y2: number }>;
+type TextOp = Readonly<{ kind: "text"; item: PhotoBookTextItem; box: Box }>;
+type DrawOp = PhotoOp | TextOp;
+type Line = Readonly<{ x1: number; y1: number; x2: number; y2: number }>;
 
 export type PageDrawing = Readonly<{
   pageId: string;
@@ -61,7 +61,7 @@ function photoOp(
   return { kind: "photo", itemId: item.id, photoId: item.photo_id, frame, radius, draw, source, pixels };
 }
 
-export function cropMarks(size: Size): Line[] {
+function cropMarks(size: Size): Line[] {
   const lines: Line[] = [];
   for (const x of [0, size.w]) {
     const outward = x === 0 ? -1 : 1;

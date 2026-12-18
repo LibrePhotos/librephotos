@@ -31,7 +31,7 @@ function cropOf(frame: Box, aspect: number): number {
   return 1 - Math.min(frameAspect / aspect, aspect / frameAspect);
 }
 
-export function layoutCrop(layout: Layout, aspectRatios: readonly number[]): number {
+function layoutCrop(layout: Layout, aspectRatios: readonly number[]): number {
   const area = layout.frames.reduce((sum, frame) => sum + frame.w * frame.h, 0);
   return layout.frames.reduce((sum, frame, index) => {
     const aspect = aspectRatios[index];

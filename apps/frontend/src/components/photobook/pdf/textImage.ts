@@ -5,7 +5,7 @@ import { canvasMeasure, drawText } from "../text/draw";
 import { layoutText } from "../text/layout";
 import { makeCanvas, MAX_CANVAS_PIXELS } from "./canvas";
 
-export const TEXT_DPI = 600;
+const TEXT_DPI = 600;
 
 export type TextImage = Readonly<{
   rgb: Uint8Array<ArrayBuffer>;

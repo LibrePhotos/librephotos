@@ -10,7 +10,7 @@ const FAMILIES: Readonly<Record<Exclude<BookFont, "sans">, string>> = {
   hand: '"Caveat", cursive',
 };
 
-export function interfaceFamily(): string {
+function interfaceFamily(): string {
   if (typeof document === "undefined") return FALLBACK_FAMILY;
   const family = getComputedStyle(document.documentElement).getPropertyValue("--lp-font-family").trim();
   return family.length > 0 ? family : FALLBACK_FAMILY;

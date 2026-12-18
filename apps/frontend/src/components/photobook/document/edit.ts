@@ -4,7 +4,7 @@ export const clamp = (value: number, min: number, max: number) => Math.min(max, 
 export const COORDINATE_LIMIT = 1000;
 export const MIN_ITEM_MM = 5;
 
-export function shallowEqual(a: object, b: object): boolean {
+function shallowEqual(a: object, b: object): boolean {
   const left = Object.entries(a);
   const right = new Map(Object.entries(b));
   return left.length === right.size && left.every(([key, value]) => right.has(key) && right.get(key) === value);
