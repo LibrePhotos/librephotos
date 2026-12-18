@@ -94,6 +94,7 @@ async function writePage(
   const placed: Placed[] = [];
   const images = new Map<string, number>();
   for (const [index, op] of drawing.ops.entries()) {
+    await yieldToBrowser();
     checkAbort(signal);
     const name = `Im${index + 1}`;
     if (op.kind === "photo") {
@@ -104,8 +105,6 @@ async function writePage(
       }
       continue;
     }
-    await yieldToBrowser();
-    checkAbort(signal);
     const image = textImage(op.item, op.box);
     if (image === null) continue;
     images.set(name, await writer.maskedImage(image.rgb, image.alpha, image.width, image.height));

@@ -8,6 +8,7 @@ import { makeCanvas, MAX_CANVAS_PIXELS } from "./canvas";
 
 const TEXT_DPI = 600;
 const INK_DIFFERENCE = 64;
+const OWN_COLOURS = /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u;
 
 export type TextImage = Readonly<{
   rgb: Uint8Array<ArrayBuffer>;
@@ -29,7 +30,7 @@ export function contrastColour(colour: string): string {
   return `#${flipped.join("")}`;
 }
 
-export function textPlanes(inked: Uint8ClampedArray, contrast: Uint8ClampedArray, colour: string): Planes {
+export function textPlanes(inked: Uint8ClampedArray, contrast: Uint8ClampedArray | null, colour: string): Planes {
   const ink = channelsOf(colour);
   const pixels = inked.length / 4;
   const rgb = new Uint8Array(pixels * 3);
@@ -37,8 +38,8 @@ export function textPlanes(inked: Uint8ClampedArray, contrast: Uint8ClampedArray
   for (let pixel = 0; pixel < pixels; pixel++) {
     const at = pixel * 4;
     alpha[pixel] = inked[at + 3] ?? 0;
-    let difference = 0;
-    for (let channel = 0; channel < 3; channel++)
+    let difference = contrast === null ? 255 : 0;
+    for (let channel = 0; channel < 3 && contrast !== null; channel++)
       difference = Math.max(difference, Math.abs((inked[at + channel] ?? 0) - (contrast[at + channel] ?? 0)));
     const ownColour = difference < INK_DIFFERENCE;
     for (let channel = 0; channel < 3; channel++)
@@ -78,7 +79,8 @@ export function textImage(item: PhotoBookTextItem, box: Box, dpi = TEXT_DPI): Te
   const height = Math.max(1, Math.floor(padded.h * perMm));
   const size = { width, height, perMm, pad };
   const inked = render(item, layout, item.colour, size);
-  const { rgb, alpha } = textPlanes(inked, render(item, layout, contrastColour(item.colour), size), item.colour);
+  const contrast = OWN_COLOURS.test(item.text) ? render(item, layout, contrastColour(item.colour), size) : null;
+  const { rgb, alpha } = textPlanes(inked, contrast, item.colour);
   if (!alpha.some(value => value > 0)) return null;
   return { rgb, alpha, width, height, box: { ...padded, w: width / perMm, h: height / perMm } };
 }

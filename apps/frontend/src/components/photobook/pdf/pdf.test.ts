@@ -175,6 +175,7 @@ describe("export helpers", () => {
     const { rgb, alpha } = textPlanes(inked, contrast, "#1a80ff");
     expect([...rgb]).toEqual([26, 128, 255, 26, 128, 255, 250, 200, 40, 0, 0, 0]);
     expect([...alpha]).toEqual([255, 3, 255, 0]);
+    expect([...textPlanes(inked, null, "#1a80ff").rgb].slice(6, 9)).toEqual([26, 128, 255]);
   });
 
   it("lets the browser run between pages and stops at once when cancelled", async () => {
