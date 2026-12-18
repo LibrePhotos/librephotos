@@ -13255,6 +13255,15 @@
     },
     {
       "spec": "metadata/VideoTrim.tla",
+      "config": "metadata/VideoTrimPlaceholderUngated.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoCutAwayPlaceholderToOthers"
+      },
+      "mutation": "the photo summaries and the sync feed give anyone else the ThumbHash and dominant colour of a trimmed video whatever its thumbnails were made from: before the first cut has thumbnails, or after their render failed, a share gets a placeholder of the cut-away footage"
+    },
+    {
+      "spec": "metadata/VideoTrim.tla",
       "config": "metadata/VideoTrimOthersGetOriginal.cfg",
       "expect": {
         "status": "invariant",
@@ -13298,6 +13307,29 @@
         "name": "CopyMusicOnDisk"
       },
       "mutation": "duplicate_movie commits the copy before it links the music: the copy says it has music that is not on disk, for good when the link fails"
+    },
+    {
+      "spec": "derived/MovieDate.tla",
+      "config": "derived/MovieDate.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/MovieDate.tla",
+      "config": "derived/MovieDateUndatedRow.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DatedWhenListed"
+      },
+      "mutation": "the code before: _import commits the movie's photo row undated and only the queued import task dates it, so for seconds the movie shows under Without timestamp"
+    },
+    {
+      "spec": "derived/MovieDate.tla",
+      "config": "derived/MovieDateNoKeys.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ExportDate"
+      },
+      "mutation": "the rendered MP4 carries only the UTC creation_time and no QuickTime CreationDate key: the file-name rule comes first, so a movie titled with a date is dated by its title"
     },
     {
       "spec": "derived/MovieExport.tla",

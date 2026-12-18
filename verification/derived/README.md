@@ -470,9 +470,32 @@ Promise: an export of a movie is imported into the library at most once, holds t
 | MovieExportJobFirst | {1, 2} | 3 | 2 | mutation: the state reads the job before the photo | ReportedMatchesLibrary |
 | MovieExportLeftBehind | {1, 2} | 3 | 2 | mutation: an ended job's task and a cancel keep the folder | liveness FilesGo |
 
-Not modelled: the render itself (one task, its ffmpeg children killed on any exit), the music upload (a converted file renamed in under the row lock, the old one removed after commit; converted in the request within 50 s and the `ffmpeg_budget` thread share, a timeout leaving nothing), and the sync events of the import, which are an upload's.
+Not modelled: the wording of `error` in `Reported` (a failed export keeps one plain sentence: the person's problem from an `ExportProblemError`, else a fixed sentence; it changes no state), the render itself (one task, its ffmpeg children killed on any exit), the music upload (a converted file renamed in under the row lock, the old one removed after commit; converted in the request within 50 s and the `ffmpeg_budget` thread share, a timeout leaving nothing), and the sync events of the import, which are an upload's.
 
 Last confirmed against the code at the commit that added it (1.10.0).
+
+## MovieDate
+
+Promise: an exported movie has a date from the moment its row commits, the export's local time in the owner's time zone with its offset, and the import task and every rescan keep that date; only the person makes it a date set by hand.
+
+| Action | Backend (`apps/backend/api/`) |
+|---|---|
+| `Import` | `movies/exports.py` `_import`: one transaction creates the photo row (`create_new_image`) and dates it from the file (`_date` -> `metadata/photo_datetime.py` `extract_date_time`) before it commits, with `DateInImport`; the import task is queued in it, without a device time |
+| `ImportTask` | `jobs/upload_import.py` `import_uploaded_photo` -> `process_uploaded_photo` -> `_read_metadata` -> `extract_date_time` |
+| `Rescan` | a rescan of the file (`extract_date_time`) or Read dates again (`reapply_date_rules`), at any time after the commit |
+| `SetByHand` | the person sets `Photo.timestamp`, which wins over the rules |
+
+`Read` is what the owner's date rules find in the file: with `WriteKeys` (`movies/ffmpeg_args.py` `encode_movie_args` writes `com.apple.quicktime.creationdate` with the offset, `+use_metadata_tags`) the rule "Local time from the video's QuickTime:CreationDate tag" (id 17) reads the export's local time before the file-name rule (id 3); without it only the UTC `creation_time` is there, read by rule 4 after the file name, so a title with a date (`TitleDated`) wins.
+
+| Config | DateInImport | WriteKeys | TitleDated | Kind | Expected |
+|---|---|---|---|---|---|
+| MovieDate | TRUE | TRUE | TRUE | current code | ok |
+| MovieDateUndatedRow | FALSE | TRUE | TRUE | the code before: the row committed undated | DatedWhenListed |
+| MovieDateNoKeys | TRUE | FALSE | TRUE | mutation: no CreationDate key in the file | ExportDate |
+
+Not modelled: an exif service that cannot be reached during the import (`_date` logs it and the import task dates the row, as before), a user whose saved rule list lacks rule 17 (rule 4 then gives the same time and offset, after the file-name rule), and a person who changes their time zone between the export and a rescan (the key carries the offset, so the date stays).
+
+Last confirmed against the code of the PR that added it.
 
 ## MovieDuplicate
 

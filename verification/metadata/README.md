@@ -58,7 +58,7 @@ EditorVersions checks `NoStaleRendition`, `ReadyHasFile`, `VersionMonotonic`, `L
 
 ## VideoTrim
 
-Promise: nobody but the owner gets footage a trim cut away (a trimmed video is served to them as a cut or not at all, and never as a cut newer than the row; its poster, big thumbnail and animated clip only once they are made from that cut); a ready trim's cut is on disk; the trim the owner stored last is the one kept, a rescan never writes back an older one; every pending cut is queued or cutting; and with lost cut tasks, a pending cut ends in the end.
+Promise: nobody but the owner gets footage a trim cut away (a trimmed video is served to them as a cut or not at all, and never as a cut newer than the row; its poster, big thumbnail and animated clip only once they are made from that cut, and the ThumbHash and dominant colour in API answers only once the thumbnails are of the ready cut); a ready trim's cut is on disk; the trim the owner stored last is the one kept, a rescan never writes back an older one; every pending cut is queued or cutting; and with lost cut tasks, a pending cut ends in the end.
 
 | Action | Backend |
 |---|---|
@@ -76,11 +76,12 @@ Promise: nobody but the owner gets footage a trim cut away (a trimmed video is s
 | `RegenFinish` | `render.py` `publish_thumbnails` -> `_record_published`: the thumbnails and `Thumbnail.cut_version`, the cut they were made from (0 in the model, null in the row, for the original); a source removed meanwhile fails the render |
 | `RegenFail` | the render fails (a full disk, ffmpeg); `trims._regenerate` only logs it |
 | `OthersThumbs` (a definition) | `trims.hides_footage(photo, thumbnails=True)` in `views/media.py` `_generate_response`: anyone but the owner gets the thumbnails of a trimmed video only while `cut_version` is the cut they are served; without `ThumbGate` whenever the video is served |
+| `OthersPlaceholder` (a definition) | `trims.placeholder_withheld` in the photo summaries (`serializers/simple.py` `summary_annotations`, `PhotoSummarySerializer`) and the sync feed (`views/sync.py`, `serialize_shared_photo_row`): anyone but the owner gets the ThumbHash and dominant colour of a trimmed video only while the rendition is ready and `cut_version` is its version, read from the rows (stricter than `OthersThumbs`, which also accepts an earlier cut on disk); without `PlaceholderGate` always |
 | `Others` (a definition) | `thumbnail_source.py` `served_cut` and `trims.video_source` for anyone but the owner: the original when not trimmed, the current cut when ready, else the newest cut on disk, else nothing (404); with `OthersGetOriginal` the original while no cut is on disk |
 
-Constants: `Tabs`, `Trims`, `MaxVer` (the bound on versions); switches `Rescans` (`cut_again` runs), `VersionCheck` (FALSE: `_publish` marks ready without the version condition), `RevertGuard`, `RSFence`, `OthersGetOriginal`, `CanLose`, `Sweeps`, `ThumbGate`.
+Constants: `Tabs`, `Trims`, `MaxVer` (the bound on versions); switches `Rescans` (`cut_again` runs), `VersionCheck` (FALSE: `_publish` marks ready without the version condition), `RevertGuard`, `RSFence`, `OthersGetOriginal`, `CanLose`, `Sweeps`, `ThumbGate`, `PlaceholderGate`.
 
-Every config uses `Tabs = {t1, t2}`, `Trims = {"head", "tail"}` and `MaxVer = 4`. The `VideoTrimLostTask*` configs run `FairSpec` (weak fairness on the cleanups, the rescan's store, the cut task and the sweep) and check `PendingEnds`; the others run `Spec` and check `TypeOK`, `ReadyHasCut`, `NoUncutFootageToOthers`, `NoCutAwayThumbsToOthers`, `OthersGetAStoredCut`, `LatestUserTrimKept` and `NoStuckPending`.
+Every config uses `Tabs = {t1, t2}`, `Trims = {"head", "tail"}` and `MaxVer = 4`. The `VideoTrimLostTask*` configs run `FairSpec` (weak fairness on the cleanups, the rescan's store, the cut task and the sweep) and check `PendingEnds`; the others run `Spec` and check `TypeOK`, `ReadyHasCut`, `NoUncutFootageToOthers`, `NoCutAwayThumbsToOthers`, `OthersGetAStoredCut`, `LatestUserTrimKept` and `NoStuckPending`; `VideoTrim` and `VideoTrimPlaceholderUngated` also `NoCutAwayPlaceholderToOthers`. `PlaceholderGate` is TRUE except in `VideoTrimPlaceholderUngated`.
 
 | Config | Rescans | VersionCheck | RevertGuard | RSFence | OthersGetOriginal | CanLose | Sweeps | ThumbGate | Kind | Expected |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -91,6 +92,7 @@ Every config uses `Tabs = {t1, t2}`, `Trims = {"head", "tail"}` and `MaxVer = 4`
 | VideoTrimRescanUnfenced | TRUE | TRUE | TRUE | FALSE | FALSE | FALSE | TRUE | TRUE | mutation | LatestUserTrimKept |
 | VideoTrimOthersGetOriginal | FALSE | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | mutation | NoUncutFootageToOthers |
 | VideoTrimThumbsUngated | FALSE | TRUE | TRUE | TRUE | FALSE | FALSE | TRUE | FALSE | mutation | NoCutAwayThumbsToOthers |
+| VideoTrimPlaceholderUngated | FALSE | TRUE | TRUE | TRUE | FALSE | FALSE | TRUE | TRUE | mutation (`PlaceholderGate` FALSE) | NoCutAwayPlaceholderToOthers |
 | VideoTrimLostTaskNoSweep | FALSE | TRUE | TRUE | TRUE | FALSE | TRUE | FALSE | TRUE | mutation | liveness (`PendingEnds`) |
 
 - An earlier cut that a revert's cleanup kept (the row had moved on) is served to others until the newer cut is ready: it is still a cut, so `NoUncutFootageToOthers` holds.

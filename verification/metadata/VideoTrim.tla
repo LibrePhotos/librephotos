@@ -44,11 +44,16 @@
 
    OthersThumbs is what anyone but the owner gets of the poster, the big
    thumbnail and the animated clip (hides_footage): with ThumbGate only when
-   cut_version is the cut they are served. *)
+   cut_version is the cut they are served.
+
+   OthersPlaceholder is the ThumbHash and dominant colour of the thumbnails
+   in the API answers anyone but the owner gets (photo summaries, the sync
+   feed): with PlaceholderGate (placeholder_withheld) only while the trim is
+   ready and cut_version is its version, read from the rows alone. *)
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS Tabs, Trims, MaxVer, Rescans, VersionCheck, RevertGuard, RSFence,
-          OthersGetOriginal, CanLose, Sweeps, ThumbGate
+          OthersGetOriginal, CanLose, Sweeps, ThumbGate, PlaceholderGate
 
 VARIABLES ver, trim, status, cuts, queued, running, afterCut, tpc, tver,
           rsPc, rsTrim, rsVer, lastUser, thumbs, rgPc, rgSrc
@@ -79,6 +84,11 @@ OthersThumbs ==
   ELSE IF Others[1] # "cut" THEN <<"nothing", 0>>
   ELSE IF ThumbGate /\ thumbs # Others[2] THEN <<"nothing", 0>>
   ELSE <<"thumbnails", thumbs>>
+
+OthersPlaceholder ==
+  IF trim = "none" THEN <<"placeholder", thumbs>>
+  ELSE IF PlaceholderGate /\ ~(status = "ready" /\ thumbs = ver) THEN <<"nothing", 0>>
+  ELSE <<"placeholder", thumbs>>
 
 Save(t, r) ==
   /\ tpc[t] = "idle" /\ ver < MaxVer
@@ -225,6 +235,10 @@ NoUncutFootageToOthers == trim # "none" => Others[1] # "original"
 \* The thumbnails anyone else gets of a trimmed video show the cut they are served, never cut-away footage.
 NoCutAwayThumbsToOthers ==
   (trim # "none" /\ OthersThumbs[1] = "thumbnails") => OthersThumbs[2] = Others[2]
+\* The placeholder anyone else gets of a trimmed video is made from the cut they are served.
+NoCutAwayPlaceholderToOthers ==
+  (trim # "none" /\ OthersPlaceholder[1] = "placeholder")
+    => (Others[1] = "cut" /\ OthersPlaceholder[2] = Others[2])
 \* What anyone else is served is a cut of a version that was stored, never one newer than the row.
 OthersGetAStoredCut == Others[1] = "cut" => Others[2] <= ver
 \* The trim the user stored last is the one kept: a rescan never writes back an older one.
