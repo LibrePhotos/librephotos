@@ -17,7 +17,9 @@ import {
 import type { Box } from "../layout/sizes";
 import classes from "./Canvas.module.css";
 import { useLiveDrag, type DragStore } from "./dragStore";
+import { followPointer } from "./followPointer";
 import { pictureUrl, radiusPx } from "./ItemFace";
+import { isPinching } from "./pinch";
 
 type RepositionLayerProps = Readonly<{
   item: PhotoBookPhotoItem;
@@ -60,27 +62,23 @@ export function RepositionLayer({ item, photo, box, windowX, pxPerMm, store }: R
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.stopPropagation();
     event.preventDefault();
-    const element = event.currentTarget;
-    element.setPointerCapture(event.pointerId);
+    if (isPinching()) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
     const startX = event.clientX;
     const startY = event.clientY;
     const startLook = look;
+    const before = store.latest();
     let last = startLook;
-    const onMove = (move: PointerEvent) => {
-      const dx = (move.clientX - startX) / pxPerMm;
-      const dy = (move.clientY - startY) / pxPerMm;
-      last = panFocus(frame, pixels, { ...startLook, fit: "fill" }, dx, dy);
-      store.set({ kind: "look", id: item.id, look: last });
-    };
-    const onUp = () => {
-      element.removeEventListener("pointermove", onMove);
-      element.removeEventListener("pointerup", onUp);
-      element.removeEventListener("pointercancel", onUp);
-      commit.current(last);
-    };
-    element.addEventListener("pointermove", onMove);
-    element.addEventListener("pointerup", onUp);
-    element.addEventListener("pointercancel", onUp);
+    followPointer(event.nativeEvent, {
+      move: move => {
+        const dx = (move.clientX - startX) / pxPerMm;
+        const dy = (move.clientY - startY) / pxPerMm;
+        last = panFocus(frame, pixels, { ...startLook, fit: "fill" }, dx, dy);
+        store.set({ kind: "look", id: item.id, look: last });
+      },
+      up: () => commit.current(last),
+      stopped: () => store.set(before),
+    });
   };
 
   const zoomTo = (factor: number, at: { x: number; y: number }) =>

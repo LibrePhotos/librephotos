@@ -1,5 +1,5 @@
-import type { CSSProperties, FocusEvent, ReactNode } from "react";
-import { useMemo, useRef } from "react";
+import type { CSSProperties, FocusEvent, ReactNode, RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useBook } from "../editor/EditorContext";
 import { selectItems } from "../editor/selection";
 import { useBookView } from "../workspace/BookViewContext";
@@ -15,15 +15,31 @@ import { useMarquee } from "./useMarquee";
 import { usePhotoDrop } from "./usePhotoDrop";
 import { useStagePointer } from "./useStagePointer";
 
-type SpreadStageProps = Readonly<{ sheet: Sheet; pxPerMm: number; store: DragStore; touch: boolean }>;
+export type StageTouch = (event: PointerEvent, target: Element | null) => void;
 
-export function SpreadStage({ sheet, pxPerMm, store, touch }: SpreadStageProps): ReactNode {
+type SpreadStageProps = Readonly<{
+  sheet: Sheet;
+  pxPerMm: number;
+  store: DragStore;
+  touch: boolean;
+  touchRef: RefObject<StageTouch | null>;
+}>;
+
+export function SpreadStage({ sheet, pxPerMm, store, touch, touchRef }: SpreadStageProps): ReactNode {
   const editor = useBook();
   const view = useBookView();
   const stage = useRef<HTMLDivElement>(null);
   const { document, selection, photos } = editor;
   const model = useMemo(() => stageModel(document, sheet, pxPerMm), [document, sheet, pxPerMm]);
   const pointer = useStagePointer(model, stage, store, touch);
+  useEffect(() => {
+    touchRef.current = pointer.onTouch;
+  });
+  const current = useRef(selection);
+  useLayoutEffect(() => {
+    current.current = selection;
+  });
+  const selectionNow = useCallback(() => current.current, []);
   const drop = usePhotoDrop(model, stage);
   useMarquee(model, stage, store);
   const width = sheet.windowW * pxPerMm;
@@ -122,6 +138,7 @@ export function SpreadStage({ sheet, pxPerMm, store, touch }: SpreadStageProps):
           box={editing.box}
           windowX={sheet.windowX}
           pxPerMm={pxPerMm}
+          selectionNow={selectionNow}
         />
       )}
       {drop.target !== null && <DropOutline target={drop.target} windowX={sheet.windowX} pxPerMm={pxPerMm} />}

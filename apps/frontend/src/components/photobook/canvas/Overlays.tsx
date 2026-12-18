@@ -98,6 +98,7 @@ export function SelectionOverlay(props: SelectionProps): ReactNode {
             className={classes.handle}
             data-handle={handle}
             data-large={large || undefined}
+            tabIndex={large ? -1 : undefined}
             style={boxStyle(single.box, frame)}
           />
         ))}

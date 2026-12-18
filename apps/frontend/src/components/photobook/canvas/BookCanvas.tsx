@@ -6,7 +6,7 @@ import { useBookView } from "../workspace/BookViewContext";
 import classes from "./BookCanvas.module.css";
 import { createDragStore } from "./dragStore";
 import { pageSheet, spreadSheet, type Sheet } from "./sheet";
-import { SpreadStage } from "./SpreadStage";
+import { SpreadStage, type StageTouch } from "./SpreadStage";
 import { useRepositionCommit } from "./useModeCommit";
 import { useViewportPan } from "./useViewportPan";
 import { fitPxPerMm, type CanvasZoom } from "./zoom";
@@ -57,7 +57,9 @@ export function BookCanvas({ shows, zoom, touch = false, padding, onSwipe, child
       commands.select({ spread: selection.spread, items: [], editing: null, reposition: null });
     }
   };
-  useViewportPan(element, zoom, touch ? { onSwipe, onTap: clear } : undefined);
+  const stageTouch = useRef<StageTouch | null>(null);
+  const onStage: StageTouch = (event, target) => stageTouch.current?.(event, target);
+  useViewportPan(element, zoom, touch ? { onSwipe, onTap: clear, onStage } : undefined);
   useRepositionCommit(store);
   const fit = sheet === null ? 1 : fitPxPerMm({ width, height }, sheet, padding);
   const { setFitPx } = zoom;
@@ -99,7 +101,7 @@ export function BookCanvas({ shows, zoom, touch = false, padding, onSwipe, child
               </span>
             ))}
           </div>
-          <SpreadStage sheet={sheet} pxPerMm={pxPerMm} store={store} touch={touch} />
+          <SpreadStage sheet={sheet} pxPerMm={pxPerMm} store={store} touch={touch} touchRef={stageTouch} />
         </div>
       </div>
       {view.tool !== "select" && (

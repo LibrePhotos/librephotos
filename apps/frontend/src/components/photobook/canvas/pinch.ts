@@ -5,6 +5,10 @@ export function onPinchStart(listener: () => void): () => void {
   return () => pinchListeners.delete(listener);
 }
 
+let fingers = 0;
+
+export const isPinching = () => fingers >= 2;
+
 type TouchPoint = Readonly<{ x: number; y: number }>;
 
 const distanceOf = (a: TouchPoint, b: TouchPoint) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -15,38 +19,65 @@ export type PinchHandlers = Readonly<{
   move: (scale: number, middle: TouchPoint) => void;
 }>;
 
-export function watchPinch(element: HTMLElement, handlers: PinchHandlers): () => void {
+export type PinchEvent = Readonly<Pick<PointerEvent, "pointerType" | "pointerId" | "clientX" | "clientY">>;
+
+export type PinchTracker = Readonly<{
+  down: (event: PinchEvent) => void;
+  move: (event: PinchEvent) => void;
+  up: (event: PinchEvent) => void;
+}>;
+
+export function pinchTracker(handlers: PinchHandlers): PinchTracker {
   const touches = new Map<number, TouchPoint>();
   let start: number | null = null;
-  const onDown = (event: PointerEvent) => {
-    if (event.pointerType !== "touch") return;
-    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (touches.size !== 2) return;
+  const firstTwo = () => {
     const [a, b] = [...touches.values()];
-    if (a === undefined || b === undefined) return;
-    start = Math.max(1, distanceOf(a, b));
-    pinchListeners.forEach(listener => listener());
-    handlers.start(middleOf(a, b));
+    return a === undefined || b === undefined ? null : ([a, b] as const);
   };
-  const onMove = (event: PointerEvent) => {
-    if (!touches.has(event.pointerId)) return;
-    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    const [a, b] = [...touches.values()];
-    if (start === null || a === undefined || b === undefined) return;
-    handlers.move(distanceOf(a, b) / start, middleOf(a, b));
+  const restart = () => {
+    const pair = firstTwo();
+    if (pair === null) {
+      start = null;
+      return;
+    }
+    start = Math.max(1, distanceOf(...pair));
+    handlers.start(middleOf(...pair));
   };
-  const onUp = (event: PointerEvent) => {
-    touches.delete(event.pointerId);
-    if (touches.size < 2) start = null;
+  return {
+    down: event => {
+      if (event.pointerType !== "touch") return;
+      touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      fingers = touches.size;
+      if (touches.size !== 2) return;
+      pinchListeners.forEach(listener => listener());
+      restart();
+    },
+    move: event => {
+      if (!touches.has(event.pointerId)) return;
+      touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      const pair = firstTwo();
+      if (start === null || pair === null) return;
+      handlers.move(distanceOf(...pair) / start, middleOf(...pair));
+    },
+    up: event => {
+      if (!touches.delete(event.pointerId)) return;
+      fingers = touches.size;
+      if (touches.size >= 2) restart();
+      else start = null;
+    },
   };
-  element.addEventListener("pointerdown", onDown, true);
-  window.addEventListener("pointermove", onMove);
-  window.addEventListener("pointerup", onUp);
-  window.addEventListener("pointercancel", onUp);
+}
+
+export function watchPinch(element: HTMLElement, handlers: PinchHandlers): () => void {
+  const tracker = pinchTracker(handlers);
+  element.addEventListener("pointerdown", tracker.down, true);
+  window.addEventListener("pointermove", tracker.move);
+  window.addEventListener("pointerup", tracker.up);
+  window.addEventListener("pointercancel", tracker.up);
   return () => {
-    element.removeEventListener("pointerdown", onDown, true);
-    window.removeEventListener("pointermove", onMove);
-    window.removeEventListener("pointerup", onUp);
-    window.removeEventListener("pointercancel", onUp);
+    element.removeEventListener("pointerdown", tracker.down, true);
+    window.removeEventListener("pointermove", tracker.move);
+    window.removeEventListener("pointerup", tracker.up);
+    window.removeEventListener("pointercancel", tracker.up);
   };
 }

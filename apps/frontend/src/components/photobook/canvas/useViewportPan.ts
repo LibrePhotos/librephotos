@@ -1,10 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { typing } from "../../videoeditor/editor/keyTargets";
-import { onPinchStart, watchPinch } from "./pinch";
-import { isTap, swipeStep, touchesItem, touchIntent } from "./touchPan";
+import { followPointer } from "./followPointer";
+import { isPinching, watchPinch } from "./pinch";
+import { isTap, swipeStep, touchedAt, touchPlan, touchStartOf } from "./touchPan";
 import { anchorAt, anchorShift, clampZoom, type CanvasZoom, type ZoomAnchor } from "./zoom";
 
-export type ViewportTouch = Readonly<{ onSwipe?: (step: 1 | -1) => void; onTap?: () => void }>;
+export type ViewportTouch = Readonly<{
+  onSwipe?: (step: 1 | -1) => void;
+  onTap?: () => void;
+  onStage?: (event: PointerEvent, target: Element | null) => void;
+}>;
 
 const stageOf = (element: HTMLElement) => element.querySelector<HTMLElement>("[data-stage]");
 
@@ -25,57 +30,33 @@ function centreAnchor(
   return anchorAt({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }, seen, seen.zoom);
 }
 
-function dragScroll(element: HTMLElement, event: PointerEvent, onEnd?: (dx: number, dy: number, ms: number) => void) {
+function dragScroll(element: HTMLElement, event: PointerEvent, onEnd?: (dx: number, dy: number) => void) {
   const startX = event.clientX;
   const startY = event.clientY;
-  const startedAt = event.timeStamp;
   const left = element.scrollLeft;
   const top = element.scrollTop;
-  const pointer = event.pointerId;
-  const onMove = (move: PointerEvent) => {
-    if (move.pointerId !== pointer) return;
-    element.scrollLeft = left - (move.clientX - startX);
-    element.scrollTop = top - (move.clientY - startY);
-  };
-  const stop = () => {
-    window.removeEventListener("pointermove", onMove);
-    window.removeEventListener("pointerup", onUp);
-    window.removeEventListener("pointercancel", stop);
-    stopPinch();
-  };
-  const onUp = (up: PointerEvent) => {
-    if (up.pointerId !== pointer) return;
-    stop();
-    onEnd?.(up.clientX - startX, up.clientY - startY, up.timeStamp - startedAt);
-  };
-  window.addEventListener("pointermove", onMove);
-  window.addEventListener("pointerup", onUp);
-  window.addEventListener("pointercancel", stop);
-  const stopPinch = onPinchStart(stop);
+  followPointer(event, {
+    move: move => {
+      element.scrollLeft = left - (move.clientX - startX);
+      element.scrollTop = top - (move.clientY - startY);
+    },
+    up: up => onEnd?.(up.clientX - startX, up.clientY - startY),
+  });
 }
 
-function swipeOrTap(touch: ViewportTouch, event: PointerEvent): void {
+function swipeOrTap(touch: ViewportTouch, event: PointerEvent, clears: boolean): void {
   const startX = event.clientX;
   const startY = event.clientY;
   const startedAt = event.timeStamp;
-  const pointer = event.pointerId;
-  const stop = () => {
-    window.removeEventListener("pointerup", onUp);
-    window.removeEventListener("pointercancel", stop);
-    stopPinch();
-  };
-  const onUp = (up: PointerEvent) => {
-    if (up.pointerId !== pointer) return;
-    stop();
-    const dx = up.clientX - startX;
-    const dy = up.clientY - startY;
-    if (isTap(dx, dy)) return touch.onTap?.();
-    const step = swipeStep(dx, dy, up.timeStamp - startedAt);
-    if (step !== 0) touch.onSwipe?.(step);
-  };
-  window.addEventListener("pointerup", onUp);
-  window.addEventListener("pointercancel", stop);
-  const stopPinch = onPinchStart(stop);
+  followPointer(event, {
+    up: up => {
+      const dx = up.clientX - startX;
+      const dy = up.clientY - startY;
+      if (isTap(dx, dy)) return clears ? touch.onTap?.() : undefined;
+      const step = swipeStep(dx, dy, up.timeStamp - startedAt);
+      if (step !== 0) touch.onSwipe?.(step);
+    },
+  });
 }
 
 export function useViewportPan(viewport: RefObject<HTMLDivElement | null>, zoom: CanvasZoom, touch?: ViewportTouch) {
@@ -141,12 +122,16 @@ export function useViewportPan(viewport: RefObject<HTMLDivElement | null>, zoom:
     const onPointerDown = (event: PointerEvent) => {
       const current = latest.current;
       if (event.pointerType === "touch" && current.touch !== undefined) {
-        const intent = touchIntent(touchesItem(event.target), current.zoom.zoom > 1);
-        if (intent === "pan") {
+        if (isPinching()) return;
+        const target = touchedAt(event);
+        if (target !== null && element.contains(target)) current.touch.onStage?.(event, target);
+        const plan = touchPlan(touchStartOf(target, event.clientX, event.clientY, false, current.zoom.zoom > 1));
+        const clears = plan.tap === "clear";
+        if (plan.drag === "pan") {
           const onTap = current.touch.onTap;
-          dragScroll(element, event, (dx, dy) => (isTap(dx, dy) ? onTap?.() : undefined));
+          dragScroll(element, event, (dx, dy) => (clears && isTap(dx, dy) ? onTap?.() : undefined));
         }
-        if (intent === "swipe") swipeOrTap(current.touch, event);
+        if (plan.drag === "swipe") swipeOrTap(current.touch, event, clears);
         return;
       }
       if (event.button !== 1 && !(space && event.button === 0)) return;
@@ -165,13 +150,18 @@ export function useViewportPan(viewport: RefObject<HTMLDivElement | null>, zoom:
         zoomAround(pinchStart.zoom * scale, { ...pinchStart.anchor, target: middle });
       },
     });
+    const onTouchMove = (event: TouchEvent) => {
+      if (latest.current.touch !== undefined && event.cancelable) event.preventDefault();
+    };
     element.addEventListener("wheel", onWheel, { passive: false });
+    element.addEventListener("touchmove", onTouchMove, { passive: false });
     element.addEventListener("pointerdown", onPointerDown, true);
     window.addEventListener("keydown", onKey);
     window.addEventListener("keyup", onKey);
     return () => {
       stopPinch();
       element.removeEventListener("wheel", onWheel);
+      element.removeEventListener("touchmove", onTouchMove);
       element.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKey);
