@@ -8,23 +8,35 @@ import { useBook } from "../editor/EditorContext";
 import { showSpread } from "../editor/selection";
 import { pageSizeOf } from "../layout/sizes";
 import { spreadBounds } from "../layout/spreads";
+import {
+  addPagesAfter,
+  deleteSpread,
+  duplicateSpread,
+  moveSpread,
+  spreadBlocks,
+  spreadPageIds,
+  type SpreadBlock,
+  type SpreadChange,
+} from "../panels/spreadChanges";
 import classes from "./Strip.module.css";
-import { addPagesAfter, deleteSpread, duplicateSpread, moveSpread, spreadNumbers, spreadPageIds } from "./stripOrder";
-import { StripThumb, type ThumbActions } from "./StripThumb";
+import { spreadNumbers } from "./stripOrder";
+import { StripThumb, type ThumbActions, type ThumbBlocks } from "./StripThumb";
 
 const THUMB_HEIGHT = 54;
 
 function useThumbActions(): ThumbActions {
   const editor = useBook();
   const { commands, selection } = editor;
+  const apply = (change: (document: typeof editor.document, spread: number) => SpreadChange, spread: number) => {
+    const result = change(editor.document, spread);
+    if (result.document !== editor.document)
+      commands.change(() => result.document, showSpread(selection, result.spread));
+  };
   return {
     go: spread => commands.select(showSpread(selection, spread)),
-    addAfter: spread => {
-      const result = addPagesAfter(editor.document, spread);
-      commands.change(() => result.document, showSpread(selection, result.spread));
-    },
-    duplicate: spread => commands.change(document => duplicateSpread(document, spread)),
-    remove: spread => commands.change(document => deleteSpread(document, spread), showSpread(selection, spread - 1)),
+    addAfter: spread => apply(addPagesAfter, spread),
+    duplicate: spread => apply(duplicateSpread, spread),
+    remove: spread => apply(deleteSpread, spread),
   };
 }
 
@@ -41,19 +53,27 @@ export function PageStrip(): ReactNode {
     if (over === null || active.id === over.id) return;
     const from = ids.indexOf(String(active.id));
     const to = ids.indexOf(String(over.id));
-    if (from <= 0 || to <= 0) return;
-    commands.change(current => moveSpread(current, from, to), showSpread(selection, to));
+    const result = moveSpread(document, from, to);
+    if (result.document !== document) commands.change(() => result.document, showSpread(selection, result.spread));
   };
   const labelOf = (index: number) => {
     const numbers = spreadNumbers(index, document.pages.length);
     return numbers.length === 0 ? t("photoBookEditor.cover") : numbers.join("–");
   };
-  const removable = (index: number) =>
-    index === 0
-      ? t("photoBookEditor.strip.coverStays")
-      : document.pages.length <= (groups[index]?.length ?? 0) + 1
-        ? t("photoBookEditor.strip.lastPages")
-        : null;
+  const reasonOf = (block: SpreadBlock | null) => {
+    if (block === "cover") return t("photoBookEditor.strip.coverStays");
+    if (block === "only") return t("photoBookEditor.strip.lastPages");
+    if (block === "full") return t("photoBookEditor.strip.bookFull");
+    return null;
+  };
+  const thumbBlocks = (index: number): ThumbBlocks => {
+    const blocks = spreadBlocks(document, index);
+    return {
+      duplicate: blocks.duplicate === "cover" ? "hidden" : reasonOf(blocks.duplicate),
+      remove: reasonOf(blocks.remove),
+      movable: blocks.move === null,
+    };
+  };
   const addButton = (index: number, key: string) => (
     <Tooltip key={key} label={t("photoBookEditor.strip.addPages")}>
       <ActionIcon
@@ -83,7 +103,7 @@ export function PageStrip(): ReactNode {
                   label={labelOf(spread.index)}
                   width={width}
                   current={current}
-                  removable={removable(spread.index)}
+                  blocks={thumbBlocks(spread.index)}
                   actions={actions}
                 />
                 {current && spread.index < spreads.length - 1 && addButton(spread.index, "after")}

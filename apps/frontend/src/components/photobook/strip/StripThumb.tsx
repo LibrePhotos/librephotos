@@ -16,20 +16,22 @@ export type ThumbActions = Readonly<{
   remove: (spread: number) => void;
 }>;
 
+export type ThumbBlocks = Readonly<{ duplicate: string | null; remove: string | null; movable: boolean }>;
+
 type StripThumbProps = Readonly<{
   id: string;
   index: number;
   label: string;
   width: number;
   current: boolean;
-  removable: string | null;
+  blocks: ThumbBlocks;
   actions: ThumbActions;
 }>;
 
-export function StripThumb({ id, index, label, width, current, removable, actions }: StripThumbProps): ReactNode {
+export function StripThumb({ id, index, label, width, current, blocks, actions }: StripThumbProps): ReactNode {
   const { t } = useTranslation();
   const editor = useBook();
-  const sortable = useSortable({ id, disabled: index === 0 });
+  const sortable = useSortable({ id, disabled: !blocks.movable });
   const element = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (current) element.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -72,10 +74,14 @@ export function StripThumb({ id, index, label, width, current, removable, action
           <Menu.Item leftSection={<IconPlus size={16} />} onClick={() => actions.addAfter(index)}>
             {t("photoBookEditor.strip.addPages")}
           </Menu.Item>
-          <Menu.Item leftSection={<IconCopy size={16} />} onClick={() => actions.duplicate(index)}>
-            {t("photoBookEditor.strip.duplicate")}
-          </Menu.Item>
-          <DisabledReason reason={removable}>
+          {blocks.duplicate !== "hidden" && (
+            <DisabledReason reason={blocks.duplicate}>
+              <Menu.Item leftSection={<IconCopy size={16} />} onClick={() => actions.duplicate(index)}>
+                {t("photoBookEditor.strip.duplicate")}
+              </Menu.Item>
+            </DisabledReason>
+          )}
+          <DisabledReason reason={blocks.remove}>
             <Menu.Item color="red" leftSection={<IconTrash size={16} />} onClick={() => actions.remove(index)}>
               {t("photoBookEditor.strip.delete")}
             </Menu.Item>
