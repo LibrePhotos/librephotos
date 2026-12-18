@@ -43,6 +43,24 @@
   transition: transform 200ms ease;
 }
 
+.book[data-waiting]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+  animation: waiting 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes waiting {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0.6;
+  }
+}
+
 .link:hover .book {
   transform: translateY(-2px);
 }
@@ -115,6 +133,10 @@
   .newCard {
     transition: none;
   }
+
+  .book[data-waiting]::after {
+    animation: none;
+  }
 }
 
 @media (max-width: 47.99em) {
@@ -124,6 +146,10 @@
 
   .caption {
     padding: 10px 36px 12px 10px;
+  }
+
+  .meta {
+    min-height: calc(2 * 1.4em);
   }
 
   .menu {

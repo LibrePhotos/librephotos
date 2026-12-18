@@ -776,7 +776,7 @@
       "square": "Square",
       "a4Landscape": "A4 landscape",
       "a4Portrait": "A4 portrait",
-      "letterLandscape": "US Letter landscape",
+      "letterLandscape": "US Letter",
       "cm": "{{w}} × {{h}} cm",
       "inches": "{{w}} × {{h}} in",
       "named": "{{name}} {{dimensions}}"
@@ -6044,6 +6044,8 @@
       "photo": "Photo",
       "photoOn": "Photo, {{date}}",
       "photoZoom": "Photo zoom",
+      "replaceHint": "Pick a photo in Photos · Esc cancels",
+      "swapHint": "Pick a photo to swap with · Esc cancels",
       "textItem": "Text: {{text}}",
       "textPlaceholder": "Text"
     },

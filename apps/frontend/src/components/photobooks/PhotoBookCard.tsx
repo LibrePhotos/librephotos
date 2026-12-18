@@ -41,7 +41,7 @@ export function PhotoBookCard({ book, onRename, onDuplicate, onDelete }: Props) 
           <Text component="p" className={classes.title} lineClamp={1} title={book.title}>
             {book.title}
           </Text>
-          <Text component="p" size="xs" c="dimmed" lineClamp={2}>
+          <Text component="p" size="xs" c="dimmed" lineClamp={2} lh={1.4} className={classes.meta}>
             {bookMeta(book, t, locale)}
           </Text>
         </div>

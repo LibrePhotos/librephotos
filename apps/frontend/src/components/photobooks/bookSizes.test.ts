@@ -8,12 +8,14 @@ describe("bookMeta", () => {
   });
 
   it("names a square book with its size", () => {
-    expect(bookMeta({ size: "square-30", page_count: 24 }, i18n.t, "en")).toBe("24 pages · Square 30 × 30 cm");
+    expect(bookMeta({ size: "square-30", page_count: 24 }, i18n.t, "en")).toBe(
+      "24 pages · Square\u00a030\u00a0×\u00a030\u00a0cm"
+    );
   });
 
   it("names the other sizes by their name only", () => {
-    expect(bookMeta({ size: "a4-landscape", page_count: 1 }, i18n.t, "en")).toBe("1 page · A4 landscape");
-    expect(bookMeta({ size: "letter-landscape", page_count: 40 }, i18n.t, "en")).toBe("40 pages · US Letter landscape");
+    expect(bookMeta({ size: "a4-landscape", page_count: 1 }, i18n.t, "en")).toBe("1 page · A4\u00a0landscape");
+    expect(bookMeta({ size: "letter-landscape", page_count: 40 }, i18n.t, "en")).toBe("40 pages · US\u00a0Letter");
   });
 
   it("gives centimetres in the language's numbers and US Letter in inches", () => {

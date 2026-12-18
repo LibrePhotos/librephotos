@@ -35,6 +35,6 @@ export function sizeLabel(size: PhotoBookSize, t: TFunction, language: string): 
 export function bookMeta(book: Readonly<{ size: PhotoBookSize; page_count: number }>, t: TFunction, language: string) {
   return t("photoBooks.meta", {
     pages: t("photoBooks.pageCount", { count: book.page_count }),
-    size: sizeLabel(book.size, t, language),
+    size: sizeLabel(book.size, t, language).replace(/ /g, "\u00a0"),
   });
 }
