@@ -1,5 +1,6 @@
 import { ApiError, endpoints, type ApiClient } from "@librephotos/api-client";
-import type { SaveMovie, SaveOutcome } from "./movieAutosave";
+import type { SaveOutcome } from "./autosave";
+import type { SaveMovie } from "./movieAutosave";
 
 function storedVersion(body: unknown): number | null {
   if (typeof body !== "object" || body === null || !("errors" in body)) return null;
