@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { emptyDocument } from "../document/pages";
 import { START } from "../editor/selection";
 import { bookKeyAction } from "./bookKeys";
-import { copiedItems, pasteItems } from "./clipboard";
+import { copiedItems, pastedPhotoIds, pasteItems } from "./clipboard";
 import { floatingSpot } from "./FloatingToolbar";
 import { targetPageOf } from "./targetPage";
 import { pageIndexFor } from "./usePhonePage";
@@ -86,6 +86,16 @@ describe("copy and paste", () => {
     const elsewhere = pasteItems(doc, "p0", [text("t9", 80)]);
     expect(elsewhere.document.pages[0]?.items.at(-1)).toMatchObject({ x: 80, y: 10 });
     expect(pasteItems(doc, "missing", copied).document).toBe(doc);
+  });
+
+  it("steps each paste on from the last one and keeps it inside the limits", () => {
+    const doc = book(3);
+    const first = pasteItems(doc, "p1", copiedItems(doc, ["t1"]));
+    const second = pasteItems(first.document, "p1", first.pasted);
+    expect(second.pasted[0]).toMatchObject({ x: 20, y: 20 });
+    const far = pasteItems(doc, "p1", [{ ...text("t9", 998.004), y: 10 }, text("t8", 10)]);
+    expect(far.pasted.map(item => item.x)).toEqual([1000, 15]);
+    expect(pastedPhotoIds(far.pasted)).toEqual([]);
   });
 });
 

@@ -17,7 +17,7 @@ import type { BookEditorModel } from "../editor/useBookEditor";
 import { spreadPages } from "../layout/spreads";
 import { bookKeyAction, type BookKeyAction } from "./bookKeys";
 import type { BookView } from "./BookViewContext";
-import { copiedItems, pasteItems } from "./clipboard";
+import { copiedItems, pastedPhotoIds, pasteItems } from "./clipboard";
 
 type KeyContext = Readonly<{ editor: BookEditorModel; view: BookView; zoom: CanvasZoom }>;
 
@@ -64,8 +64,11 @@ function clipboardAction(context: KeyContext, kind: "copy" | "paste" | "duplicat
   if (kind === "copy") clipboard = copiedItems(document, selection.items);
   if (kind === "paste") {
     const result = pasteItems(document, view.targetPage, clipboard);
-    if (result.ids.length > 0)
+    if (result.ids.length > 0) {
+      clipboard = result.pasted;
+      void editor.addPhotos(pastedPhotoIds(result.pasted));
       editor.commands.change(() => result.document, selectItems(result.document, selection, result.ids));
+    }
   }
   if (kind === "duplicate" && selection.items.length > 0) {
     const result = duplicateItems(document, selection.items);
