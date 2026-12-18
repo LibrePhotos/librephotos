@@ -30,7 +30,7 @@ function useBlockText(block: FrameChangeBlock): string | null {
   return block === null ? null : t(BLOCK_KEYS[block]);
 }
 
-export function SpreadName() {
+function SpreadName() {
   const { t } = useTranslation();
   const editor = useBook();
   const numbers = spreadPageIds(editor.document, editor.selection.spread).map(id =>
@@ -51,7 +51,7 @@ export function SpreadName() {
   );
 }
 
-export function FrameCounter({ pageId }: Readonly<{ pageId: string }>) {
+function FrameCounter({ pageId }: Readonly<{ pageId: string }>) {
   const { t } = useTranslation();
   const editor = useBook();
   const aspectOf = (photoId: string) => aspectFrom(editor.photos[photoId]);

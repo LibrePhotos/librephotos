@@ -32,7 +32,3 @@ export function activePage(document: PhotoBookDocument, selection: BookSelection
   if (onSpread.includes(targetPage)) return targetPage;
   return onSpread[0] ?? document.pages[0]?.id ?? null;
 }
-
-export function pageNumber(document: PhotoBookDocument, pageId: string): number {
-  return document.pages.findIndex(page => page.id === pageId);
-}

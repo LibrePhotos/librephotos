@@ -9,7 +9,7 @@ import { keepEscape } from "./keepEscape";
 import classes from "./Toolbar.module.css";
 import { ToolButton } from "./ToolButton";
 
-export function useItemActions(ids: readonly string[]) {
+function useItemActions(ids: readonly string[]) {
   const editor = useBook();
   return {
     duplicate: () => {

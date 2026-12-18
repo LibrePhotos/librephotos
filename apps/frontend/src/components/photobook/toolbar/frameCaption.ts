@@ -24,7 +24,7 @@ export type FrameCaption = Readonly<{ item: PhotoBookTextItem; parts: readonly C
 const subsetsOf = (parts: readonly CaptionPart[]): CaptionPart[][] =>
   parts.reduce<CaptionPart[][]>((subsets, part) => [...subsets, ...subsets.map(subset => [...subset, part])], [[]]);
 
-export function partsWithValue(photo: CaptionPhoto): CaptionPart[] {
+function partsWithValue(photo: CaptionPhoto): CaptionPart[] {
   return CAPTION_PARTS.filter(part => captionFor(photo, [part]).length > 0);
 }
 

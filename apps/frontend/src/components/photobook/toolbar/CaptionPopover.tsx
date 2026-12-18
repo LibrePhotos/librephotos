@@ -20,7 +20,7 @@ const PART_LOOK: Readonly<Record<CaptionPart, { icon: Icon; label: ParseKeys }>>
 
 const NOTHING = { taken_at: null, place: null, caption: null };
 
-export function CaptionSwitches({ item }: Readonly<{ item: PhotoBookPhotoItem }>) {
+function CaptionSwitches({ item }: Readonly<{ item: PhotoBookPhotoItem }>) {
   const { t } = useTranslation();
   const editor = useBook();
   const photo = (item.photo_id === null ? undefined : editor.photos[item.photo_id]) ?? NOTHING;
