@@ -46,7 +46,8 @@ function FontSelect({ item, compact }: Readonly<{ item: PhotoBookTextItem; compa
   return (
     <Select
       size="xs"
-      w={compact ? 120 : 150}
+      w={compact ? 104 : 150}
+      className={classes.fontSelect}
       allowDeselect={false}
       aria-label={t("photoBookEditor.toolbar.font")}
       value={item.font}
@@ -66,7 +67,7 @@ function FontSelect({ item, compact }: Readonly<{ item: PhotoBookTextItem; compa
   );
 }
 
-function SizeField({ item }: Readonly<{ item: PhotoBookTextItem }>) {
+function SizeField({ item, compact }: Readonly<{ item: PhotoBookTextItem; compact: boolean }>) {
   const { t } = useTranslation();
   const change = useTextChange(item);
   return (
@@ -81,20 +82,22 @@ function SizeField({ item }: Readonly<{ item: PhotoBookTextItem }>) {
       >
         <IconMinus size={14} />
       </ActionIcon>
-      <NumberInput
-        size="xs"
-        w={52}
-        min={6}
-        max={200}
-        hideControls
-        aria-label={t("photoBookEditor.toolbar.size")}
-        value={item.size}
-        onKeyDown={event => event.stopPropagation()}
-        onChange={value => {
-          if (typeof value === "number" && value >= 6 && value <= 200) void change({ size: value });
-        }}
-        classNames={{ input: classes.sizeInput }}
-      />
+      {!compact && (
+        <NumberInput
+          size="xs"
+          w={52}
+          min={6}
+          max={200}
+          hideControls
+          aria-label={t("photoBookEditor.toolbar.size")}
+          value={item.size}
+          onKeyDown={event => event.stopPropagation()}
+          onChange={value => {
+            if (typeof value === "number" && value >= 6 && value <= 200) void change({ size: value });
+          }}
+          classNames={{ input: classes.sizeInput }}
+        />
+      )}
       <ActionIcon
         variant="subtle"
         color="gray"
@@ -155,7 +158,7 @@ export function TextTools({ item, compact }: Readonly<{ item: PhotoBookTextItem;
   return (
     <>
       <FontSelect item={item} compact={compact} />
-      <SizeField item={item} />
+      <SizeField item={item} compact={compact} />
       <ColourButton item={item} />
       <ToolButton
         label={t("photoBookEditor.toolbar.bold")}

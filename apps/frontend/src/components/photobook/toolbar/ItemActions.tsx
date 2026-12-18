@@ -70,8 +70,15 @@ export function MoreMenu({
   ids,
   withArrange,
   withDuplicate,
+  withDelete = false,
   extra,
-}: Readonly<{ ids: readonly string[]; withArrange: boolean; withDuplicate: boolean; extra?: ReactNode }>) {
+}: Readonly<{
+  ids: readonly string[];
+  withArrange: boolean;
+  withDuplicate: boolean;
+  withDelete?: boolean;
+  extra?: ReactNode;
+}>) {
   const { t } = useTranslation();
   const actions = useItemActions(ids);
   return (
@@ -104,6 +111,11 @@ export function MoreMenu({
         {withDuplicate && (
           <Menu.Item leftSection={<IconCopy size={16} />} onClick={actions.duplicate}>
             {t("photoBookEditor.toolbar.duplicate")}
+          </Menu.Item>
+        )}
+        {withDelete && (
+          <Menu.Item leftSection={<IconTrash size={16} />} color="red" onClick={actions.remove}>
+            {t("photoBookEditor.toolbar.delete")}
           </Menu.Item>
         )}
       </Menu.Dropdown>

@@ -9,6 +9,7 @@ import { showSpread } from "../editor/selection";
 import { applyLayout, layoutOfPage, layoutsFor, MAX_LAYOUT_PHOTOS, nextLayout, type Layout } from "../layout/layouts";
 import { pageSizeOf } from "../layout/sizes";
 import { sideOfPage } from "../layout/spreads";
+import { FrameCounter } from "../toolbar/PageTools";
 import { activePage, spreadPageIds } from "../toolbar/selected";
 import { useBookView } from "../workspace/BookViewContext";
 import { LayoutDiagram } from "./LayoutDiagram";
@@ -103,6 +104,11 @@ export function LayoutsPanel() {
       }
     >
       {pageId !== null && <PageSwitch pageId={pageId} />}
+      {pageId !== null && view.layout === "phone" && (
+        <div className={classes.phoneCounter}>
+          <FrameCounter pageId={pageId} />
+        </div>
+      )}
       {pageId !== null &&
         COUNTS.map(count => (
           <div key={count} className={classes.group}>

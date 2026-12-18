@@ -84,6 +84,10 @@
   box-shadow: 0 0 0 1px var(--mantine-color-dimmed);
 }
 
+.fontSelect {
+  flex: none;
+}
+
 .fontInput {
   font-size: 15px;
 }
@@ -117,7 +121,10 @@
 }
 
 .compact .icon {
-  --ai-size: 44px;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
 }
 
 .compact .counter {
@@ -126,5 +133,6 @@
 
 .compact .fontInput,
 .compact .sizeInput {
-  --input-height: 44px;
+  height: 44px;
+  min-height: 44px;
 }

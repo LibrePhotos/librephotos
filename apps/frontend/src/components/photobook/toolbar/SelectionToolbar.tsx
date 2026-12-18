@@ -105,8 +105,13 @@ function CompactToolbar() {
     return (
       <div className={classes.compact}>
         <TextTools item={selected.item} compact />
-        <DeleteButton ids={[selected.item.id]} />
-        <MoreMenu ids={[selected.item.id]} withArrange withDuplicate extra={<TextMenuItems item={selected.item} />} />
+        <MoreMenu
+          ids={[selected.item.id]}
+          withArrange
+          withDuplicate
+          withDelete
+          extra={<TextMenuItems item={selected.item} />}
+        />
       </div>
     );
   }

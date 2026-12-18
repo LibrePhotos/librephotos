@@ -51,7 +51,7 @@ function SpreadName() {
   );
 }
 
-function FrameCounter({ pageId }: Readonly<{ pageId: string }>) {
+export function FrameCounter({ pageId }: Readonly<{ pageId: string }>) {
   const { t } = useTranslation();
   const editor = useBook();
   const aspectOf = (photoId: string) => aspectFrom(editor.photos[photoId]);
