@@ -16,6 +16,15 @@ function applyAnchor(element: HTMLElement, anchor: ZoomAnchor, zoom: number): vo
   element.scrollTop += shift.y;
 }
 
+function centreAnchor(
+  element: HTMLElement,
+  seen: Readonly<{ left: number; top: number; zoom: number }> | null
+): ZoomAnchor | null {
+  if (seen === null) return null;
+  const rect = element.getBoundingClientRect();
+  return anchorAt({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }, seen, seen.zoom);
+}
+
 function dragScroll(element: HTMLElement, event: PointerEvent, onEnd?: (dx: number, dy: number, ms: number) => void) {
   const startX = event.clientX;
   const startY = event.clientY;
@@ -76,17 +85,31 @@ export function useViewportPan(viewport: RefObject<HTMLDivElement | null>, zoom:
     latest.current = { zoom, touch };
   });
 
+  const seen = useRef<Readonly<{ left: number; top: number; zoom: number }> | null>(null);
   useLayoutEffect(() => {
     const element = viewport.current;
     if (element === null) return;
-    const pending = anchor.current;
+    const remember = () => {
+      const stage = stageOf(element)?.getBoundingClientRect();
+      seen.current = stage === undefined ? null : { left: stage.left, top: stage.top, zoom: zoom.zoom };
+    };
+    const pending = anchor.current ?? centreAnchor(element, seen.current);
+    anchor.current = null;
     if (zoom.zoom <= 1) {
       element.scrollLeft = 0;
       element.scrollTop = 0;
-      return;
-    }
-    if (pending !== null) applyAnchor(element, pending, zoom.zoom);
+    } else if (pending !== null) applyAnchor(element, pending, zoom.zoom);
+    remember();
+    element.addEventListener("scroll", remember, { passive: true });
+    return () => element.removeEventListener("scroll", remember);
   }, [zoom.zoom, viewport]);
+
+  useLayoutEffect(() => {
+    const stage = viewport.current === null ? null : stageOf(viewport.current);
+    if (stage === null) return;
+    const rect = stage.getBoundingClientRect();
+    seen.current = { left: rect.left, top: rect.top, zoom: zoom.zoom };
+  });
 
   useEffect(() => {
     const element = viewport.current;
