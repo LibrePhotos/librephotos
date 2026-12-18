@@ -55,11 +55,15 @@ the pages you arranged yourself are scaled.
 
 ## The Photo books page {#the-photo-books-page}
 
+![The Photo books page: three books shown as covers with their titles, each with its number of pages and its size, and a card for a new photo book.](/img/guide/photo-books-page.webp)
+
 **Albums** shows a **Photo books** card next to **Movies**. Its page shows each book with its cover,
 its number of pages and its size. Click a book to open it. The **⋮** on a book renames, duplicates
 or deletes it; deleting a book leaves your photos where they are.
 
 ## The editor {#the-editor}
+
+![The photo book editor: a spread of two pages with six photos, one of them selected, its tools above the pages, the rail of panels on the left and the page strip below.](/img/guide/photo-book-editor.webp)
 
 The editor fills the whole window and is dark, like the photo and video editors. The current two
 pages (a spread) are in the middle, the page strip is at the bottom, and the panels open from the
@@ -67,6 +71,8 @@ rail on the left: **Layouts**, **Photos**, **Text**, **Background**, **Pages** a
 **Book**. Clicking the open panel's icon again closes it and gives the pages more room.
 
 ### On a phone or in a narrow window {#on-a-phone}
+
+![The photo book editor on a phone: one page with a selected photo and its tools, the page turner, the page strip and the six tabs.](/img/guide/photo-book-phone.webp)
 
 In a window narrower than 900 pixels, and on a phone, the editor shows one page at a time, and the
 six panels, **Book** included, are tabs under the page. Swipe to turn the page, and pinch to zoom.

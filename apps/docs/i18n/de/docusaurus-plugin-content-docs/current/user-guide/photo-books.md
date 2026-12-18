@@ -56,11 +56,15 @@ neue Größe, und Seiten, die du selbst angeordnet hast, werden umgerechnet.
 
 ## Die Seite Fotobücher {#the-photo-books-page}
 
+![Die Seite Fotobücher: drei Bücher als Umschläge mit ihren Titeln, jedes mit Seitenzahl und Größe, und eine Karte für ein neues Fotobuch.](/img/guide/photo-books-page.webp)
+
 Auf **Alben** steht eine Karte **Fotobücher** neben **Filme**. Ihre Seite zeigt jedes Buch mit
 Umschlag, Seitenzahl und Größe. Ein Klick auf ein Buch öffnet es. Mit dem **⋮** an einem Buch
 benennst du es um, duplizierst oder löschst es; beim Löschen bleiben deine Fotos, wo sie sind.
 
 ## Der Editor {#the-editor}
+
+![Der Fotobuch-Editor: eine Doppelseite mit sechs Fotos, eines davon ausgewählt, darüber seine Werkzeuge, links die Leiste mit den Bereichen und unten der Seitenstreifen.](/img/guide/photo-book-editor.webp)
 
 Der Editor füllt das ganze Fenster und ist dunkel, wie der Foto- und der Video-Editor. In der Mitte
 liegen die zwei aktuellen Seiten (eine Doppelseite), unten der Seitenstreifen, und links öffnen
@@ -69,6 +73,8 @@ ganz unten **Buch**. Ein erneuter Klick auf das Symbol des offenen Bereichs schl
 den Seiten mehr Platz.
 
 ### Auf dem Handy oder in einem schmalen Fenster {#on-a-phone}
+
+![Der Fotobuch-Editor auf dem Handy: eine Seite mit einem ausgewählten Foto und seinen Werkzeugen, das Blättern, der Seitenstreifen und die sechs Reiter.](/img/guide/photo-book-phone.webp)
 
 In einem Fenster unter 900 Pixel Breite und auf dem Handy zeigt der Editor eine Seite auf einmal,
 und die sechs Bereiche, **Buch** eingeschlossen, sind Reiter unter der Seite. Wische, um

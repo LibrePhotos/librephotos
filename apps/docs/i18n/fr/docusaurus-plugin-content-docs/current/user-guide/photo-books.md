@@ -57,11 +57,15 @@ l’échelle.
 
 ## La page Livres photo {#the-photo-books-page}
 
+![La page Livres photo : trois livres montrés par leur couverture et leur titre, chacun avec son nombre de pages et son format, et une carte pour un nouveau livre photo.](/img/guide/photo-books-page.webp)
+
 **Albums** affiche une carte **Livres photo** à côté de **Films**. Sa page montre chaque livre avec
 sa couverture, son nombre de pages et son format. Cliquez sur un livre pour l’ouvrir. Le **⋮** d’un
 livre le renomme, le duplique ou le supprime ; supprimer un livre laisse vos photos à leur place.
 
 ## L’éditeur {#the-editor}
+
+![L’éditeur de livre photo : une double page avec six photos, dont une sélectionnée, ses outils au-dessus des pages, la barre des panneaux à gauche et la bande des pages en bas.](/img/guide/photo-book-editor.webp)
 
 L’éditeur occupe toute la fenêtre et il est sombre, comme les éditeurs de photos et de vidéos. Les
 deux pages en cours (une double page) sont au milieu, la bande des pages en bas, et les panneaux
@@ -70,6 +74,8 @@ et, tout en bas, **Livre**. Un nouveau clic sur l’icône du panneau ouvert le 
 place aux pages.
 
 ### Sur un téléphone ou dans une fenêtre étroite {#on-a-phone}
+
+![L’éditeur de livre photo sur un téléphone : une page avec une photo sélectionnée et ses outils, le changement de page, la bande des pages et les six onglets.](/img/guide/photo-book-phone.webp)
 
 Dans une fenêtre de moins de 900 pixels de large, et sur un téléphone, l’éditeur montre une page à
 la fois, et les six panneaux, **Livre** compris, sont des onglets sous la page. Balayez pour tourner
