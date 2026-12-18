@@ -6,9 +6,9 @@ import {
   type PhotoBookSize,
 } from "@librephotos/api-client";
 import { PHOTO_BOOK_COLOURS } from "../../../theme/palette";
-import { applyLayout, bestLayout, layoutOfPage, layoutOfPageOn, layoutsFor } from "../layout/layouts";
+import { applyLayout, bestLayout, layoutOfPage, layoutOfPageOn, layoutsFor, type Layout } from "../layout/layouts";
 import { pageSizeOf, roundMm } from "../layout/sizes";
-import { sideOfIndex } from "../layout/spreads";
+import { sideOfIndex, type Side } from "../layout/spreads";
 import { clamp, mapPages } from "./edit";
 import { freeId, takenIds } from "./ids";
 import type { AspectOf } from "./photos";
@@ -29,6 +29,34 @@ export function emptyDocument(size: PhotoBookSize = "a4-landscape"): PhotoBookDo
 
 export type PageResult = Readonly<{ document: PhotoBookDocument; id: string | null }>;
 
+function onSide(document: PhotoBookDocument, pageId: string, layout: Layout, side: Side): PhotoBookDocument {
+  const size = pageSizeOf(document);
+  const target = layoutsFor(layout.frames.length, size, document.margin, document.gap, side).find(
+    candidate => candidate.id === layout.id
+  );
+  if (target === undefined) return document;
+  return mapPages(document, page => {
+    if (page.id !== pageId) return page;
+    let slot = 0;
+    const items = page.items.map(item => {
+      if (item.kind !== "photo") return item;
+      const from = layout.frames[slot];
+      const to = target.frames[slot];
+      slot += 1;
+      if (from === undefined || to === undefined) return item;
+      const box = {
+        x: roundMm(item.x + to.x - from.x),
+        y: roundMm(item.y + to.y - from.y),
+        w: roundMm(item.w + to.w - from.w),
+        h: roundMm(item.h + to.h - from.h),
+      };
+      const same = box.x === item.x && box.y === item.y && box.w === item.w && box.h === item.h;
+      return same ? item : { ...item, ...box };
+    });
+    return items.every((item, index) => item === page.items[index]) ? page : { ...page, items };
+  });
+}
+
 function keepLayouts(before: PhotoBookDocument, after: PhotoBookDocument): PhotoBookDocument {
   if (after === before) return after;
   const sides = new Map(before.pages.map((page, index) => [page.id, sideOfIndex(index)]));
@@ -36,7 +64,7 @@ function keepLayouts(before: PhotoBookDocument, after: PhotoBookDocument): Photo
     const side = sides.get(page.id);
     if (side === undefined || side === sideOfIndex(index)) return current;
     const layout = layoutOfPage(before, page.id);
-    return layout === null ? current : applyLayout(current, page.id, layout);
+    return layout === null ? current : onSide(current, page.id, layout, sideOfIndex(index));
   }, after);
 }
 

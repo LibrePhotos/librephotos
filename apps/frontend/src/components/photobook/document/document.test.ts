@@ -96,6 +96,18 @@ describe("pages", () => {
     expect(setBackground(coloured, ["b"], "#abcdef")).toBe(coloured);
   });
 
+  it("keeps a small nudge on a layout page when the page changes sides", () => {
+    const size = pageSizeOf(emptyDocument());
+    const bleed = must(layoutsFor(1, size, 12, 4, "left").find(layout => layout.id === "full-bleed"));
+    const laid = applyLayout(book(page("c"), page("l", [frame("f1", A)])), "l", bleed);
+    const nudged = moveItems(laid, ["f1"], 0.3, 0);
+    expect(must(findItem(nudged, "f1")).item.x).toBeCloseTo(-2.7);
+    const shifted = addPage(nudged, 1).document;
+    expect(must(findItem(shifted, "f1")).item).toMatchObject({ x: 0.3, w: size.w + 3 });
+    const back = removePages(shifted, [must(shifted.pages[1]).id]);
+    expect(must(findItem(back, "f1")).item.x).toBeCloseTo(-2.7);
+  });
+
   it("changes the book size: layout pages keep their layout, free items scale", () => {
     const laid = addPhotoItems(
       book(page("a"), page("b", [frame("f9", C)])),
