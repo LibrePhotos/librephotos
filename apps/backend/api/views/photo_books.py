@@ -10,7 +10,7 @@ from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers, status
 from rest_framework.exceptions import NotFound
 from rest_framework.generics import get_object_or_404
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -184,7 +184,8 @@ class PhotoBookPhotosView(APIView):
 
 
 class PhotoBookPictureView(MediaServingView):
-    permission_classes = (IsAuthenticated,)
+    def get_permissions(self) -> list[BasePermission]:
+        return [IsAuthenticated()]
 
     def _photo(self, request: Request, photo_id: uuid.UUID) -> Photo:
         photos = owned_photos(request_user(request), [str(photo_id)])

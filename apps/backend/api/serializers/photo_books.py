@@ -81,7 +81,9 @@ class PhotoBookDocumentSerializer(serializers.Serializer[None]):
     size = serializers.ChoiceField(choices=PHOTO_BOOK_SIZES)
     margin = _number(doc.MARGIN)
     gap = _number(doc.GAP)
-    pages = PhotoBookPageSerializer(many=True, min_length=1, max_length=doc.MAX_PAGES)
+    pages = serializers.ListField(
+        child=PhotoBookPageSerializer(), min_length=1, max_length=doc.MAX_PAGES
+    )
 
 
 @extend_schema_field(PhotoBookDocumentSerializer)

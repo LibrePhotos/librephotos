@@ -3650,7 +3650,6 @@ export async function fetchPhotoBookPhotos(
   return parseResponse(S.PhotoBookPhotosResponse, res, "photo book photos");
 }
 
-/** The photo at full size and upright, as a JPEG, PNG or WebP every browser draws, for the PDF. */
 export async function fetchPhotoBookPicture(client: ApiClient, photoId: string): Promise<Blob> {
   return client.getBlob(`${photoBooksPath}pictures/${encodeURIComponent(photoId)}/`);
 }

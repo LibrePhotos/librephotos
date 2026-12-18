@@ -41,7 +41,7 @@ from rest_framework.response import Response
 from rest_framework.test import APIClient
 from rest_framework.views import APIView
 
-from api.models import Movie, Photo
+from api.models import Movie, Photo, PhotoBook
 from api.models.photo_share import PhotoShare
 from api.tests.infra.routes import (
     MUTATING_METHODS,
@@ -414,14 +414,17 @@ class CrossTenantWriteTest(TestCase):
         self._person_groups()
         self._user_places()
         self._movies()
+        self._photo_books()
 
         self.client = APIClient()
         self.client.raise_request_exception = False
         self.client.force_authenticate(user=self.attacker)
 
-        self.victim_markers = {str(p.pk) for p in self.victim_photos} | {
-            p.image_hash for p in self.victim_photos
-        }
+        self.victim_markers = (
+            {str(p.pk) for p in self.victim_photos}
+            | {p.image_hash for p in self.victim_photos}
+            | {str(self.v_book.pk), self.v_book.title}
+        )
 
         self._stub_side_effects()
 
@@ -531,6 +534,57 @@ class CrossTenantWriteTest(TestCase):
             ("delete", f"{victim}music/", None),
             ("post", f"{victim}export/", {"base_version": 1}),
             ("delete", f"{victim}export/", None),
+        ]
+
+    def _photo_book_document(self, photo):
+        frame = {
+            "id": "i1",
+            "kind": "photo",
+            "x": 0,
+            "y": 0,
+            "w": 100,
+            "h": 80,
+            "photo_id": str(photo.pk),
+            "fit": "fill",
+            "focus_x": 0.5,
+            "focus_y": 0.5,
+            "zoom": 1,
+            "radius": 0,
+        }
+        return {
+            "version": 1,
+            "size": "a4-landscape",
+            "margin": 12,
+            "gap": 4,
+            "pages": [{"id": "p1", "background": "#ffffff", "items": [frame]}],
+        }
+
+    def _photo_books(self):
+        self.v_book = PhotoBook.objects.create(
+            owner=self.victim,
+            title="Victim Book",
+            document=self._photo_book_document(self.v_pub),
+        )
+        self.a_book = PhotoBook.objects.create(owner=self.attacker, title="Loot Book")
+
+    def _photo_book_cases(self):
+        victim = f"/api/photo-books/{self.v_book.pk}/"
+        stolen = {
+            "title": "Loot",
+            "document": self._photo_book_document(self.v_pub),
+            "base_version": 1,
+        }
+        return [
+            (
+                "post",
+                "/api/photo-books/",
+                {k: stolen[k] for k in ("title", "document")},
+            ),
+            ("post", "/api/photo-books/photos/", {"photo_ids": self._ids()}),
+            ("put", f"/api/photo-books/{self.a_book.pk}/", stolen),
+            ("put", victim, stolen),
+            ("delete", victim, None),
+            ("post", f"{victim}duplicate/", {"title": "Loot"}),
         ]
 
     def _person_groups(self):
@@ -663,6 +717,7 @@ class CrossTenantWriteTest(TestCase):
             ("put", f"/api/photos/{self.v_pub.pk}/trim/", {"start": 1, "end": 2}),
             ("delete", f"/api/photos/{self.v_pub.pk}/trim/", None),
             *self._movie_cases(),
+            *self._photo_book_cases(),
             ("post", f"/api/photos/{self.v_pub.pk}/show-in-folder/", {}),
             ("post", f"/api/photos/{self.v_pub.pk}/metadata/revert/{uuid.uuid4()}", {}),
             (

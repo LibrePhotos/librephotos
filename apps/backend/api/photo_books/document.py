@@ -9,8 +9,15 @@ from typing import Final, Literal
 
 type Json = None | bool | int | float | str | list[Json] | dict[str, Json]
 
+Size = Literal[
+    "square-21", "square-30", "a4-landscape", "a4-portrait", "letter-landscape"
+]
+Fit = Literal["fill", "fit"]
+Font = Literal["sans", "serif", "hand"]
+Align = Literal["left", "center", "right"]
+
 VERSION: Final = 1
-SIZES: Final = (
+SIZES: Final[tuple[Size, ...]] = (
     "square-21",
     "square-30",
     "a4-landscape",
@@ -20,7 +27,6 @@ SIZES: Final = (
 FITS: Final = ("fill", "fit")
 FONTS: Final = ("sans", "serif", "hand")
 ALIGNS: Final = ("left", "center", "right")
-KINDS: Final = ("photo", "text")
 MAX_PAGES: Final = 200
 MAX_ITEMS: Final = 40
 MAX_TEXT: Final = 2000
@@ -38,13 +44,6 @@ COLOUR_PATTERN: Final = re.compile(r"#[0-9a-f]{6}")
 UUID_PATTERN: Final = re.compile(
     r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
 )
-
-Size = Literal[
-    "square-21", "square-30", "a4-landscape", "a4-portrait", "letter-landscape"
-]
-Fit = Literal["fill", "fit"]
-Font = Literal["sans", "serif", "hand"]
-Align = Literal["left", "center", "right"]
 
 
 class DocumentError(ValueError):

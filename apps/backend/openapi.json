@@ -31258,7 +31258,9 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PhotoBookPage"
-            }
+            },
+            "maxItems": 200,
+            "minItems": 1
           }
         },
         "required": [
@@ -31296,7 +31298,9 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PhotoBookPageRequest"
-            }
+            },
+            "maxItems": 200,
+            "minItems": 1
           }
         },
         "required": [
