@@ -5,7 +5,9 @@
 (* BookWorkspace.tsx leave guard, useDraftsUnload.ts). A draft is a text   *)
 (* box being typed in (canvas/TextEditor.tsx, textDraft.ts) or a photo     *)
 (* being repositioned (canvas/useModeCommit.ts): what is on screen that    *)
-(* the document does not hold yet.                                         *)
+(* the document does not hold yet. A slider run (toolbar/liveRun.ts) is a  *)
+(* third kind: it registers while open and has no discard, so undo        *)
+(* settles it into the history first and then undoes it.                  *)
 (*                                                                         *)
 (* Type(d)    a key in the text box or a drag of the crop: the draft moves *)
 (*            on, the document does not.                                   *)
@@ -26,7 +28,7 @@
 (***************************************************************************)
 EXTENDS Naturals, Sequences
 
-CONSTANTS Drafts, MaxTypes, SettleFirst, DraftFollows, DropFirst
+CONSTANTS Drafts, MaxTypes, SettleFirst, DraftFollows, DropFirst, Droppable, Registered
 
 None == MaxTypes + 1
 
@@ -93,7 +95,7 @@ Undo ==
   /\ UNCHANGED <<sent, phase>>
 
 Drop(d) ==
-  /\ phase = "editing" /\ DropFirst /\ pending[d]
+  /\ phase = "editing" /\ DropFirst /\ pending[d] /\ d \in Droppable
   /\ typed' = [typed EXCEPT ![d] = doc[d]]
   /\ pending' = [pending EXCEPT ![d] = FALSE]
   /\ UNCHANGED <<doc, sent, phase>>
@@ -101,12 +103,14 @@ Drop(d) ==
 
 Settled == [d \in Drafts |-> IF pending[d] THEN typed[d] ELSE doc[d]]
 
+Known == [d \in Drafts |-> IF pending[d] /\ d \in Registered THEN typed[d] ELSE doc[d]]
+
 Leave ==
   /\ phase = "editing"
   /\ IF SettleFirst
-       THEN /\ doc' = Settled
-            /\ pending' = [d \in Drafts |-> FALSE]
-            /\ sent' = Settled
+       THEN /\ doc' = Known
+            /\ pending' = [d \in Drafts |-> pending[d] /\ d \notin Registered]
+            /\ sent' = Known
        ELSE /\ sent' = doc
             /\ UNCHANGED <<doc, pending>>
   /\ phase' = "left"

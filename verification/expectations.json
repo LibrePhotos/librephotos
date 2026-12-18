@@ -13232,6 +13232,15 @@
       "mutation": "Undo with a crop or text pending undoes the step before it, then the draft is committed on top: that step can be neither undone nor redone"
     },
     {
+      "spec": "web-ui/BookDrafts.tla",
+      "config": "web-ui/BookDraftsRunUnregistered.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingTypedLost"
+      },
+      "mutation": "A slider run is not a registered draft: leaving within 0.7 s of a slider change saves the book without it"
+    },
+    {
       "spec": "web-ui/PdfSaved.tla",
       "config": "web-ui/PdfSaved.cfg",
       "expect": "ok"

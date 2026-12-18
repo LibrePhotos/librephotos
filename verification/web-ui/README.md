@@ -586,29 +586,36 @@ Last confirmed against the code with the PR that added it.
 
 ## BookDrafts
 
-The photo book editor holds two kinds of draft that the document does not have yet: the text box being typed in
-(`photobook/canvas/TextEditor.tsx`, `textDraft.ts`) and the photo being repositioned (`canvas/useModeCommit.ts`). Each
-registers with `photobook/workspace/drafts.ts`; `settleDrafts()` (`useBookViewState.ts`) commits them all with
-`flushSync`, so the document holds them when it returns.
+The photo book editor holds three kinds of draft that the document does not have yet: the text box being typed in
+(`photobook/canvas/TextEditor.tsx`, `textDraft.ts`), the photo being repositioned (`canvas/useModeCommit.ts`) and a
+slider run (`toolbar/liveRun.ts`, open until 0.7 s after the release). Each registers with
+`photobook/workspace/drafts.ts`; `settleDrafts()` (`useBookViewState.ts`) commits them all with `flushSync`, so the
+document holds them when it returns. Undo (`useBookViewState.ts` `undo`) first calls `drafts.discard()`: the text and
+the crop drop their pending change and that undo ends there; the slider run has no discard and is settled into the
+history, then undone.
 
 Promises: what is on screen when the user leaves the editor is what the autosave sends (`NothingTypedLost`); outside an
-open draft the screen shows the document, also after undo (`ScreenIsDocument`).
+open draft the screen shows the document, also after undo (`ScreenIsDocument`); undo never leaves a committed step out
+of both the undo and the redo list (`UndoKeepsSteps`).
 
 | Action | Code |
 |---|---|
-| `Type` | a key in the text box or a drag of the crop: the draft moves on, the document does not |
-| `Commit` | blur, Enter, Esc or a click elsewhere: `commands.change` with the draft (`textDraftChange`, `useRepositionCommit`) |
-| `Undo` | undo after a commit: the text box adjusts its draft to `item.text` during render |
+| `Type` | a key in the text box, a drag of the crop or a slider step: the draft moves on, the document does not |
+| `Commit` | blur, Enter, Esc or a click elsewhere (`textDraftChange`, `useRepositionCommit`); for a run the 0.7 s timer, a pointer press or another key |
+| `Undo` | undo with no draft pending: one step back, the step goes to redo, the text box adjusts its draft to `item.text` |
+| `Drop` | undo with a text or crop pending: `drafts.discard()` drops it, the history is not touched |
 | `Leave` | `BookWorkspace.tsx`: the leave guard's `flush` calls `settleDrafts()` and then `autosave.flush()`; `useDraftsUnload.ts` settles on `beforeunload` |
 | `Unmount` | each draft's effect cleanup commits into a document that is no longer saved |
 
-Bounds: two drafts (a text and a crop), 3 changes each.
+Bounds: three drafts (a text, a crop, a slider run), 2 changes each.
 
-| Config | SettleFirst | DraftFollows | Kind | Expected |
-|---|---|---|---|---|
-| BookDrafts | TRUE | TRUE | current code | ok |
-| BookDraftsFlushFirst | FALSE | TRUE | mutation | NothingTypedLost |
-| BookDraftsOwnDraft | TRUE | FALSE | mutation | ScreenIsDocument |
+| Config | SettleFirst | DraftFollows | DropFirst | Registered | Kind | Expected |
+|---|---|---|---|---|---|---|
+| BookDrafts | TRUE | TRUE | TRUE | all | current code | ok |
+| BookDraftsFlushFirst | FALSE | TRUE | TRUE | all | mutation | NothingTypedLost |
+| BookDraftsOwnDraft | TRUE | FALSE | TRUE | all | mutation | ScreenIsDocument |
+| BookDraftsUndoCommits | TRUE | TRUE | FALSE | all | mutation | UndoKeepsSteps |
+| BookDraftsRunUnregistered | TRUE | TRUE | TRUE | text, crop | mutation | NothingTypedLost |
 
 Not modelled: the autosave itself (MovieAutosave), the font fit on open, which takes the fitted document as the saved
 one when nothing else changed (`fitBaseline.ts`), and the drag store, whose live values are only drawn and are
