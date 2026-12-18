@@ -30,6 +30,19 @@ describe("plan", () => {
     expect(planAt(document, timeline, 4).upcoming.map(clip => clip.id)).toEqual(["d"]);
   });
 
+  it("shows only the trimmed clip at its edges when a dissolve overlaps them", () => {
+    const document = doc([photo("a", 4, 1), photo("b", 4, 1), photo("c", 4)]);
+    const timeline = buildTimeline(document);
+    const start = timeline.begins[1] ?? 0;
+    const atStart = planAt(document, timeline, start, "b");
+    expect(atStart.layers.map(layer => [layer.clip.id, layer.opacity, layer.local])).toEqual([["b", 1, 0]]);
+    const end = start + (timeline.lengths[1] ?? 0) - 1 / 30;
+    const atEnd = planAt(document, timeline, end, "b");
+    expect(atEnd.layers.map(layer => [layer.clip.id, layer.opacity])).toEqual([["b", 1]]);
+    expect(atEnd.layers[0]?.local).toBeCloseTo(4 - 1 / 30, 5);
+    expect(planAt(document, timeline, end).layers.map(layer => layer.clip.id)).toEqual(["b", "c"]);
+  });
+
   it("fades the music over the last two seconds", () => {
     expect(musicAt({ volume: 1, start: 5, fade_out: true }, 10, 9)).toEqual({ time: 14, gain: 0.5 });
     expect(musicAt({ volume: 1, start: 5, fade_out: false }, 10, 9)).toEqual({ time: 14, gain: 1 });
