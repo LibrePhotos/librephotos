@@ -1,0 +1,95 @@
+.toolbar {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  height: calc(76px + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-dark-6);
+}
+
+.back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  flex: none;
+  color: var(--mantine-color-white);
+}
+
+.toolSeparator {
+  width: 1px;
+  margin: 10px 0;
+  background: var(--mantine-color-default-border);
+}
+
+.tools {
+  display: flex;
+  flex: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+
+.tools::-webkit-scrollbar {
+  display: none;
+}
+
+.tool {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 48px;
+  min-height: 44px;
+  padding: 0 3px;
+  color: var(--mantine-color-dark-0);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.tool:active {
+  background: var(--mantine-color-dark-5);
+}
+
+.tool:disabled {
+  opacity: 0.5;
+}
+
+.panel {
+  flex: none;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--mantine-color-default-border);
+  border-radius: 18px 18px 0 0;
+  background: var(--mantine-color-dark-6);
+}
+
+.panelHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 6px 8px 0 16px;
+}
+
+.panelThumb {
+  width: 48px;
+  height: 28px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.panelBody {
+  min-height: 92px;
+  padding: 6px 16px 18px;
+}
+
+.segments {
+  display: grid;
+}

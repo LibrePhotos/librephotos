@@ -48,7 +48,13 @@ Pour que tous les fichiers puissent être affichés, nous créons des miniatures
 
 <Since version="1.7.0" />
 
-Les images modifiées des photos que vous avez modifiées dans LibrePhotos : `<hash>.jpg` est la photo modifiée en taille réelle, que montrent la vue de la photo, les téléchargements d’une seule photo et les partages, et `<hash>.preview.jpg` un rendu plus petit à partir duquel les miniatures sont faites pendant que la taille réelle est en cours de création. Vos fichiers originaux ne sont jamais modifiés. Les fichiers d’une photo ici disparaissent quand vous annulez sa modification ou supprimez la photo. Les modifications elles-mêmes sont dans la base de données : si vous supprimez ce dossier, les miniatures sont recréées la prochaine fois qu’elles sont faites, mais la vue en taille réelle montre l’original jusqu’à ce que la photo soit de nouveau enregistrée dans l’éditeur.
+Les images modifiées des photos que vous avez modifiées dans LibrePhotos : `<hash>.jpg` est la photo modifiée en taille réelle, que montrent la vue de la photo, les téléchargements d’une seule photo et les partages, et `<hash>.preview.jpg` un rendu plus petit à partir duquel les miniatures sont faites pendant que la taille réelle est en cours de création. Vos fichiers originaux ne sont jamais modifiés. Les fichiers d’une photo ici disparaissent quand vous annulez sa modification ou supprimez la photo. Les modifications elles-mêmes sont dans la base de données : si vous supprimez ce dossier, les miniatures sont recréées la prochaine fois qu’elles sont faites, mais la vue en taille réelle montre l’original jusqu’à ce que la photo soit de nouveau enregistrée dans l’éditeur. <Since version="1.10.0" /> `<hash>.trim<number>.mp4` est la copie découpée d’une [vidéo que vous avez découpée](./editing-videos.md#trim-a-video) ; elle disparaît quand vous rétablissez la vidéo entière.
+
+### /movies {#movies}
+
+<Since version="1.10.0" />
+
+Un dossier pour chacun de vos [films](./editing-videos.md#make-a-movie), avec sa musique et, pendant la fabrication de sa vidéo, les morceaux de cette vidéo. Un dossier disparaît quand vous supprimez son film. Les vidéos terminées sont dans votre bibliothèque, pas ici.
 
 ### /chunked_uploads {#chunked_uploads}
 

@@ -218,3 +218,34 @@ export const PhotoEditSummary = z.object({
   height: z.int(),
 });
 export type PhotoEditSummary = z.infer<typeof PhotoEditSummary>;
+
+export const TRIM_MIN_LENGTH = 0.1;
+
+export const PhotoTrim = z.object({
+  photo_id: z.string(),
+  start: z.number().min(0).nullable(),
+  end: z.number().min(0).nullable(),
+  exact: z.boolean(),
+  duration: z.number().min(0).nullable(),
+  version: z.int().min(0),
+  rendition: EditRendition,
+  updated_at: z.string().nullable(),
+});
+export type PhotoTrim = z.infer<typeof PhotoTrim>;
+
+export const PhotoTrimUpdate = z
+  .object({
+    start: z.number().min(0),
+    end: z.number().min(0),
+    exact: z.boolean().optional(),
+    base_version: z.int().min(0).optional(),
+  })
+  .refine(trim => trim.end - trim.start >= TRIM_MIN_LENGTH, { error: "end must be at least 0.1 s after start" });
+export type PhotoTrimUpdate = z.infer<typeof PhotoTrimUpdate>;
+
+export const PhotoTrimSummary = z.object({
+  start: z.number(),
+  end: z.number(),
+  exact: z.boolean(),
+});
+export type PhotoTrimSummary = z.infer<typeof PhotoTrimSummary>;

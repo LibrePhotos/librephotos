@@ -14,6 +14,7 @@ type CollectionCover = Readonly<{ image_hash: string; video?: boolean | null }>;
 /** What the card hands its link: spread it on a router Link, so the route stays typed. */
 type CollectionCardLinkProps = Readonly<{
   className: string | undefined;
+  style: React.CSSProperties | undefined;
   "aria-label": string;
   children: ReactNode;
 }>;
@@ -37,12 +38,15 @@ type Props = Readonly<{
   size: number;
   /** Square by default; portrait (3:4) for people, wide (4:3) for the hub's category cards. */
   shape?: "square" | "portrait" | "wide";
+  aspect?: number;
+  footer?: ReactNode;
   /** Small white glyphs in the top-left corner. */
   badges?: ReactNode;
   /** The ⋮ menu's items; no menu without them. */
   menuItems?: ReactNode;
   /** The ⋮ button's name; the title by default. */
   menuLabel?: string;
+  menuShown?: boolean;
   /** Called with the ⋮ button when it is clicked, for a dialog that hands focus back to it. */
   onMenuOpen?: (trigger: HTMLButtonElement) => void;
   className?: string;
@@ -128,9 +132,12 @@ export function CollectionCard({
   placeholder,
   size,
   shape = "square",
+  aspect,
+  footer,
   badges,
   menuItems,
   menuLabel,
+  menuShown = false,
   onMenuOpen,
   className,
 }: Props) {
@@ -160,16 +167,25 @@ export function CollectionCard({
             {meta}
           </Text>
         ) : null}
+        {footer}
       </div>
     </>
   );
 
+  const frameStyle = aspect === undefined ? undefined : { aspectRatio: String(aspect) };
   return (
-    <div className={clsx(classes.card, className)} data-shape={shape} {...(menuItems ? longPress : {})}>
+    <div
+      className={clsx(classes.card, className)}
+      data-shape={shape}
+      data-menu-shown={menuShown || undefined}
+      {...(menuItems ? longPress : {})}
+    >
       {renderLink ? (
-        renderLink({ className: classes.frame, "aria-label": linkLabel ?? title, children: content })
+        renderLink({ className: classes.frame, style: frameStyle, "aria-label": linkLabel ?? title, children: content })
       ) : (
-        <div className={classes.frame}>{content}</div>
+        <div className={classes.frame} style={frameStyle}>
+          {content}
+        </div>
       )}
       {badges ? <div className={classes.badges}>{badges}</div> : null}
       {menuItems ? (

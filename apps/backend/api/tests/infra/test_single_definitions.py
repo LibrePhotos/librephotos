@@ -183,6 +183,8 @@ class ExtensionSetsTest(SimpleTestCase):
         self.assertLessEqual(mime.CV2_DECODABLE_EXTENSIONS, mime.IMAGE_EXTENSIONS)
         self.assertLessEqual(mime.EXIF_ORIENTED_EXTENSIONS, mime.IMAGE_EXTENSIONS)
         self.assertLessEqual(mime.LIVE_PHOTO_VIDEO_EXTENSIONS, mime.VIDEO_EXTENSIONS)
+        self.assertLessEqual(mime.CUT_EXTENSIONS, mime.VIDEO_EXTENSIONS)
+        self.assertLessEqual(set(mime.STREAM_COPY_MUXERS), mime.VIDEO_EXTENSIONS)
 
     def test_raw_pairing_covers_the_modern_camera_formats(self) -> None:
         # The formats #2339 found missing from the pairing set.

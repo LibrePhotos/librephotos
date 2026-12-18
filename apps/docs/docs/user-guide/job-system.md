@@ -195,6 +195,10 @@ docker compose exec backend python manage.py measure_faces
 docker compose exec backend python manage.py measure_faces --user anna
 ```
 
+### Export Movie {#export-movie}
+
+<Since version="1.10.0" /> Started with **Make movie** in the [movie editor](./editing-videos.md#make-the-video). Makes the movie's video and adds it to your library. It goes on when you close the page. A cancel stops it and leaves nothing behind; the movie itself stays. If a restart cuts it short, it starts again by itself.
+
 ## Where to get information about previous run jobs {#where-to-get-information-about-previous-run-jobs}
 
 When you are logged in as an admin, click on the profile picture in the top right corner and then navigate to **Admin area**. You should see the jobs at the bottom of the page in a table called **Worker logs**.

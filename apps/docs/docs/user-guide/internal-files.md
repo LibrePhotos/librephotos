@@ -48,7 +48,13 @@ In order to make all files viewable, we create thumbnails for them. These are on
 
 <Since version="1.7.0" />
 
-The edited pictures of photos you edited in LibrePhotos: `<hash>.jpg` is the edited photo at full size, which the photo view, downloads of one photo and shares show, and `<hash>.preview.jpg` a smaller render the thumbnails are made from while the full size is being made. Your original files are never changed. A photo's files here go when you undo its edit or delete the photo. The edits themselves are in the database: if you delete this folder, the thumbnails are rendered again when they are next made, but the full-size view shows the original until the photo is saved again in the editor.
+The edited pictures of photos you edited in LibrePhotos: `<hash>.jpg` is the edited photo at full size, which the photo view, downloads of one photo and shares show, and `<hash>.preview.jpg` a smaller render the thumbnails are made from while the full size is being made. Your original files are never changed. A photo's files here go when you undo its edit or delete the photo. The edits themselves are in the database: if you delete this folder, the thumbnails are rendered again when they are next made, but the full-size view shows the original until the photo is saved again in the editor. <Since version="1.10.0" /> `<hash>.trim<number>.mp4` is the trimmed copy of a [video you trimmed](./editing-videos.md#trim-a-video); it goes when you revert the trim.
+
+### /movies {#movies}
+
+<Since version="1.10.0" />
+
+One folder for each of your [movies](./editing-videos.md#make-a-movie), with its music and, while its video is being made, the parts of that video. A folder goes when you delete its movie. The finished videos are in your library, not here.
 
 ### /chunked_uploads {#chunked_uploads}
 

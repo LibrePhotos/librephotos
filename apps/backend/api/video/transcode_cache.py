@@ -28,8 +28,10 @@ is what happens today anyway.
 
 from __future__ import annotations
 
+import glob
 import logging
 import os
+import re
 import shutil
 import tempfile
 import threading
@@ -37,7 +39,7 @@ import time
 import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import IO, TYPE_CHECKING
+from typing import IO, TYPE_CHECKING, NamedTuple
 
 from django.conf import settings
 
@@ -82,6 +84,22 @@ CLAIM_SUFFIX = ".claim"
 FINAL_SUFFIX = ".mp4"
 LOCK_NAME = ".transcode-cache.lock"
 LOCK_POLL_SECONDS = 0.05
+CUT_KEY_INFIX = ".trim"
+
+
+class VideoSource(NamedTuple):
+    path: str
+    key: str
+    transfer: str | None
+    cut_version: int | None
+
+    @property
+    def cut(self) -> bool:
+        return self.cut_version is not None
+
+
+def cut_key(image_hash: str, version: int) -> str:
+    return f"{image_hash}{CUT_KEY_INFIX}{version}"
 
 
 def _root() -> str:
@@ -131,7 +149,7 @@ def _locked(root: str) -> Iterator[None]:
         yield
 
 
-def cached_path(photo: Photo) -> str | None:
+def cached_path(photo: Photo, key: str | None = None) -> str | None:
     """The finished transcode of ``photo``, or None. Marks it as just used.
 
     ``mtime`` is the cache's idea of "last served", which is why it is stamped
@@ -140,7 +158,7 @@ def cached_path(photo: Photo) -> str | None:
     """
     if not is_enabled():
         return None
-    path = final_path(photo.image_hash)
+    path = final_path(key or photo.image_hash)
     if not path or not os.path.isfile(path):
         return None
     try:
@@ -153,15 +171,44 @@ def cached_path(photo: Photo) -> str | None:
 def discard(image_hash: str | None) -> None:
     """Forget a video: called when the photo it belongs to is deleted."""
     path = final_path(image_hash)
-    if path is None or not os.path.isdir(_root()):
+    if image_hash is None or path is None or not os.path.isdir(_root()):
         return
     with _locked(_root()):
         for candidate in (path, _claim_path(path)):
-            if os.path.exists(candidate):
-                try:
-                    os.remove(candidate)
-                except OSError:
-                    logger.warning("could not remove cached transcode %s", candidate)
+            _remove_cached(candidate)
+        for _, cut in _cut_entries(image_hash):
+            for candidate in (cut, _claim_path(cut)):
+                _remove_cached(candidate)
+
+
+def discard_cuts(image_hash: str, below: int) -> None:
+    if final_path(image_hash) is None or not os.path.isdir(_root()):
+        return
+    with _locked(_root()):
+        for version, cut in _cut_entries(image_hash):
+            if version < below:
+                for candidate in (cut, _claim_path(cut)):
+                    _remove_cached(candidate)
+
+
+def _cut_entries(image_hash: str) -> list[tuple[int, str]]:
+    root = _root()
+    stem = image_hash + CUT_KEY_INFIX
+    pattern = re.compile(re.escape(stem) + r"(\d+)" + re.escape(FINAL_SUFFIX))
+    found: list[tuple[int, str]] = []
+    for path in glob.glob(os.path.join(glob.escape(root), glob.escape(stem) + "*")):
+        match = pattern.fullmatch(os.path.basename(path))
+        if match is not None:
+            found.append((int(match.group(1)), path))
+    return found
+
+
+def _remove_cached(path: str) -> None:
+    if os.path.exists(path):
+        try:
+            os.remove(path)
+        except OSError:
+            logger.warning("could not remove cached transcode %s", path)
 
 
 def estimated_size(photo: Photo) -> int:
@@ -525,6 +572,7 @@ def _claim_output(final: str) -> str | None:
 def ensure_cached(
     photo: Photo,
     start: Callable[[list[str], str, str, str], object] | None = None,
+    source: VideoSource | None = None,
 ) -> bool:
     """Begin caching ``photo`` if it is not cached and there is room for it.
 
@@ -534,11 +582,15 @@ def ensure_cached(
     """
     if not is_enabled():
         return False
-    source = photo.main_file.path if photo.main_file else None
-    final = final_path(photo.image_hash)
-    if not source or not final or os.path.isfile(final):
+    if source is None:
+        path = photo.main_file.path if photo.main_file else None
+        key, transfer = photo.image_hash, photo.video_color_transfer
+    else:
+        path, key, transfer = source.path, source.key, source.transfer
+    final = final_path(key)
+    if not path or not final or os.path.isfile(final):
         return False
-    if on_wrong_drive(photo.owner_id, source):
+    if on_wrong_drive(photo.owner_id, path):
         return False
 
     root = _root()
@@ -546,6 +598,6 @@ def ensure_cached(
     if part is None:
         return False
 
-    command = build_command(source, part, photo.video_color_transfer)
+    command = build_command(path, part, transfer)
     (start or _start_background)(command, part, final, root)
     return True

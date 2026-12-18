@@ -10,6 +10,7 @@
    picture and volume in its top corners, Chrome the seek bar along its bottom), so the box must not
    run under the viewer's bars. ContentViewer.module.css sets the bars' heights per layout. */
 .videoStage {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -17,4 +18,18 @@
   height: 100%;
   padding-top: var(--lightbox-video-top, 64px);
   padding-bottom: var(--lightbox-video-bottom, 96px);
+}
+
+.cuttingNote {
+  position: absolute;
+  top: 72px;
+  left: 50%;
+  z-index: 2;
+  padding: 6px 12px;
+  border-radius: 999px;
+  color: var(--mantine-color-white);
+  background: var(--app-scrim-black-60);
+  font-size: 13px;
+  transform: translateX(-50%);
+  pointer-events: none;
 }

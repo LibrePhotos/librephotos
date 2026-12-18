@@ -1,0 +1,54 @@
+.row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 44px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-body);
+}
+
+.separator {
+  width: 1px;
+  height: 22px;
+  margin: 0 6px;
+  background: var(--mantine-color-default-border);
+}
+
+.middle {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+}
+
+.timecode {
+  color: var(--mantine-color-white);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.total {
+  color: var(--mantine-color-dimmed);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.zoom {
+  width: 96px;
+  margin: 0 4px;
+}
+
+@media (pointer: coarse) {
+  .row {
+    height: 52px;
+  }
+
+  .row button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

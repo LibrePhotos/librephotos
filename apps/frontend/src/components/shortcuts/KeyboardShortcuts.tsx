@@ -3,7 +3,7 @@ import React from "react";
 import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks/useCurrentUserSelfDetailsQuery";
 import { ChordHint } from "./ChordHint";
 import { ShortcutsModal } from "./ShortcutsModal";
-import { ShortcutsOverlayContext } from "./shortcutsOverlay";
+import { ShortcutsOpenedContext, ShortcutsOverlayContext } from "./shortcutsOverlay";
 import { useGoToHotkeys } from "./useGoToHotkeys";
 
 /**
@@ -18,9 +18,11 @@ export function KeyboardShortcuts({ children }: Readonly<{ children: React.React
 
   return (
     <ShortcutsOverlayContext value={open}>
-      {children}
-      {chordPending && <ChordHint isAdmin={isAdmin} />}
-      <ShortcutsModal opened={opened} onClose={close} isAdmin={isAdmin} />
+      <ShortcutsOpenedContext value={opened}>
+        {children}
+        {chordPending && <ChordHint isAdmin={isAdmin} />}
+        <ShortcutsModal opened={opened} onClose={close} isAdmin={isAdmin} />
+      </ShortcutsOpenedContext>
     </ShortcutsOverlayContext>
   );
 }

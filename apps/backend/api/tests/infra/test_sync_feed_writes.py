@@ -49,6 +49,8 @@ RELATED_PHOTO_COLUMNS = {
     "thumbnail__thumbhash": "render.refresh_thumbhash, placeholders.make_thumbhashes",
     "search_instance__search_location": "the place writers move last_modified with the place",
     "owner__favorite_min_rating": "the phone keeps the last one it saw",
+    "edit__trim_start": "trims._store and renditions.forget_edit",
+    "edit__trim_end": "trims._store and renditions.forget_edit",
 }
 
 

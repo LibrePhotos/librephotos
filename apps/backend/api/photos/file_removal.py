@@ -10,7 +10,7 @@ from django.db import models, transaction
 from django.db.models.signals import post_delete
 from django.utils import timezone
 
-from api.editing.files import preview_path, remove_edit_files, rendition_path
+from api.editing.files import edit_files_on_disk, remove_edit_files
 from api.models.derived_file_removal import DerivedFileRemoval
 from api.models.face import Face
 from api.models.file import File
@@ -103,14 +103,13 @@ def lock_shown_edits(image_hash: str) -> models.QuerySet[PhotoEdit]:
 
 
 def _remove_unless_edited(image_hash: str) -> bool:
-    files = (rendition_path(image_hash), preview_path(image_hash))
-    if not any(os.path.exists(path) for path in files):
+    if not edit_files_on_disk(image_hash):
         return True
     with transaction.atomic():
         if lock_shown_edits(image_hash).exists():
             return True
         remove_edit_files(image_hash)
-    return not any(os.path.exists(path) for path in files)
+    return not edit_files_on_disk(image_hash)
 
 
 def _remove_unused_thumbnails(image_hash: str) -> bool:

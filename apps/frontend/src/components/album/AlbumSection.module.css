@@ -143,6 +143,12 @@
   }
 }
 
+.hubCollections {
+  @media (min-width: 75em) {
+    --hub-columns: 6;
+  }
+}
+
 /* A row of the grid that shows its first line only (My Albums); "View all" has the rest */
 /* A phone: the row scrolls sideways, as Google Photos' and Apple Photos' collections do, with the
    next card peeking in at the edge so the swipe is obvious. It runs to the screen's edges (the

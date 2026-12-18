@@ -125,6 +125,8 @@ METADATA_EXTENSIONS = frozenset({XMP_EXTENSION})
 # Not a METADATA_EXTENSIONS member: the JSON is read during the scan of the
 # media file it describes and never becomes a File of its own.
 TAKEOUT_JSON_EXTENSION = ".json"
+MOVIE_EXTENSION = ".mp4"
+MOVIE_TITLE_EXTENSION = ".png"
 
 # Subset of IMAGE_EXTENSIONS: the processed images a RAW file or an Apple Live
 # Photo video attaches to as a variant (file_grouping). Every everyday camera
@@ -170,6 +172,14 @@ LIVE_PHOTO_VIDEO_EXTENSIONS = frozenset({".mov", ".mp4"})
 # extension to keep.
 JPEG_EXTENSION = ".jpg"
 MP4_EXTENSION = ".mp4"
+STREAM_COPY_MUXERS = {
+    ".mp4": "mp4",
+    ".m4v": "mp4",
+    ".mov": "mov",
+    ".mkv": "matroska",
+    ".webm": "webm",
+}
+CUT_EXTENSIONS = frozenset({".mp4", ".mov", ".mkv", ".webm"})
 
 
 def extension(path: str) -> str:

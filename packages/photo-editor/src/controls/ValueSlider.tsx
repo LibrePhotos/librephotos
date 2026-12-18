@@ -1,7 +1,7 @@
 import { Group, Slider, Text, TextInput, UnstyledButton } from "@librephotos/photo-editor-host";
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { formatValue, parseValue, type SliderSpec } from "./sliderSpec";
+import { fittedValueWidth, formatValue, parseValue, type SliderSpec } from "./sliderSpec";
 import classes from "./ValueSlider.module.css";
 
 export type ValueSliderProps = Readonly<{
@@ -63,7 +63,7 @@ export function ValueSlider({
           </Text>
         </UnstyledButton>
         <Group gap={2} wrap="nowrap">
-          <ValueField id={inputId} label={name} spec={spec} value={value} onSet={onSet} />
+          <ValueField id={inputId} label={name} spec={spec} value={value} onSet={onSet} fitted={Boolean(unit)} />
           {unit && (
             <Text size="xs" c="dimmed" component="span" aria-hidden>
               {unit}
@@ -102,10 +102,11 @@ type ValueFieldProps = Readonly<{
   spec: SliderSpec;
   value: number;
   onSet: (value: number) => void;
+  fitted: boolean;
 }>;
 
 /** The value as text: typed into, it sets the control on Enter or when the field loses focus. */
-function ValueField({ id, label, spec, value, onSet }: ValueFieldProps) {
+function ValueField({ id, label, spec, value, onSet, fitted }: ValueFieldProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const escaped = useRef(false);
   const shown = formatValue(spec, value);
@@ -123,6 +124,7 @@ function ValueField({ id, label, spec, value, onSet }: ValueFieldProps) {
       size="xs"
       variant="unstyled"
       classNames={{ input: classes.value }}
+      styles={fitted ? { input: { width: fittedValueWidth(draft ?? shown) } } : undefined}
       aria-label={label}
       inputMode="decimal"
       value={draft ?? shown}

@@ -219,6 +219,7 @@ export const photoKeys = {
     [...photoRoot, "renamePreview", selection, pattern] as const,
   /** A photo's edit (recipe, history, rendition state), by the photo's id. */
   edit: (photoId: string) => [...photoRoot, "edit", photoId] as const,
+  trim: (photoId: string) => [...photoRoot, "trim", photoId] as const,
 };
 
 // The album lists and pickers. An album's photos are a grid: photoGridKeys.
@@ -417,6 +418,15 @@ const memoryRoot = ["memories"] as const;
 export const memoryKeys = {
   all: memoryRoot,
   list: (size?: number) => [...memoryRoot, { size }] as const,
+};
+
+const movieRoot = ["movies"] as const;
+
+export const movieKeys = {
+  all: movieRoot,
+  list: () => [...movieRoot, "list"] as const,
+  detail: (movieId: string) => [...movieRoot, "detail", movieId] as const,
+  media: (photoIds: readonly string[]) => [...movieRoot, "media", ...photoIds] as const,
 };
 
 // Search results are a grid: photoGridKeys.search.

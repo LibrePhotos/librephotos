@@ -77,3 +77,7 @@ export function parseValue(spec: SliderSpec, text: string): number | null {
   const value = Number(cleaned);
   return Number.isFinite(value) ? snapValue(spec, value) : null;
 }
+
+export function fittedValueWidth(text: string): string {
+  return `calc(${Math.max(2, text.length)}ch + 16px)`;
+}

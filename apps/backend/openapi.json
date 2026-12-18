@@ -7662,6 +7662,546 @@
         }
       }
     },
+    "/api/movies/": {
+      "get": {
+        "operationId": "movie_list",
+        "description": "The user's movies, last changed first.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MovieSummary"
+                  }
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "post": {
+        "operationId": "movie_create",
+        "description": "Make a movie with these photos as clips, in this order. 400 unknown_photo for an id that is not one of the user's photos.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovieCreateRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/MovieCreateRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/MovieCreateRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Movie"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/movies/{movie_id}/": {
+      "get": {
+        "operationId": "movie_retrieve",
+        "description": "The movie with its document, its clips' media and its music file.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "movie_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Movie"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "put": {
+        "operationId": "movie_update",
+        "description": "Save the title and the document. 400 invalid_document, unknown_photo, too_large or too_long naming the field; 409 movie_moved_on when base_version is not the stored version.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "movie_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovieUpdateRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/MovieUpdateRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/MovieUpdateRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Movie"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "description": "movie_moved_on: the stored version is another one"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "movie_destroy",
+        "description": "Delete the project and its files; exported videos stay in the library.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "movie_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
+    "/api/movies/{movie_id}/duplicate/": {
+      "post": {
+        "operationId": "movie_duplicate",
+        "description": "Copy the movie with its document and its music file, titled title or as the movie is; the export is not copied.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "movie_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovieDuplicateRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/MovieDuplicateRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/MovieDuplicateRequestRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Movie"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/movies/{movie_id}/export/": {
+      "post": {
+        "operationId": "movie_export_create",
+        "description": "Queue the export of the version base_version, with one PNG per shown title named title-<title id> (RGBA, the frame's size, at most 4 MB). 400 empty_movie, clips_missing, invalid_title, or the library's problem; 409 movie_moved_on or export_running.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "movie_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/MovieExportRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovieExport"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "delete": {
+        "operationId": "movie_export_destroy",
+        "description": "Cancel the movie's running export; 204 also when none runs.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "movie_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
+    "/api/movies/{movie_id}/music/": {
+      "get": {
+        "operationId": "movie_music_retrieve",
+        "description": "The music file, an AAC M4A; answers byte ranges.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "movie_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "jwtCookieAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "audio/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": "The music"
+          },
+          "206": {
+            "content": {
+              "audio/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": "The byte range a Range header asked for"
+          }
+        }
+      },
+      "put": {
+        "operationId": "movie_music_update",
+        "description": "Upload the music (multipart file, at most 100 MB and 60 minutes); it is converted to AAC. 400 not_audio, too_large, or convert_timeout when converting it takes over 50 s.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "movie_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/MovieMusicRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "jwtCookieAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Movie"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "delete": {
+        "operationId": "movie_music_destroy",
+        "description": "Remove the music file.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "movie_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "jwtCookieAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
+    "/api/movies/media/": {
+      "post": {
+        "operationId": "movie_media",
+        "description": "The media entries of photos about to be added to a movie.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovieMediaRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/MovieMediaRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/MovieMediaRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovieMediaResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/nextcloud/listdir/": {
       "get": {
         "operationId": "api_nextcloud_listdir_list",
@@ -9975,6 +10515,138 @@
               }
             },
             "description": ""
+          }
+        }
+      }
+    },
+    "/api/photos/{photo_id}/trim/": {
+      "get": {
+        "operationId": "photo_trim_retrieve",
+        "description": "The video's trim; a video never trimmed answers start and end null. Owner only (404 otherwise).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoTrimState"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "put": {
+        "operationId": "photo_trim_update",
+        "description": "Save the video's trim and queue the cut (rendition pending). 400 not_a_video for a photo, invalid_trim for a trim outside the video, shorter than 0.1 s or of the whole video; 404 file_missing, drive_not_connected or another_drive; 409 edit_moved_on when base_version is not the stored version.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoTrimUpdateRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoTrimUpdateRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoTrimUpdateRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoTrimState"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "description": "edit_moved_on: the trim was saved again since the version the client opened; the entry's version is the stored one"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "photo_trim_destroy",
+        "description": "Revert the video to its original: no trim, a new version, the cut files removed and the thumbnails made from the original again.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No response body"
           }
         }
       }
@@ -17943,6 +18615,15 @@
           },
           {
             "in": "query",
+            "name": "untrimmed",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "1 asks for the whole of a trimmed video; only its owner gets it, anyone else gets the trimmed video"
+          },
+          {
+            "in": "query",
             "name": "v",
             "schema": {
               "type": "string",
@@ -24567,10 +25248,11 @@
           37,
           38,
           39,
-          40
+          40,
+          41
         ],
         "type": "integer",
-        "description": "* `1` - Scan Photos\n* `2` - Generate Event Albums\n* `3` - Regenerate Event Titles\n* `4` - Train Faces\n* `5` - Delete Missing Photos\n* `7` - Scan Faces\n* `6` - Calculate Clip Embeddings\n* `8` - Find Similar Faces\n* `9` - Download Selected Photos\n* `10` - Download Models\n* `11` - Add Geolocation\n* `12` - Generate Tags\n* `13` - Generate Face Embeddings\n* `14` - Scan Missing Photos\n* `15` - Detect Duplicate Photos\n* `16` - Repair File Variants\n* `17` - Classify Media Categories\n* `18` - Extract Text (OCR)\n* `19` - Probe Videos\n* `20` - Import Uploads\n* `22` - Detect Stacks\n* `23` - Remove Photo Details from Thumbnails\n* `24` - Empty Trash\n* `25` - Generate Captions\n* `26` - Apply Date Rules\n* `27` - Write Metadata to Files\n* `28` - Read Shutter Speeds Again\n* `29` - Look Up Place Names\n* `30` - Move Photos\n* `31` - Deduplicate Faces\n* `32` - Check File Contents\n* `33` - Trash Photos Outside the Library\n* `34` - Make Video Posters\n* `35` - Rename Photos\n* `36` - Repair Turned Faces\n* `37` - Make Photo Placeholders\n* `38` - Remove Small Thumbnails\n* `39` - Embed Nature Photos\n* `40` - Measure Faces"
+        "description": "* `1` - Scan Photos\n* `2` - Generate Event Albums\n* `3` - Regenerate Event Titles\n* `4` - Train Faces\n* `5` - Delete Missing Photos\n* `7` - Scan Faces\n* `6` - Calculate Clip Embeddings\n* `8` - Find Similar Faces\n* `9` - Download Selected Photos\n* `10` - Download Models\n* `11` - Add Geolocation\n* `12` - Generate Tags\n* `13` - Generate Face Embeddings\n* `14` - Scan Missing Photos\n* `15` - Detect Duplicate Photos\n* `16` - Repair File Variants\n* `17` - Classify Media Categories\n* `18` - Extract Text (OCR)\n* `19` - Probe Videos\n* `20` - Import Uploads\n* `22` - Detect Stacks\n* `23` - Remove Photo Details from Thumbnails\n* `24` - Empty Trash\n* `25` - Generate Captions\n* `26` - Apply Date Rules\n* `27` - Write Metadata to Files\n* `28` - Read Shutter Speeds Again\n* `29` - Look Up Place Names\n* `30` - Move Photos\n* `31` - Deduplicate Faces\n* `32` - Check File Contents\n* `33` - Trash Photos Outside the Library\n* `34` - Make Video Posters\n* `35` - Rename Photos\n* `36` - Repair Turned Faces\n* `37` - Make Photo Placeholders\n* `38` - Remove Small Thumbnails\n* `39` - Embed Nature Photos\n* `40` - Measure Faces\n* `41` - Export Movie"
       },
       "KeepEnum": {
         "enum": [
@@ -26181,6 +26863,916 @@
         ],
         "type": "string",
         "description": "* `nextcloud` - nextcloud\n* `shared_file` - shared_file\n* `not_on_disk` - not_on_disk\n* `in_trash` - in_trash"
+      },
+      "Movie": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "aspect": {
+            "$ref": "#/components/schemas/MovieAspectEnum"
+          },
+          "duration": {
+            "type": "number",
+            "format": "double"
+          },
+          "clip_count": {
+            "type": "integer"
+          },
+          "covers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MovieCover"
+            }
+          },
+          "version": {
+            "type": "integer"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "export": {
+            "$ref": "#/components/schemas/MovieExport"
+          },
+          "document": {
+            "$ref": "#/components/schemas/MovieDocument"
+          },
+          "media": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MovieMedia"
+            }
+          },
+          "music_file": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MovieMusicFile"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "aspect",
+          "clip_count",
+          "covers",
+          "document",
+          "duration",
+          "export",
+          "id",
+          "media",
+          "music_file",
+          "title",
+          "updated_at",
+          "version"
+        ]
+      },
+      "MovieAspectEnum": {
+        "enum": [
+          "16:9",
+          "9:16",
+          "1:1",
+          "4:3"
+        ],
+        "type": "string",
+        "description": "* `16:9` - 16:9\n* `9:16` - 9:16\n* `1:1` - 1:1\n* `4:3` - 4:3"
+      },
+      "MovieClip": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/MovieVideoClip"
+          },
+          {
+            "$ref": "#/components/schemas/MoviePhotoClip"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "null": "#/components/schemas/MoviePhotoClip"
+          }
+        }
+      },
+      "MovieClipRequest": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/MovieVideoClipRequest"
+          },
+          {
+            "$ref": "#/components/schemas/MoviePhotoClipRequest"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "null": "#/components/schemas/MoviePhotoClipRequest"
+          }
+        }
+      },
+      "MovieCover": {
+        "type": "object",
+        "properties": {
+          "image_hash": {
+            "type": "string"
+          },
+          "thumbnail_version": {
+            "type": "integer"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "image_hash",
+          "thumbnail_version",
+          "type"
+        ]
+      },
+      "MovieCreateRequestRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "photo_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 200
+          },
+          "aspect": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MovieAspectEnum"
+              }
+            ],
+            "default": "16:9"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "MovieDocument": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "maximum": 1,
+            "minimum": 1
+          },
+          "aspect": {
+            "$ref": "#/components/schemas/MovieAspectEnum"
+          },
+          "clips": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MovieClip"
+            },
+            "maxItems": 200
+          },
+          "titles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MovieTitle"
+            }
+          },
+          "music": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MovieMusicSettings"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "aspect",
+          "clips",
+          "music",
+          "titles",
+          "version"
+        ]
+      },
+      "MovieDocumentRequest": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "maximum": 1,
+            "minimum": 1
+          },
+          "aspect": {
+            "$ref": "#/components/schemas/MovieAspectEnum"
+          },
+          "clips": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MovieClipRequest"
+            },
+            "maxItems": 200
+          },
+          "titles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MovieTitleRequest"
+            }
+          },
+          "music": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MovieMusicSettingsRequest"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "aspect",
+          "clips",
+          "music",
+          "titles",
+          "version"
+        ]
+      },
+      "MovieDuplicateRequestRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
+      "MovieExport": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/MovieExportStateEnum"
+          },
+          "progress": {
+            "type": "integer",
+            "maximum": 100,
+            "minimum": 0
+          },
+          "photo_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "image_hash": {
+            "type": "string",
+            "nullable": true
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
+          },
+          "job_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "version": {
+            "type": "integer",
+            "nullable": true
+          }
+        },
+        "required": [
+          "error",
+          "image_hash",
+          "job_id",
+          "photo_id",
+          "progress",
+          "state",
+          "version"
+        ]
+      },
+      "MovieExportRequestRequest": {
+        "type": "object",
+        "properties": {
+          "base_version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "base_version"
+        ]
+      },
+      "MovieExportStateEnum": {
+        "enum": [
+          "none",
+          "queued",
+          "running",
+          "done",
+          "failed",
+          "cancelled"
+        ],
+        "type": "string",
+        "description": "* `none` - none\n* `queued` - queued\n* `running` - running\n* `done` - done\n* `failed` - failed\n* `cancelled` - cancelled"
+      },
+      "MovieFitEnum": {
+        "enum": [
+          "fit",
+          "fill"
+        ],
+        "type": "string",
+        "description": "* `fit` - fit\n* `fill` - fill"
+      },
+      "MovieMedia": {
+        "type": "object",
+        "properties": {
+          "image_hash": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "width": {
+            "type": "integer",
+            "nullable": true
+          },
+          "height": {
+            "type": "integer",
+            "nullable": true
+          },
+          "has_audio": {
+            "type": "boolean"
+          },
+          "playback_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "thumbnail_version": {
+            "type": "integer"
+          },
+          "trim_start": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "trim_end": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "taken_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "available",
+          "duration",
+          "has_audio",
+          "height",
+          "image_hash",
+          "name",
+          "playback_type",
+          "taken_at",
+          "thumbnail_version",
+          "trim_end",
+          "trim_start",
+          "type",
+          "width"
+        ]
+      },
+      "MovieMediaRequestRequest": {
+        "type": "object",
+        "properties": {
+          "photo_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 200
+          }
+        },
+        "required": [
+          "photo_ids"
+        ]
+      },
+      "MovieMediaResponse": {
+        "type": "object",
+        "properties": {
+          "media": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MovieMedia"
+            }
+          }
+        },
+        "required": [
+          "media"
+        ]
+      },
+      "MovieMusicFile": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "required": [
+          "duration",
+          "name"
+        ]
+      },
+      "MovieMusicRequestRequest": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary"
+          }
+        },
+        "required": [
+          "file"
+        ]
+      },
+      "MovieMusicSettings": {
+        "type": "object",
+        "properties": {
+          "volume": {
+            "type": "number",
+            "format": "double",
+            "maximum": 2.0,
+            "minimum": 0
+          },
+          "start": {
+            "type": "number",
+            "format": "double",
+            "maximum": 3600.0,
+            "minimum": 0
+          },
+          "fade_out": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "fade_out",
+          "start",
+          "volume"
+        ]
+      },
+      "MovieMusicSettingsRequest": {
+        "type": "object",
+        "properties": {
+          "volume": {
+            "type": "number",
+            "format": "double",
+            "maximum": 2.0,
+            "minimum": 0
+          },
+          "start": {
+            "type": "number",
+            "format": "double",
+            "maximum": 3600.0,
+            "minimum": 0
+          },
+          "fade_out": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "fade_out",
+          "start",
+          "volume"
+        ]
+      },
+      "MoviePhotoClip": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 36,
+            "pattern": "[A-Za-z0-9_-]{1,36}"
+          },
+          "photo_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MoviePhotoKindEnum"
+          },
+          "duration": {
+            "type": "number",
+            "format": "double",
+            "maximum": 30.0,
+            "minimum": 0.5
+          },
+          "fit": {
+            "$ref": "#/components/schemas/MovieFitEnum"
+          },
+          "dissolve": {
+            "type": "number",
+            "format": "double",
+            "maximum": 2.0,
+            "minimum": 0
+          }
+        },
+        "required": [
+          "dissolve",
+          "duration",
+          "fit",
+          "id",
+          "kind",
+          "photo_id"
+        ]
+      },
+      "MoviePhotoClipRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "pattern": "[A-Za-z0-9_-]{1,36}"
+          },
+          "photo_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MoviePhotoKindEnum"
+          },
+          "duration": {
+            "type": "number",
+            "format": "double",
+            "maximum": 30.0,
+            "minimum": 0.5
+          },
+          "fit": {
+            "$ref": "#/components/schemas/MovieFitEnum"
+          },
+          "dissolve": {
+            "type": "number",
+            "format": "double",
+            "maximum": 2.0,
+            "minimum": 0
+          }
+        },
+        "required": [
+          "dissolve",
+          "duration",
+          "fit",
+          "id",
+          "kind",
+          "photo_id"
+        ]
+      },
+      "MoviePhotoKindEnum": {
+        "enum": [
+          "photo"
+        ],
+        "type": "string",
+        "description": "* `photo` - photo"
+      },
+      "MovieSpeedEnum": {
+        "enum": [
+          0.5,
+          1.0,
+          1.5,
+          2.0
+        ],
+        "type": "number",
+        "description": "* `0.5` - 0.5\n* `1.0` - 1.0\n* `1.5` - 1.5\n* `2.0` - 2.0"
+      },
+      "MovieSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "aspect": {
+            "$ref": "#/components/schemas/MovieAspectEnum"
+          },
+          "duration": {
+            "type": "number",
+            "format": "double"
+          },
+          "clip_count": {
+            "type": "integer"
+          },
+          "covers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MovieCover"
+            }
+          },
+          "version": {
+            "type": "integer"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "export": {
+            "$ref": "#/components/schemas/MovieExport"
+          }
+        },
+        "required": [
+          "aspect",
+          "clip_count",
+          "covers",
+          "duration",
+          "export",
+          "id",
+          "title",
+          "updated_at",
+          "version"
+        ]
+      },
+      "MovieTitle": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 36,
+            "pattern": "[A-Za-z0-9_-]{1,36}"
+          },
+          "clip_id": {
+            "type": "string",
+            "maxLength": 36,
+            "pattern": "[A-Za-z0-9_-]{1,36}"
+          },
+          "offset": {
+            "type": "number",
+            "format": "double",
+            "maximum": 3600.0,
+            "minimum": 0
+          },
+          "duration": {
+            "type": "number",
+            "format": "double",
+            "maximum": 30.0,
+            "minimum": 0.5
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "size": {
+            "$ref": "#/components/schemas/MovieTitleSizeEnum"
+          },
+          "position": {
+            "$ref": "#/components/schemas/MovieTitlePositionEnum"
+          }
+        },
+        "required": [
+          "clip_id",
+          "duration",
+          "id",
+          "offset",
+          "position",
+          "size",
+          "text"
+        ]
+      },
+      "MovieTitlePositionEnum": {
+        "enum": [
+          "top",
+          "center",
+          "bottom"
+        ],
+        "type": "string",
+        "description": "* `top` - top\n* `center` - center\n* `bottom` - bottom"
+      },
+      "MovieTitleRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "pattern": "[A-Za-z0-9_-]{1,36}"
+          },
+          "clip_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "pattern": "[A-Za-z0-9_-]{1,36}"
+          },
+          "offset": {
+            "type": "number",
+            "format": "double",
+            "maximum": 3600.0,
+            "minimum": 0
+          },
+          "duration": {
+            "type": "number",
+            "format": "double",
+            "maximum": 30.0,
+            "minimum": 0.5
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "size": {
+            "$ref": "#/components/schemas/MovieTitleSizeEnum"
+          },
+          "position": {
+            "$ref": "#/components/schemas/MovieTitlePositionEnum"
+          }
+        },
+        "required": [
+          "clip_id",
+          "duration",
+          "id",
+          "offset",
+          "position",
+          "size",
+          "text"
+        ]
+      },
+      "MovieTitleSizeEnum": {
+        "enum": [
+          "small",
+          "medium",
+          "large"
+        ],
+        "type": "string",
+        "description": "* `small` - small\n* `medium` - medium\n* `large` - large"
+      },
+      "MovieUpdateRequestRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "document": {
+            "$ref": "#/components/schemas/MovieDocumentRequest"
+          },
+          "base_version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "base_version",
+          "document",
+          "title"
+        ]
+      },
+      "MovieVideoClip": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 36,
+            "pattern": "[A-Za-z0-9_-]{1,36}"
+          },
+          "photo_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MovieVideoKindEnum"
+          },
+          "start": {
+            "type": "number",
+            "format": "double",
+            "maximum": 86400.0,
+            "minimum": 0
+          },
+          "end": {
+            "type": "number",
+            "format": "double",
+            "maximum": 86400.0,
+            "minimum": 0
+          },
+          "speed": {
+            "$ref": "#/components/schemas/MovieSpeedEnum"
+          },
+          "volume": {
+            "type": "number",
+            "format": "double",
+            "maximum": 2.0,
+            "minimum": 0
+          },
+          "fit": {
+            "$ref": "#/components/schemas/MovieFitEnum"
+          },
+          "dissolve": {
+            "type": "number",
+            "format": "double",
+            "maximum": 2.0,
+            "minimum": 0
+          }
+        },
+        "required": [
+          "dissolve",
+          "end",
+          "fit",
+          "id",
+          "kind",
+          "photo_id",
+          "speed",
+          "start",
+          "volume"
+        ]
+      },
+      "MovieVideoClipRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "pattern": "[A-Za-z0-9_-]{1,36}"
+          },
+          "photo_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MovieVideoKindEnum"
+          },
+          "start": {
+            "type": "number",
+            "format": "double",
+            "maximum": 86400.0,
+            "minimum": 0
+          },
+          "end": {
+            "type": "number",
+            "format": "double",
+            "maximum": 86400.0,
+            "minimum": 0
+          },
+          "speed": {
+            "$ref": "#/components/schemas/MovieSpeedEnum"
+          },
+          "volume": {
+            "type": "number",
+            "format": "double",
+            "maximum": 2.0,
+            "minimum": 0
+          },
+          "fit": {
+            "$ref": "#/components/schemas/MovieFitEnum"
+          },
+          "dissolve": {
+            "type": "number",
+            "format": "double",
+            "maximum": 2.0,
+            "minimum": 0
+          }
+        },
+        "required": [
+          "dissolve",
+          "end",
+          "fit",
+          "id",
+          "kind",
+          "photo_id",
+          "speed",
+          "start",
+          "volume"
+        ]
+      },
+      "MovieVideoKindEnum": {
+        "enum": [
+          "video"
+        ],
+        "type": "string",
+        "description": "* `video` - video"
       },
       "MyRoleEnum": {
         "enum": [
@@ -29066,6 +30658,16 @@
             "nullable": true,
             "readOnly": true
           },
+          "trim": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PhotoTrimSummary"
+              }
+            ],
+            "nullable": true,
+            "readOnly": true,
+            "description": "Owner only: the video's trim, null for a video never trimmed and for a photo"
+          },
           "turn_state": {
             "type": "string",
             "nullable": true,
@@ -29167,6 +30769,7 @@
           "subjectDistance",
           "thumbnail_revision",
           "trashed_at",
+          "trim",
           "turn_state",
           "video",
           "video_codec",
@@ -30954,6 +32557,106 @@
           "public",
           "rating",
           "video"
+        ]
+      },
+      "PhotoTrimState": {
+        "type": "object",
+        "properties": {
+          "photo_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "start": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "end": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "exact": {
+            "type": "boolean"
+          },
+          "duration": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "description": "The original's length in seconds"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rendition": {
+            "$ref": "#/components/schemas/EditRenditionEnum"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "duration",
+          "end",
+          "exact",
+          "photo_id",
+          "rendition",
+          "start",
+          "updated_at",
+          "version"
+        ]
+      },
+      "PhotoTrimSummary": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "number",
+            "format": "double"
+          },
+          "end": {
+            "type": "number",
+            "format": "double"
+          },
+          "exact": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "end",
+          "exact",
+          "start"
+        ]
+      },
+      "PhotoTrimUpdateRequestRequest": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "number",
+            "format": "double",
+            "description": "Seconds into the original"
+          },
+          "end": {
+            "type": "number",
+            "format": "double",
+            "description": "Seconds into the original"
+          },
+          "exact": {
+            "type": "boolean",
+            "default": false,
+            "description": "True encodes the cut again so it starts exactly at start; false copies the streams and moves the start back to the keyframe at or before it"
+          },
+          "base_version": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The edit version the client opened (0 for a video never trimmed); a save on another one is refused with 409 edit_moved_on"
+          }
+        },
+        "required": [
+          "end",
+          "start"
         ]
       },
       "PlaceAlbumsInBounds": {

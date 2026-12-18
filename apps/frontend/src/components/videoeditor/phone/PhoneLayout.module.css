@@ -1,0 +1,137 @@
+.phone {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding-top: env(safe-area-inset-top);
+}
+
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 52px;
+  padding: 0 8px 0 4px;
+}
+
+.saved {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding-left: 4px;
+}
+
+.aspect button {
+  height: 44px;
+}
+
+.stage {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  min-height: min(56.25vw, 36vh);
+  overflow: hidden;
+  background: var(--mantine-color-black);
+}
+
+.stageArea {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.stageArea > div {
+  box-shadow: 0 0 0 1px var(--mantine-color-dark-4);
+}
+
+.transport {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 52px;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+.time {
+  flex: 1;
+  color: var(--mantine-color-dimmed);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.now {
+  color: var(--mantine-color-white);
+  font-weight: 700;
+}
+
+.end {
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+}
+
+.timeline {
+  position: relative;
+  display: flex;
+  flex: 0 0 196px;
+}
+
+.tools {
+  flex: none;
+  min-width: 0;
+}
+
+@media (orientation: landscape) and (max-height: 599.98px) {
+  .phone {
+    display: grid;
+    grid-template-areas:
+      "stage bar"
+      "stage timeline"
+      "transport tools";
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 50%);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    padding-right: env(safe-area-inset-right);
+    padding-left: env(safe-area-inset-left);
+  }
+
+  .bar {
+    grid-area: bar;
+    border-left: 1px solid var(--mantine-color-default-border);
+  }
+
+  .stage {
+    grid-area: stage;
+    min-height: 0;
+    max-height: none;
+  }
+
+  .transport {
+    grid-area: transport;
+    height: auto;
+    border-top: 1px solid var(--mantine-color-default-border);
+    border-bottom: 0;
+  }
+
+  .timeline {
+    grid-area: timeline;
+    max-height: none;
+    min-height: 0;
+    border-left: 1px solid var(--mantine-color-default-border);
+  }
+
+  .tools {
+    grid-area: tools;
+    border-left: 1px solid var(--mantine-color-default-border);
+  }
+}

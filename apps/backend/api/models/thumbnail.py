@@ -96,6 +96,7 @@ class Thumbnail(models.Model):
     rendered_from = models.CharField(
         max_length=64, blank=True, default="", db_default=""
     )
+    cut_version = models.PositiveIntegerField(null=True, blank=True)
 
     class Meta:
         indexes = [

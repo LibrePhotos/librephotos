@@ -75,6 +75,14 @@ export const ROADMAP: readonly RoadmapItem[] = [
     issue: 3019,
   },
   {
+    id: "video-editor",
+    track: "feature",
+    version: "1.10.0",
+    title: "Trim videos and make movies",
+    body: "Cut the start and end off a video, or join clips and photos into a short movie, without changing the originals.",
+    link: "/docs/user-guide/editing-videos",
+  },
+  {
     id: "viewer-linux",
     track: "install",
     version: "1.9.0",

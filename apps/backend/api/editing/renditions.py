@@ -93,6 +93,7 @@ THUMBNAIL_SHORT_BY: Final = 2
 MAX_HISTORY_STEPS: Final = 200
 STORE_TRIES: Final = 5
 RENDITION_KEY_PREFIX: Final = "rendition:"
+TRIM_KEY_PREFIX: Final = "trim:"
 LOST_RENDITION_AFTER: Final = timedelta(hours=1)
 LOST_RENDITIONS_FUNC: Final = "api.editing.renditions.fail_lost_renditions"
 
@@ -295,6 +296,10 @@ def rendition_key(photo_id: uuid.UUID, version: int) -> str:
     return f"{RENDITION_KEY_PREFIX}{photo_id}:{version}"
 
 
+def trim_key(photo_id: uuid.UUID, version: int) -> str:
+    return f"{TRIM_KEY_PREFIX}{photo_id}:{version}"
+
+
 def _queue_rendition(photo_id: uuid.UUID, version: int) -> None:
     enqueue_task_at(
         render_rendition,
@@ -408,7 +413,7 @@ def save_edit(
     try:
         edit = _save_on(photo, base_version, recipe, history, history_cursor)
     except IntegrityError as error:
-        if base_version != 0 or not _lost_row_insert(error):
+        if base_version != 0 or not lost_row_insert(error):
             raise
         raise EditMovedOnError(photo.image_hash) from error
     if edit is None:
@@ -419,7 +424,7 @@ def save_edit(
 UNIQUE_VIOLATION: Final = "23505"
 
 
-def _lost_row_insert(error: IntegrityError) -> bool:
+def lost_row_insert(error: IntegrityError) -> bool:
     if getattr(error.__cause__, "sqlstate", None) == UNIQUE_VIOLATION:
         return True
     message = str(error)
@@ -463,6 +468,8 @@ def reset_edit(photo: Photo) -> None:
     the face boxes are where they were before the edit. A photo never edited
     is left alone.
     """
+    if photo.video:
+        return
     _store(photo, None, _reset, create=False)
 
 
@@ -476,7 +483,7 @@ def render_again(photo: Photo) -> bool:
     """
     for _ in range(STORE_TRIES):
         edit = PhotoEdit.objects.filter(pk=photo.pk).first()
-        if edit is None or not edit.shown:
+        if edit is None or not edit.shows_picture_edit:
             return False
         recipe = recipe_from_json(edit.settings)
         history: list[HistoryStep] = list(edit.history)
@@ -519,7 +526,10 @@ def forget_edit(photo: Photo) -> None:
     edit.width = edit.height = None
     edit.source_width = edit.source_height = None
     edit.face_boxes = {}
+    edit.trim_start = edit.trim_end = None
+    edit.trim_exact = False
     edit.save()
+    _touch(photo)
 
 
 def follow_main_file(photo: Photo) -> None:
@@ -577,7 +587,7 @@ def rotate_edit(
     """
     for _ in range(STORE_TRIES):
         edit = PhotoEdit.objects.filter(pk=photo.pk).first()
-        if edit is None or not edit.shown:
+        if edit is None or not edit.shows_picture_edit:
             return False
         check_turn_state(from_turn, turn_state(edit, 0))
         turned, history = _turned_edit(edit, angle, flip_horizontal)
@@ -714,14 +724,15 @@ def fail_lost_renditions() -> int:
     pending = list(
         PhotoEdit.objects.filter(
             rendition=PhotoEdit.Rendition.PENDING, updated_at__lt=lost_before
-        ).values_list("pk", "version")
+        ).values_list("pk", "version", "trim_start")
     )
     if not pending:
         return 0
-    queued = open_dedupe_keys(RENDITION_KEY_PREFIX)
+    queued = open_dedupe_keys(RENDITION_KEY_PREFIX) | open_dedupe_keys(TRIM_KEY_PREFIX)
     failed = 0
-    for photo_id, version in pending:
-        if rendition_key(photo_id, version) in queued:
+    for photo_id, version, trim_start in pending:
+        key = trim_key if trim_start is not None else rendition_key
+        if key(photo_id, version) in queued:
             continue
         failed += _pending(photo_id, version).update(
             rendition=PhotoEdit.Rendition.FAILED, updated_at=timezone.now()

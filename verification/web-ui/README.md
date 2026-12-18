@@ -548,6 +548,38 @@ Bounds: the home folder, 2 drives that change 3 times (2 in the mutations), any 
 A folder that was listed on a drive that came and went between two looks at the places is still shown as usable; saving
 it says that the drive is not connected. A drive that goes after the save is the scan's business (`library_root_problem`).
 
+## MovieAutosave
+
+Promises: when the movie editor says `saved` and no other tab saved the movie since, the server holds what is on screen
+(`SavedMeansStored`); this tab never overwrites a movie another tab saved unless the user chose to keep this tab's
+version or loaded the stored one first (`NoSilentOverwrite`); one save is in flight at a time (`OneInFlight`).
+
+| Action | Code |
+|---|---|
+| `Edit` | `movieAutosave.ts` `edit(draft)`: `autosaveReducer` `edited` |
+| `Send` | the debounce timer, the retry timer or `flush()` call `send()`, which goes only when `canSend` (nothing in flight, no conflict, something unsaved) |
+| `Accept` | `PUT /api/movies/<id>/` with `base_version` equal to the stored version stores the draft and answers the new version |
+| `Refuse` | the same PUT with another `base_version`: 409 `movie_moved_on` naming the stored version |
+| `Lose`, `LoseAfterStore` | the request or its answer is lost (`outcomeOfError` gives `network`), before or after the server stored it |
+| `Answer` | `send()`'s `then`: `saved` takes the answered version as the new base and marks the revision that was sent as saved; `conflicted` stops autosaving; `failed` waits for the retry |
+| `Other` | another tab saves the movie |
+| `Replace` | the user keeps this tab's version: `replace()` makes the stored version the base and saves again |
+| `Reload` | the user takes the stored version: the editor loads it and calls `reloaded(draft, version)` |
+
+Bounds: 3 edits, 2 saves by another tab, the server's version up to 7.
+
+| Config | SavedTakesLatest | AutoReplace | Kind | Expected |
+|---|---|---|---|---|
+| MovieAutosave | FALSE | FALSE | current code | ok |
+| MovieAutosaveSavedTakesLatest | TRUE | FALSE | mutation | SavedMeansStored |
+| MovieAutosaveAutoReplace | FALSE | TRUE | mutation | NoSilentOverwrite |
+
+A save whose answer is lost after the server stored it leaves the base behind, so the next save gets a 409 against this
+tab's own movie and the editor asks; keeping this tab's version is then right. Not modelled: the title, which is saved
+with the document; the export, which flushes first.
+
+Last confirmed against the code with the PR that added it.
+
 ## Needs no model
 
 - **The caption draft** (`Description.tsx`) keeps what is typed and says when the saved caption changed elsewhere.

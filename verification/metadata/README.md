@@ -1,6 +1,6 @@
 # metadata
 
-TLA+ models of the photo editor's versions and renditions, the rating write-back, the one file claim of every write to a photo's file, the edits that wait for an external drive, the date of a photo without one, whole-row saves racing user edits, and the delta-sync feed.
+TLA+ models of the photo editor's versions and renditions, a video's trim and its cut, the rating write-back, the one file claim of every write to a photo's file, the edits that wait for an external drive, the date of a photo without one, whole-row saves racing user edits, and the delta-sync feed.
 
 Run one model from this folder:
 
@@ -56,6 +56,50 @@ EditorVersions checks `NoStaleRendition`, `ReadyHasFile`, `VersionMonotonic`, `L
 - #25 (fixed): up to 1.7.0 an older save's `_after_store` that ran after a newer version's rendition was marked ready removed that rendition's file, so the row said "ready" with no file. With the task queued in the transaction this happens even with one save (`EditorVersionsReadyHasFileUnguarded`), so `_after_store` now holds the row lock and keeps a ready rendition; on Postgres the lock waits for the render's ready update to commit, on SQLite both are IMMEDIATE transactions. The same check keeps a newer save's preview from a late reset's cleanup (tests only).
 - Not modelled: a cleanup that fails after the commit (a robust `on_commit` callback: it is logged and leaves only earlier files, the save stands), the preview file, a revert (`reset_edit`). Two tabs saving on top of each other are `EditorBaseVersion` below.
 
+## VideoTrim
+
+Promise: nobody but the owner gets footage a trim cut away (a trimmed video is served to them as a cut or not at all, and never as a cut newer than the row; its poster, big thumbnail and animated clip only once they are made from that cut, and the ThumbHash and dominant colour in API answers only once the thumbnails are of the ready cut); a ready trim's cut is on disk; the trim the owner stored last is the one kept, a rescan never writes back an older one; every pending cut is queued or cutting; and with lost cut tasks, a pending cut ends in the end.
+
+| Action | Backend |
+|---|---|
+| `Save` | `PUT /api/photos/<id>/trim/` -> `apps/backend/api/editing/trims.py` `save_trim` -> `_store`: one transaction holding the `PhotoEdit` and `Photo` rows: the trim, version + 1, rendition "pending", and the cut task `cut_trim(photo_id, version)` under the dedupe key `trim:<photo id>:<version>` (`_queue_cut`), in the same transaction |
+| `Revert` | `DELETE /api/photos/<id>/trim/` -> `reset_trim` -> `_store` with `_untrim`: no trim, version + 1, rendition "none"; `on_commit(_after_revert)` |
+| `AfterRevert` | `_after_revert`: under `lock_shown_edits`, `files.remove_cuts`; with `RevertGuard` only while the row's version is still the revert's |
+| `RSLoad`, `RSStore` | `cut_again` (from the rescan's rebuild in `directory_watcher/file_handlers.py`): loads the row without a lock, then `_save_on` with the loaded trim and the loaded version as `base_version`; with `RSFence` `_store` stores nothing when the row moved on and the loop loads again (`STORE_TRIES`); it answers True once a cut is queued or the trim reverted, so the rescan leaves the thumbnails to `_after_cut` or `_after_revert` |
+| `TaskStart` | `cut_trim`: `_pending(photo_id, version).first()`, cut that trim |
+| `TaskFinish` | `_publish`: one transaction, `_pending(version).update(rendition="ready")` and, only if it matched, `files.move_into_place`; `on_commit(_after_cut)` |
+| `TaskFail` | `_fail`: ffmpeg failed, the row of that version is "failed" |
+| `AfterCut` | `_after_cut`: `files.remove_cuts(below=version)` |
+| `LoseTask` | with `CanLose`: the cut task ends without ending the rendition |
+| `Sweep` | with `Sweeps`: `renditions.py` `fail_lost_renditions`, which also reads the open `trim:` keys |
+| `RegenStart` | `render.regenerate_thumbnails` from any caller (`_after_cut`, `_after_revert`, a rotation, a regenerate job): `thumbnail_source.py` `video_thumbnail_source` picks the cut served to others, else the original |
+| `RegenFinish` | `render.py` `publish_thumbnails` -> `_record_published`: the thumbnails and `Thumbnail.cut_version`, the cut they were made from (0 in the model, null in the row, for the original); a source removed meanwhile fails the render |
+| `RegenFail` | the render fails (a full disk, ffmpeg); `trims._regenerate` only logs it |
+| `OthersThumbs` (a definition) | `trims.hides_footage(photo, thumbnails=True)` in `views/media.py` `_generate_response`: anyone but the owner gets the thumbnails of a trimmed video only while `cut_version` is the cut they are served; without `ThumbGate` whenever the video is served |
+| `OthersPlaceholder` (a definition) | `trims.placeholder_withheld` in the photo summaries (`serializers/simple.py` `summary_annotations`, `PhotoSummarySerializer`) and the sync feed (`views/sync.py`, `serialize_shared_photo_row`): anyone but the owner gets the ThumbHash and dominant colour of a trimmed video only while the rendition is ready and `cut_version` is its version, read from the rows (stricter than `OthersThumbs`, which also accepts an earlier cut on disk); without `PlaceholderGate` always |
+| `Others` (a definition) | `thumbnail_source.py` `served_cut` and `trims.video_source` for anyone but the owner: the original when not trimmed, the current cut when ready, else the newest cut on disk, else nothing (404); with `OthersGetOriginal` the original while no cut is on disk |
+
+Constants: `Tabs`, `Trims`, `MaxVer` (the bound on versions); switches `Rescans` (`cut_again` runs), `VersionCheck` (FALSE: `_publish` marks ready without the version condition), `RevertGuard`, `RSFence`, `OthersGetOriginal`, `CanLose`, `Sweeps`, `ThumbGate`, `PlaceholderGate`.
+
+Every config uses `Tabs = {t1, t2}`, `Trims = {"head", "tail"}` and `MaxVer = 4`. The `VideoTrimLostTask*` configs run `FairSpec` (weak fairness on the cleanups, the rescan's store, the cut task and the sweep) and check `PendingEnds`; the others run `Spec` and check `TypeOK`, `ReadyHasCut`, `NoUncutFootageToOthers`, `NoCutAwayThumbsToOthers`, `OthersGetAStoredCut`, `LatestUserTrimKept` and `NoStuckPending`; `VideoTrim` and `VideoTrimPlaceholderUngated` also `NoCutAwayPlaceholderToOthers`. `PlaceholderGate` is TRUE except in `VideoTrimPlaceholderUngated`.
+
+| Config | Rescans | VersionCheck | RevertGuard | RSFence | OthersGetOriginal | CanLose | Sweeps | ThumbGate | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|---|---|
+| VideoTrim | TRUE | TRUE | TRUE | TRUE | FALSE | FALSE | TRUE | TRUE | current code | ok |
+| VideoTrimLostTask | FALSE | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | current code, lost tasks | ok |
+| VideoTrimNoVersionCheck | FALSE | FALSE | TRUE | TRUE | FALSE | FALSE | TRUE | TRUE | mutation | ReadyHasCut |
+| VideoTrimRevertUnguarded | FALSE | TRUE | FALSE | TRUE | FALSE | FALSE | TRUE | TRUE | mutation | ReadyHasCut |
+| VideoTrimRescanUnfenced | TRUE | TRUE | TRUE | FALSE | FALSE | FALSE | TRUE | TRUE | mutation | LatestUserTrimKept |
+| VideoTrimOthersGetOriginal | FALSE | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | mutation | NoUncutFootageToOthers |
+| VideoTrimThumbsUngated | FALSE | TRUE | TRUE | TRUE | FALSE | FALSE | TRUE | FALSE | mutation | NoCutAwayThumbsToOthers |
+| VideoTrimPlaceholderUngated | FALSE | TRUE | TRUE | TRUE | FALSE | FALSE | TRUE | TRUE | mutation (`PlaceholderGate` FALSE) | NoCutAwayPlaceholderToOthers |
+| VideoTrimLostTaskNoSweep | FALSE | TRUE | TRUE | TRUE | FALSE | TRUE | FALSE | TRUE | mutation | liveness (`PendingEnds`) |
+
+- An earlier cut that a revert's cleanup kept (the row had moved on) is served to others until the newer cut is ready: it is still a cut, so `NoUncutFootageToOthers` holds.
+- Not modelled: a partial render (only the missing thumbnails), which keeps `cut_version` only when it read the same cut and else clears it; the library copies and cached conversions (removed in the same callbacks as the cuts), a cleanup that fails after the commit (a robust `on_commit` callback), and a new picture on rescan (`forget_edit`, which ends the trim like a revert).
+
+Last confirmed against the code of the PR that added it (`apps/backend/api/editing/trims.py`).
+
 ## EditorBaseVersion
 
 Promise: a save never replaces an edit version that its user did not choose to replace: the version the editor opened on, or the one a 409 named and they answered with **Replace with mine**. Two editors (two tabs, or a tab and another client) and a rotation or `render_again` write the same `PhotoEdit` row.
@@ -77,6 +121,8 @@ Constants: `Tabs = {t1, t2}`, `MaxVer = 4`.
 | EditorBaseVersionNoBase | FALSE | TRUE | FALSE | mutation (the web editor up to 1.7.0) | NoUnseenOverwrite |
 | EditorBaseVersionBlindReplace | TRUE | FALSE | FALSE | mutation | NoUnseenOverwrite |
 | EditorBaseVersionKeepAdopts | TRUE | TRUE | TRUE | mutation (the first version of this fix) | NoUnseenOverwrite |
+
+The trim editor takes the same steps on the same row: `useTrimPersistence` (`apps/frontend/src/components/videoeditor/trim/`) opens on the version of `GET /api/photos/<id>/trim/`, saves with that `base_version`, answers a 409 `edit_moved_on` with **Replace with mine** on the version it names, and keeps its base on **Keep editing**, so `Open`, `Send`, `Replace` and `KeepEditing` stand for it unchanged and its conflict tests are in `useTrimPersistence.test.tsx`.
 
 The regression tests are `apps/backend/api/tests/editing/test_edit_base_version.py` and the conflict tests in `apps/frontend/src/components/editor/PhotoEditor.test.tsx`. Older clients that send no `base_version` still overwrite; the model's promise holds for the web editor.
 

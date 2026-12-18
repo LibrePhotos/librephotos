@@ -62,6 +62,13 @@ def _video_length_ms(raw: str | None) -> int | None:
         return None
 
 
+def _trimmed_length_ms(row: dict[str, Any]) -> int | None:
+    start, end = row.get("edit__trim_start"), row.get("edit__trim_end")
+    if not row["video"] or start is None or end is None:
+        return None
+    return int((end - start) * 1000)
+
+
 # --------------------------------------------------------------------------- #
 # Photo summary
 # --------------------------------------------------------------------------- #
@@ -91,6 +98,8 @@ PHOTO_VALUES = (
     "thumbnail__thumbhash",
     "search_instance__search_location",
     "owner__favorite_min_rating",
+    "edit__trim_start",
+    "edit__trim_end",
 )
 
 
@@ -120,7 +129,8 @@ def serialize_photo_row(row: dict[str, Any]) -> dict[str, Any]:
         "added_on": to_ms(row["added_on"]),
         "last_modified": to_ms(row["last_modified"]),
         "type": media_type,
-        "video_length_ms": _video_length_ms(row["video_length"]),
+        "video_length_ms": _trimmed_length_ms(row)
+        or _video_length_ms(row["video_length"]),
         "rating": row["rating"],
         "is_favorite": bool(min_rating and row["rating"] >= min_rating),
         "hidden": bool(row["hidden"]),
@@ -169,8 +179,11 @@ PHOTO_ROW_FIELDS: FieldRules = {
 }
 
 
+PLACEHOLDER_WITHHELD = "placeholder_withheld"
+
+
 def serialize_shared_photo_row(
-    row: dict[str, Any], grant: LibraryGrant | None
+    row: dict[str, Any], grant: LibraryGrant | None, viewer_id: int | None = None
 ) -> dict[str, Any]:
     """``serialize_photo_row`` for a photo of someone who shares their
     library with the requester: the share's switches decide, as they do for
@@ -180,6 +193,9 @@ def serialize_shared_photo_row(
     data = serialize_photo_row(row)
     if grant is not None:
         redact(data, PHOTO_ROW_FIELDS, grant)
+    if row.get(PLACEHOLDER_WITHHELD) and row["owner_id"] != viewer_id:
+        data["dominant_color"] = None
+        data["thumbhash"] = None
     return data
 
 

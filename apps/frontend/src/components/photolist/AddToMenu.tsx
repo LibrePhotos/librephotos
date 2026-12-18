@@ -1,6 +1,6 @@
 import { ActionIcon, Menu } from "@mantine/core";
 import { IconAlbum as Album, IconPlus as Plus, IconTag as Tag } from "@tabler/icons-react";
-import React from "react";
+import React, { type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ICON_SIZE, TOOLBAR_ACTION_SIZE } from "../../uiConstants";
 import { DisabledReason } from "../common/DisabledReason";
@@ -13,10 +13,11 @@ type Props = Readonly<{
   selection: string;
   onAddToAlbum: () => void;
   onAddTags: () => void;
+  newMovie?: ReactNode;
 }>;
 
 /** The selection toolbar's "+": add the selected photos to an album or give them tags. */
-export function AddToMenu({ reason, selection, onAddToAlbum, onAddTags }: Props) {
+export function AddToMenu({ reason, selection, onAddToAlbum, onAddTags, newMovie }: Props) {
   const { t } = useTranslation();
   return (
     <Menu width={220} position="bottom-end">
@@ -46,6 +47,13 @@ export function AddToMenu({ reason, selection, onAddToAlbum, onAddTags }: Props)
         >
           {t("selectionactions.tag")}
         </Menu.Item>
+
+        {newMovie && (
+          <>
+            <Menu.Divider />
+            {newMovie}
+          </>
+        )}
       </Menu.Dropdown>
     </Menu>
   );

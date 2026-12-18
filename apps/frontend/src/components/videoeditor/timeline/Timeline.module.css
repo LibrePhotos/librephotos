@@ -1,0 +1,640 @@
+.timeline {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: var(--mantine-color-dark-8);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.scroller {
+  position: absolute;
+  inset: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  touch-action: pan-x;
+}
+
+.timeline[data-layout="phone"] .scroller {
+  scrollbar-width: none;
+}
+
+.timeline[data-layout="phone"] .scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.timeline[data-reordering] .rulerArea,
+.timeline[data-reordering] .musicBar,
+.timeline[data-reordering] .addMusic,
+.timeline[data-reordering] .titleChip,
+.timeline[data-reordering] .stem {
+  visibility: hidden;
+}
+
+.content {
+  position: relative;
+  overflow: clip;
+  contain: style;
+}
+
+.rulerArea {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 24px;
+  cursor: text;
+  border-bottom: 1px solid var(--mantine-color-dark-5);
+}
+
+.timeline[data-layout="phone"] .rulerArea {
+  height: 26px;
+  border-bottom: 0;
+}
+
+.ruler {
+  position: sticky;
+  left: 0;
+  display: block;
+  color: var(--mantine-color-dimmed);
+  border-color: var(--mantine-color-dark-3);
+  font-family: inherit;
+}
+
+.clipLane {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+
+.clipLane[data-edge="true"] {
+  cursor: ew-resize;
+}
+
+.clip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--app-video-clip-edge);
+  border-radius: 6px;
+  background: var(--app-video-clip-bg);
+  cursor: grab;
+  outline: none;
+  will-change: transform;
+}
+
+.clip:focus-visible {
+  box-shadow: 0 0 0 2px var(--mantine-color-white);
+}
+
+.photoClip {
+  border-color: var(--app-video-photo-edge);
+  background: var(--app-video-photo-bg);
+}
+
+.missingClip {
+  border-color: var(--app-video-missing-edge);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--app-video-missing-bg) 0 8px,
+    var(--mantine-color-dark-8) 8px 16px
+  );
+}
+
+.clip[data-selected] {
+  border-color: var(--app-video-selection);
+  box-shadow: inset 0 0 0 1px var(--app-video-selection);
+}
+
+.clip[data-dragging] {
+  border: 2px dashed var(--app-video-selection);
+  background: transparent;
+  box-shadow: none;
+}
+
+.clip[data-dragging] > * {
+  visibility: hidden;
+}
+
+.strip {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.strip[data-poster] {
+  background-repeat: repeat-x;
+  background-position: left center;
+  background-size: auto 100%;
+}
+
+.sound {
+  position: relative;
+  height: 22px;
+  flex: none;
+  overflow: hidden;
+  border-top: 1px solid var(--app-video-clip-edge);
+  background: var(--app-video-clip-sound);
+}
+
+.sound[data-silent] {
+  background: var(--mantine-color-dark-8);
+}
+
+.photoClip .sound {
+  border-top-color: var(--app-video-photo-edge);
+  background: var(--app-video-photo-sound);
+}
+
+.clipLabel {
+  position: absolute;
+  left: 6px;
+  top: 4px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--app-scrim-black-50);
+  color: var(--mantine-color-white);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.speedBadge {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--app-video-selection);
+  color: var(--app-video-on-selection);
+  font-weight: 700;
+}
+
+.clipName {
+  max-width: 160px;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+
+.clip[data-selected] .clipLabel {
+  left: 12px;
+}
+
+.converting {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--app-scrim-black-60);
+  color: var(--mantine-color-white);
+  font-size: 12px;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.chip {
+  position: absolute;
+  top: 0;
+  left: -13px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: var(--mantine-color-dark-1);
+  color: var(--mantine-color-dark-7);
+  box-shadow: 0 1px 3px var(--app-scrim-black-60);
+  cursor: pointer;
+}
+
+.timeline[data-layout="phone"] .chip::before {
+  content: "";
+  position: absolute;
+  inset: -12px -9px;
+}
+
+.chip[data-hover-only] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.clipLane:hover .chip[data-hover-only],
+.chip[data-hover-only]:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.chip[data-selected] {
+  background: var(--app-video-selection);
+  color: var(--app-video-on-selection);
+}
+
+.handle {
+  --trim-handle-width: 12px;
+  --trim-handle-radius: 6px;
+  --trim-grip-width: 3px;
+  --trim-grip-height: 18px;
+  --handle-hit: 24px;
+
+  position: absolute;
+  top: 0;
+  left: calc((var(--handle-hit) - var(--trim-handle-width)) / -2);
+  z-index: 9;
+  width: var(--handle-hit);
+  cursor: ew-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.handle[data-edge="end"] {
+  left: calc((var(--handle-hit) + var(--trim-handle-width)) / -2);
+}
+
+.handle[data-layout="phone"] {
+  --handle-hit: 44px;
+}
+
+.handle::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc((var(--handle-hit) - var(--trim-handle-width)) / 2);
+  width: var(--trim-handle-width);
+  background: var(--app-video-selection);
+}
+
+.handle[data-edge="start"]::before {
+  border-radius: var(--trim-handle-radius) 0 0 var(--trim-handle-radius);
+}
+
+.handle[data-edge="end"]::before {
+  border-radius: 0 var(--trim-handle-radius) var(--trim-handle-radius) 0;
+}
+
+.handle::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--trim-grip-width);
+  height: var(--trim-grip-height);
+  border-radius: 2px;
+  background: var(--app-video-on-selection);
+  transform: translate(-50%, -50%);
+}
+
+.handle:focus-visible::before {
+  box-shadow: 0 0 0 2px var(--mantine-color-white);
+}
+
+.trimLabel {
+  position: absolute;
+  top: -26px;
+  left: 0;
+  z-index: 6;
+  translate: -50% 0;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--app-video-selection);
+  color: var(--app-video-on-selection);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.ghost {
+  position: absolute;
+  top: -6px;
+  left: 0;
+  z-index: 7;
+  overflow: hidden;
+  border: 2px solid var(--app-video-selection);
+  border-radius: 6px;
+  background: var(--app-video-clip-bg);
+  box-shadow: 0 8px 20px var(--app-scrim-black-60);
+  pointer-events: none;
+}
+
+.ghostPicture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.addEnd {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+  border: 1.5px dashed var(--mantine-color-dark-3);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mantine-color-dark-1);
+  cursor: pointer;
+}
+
+.addEnd:hover {
+  border-color: var(--mantine-color-dark-1);
+  color: var(--mantine-color-white);
+}
+
+.titleChip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: 1px solid var(--app-video-title-edge);
+  border-radius: 6px;
+  background: var(--app-video-title-bg);
+  color: var(--app-video-title-text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: grab;
+  touch-action: none;
+}
+
+.timeline[data-layout="phone"] .titleChip,
+.timeline[data-layout="phone"] .musicBar,
+.timeline[data-layout="phone"] .addMusic {
+  overflow: visible;
+}
+
+.timeline[data-layout="phone"] .titleChip::before,
+.timeline[data-layout="phone"] .musicBar::before,
+.timeline[data-layout="phone"] .addMusic::before {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+
+.timeline[data-layout="phone"] .musicBar::before,
+.timeline[data-layout="phone"] .addMusic::before {
+  inset: -5px 0;
+}
+
+.titleChip[data-selected] {
+  border-color: var(--app-video-selection);
+  box-shadow: inset 0 0 0 1px var(--app-video-selection);
+}
+
+.chipText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stem {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2px;
+  background: var(--app-video-title-edge);
+  pointer-events: none;
+}
+
+.musicBar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--app-video-music-edge);
+  border-radius: 6px;
+  background: var(--app-video-music-bg);
+  cursor: pointer;
+  text-align: start;
+}
+
+.musicBar[data-selected] {
+  border-color: var(--app-video-selection);
+  box-shadow: inset 0 0 0 1px var(--app-video-selection);
+}
+
+.musicWave {
+  top: 1px;
+  color: var(--app-video-music);
+  opacity: 0.85;
+}
+
+.musicLabel {
+  position: sticky;
+  left: 8px;
+  top: 3px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 3px 8px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--app-scrim-black-40);
+  color: var(--app-video-music-text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.addMusic {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px dashed var(--app-video-music-edge);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--app-video-music-text);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.playhead {
+  position: absolute;
+  top: 0;
+  left: -1px;
+  bottom: 0;
+  z-index: 8;
+  width: 2px;
+  background: var(--app-video-playhead);
+  cursor: ew-resize;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.playhead::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -6px;
+  border: 7px solid transparent;
+  border-top: 9px solid var(--app-video-playhead);
+  pointer-events: auto;
+}
+
+.playhead::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -5px;
+  width: 12px;
+  height: 24px;
+  pointer-events: auto;
+}
+
+.skimmer {
+  position: absolute;
+  top: 24px;
+  left: 0;
+  bottom: 0;
+  z-index: 7;
+  width: 1px;
+  background: var(--app-video-skimmer);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.skimmer[data-shown="true"] {
+  visibility: visible;
+}
+
+.skimmerLabel {
+  position: absolute;
+  top: -22px;
+  left: 0;
+  translate: -50% 0;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--app-video-skimmer);
+  color: var(--app-video-on-skimmer);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.centerLine {
+  position: absolute;
+  top: 4px;
+  bottom: 0;
+  left: 50%;
+  z-index: 8;
+  width: 2px;
+  translate: -1px 0;
+  background: var(--app-video-playhead-phone);
+  pointer-events: none;
+}
+
+.centerLine::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 0 0 6px 6px;
+  background: var(--app-video-playhead-phone);
+}
+
+.phoneAdd {
+  position: absolute;
+  top: 40px;
+  right: 8px;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--mantine-color-white);
+  color: var(--mantine-color-black);
+  box-shadow: 0 2px 10px var(--app-scrim-black-60);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
+
+.dropMarker {
+  position: absolute;
+  left: 0;
+  z-index: 40;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--app-video-selection);
+  pointer-events: none;
+}
+
+@media (pointer: coarse) {
+  .handle {
+    --handle-hit: 44px;
+  }
+
+  .chip::before {
+    content: "";
+    position: absolute;
+    inset: -12px -9px;
+  }
+
+  .titleChip,
+  .musicBar,
+  .addMusic {
+    overflow: visible;
+  }
+
+  .titleChip::before {
+    content: "";
+    position: absolute;
+    inset: -8px 0;
+  }
+
+  .musicBar::before,
+  .addMusic::before {
+    content: "";
+    position: absolute;
+    inset: -5px 0;
+  }
+}

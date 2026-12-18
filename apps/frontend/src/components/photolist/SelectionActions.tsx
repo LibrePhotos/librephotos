@@ -25,6 +25,7 @@ import { copyToClipboard } from "../../util/util";
 import { PersonRemovePhotosModal } from "../album/PersonRemovePhotosModal";
 import { DisabledReason } from "../common/DisabledReason";
 import { ModalDownloadOptions } from "../modals/ModalDownloadOptions";
+import { SelectionNewMovieItem } from "../movies/SelectionNewMovieItem";
 import { shareReach } from "../sharing/shareReach";
 import { useShowsSharing } from "../sharing/useShowsSharing";
 import { AddToMenu } from "./AddToMenu";
@@ -167,7 +168,13 @@ export function SelectionActions(props: Readonly<Props>) {
         onDownload={openDownloadModal}
         onDone={resetSelection}
       />
-      <AddToMenu reason={noSelection} selection={selection} onAddToAlbum={onAddToAlbum} onAddTags={onAddTags} />
+      <AddToMenu
+        reason={noSelection}
+        selection={selection}
+        onAddToAlbum={onAddToAlbum}
+        onAddTags={onAddTags}
+        newMovie={<SelectionNewMovieItem selected={selected} />}
+      />
 
       {/* Wide enough for the one-line notes under Hide and Archive; its right edge on the bar's. */}
       <Menu width={260} position="bottom-end" offset={{ mainAxis: 14, alignmentAxis: -24 }}>

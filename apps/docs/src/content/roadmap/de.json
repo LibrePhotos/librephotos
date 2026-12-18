@@ -31,6 +31,10 @@
     "title": "Freigabelinks mit Passwort",
     "body": "Ein öffentlicher Link, der nach einem Passwort fragt, bevor er das Album oder Foto zeigt."
   },
+  "video-editor": {
+    "title": "Videos trimmen und Filme machen",
+    "body": "Den Anfang und das Ende eines Videos abschneiden oder Clips und Fotos zu einem kurzen Film verbinden, ohne die Originale zu ändern."
+  },
   "photo-editor": {
     "title": "Foto-Editor mit RAW",
     "body": "Zuschneiden, Begradigen, Filter und Anpassungen, die das Original nie verändern, auch bei RAW-Dateien."

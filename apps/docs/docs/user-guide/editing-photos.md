@@ -26,7 +26,7 @@ thumbnails, not in your photo folders.
   button.
 - **Still pictures:** JPEG, PNG, HEIC, WebP and the other image formats LibrePhotos shows, and RAW
   files (see [RAW files](#raw-files)).
-- **Not videos.**
+- **Not videos.** <Since version="1.10.0" /> Videos have their own [trim editor](./editing-videos.md).
 
 The editor runs in your browser and needs WebGL 2, which every current browser has. In a browser
 without it, the edit button stays visible but does nothing, and its tooltip says *This browser

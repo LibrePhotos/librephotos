@@ -5,7 +5,7 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { DisabledReason } from "../common/DisabledReason";
 import { downloadPhotoFile } from "./downloadPhotoFile";
-import { photoToGiveAway, WAITING_REASONS } from "./editedDownloads";
+import { photoToGiveAway, waitingReason } from "./editedDownloads";
 import { TOOLBAR_BUTTON, TOOLBAR_ICON_SIZE } from "./LightboxToolbarButton";
 
 export function DownloadButton({ photo }: Readonly<{ photo: Photo }>) {
@@ -13,7 +13,11 @@ export function DownloadButton({ photo }: Readonly<{ photo: Photo }>) {
   const shown = photoToGiveAway(photo);
   const label = t("sharing.reach.download");
   return (
-    <DisabledReason reason={shown.kind !== "ready" && t(WAITING_REASONS[shown.kind])} label={label} position="bottom">
+    <DisabledReason
+      reason={shown.kind !== "ready" && t(waitingReason(photo, shown.kind))}
+      label={label}
+      position="bottom"
+    >
       <ActionIcon
         {...TOOLBAR_BUTTON}
         aria-label={label}

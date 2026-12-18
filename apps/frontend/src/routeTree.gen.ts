@@ -41,6 +41,8 @@ import { Route as ProtectedAdminErrorReportsRouteImport } from './routes/_protec
 import { Route as ProtectedAlbumIndexRouteImport } from './routes/_protected/album/index'
 import { Route as ProtectedJobsIndexRouteImport } from './routes/_protected/jobs/index'
 import { Route as ProtectedJobsIdRouteImport } from './routes/_protected/jobs/$id'
+import { Route as ProtectedMoviesIndexRouteImport } from './routes/_protected/movies.index'
+import { Route as ProtectedMoviesIdRouteImport } from './routes/_protected/movies.$id'
 import { Route as ProtectedOrganizingTabRouteImport } from './routes/_protected/organizing.$tab'
 import { Route as ProtectedPhotoIdRouteImport } from './routes/_protected/photo.$id'
 import { Route as ProtectedSearchIndexRouteImport } from './routes/_protected/search.index'
@@ -249,6 +251,16 @@ const ProtectedJobsIndexRoute = ProtectedJobsIndexRouteImport.update({
 const ProtectedJobsIdRoute = ProtectedJobsIdRouteImport.update({
   id: '/jobs/$id',
   path: '/jobs/$id',
+  getParentRoute: () => ProtectedRouteRoute,
+} as any)
+const ProtectedMoviesIndexRoute = ProtectedMoviesIndexRouteImport.update({
+  id: '/movies/',
+  path: '/movies/',
+  getParentRoute: () => ProtectedRouteRoute,
+} as any)
+const ProtectedMoviesIdRoute = ProtectedMoviesIdRouteImport.update({
+  id: '/movies/$id',
+  path: '/movies/$id',
   getParentRoute: () => ProtectedRouteRoute,
 } as any)
 const ProtectedOrganizingTabRoute = ProtectedOrganizingTabRouteImport.update({
@@ -497,6 +509,7 @@ export interface FileRoutesByFullPath {
   '/public/': typeof PublicIndexRoute
   '/admin/error-reports': typeof ProtectedAdminErrorReportsRoute
   '/jobs/$id': typeof ProtectedJobsIdRoute
+  '/movies/$id': typeof ProtectedMoviesIdRoute
   '/organizing/$tab': typeof ProtectedOrganizingTabRoute
   '/photo/$id': typeof ProtectedPhotoIdRoute
   '/search/$query': typeof ProtectedSearchQueryRoute
@@ -513,6 +526,7 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof ProtectedAdminIndexRoute
   '/album/': typeof ProtectedAlbumIndexRoute
   '/jobs/': typeof ProtectedJobsIndexRoute
+  '/movies/': typeof ProtectedMoviesIndexRoute
   '/search/': typeof ProtectedSearchIndexRoute
   '/sharing/': typeof ProtectedSharingIndexRoute
   '/statistics/': typeof ProtectedStatisticsIndexRoute
@@ -569,6 +583,7 @@ export interface FileRoutesByTo {
   '/public': typeof PublicIndexRoute
   '/admin/error-reports': typeof ProtectedAdminErrorReportsRoute
   '/jobs/$id': typeof ProtectedJobsIdRoute
+  '/movies/$id': typeof ProtectedMoviesIdRoute
   '/organizing/$tab': typeof ProtectedOrganizingTabRoute
   '/photo/$id': typeof ProtectedPhotoIdRoute
   '/search/$query': typeof ProtectedSearchQueryRoute
@@ -585,6 +600,7 @@ export interface FileRoutesByTo {
   '/admin': typeof ProtectedAdminIndexRoute
   '/album': typeof ProtectedAlbumIndexRoute
   '/jobs': typeof ProtectedJobsIndexRoute
+  '/movies': typeof ProtectedMoviesIndexRoute
   '/search': typeof ProtectedSearchIndexRoute
   '/sharing': typeof ProtectedSharingIndexRoute
   '/statistics': typeof ProtectedStatisticsIndexRoute
@@ -645,6 +661,7 @@ export interface FileRoutesById {
   '/public/': typeof PublicIndexRoute
   '/_protected/admin/error-reports': typeof ProtectedAdminErrorReportsRoute
   '/_protected/jobs/$id': typeof ProtectedJobsIdRoute
+  '/_protected/movies/$id': typeof ProtectedMoviesIdRoute
   '/_protected/organizing/$tab': typeof ProtectedOrganizingTabRoute
   '/_protected/photo/$id': typeof ProtectedPhotoIdRoute
   '/_protected/search/$query': typeof ProtectedSearchQueryRoute
@@ -661,6 +678,7 @@ export interface FileRoutesById {
   '/_protected/admin/': typeof ProtectedAdminIndexRoute
   '/_protected/album/': typeof ProtectedAlbumIndexRoute
   '/_protected/jobs/': typeof ProtectedJobsIndexRoute
+  '/_protected/movies/': typeof ProtectedMoviesIndexRoute
   '/_protected/search/': typeof ProtectedSearchIndexRoute
   '/_protected/sharing/': typeof ProtectedSharingIndexRoute
   '/_protected/statistics/': typeof ProtectedStatisticsIndexRoute
@@ -721,6 +739,7 @@ export interface FileRouteTypes {
     | '/public/'
     | '/admin/error-reports'
     | '/jobs/$id'
+    | '/movies/$id'
     | '/organizing/$tab'
     | '/photo/$id'
     | '/search/$query'
@@ -737,6 +756,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/album/'
     | '/jobs/'
+    | '/movies/'
     | '/search/'
     | '/sharing/'
     | '/statistics/'
@@ -793,6 +813,7 @@ export interface FileRouteTypes {
     | '/public'
     | '/admin/error-reports'
     | '/jobs/$id'
+    | '/movies/$id'
     | '/organizing/$tab'
     | '/photo/$id'
     | '/search/$query'
@@ -809,6 +830,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/album'
     | '/jobs'
+    | '/movies'
     | '/search'
     | '/sharing'
     | '/statistics'
@@ -868,6 +890,7 @@ export interface FileRouteTypes {
     | '/public/'
     | '/_protected/admin/error-reports'
     | '/_protected/jobs/$id'
+    | '/_protected/movies/$id'
     | '/_protected/organizing/$tab'
     | '/_protected/photo/$id'
     | '/_protected/search/$query'
@@ -884,6 +907,7 @@ export interface FileRouteTypes {
     | '/_protected/admin/'
     | '/_protected/album/'
     | '/_protected/jobs/'
+    | '/_protected/movies/'
     | '/_protected/search/'
     | '/_protected/sharing/'
     | '/_protected/statistics/'
@@ -1160,6 +1184,20 @@ declare module '@tanstack/react-router' {
       path: '/jobs/$id'
       fullPath: '/jobs/$id'
       preLoaderRoute: typeof ProtectedJobsIdRouteImport
+      parentRoute: typeof ProtectedRouteRoute
+    }
+    '/_protected/movies/': {
+      id: '/_protected/movies/'
+      path: '/movies'
+      fullPath: '/movies/'
+      preLoaderRoute: typeof ProtectedMoviesIndexRouteImport
+      parentRoute: typeof ProtectedRouteRoute
+    }
+    '/_protected/movies/$id': {
+      id: '/_protected/movies/$id'
+      path: '/movies/$id'
+      fullPath: '/movies/$id'
+      preLoaderRoute: typeof ProtectedMoviesIdRouteImport
       parentRoute: typeof ProtectedRouteRoute
     }
     '/_protected/organizing/$tab': {
@@ -1477,6 +1515,7 @@ interface ProtectedRouteRouteChildren {
   ProtectedVideosRoute: typeof ProtectedVideosRoute
   ProtectedIndexRoute: typeof ProtectedIndexRoute
   ProtectedJobsIdRoute: typeof ProtectedJobsIdRoute
+  ProtectedMoviesIdRoute: typeof ProtectedMoviesIdRoute
   ProtectedOrganizingTabRoute: typeof ProtectedOrganizingTabRoute
   ProtectedPhotoIdRoute: typeof ProtectedPhotoIdRoute
   ProtectedSearchQueryRoute: typeof ProtectedSearchQueryRoute
@@ -1490,6 +1529,7 @@ interface ProtectedRouteRouteChildren {
   ProtectedStatisticsWordcloudsRoute: typeof ProtectedStatisticsWordcloudsRoute
   ProtectedAlbumIndexRoute: typeof ProtectedAlbumIndexRoute
   ProtectedJobsIndexRoute: typeof ProtectedJobsIndexRoute
+  ProtectedMoviesIndexRoute: typeof ProtectedMoviesIndexRoute
   ProtectedSearchIndexRoute: typeof ProtectedSearchIndexRoute
   ProtectedSharingIndexRoute: typeof ProtectedSharingIndexRoute
   ProtectedStatisticsIndexRoute: typeof ProtectedStatisticsIndexRoute
@@ -1539,6 +1579,7 @@ const ProtectedRouteRouteChildren: ProtectedRouteRouteChildren = {
   ProtectedVideosRoute: ProtectedVideosRoute,
   ProtectedIndexRoute: ProtectedIndexRoute,
   ProtectedJobsIdRoute: ProtectedJobsIdRoute,
+  ProtectedMoviesIdRoute: ProtectedMoviesIdRoute,
   ProtectedOrganizingTabRoute: ProtectedOrganizingTabRoute,
   ProtectedPhotoIdRoute: ProtectedPhotoIdRoute,
   ProtectedSearchQueryRoute: ProtectedSearchQueryRoute,
@@ -1552,6 +1593,7 @@ const ProtectedRouteRouteChildren: ProtectedRouteRouteChildren = {
   ProtectedStatisticsWordcloudsRoute: ProtectedStatisticsWordcloudsRoute,
   ProtectedAlbumIndexRoute: ProtectedAlbumIndexRoute,
   ProtectedJobsIndexRoute: ProtectedJobsIndexRoute,
+  ProtectedMoviesIndexRoute: ProtectedMoviesIndexRoute,
   ProtectedSearchIndexRoute: ProtectedSearchIndexRoute,
   ProtectedSharingIndexRoute: ProtectedSharingIndexRoute,
   ProtectedStatisticsIndexRoute: ProtectedStatisticsIndexRoute,

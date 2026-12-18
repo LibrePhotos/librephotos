@@ -20,7 +20,12 @@ from django.utils import timezone
 from PIL import Image
 
 from api.editing.faces import place_after_regeneration
-from api.editing.thumbnail_source import shows_edit, thumbnail_source
+from api.editing.thumbnail_source import (
+    VideoInput,
+    shows_edit,
+    thumbnail_source,
+    video_thumbnail_source,
+)
 from api.lazy_import import LazyModule
 from api.mime import EXIF_ORIENTED_EXTENSIONS, extension
 from api.models.photo import Photo
@@ -775,15 +780,17 @@ def _original_of(thumbnail: Thumbnail) -> str:
     return path
 
 
-def _try_clip(thumbnail: Thumbnail, path: str, has_still: bool) -> bool:
+def _try_clip(
+    thumbnail: Thumbnail, footage: VideoInput, path: str, has_still: bool
+) -> bool:
     photo = thumbnail.photo
     try:
         create_animated_thumbnail(
-            input_path=_original_of(thumbnail),
+            input_path=footage.path,
             output_height=SQUARE_THUMBNAIL_HEIGHTS[CLIP[0]],
             output_path=STAGED_THUMBNAIL_DIR,
             hash=_staged_stem(path),
-            transfer=photo.video_color_transfer,
+            transfer=footage.transfer,
         )
     except VideoThumbnailTimeoutError as error:
         if not has_still:
@@ -797,17 +804,25 @@ def _staged_stem(path: str) -> str:
     return os.path.splitext(os.path.basename(path))[0]
 
 
+class Rendered(NamedTuple):
+    made: list[Output]
+    footage: VideoInput | None
+
+
 def _render_video(
     thumbnail: Thumbnail, targets: Mapping[Output, str], still_required: bool
-) -> list[Output]:
+) -> Rendered:
     photo = thumbnail.photo
-    if BIG in targets:
+    footage = None
+    if BIG in targets or CLIP in targets:
+        footage = video_thumbnail_source(photo, _original_of(thumbnail))
+    if BIG in targets and footage is not None:
         create_thumbnail_for_video(
-            input_path=_original_of(thumbnail),
+            input_path=footage.path,
             output_path=STAGED_THUMBNAIL_DIR,
             hash=_staged_stem(targets[BIG]),
             file_type=BIG[1],
-            transfer=photo.video_color_transfer,
+            transfer=footage.transfer,
         )
     made = list(targets)
     if STILL in targets:
@@ -818,16 +833,20 @@ def _render_video(
     has_still = STILL in made or (
         STILL not in targets and _on_disk(photo.image_hash, STILL)
     )
-    if CLIP in targets and not _try_clip(thumbnail, targets[CLIP], has_still):
+    if (
+        CLIP in targets
+        and footage is not None
+        and not _try_clip(thumbnail, footage, targets[CLIP], has_still)
+    ):
         made.remove(CLIP)
-    return made
+    return Rendered(made, footage)
 
 
 def _render_outputs(
     thumbnail: Thumbnail, targets: Mapping[Output, str], still_required: bool
-) -> list[Output]:
+) -> Rendered:
     if not targets:
-        return []
+        return Rendered([], None)
     os.makedirs(os.path.dirname(next(iter(targets.values()))), exist_ok=True)
     if thumbnail.photo.video:
         return _render_video(thumbnail, targets, still_required)
@@ -838,7 +857,7 @@ def _render_outputs(
         input_path = _original_of(thumbnail)
     files = {directory: path for (directory, _), path in targets.items()}
     _write_static_thumbnails(input_path, files, targets[BIG], orientation)
-    return list(targets)
+    return Rendered(list(targets), None)
 
 
 def _remove_clip_on_commit(photo_hash: str) -> None:
@@ -905,6 +924,7 @@ class StagedThumbnails:
     source: str
     square: Output | None
     whole: bool
+    footage: VideoInput | None = None
 
 
 def request_thumbnails(photo: Photo, thumbnail_id: uuid.UUID) -> int:
@@ -1004,7 +1024,7 @@ def stage_thumbnails(
     if targets:
         remove_abandoned_staged_thumbnails()
     try:
-        made = _render_outputs(thumbnail, targets, still_required)
+        made, footage = _render_outputs(thumbnail, targets, still_required)
     except Exception:
         _discard_paths(targets.values())
         raise
@@ -1018,6 +1038,7 @@ def stage_thumbnails(
         source=photo.main_file_id or "",
         square=CLIP if animated else STILL,
         whole=len(targets) == len(outputs),
+        footage=footage,
     )
 
 
@@ -1082,6 +1103,7 @@ PUBLISHED_FIELDS: Final = (
     "render_version",
     "rendered_version",
     "rendered_from",
+    "cut_version",
     "revision",
     "aspect_ratio",
     "dominant_color",
@@ -1112,8 +1134,22 @@ def _record_published(
             fields["rendered_from"] = staged.source
     if new_picture:
         fields["revision"] = F("revision") + 1
+    if staged.footage is not None:
+        fields["cut_version"] = _cut_shown(thumbnail, staged)
     Thumbnail.objects.filter(pk=thumbnail.pk).update(**fields)
     thumbnail.refresh_from_db(fields=PUBLISHED_FIELDS)
+
+
+def _cut_shown(thumbnail: Thumbnail, staged: StagedThumbnails) -> int | None:
+    cut = staged.footage.cut if staged.footage is not None else None
+    if staged.whole:
+        return cut
+    shown = (
+        Thumbnail.objects.filter(pk=thumbnail.pk)
+        .values_list("cut_version", flat=True)
+        .get()
+    )
+    return cut if shown == cut else None
 
 
 def _remove_other_files(staged: StagedThumbnails, photo_hash: str) -> None:

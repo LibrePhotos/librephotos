@@ -440,6 +440,87 @@ Left out: the rows `_record_published` writes after the files (see RotateRegen),
 
 Last confirmed against the code at the commit that added it (1.9.0). VideoRebuild was compared again when a video whose ffmpeg Windows does not let start became a `VideoToolBlockedError`, logged once as a warning (1.9.0): a subclass of `VideoThumbnailError` raised where the render failed before, so no step changed.
 
+## MovieExport
+
+Promise: an export of a movie is imported into the library at most once, holds the version it was started for, imports nothing once the movie is deleted or the export cancelled, and the state the movie shows is `done` exactly when its video is in the library.
+
+| Action | Backend (`apps/backend/api/movies/`) |
+|---|---|
+| `Save` | `store.py` `save_movie`: `base_version` checked and bumped under the movie's row lock |
+| `Start(j)` | `exports.py` `start_export` / `_queue`: under the row lock no export runs; the snapshot is renamed into `exports/<job id>/`, the job and task are queued, the last export's folder is removed |
+| `Claim(j)` | `export_movie`: the movie pointing at the job and its version, else the orphan job is cancelled; `LongRunningJob.claim`, and the folder of a job that has ended is removed |
+| `Render(j)` | `_finish`, `_render`: a movie whose `export_photo` is set needs nothing more; else `movie.mp4` is rendered from the snapshot |
+| `Import(j)` | `_import`: one transaction holding the movie row, only while the movie exists, points at the job and the job is open; the photo holding the same content is reused |
+| `Finish(j)` | `job.complete`, then the folder is removed |
+| `Stop(j)` | a cancel seen by the render's check, or any failure: the folder is removed and an open job fails |
+| `Kill(j)` | the worker dies; `_settle_job` puts the row back to queued and the task is delivered again |
+| `Cancel` | `cancel_running` (`DELETE .../export/`, a movie's deletion): not once the movie has its `export_photo`; a task taken off the queue has its folder removed |
+| `JobsCancel(j)` | the job list's cancel, `LongRunningJob.cancel` at any time |
+| `Delete` | `store.py` `delete_movie`: cancels, deletes the row and `protected_media/movies/<id>/` |
+
+`Reported` is `export_state`. Constants: `Jobs` (exports in a row), `MaxVersion`, `MaxDeliveries`; `Dedupe`, `Guarded`, `Snapshot`, `PhotoFirst` and `CleanEnded` are TRUE in the code; `JobListCancel` turns on `JobsCancel`, after which a folder can stay until the movie's next export or deletion (`LeftBehindOnlyCurrent`), so `FilesGo` is checked without it.
+
+| Config | Jobs | MaxVersion | MaxDeliveries | Kind | Expected |
+|---|---|---|---|---|---|
+| MovieExport | {1, 2} | 3 | 2 | current code | ok |
+| MovieExportFilesGo | {1, 2} | 3 | 2 | current code, without the job list's cancel | ok |
+| MovieExportNoDedupe | {1, 2} | 3 | 2 | mutation: a retried task renders and imports again | OneImportPerExport |
+| MovieExportUnguarded | {1, 2} | 3 | 2 | mutation: the import does not check the movie row | NoStrayImport |
+| MovieExportLiveDocument | {1, 2} | 3 | 2 | mutation: the task renders the saved document | SnapshotVersion |
+| MovieExportJobFirst | {1, 2} | 3 | 2 | mutation: the state reads the job before the photo | ReportedMatchesLibrary |
+| MovieExportLeftBehind | {1, 2} | 3 | 2 | mutation: an ended job's task and a cancel keep the folder | liveness FilesGo |
+
+Not modelled: the wording of `error` in `Reported` (a failed export keeps one plain sentence: the person's problem from an `ExportProblemError`, else a fixed sentence; it changes no state), the render itself (one task, its ffmpeg children killed on any exit), the music upload (a converted file renamed in under the row lock, the old one removed after commit; converted in the request within 50 s and the `ffmpeg_budget` thread share, a timeout leaving nothing), and the sync events of the import, which are an upload's.
+
+Last confirmed against the code at the commit that added it (1.10.0).
+
+## MovieDate
+
+Promise: an exported movie has a date from the moment its row commits, the export's local time in the owner's time zone with its offset, and the import task and every rescan keep that date; only the person makes it a date set by hand.
+
+| Action | Backend (`apps/backend/api/`) |
+|---|---|
+| `Import` | `movies/exports.py` `_import`: one transaction creates the photo row (`create_new_image`) and dates it from the file (`_date` -> `metadata/photo_datetime.py` `extract_date_time`) before it commits, with `DateInImport`; the import task is queued in it, without a device time |
+| `ImportTask` | `jobs/upload_import.py` `import_uploaded_photo` -> `process_uploaded_photo` -> `_read_metadata` -> `extract_date_time` |
+| `Rescan` | a rescan of the file (`extract_date_time`) or Read dates again (`reapply_date_rules`), at any time after the commit |
+| `SetByHand` | the person sets `Photo.timestamp`, which wins over the rules |
+
+`Read` is what the owner's date rules find in the file: with `WriteKeys` (`movies/ffmpeg_args.py` `encode_movie_args` writes `com.apple.quicktime.creationdate` with the offset, `+use_metadata_tags`) the rule "Local time from the video's QuickTime:CreationDate tag" (id 17) reads the export's local time before the file-name rule (id 3); without it only the UTC `creation_time` is there, read by rule 4 after the file name, so a title with a date (`TitleDated`) wins.
+
+| Config | DateInImport | WriteKeys | TitleDated | Kind | Expected |
+|---|---|---|---|---|---|
+| MovieDate | TRUE | TRUE | TRUE | current code | ok |
+| MovieDateUndatedRow | FALSE | TRUE | TRUE | the code before: the row committed undated | DatedWhenListed |
+| MovieDateNoKeys | TRUE | FALSE | TRUE | mutation: no CreationDate key in the file | ExportDate |
+
+Not modelled: an exif service that cannot be reached during the import (`_date` logs it and the import task dates the row, as before), a user whose saved rule list lacks rule 17 (rule 4 then gives the same time and offset, after the file-name rule), and a person who changes their time zone between the export and a rescan (the key carries the offset, so the date stays).
+
+Last confirmed against the code of the PR that added it.
+
+## MovieDuplicate
+
+Promise: a copy of a movie that says it has music has its own music file, and a duplicate that fails leaves no file behind.
+
+| Action | Backend (`apps/backend/api/movies/`) |
+|---|---|
+| `DLock` | `store.py` `duplicate_movie`: one transaction, the source's row under `select_for_update`, its `music_file` read |
+| `DLink` | `files.link_or_copy` of the music into `protected_media/movies/<copy id>/` under a new name; a file gone meanwhile raises |
+| `DCommit` | `Movie.objects.create` of the copy with that music, and the commit |
+| `DLinkAfter` | only with `CommitFirst`: the link after the commit |
+| `DFail` | any exception before the commit: rollback, and with `Cleanup` `files.remove_path` of the copy's folder |
+| `DCrash` | the process is killed before the commit |
+| `SrcClear` | `set_music` or `clear_music` on the source, under the same row lock; the old file is removed after its commit |
+
+| Config | Cleanup | CommitFirst | Kind | Expected |
+|---|---|---|---|---|
+| MovieDuplicate | TRUE | FALSE | current code | ok |
+| MovieDuplicateNoCleanup | FALSE | FALSE | mutation: a failed duplicate keeps the folder | NoStrayFile |
+| MovieDuplicateCommitFirst | TRUE | TRUE | mutation: the row is committed before the music is linked | CopyMusicOnDisk |
+
+A process killed between the link and the commit leaves the copy's folder without a row (`NoStrayFile` allows it after `DCrash`): nothing removes it, as nothing removes a music upload's part file killed the same way. Not modelled: two duplicates of one movie, which only read the source and write folders of their own.
+
+Last confirmed against the code at the commit that added it (1.10.0).
+
 ## Not modelled
 
 - The memory-mapped copies of the ONNX models (`_write_mapped` in `apps/backend/service/onnx_session.py`) are staged in a folder named after the process id and put in place by two renames, the weights and then the model. Two processes write the same bytes; two containers on one data folder can have the same process id and then share the staging folder, which is not covered.

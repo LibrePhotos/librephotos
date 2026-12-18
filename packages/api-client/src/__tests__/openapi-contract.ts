@@ -29,6 +29,7 @@ import { z } from "zod";
 export interface SchemaNode {
   type?: string | string[];
   format?: string;
+  pattern?: string;
   nullable?: boolean;
   enum?: unknown[];
   const?: unknown;
@@ -51,6 +52,7 @@ export const SchemaNode: z.ZodType<SchemaNode> = z.lazy(() =>
   z.object({
     type: z.union([z.string(), z.string().array()]).optional(),
     format: z.string().optional(),
+    pattern: z.string().optional(),
     nullable: z.boolean().optional(),
     enum: z.unknown().array().optional(),
     const: z.unknown().optional(),
@@ -90,6 +92,7 @@ interface Shape {
   zodName?: string;
   /** The string format, e.g. "uuid". */
   format?: string;
+  pattern?: string;
   /** Read with `IntegerId`: a number, also accepted as a string of digits. */
   integerId?: boolean;
 }
@@ -153,6 +156,7 @@ function merge(shapes: Shape[]): Shape {
     merged.ref ??= shape.ref;
     merged.zodName ??= shape.zodName;
     merged.format ??= shape.format;
+    merged.pattern ??= shape.pattern;
     merged.integerId ||= shape.integerId === true;
   }
   return merged;
@@ -190,6 +194,7 @@ export function toShape(node: SchemaNode, components: Record<string, SchemaNode>
   shape.nullable = node.nullable === true;
   if (node["x-zod"] !== undefined) shape.zodName = node["x-zod"];
   if (node.format !== undefined) shape.format = node.format;
+  if (node.pattern !== undefined) shape.pattern = node.pattern;
 
   const declared = node.type === undefined ? [] : Array.isArray(node.type) ? node.type : [node.type];
   const values = node.enum ?? (node.const !== undefined ? [node.const] : []);
@@ -241,7 +246,8 @@ export function zodToNode(schema: z.ZodType, names: ReadonlyMap<object, string>)
 function isStringId(path: string, zod: Shape, server: Shape): boolean {
   const name = path.split(".").pop()?.replace(/\[\]$/, "");
   const stringOnly = server.types.size === 1 && server.types.has("string");
-  return stringOnly && server.format !== "uuid" && (zod.integerId === true || name === "id");
+  const clientKey = server.format === "uuid" || server.pattern !== undefined;
+  return stringOnly && !clientKey && (zod.integerId === true || name === "id");
 }
 
 function describe(shape: Shape): string {

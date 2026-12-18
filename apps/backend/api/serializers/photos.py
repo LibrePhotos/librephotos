@@ -26,6 +26,7 @@ from api.drf.params import (
 )
 from api.drf.request_user import request_user
 from api.editing.recipe import changes_geometry, recipe_from_json
+from api.editing.trims import trimmed_length
 from api.faces.recipients import faces_shown_to, is_named
 from api.geocode.photo_location import GeocodeStatus, geocode_status, has_place
 from api.metadata import edits
@@ -59,6 +60,7 @@ from api.serializers.photo_metadata import (
     PhotoMetadataSummarySerializer,
     PhotoRightsSerializer,
 )
+from api.serializers.photo_trims import PhotoTrimSummarySerializer
 from api.serializers.PhotosGroupedByDate import PhotosGroupedByDate
 from api.serializers.simple import (
     THUMBNAIL_VERSION,
@@ -66,7 +68,10 @@ from api.serializers.simple import (
     SimpleUserSerializer,
     has_animated_preview,
     has_video_poster,
-    thumbnail_version_annotation,
+    length_text,
+    placeholder_withheld_from,
+    summary_annotations,
+    video_length_of,
 )
 from api.sharing.grants import (
     DETAIL_FIELDS,
@@ -219,10 +224,7 @@ class PhotoSummarySerializer(serializers.ModelSerializer):
             return ""
 
     def get_video_length(self, obj: Photo) -> str:
-        if obj.video_length:
-            return obj.video_length
-        else:
-            return ""
+        return video_length_of(obj)
 
     def get_is_hdr(self, obj: Photo) -> bool:
         return obj.video and obj.video_color_transfer in color.HDR_TRANSFERS
@@ -249,8 +251,14 @@ class PhotoSummarySerializer(serializers.ModelSerializer):
         else:
             return ""
 
+    def _placeholder_withheld(self, obj: Photo) -> bool:
+        request = self.context.get("request")
+        return placeholder_withheld_from(obj, getattr(request, "user", None))
+
     def get_dominantColor(self, obj: Photo) -> str:
         thumbnail = thumbnail_of(obj)
+        if self._placeholder_withheld(obj):
+            return ""
         if thumbnail and thumbnail.dominant_color:
             dominant_color = thumbnail.dominant_color[1:-1]
             r, g, b = (int(x) for x in dominant_color.split(", "))
@@ -260,6 +268,8 @@ class PhotoSummarySerializer(serializers.ModelSerializer):
 
     def get_thumbhash(self, obj: Photo) -> str | None:
         thumbnail = thumbnail_of(obj)
+        if self._placeholder_withheld(obj):
+            return None
         return thumbnail.thumbhash if thumbnail else None
 
     def get_thumbnail_version(self, obj: Photo) -> int:
@@ -407,7 +417,7 @@ def with_photo_summary_relations(queryset: QuerySet[Photo]) -> QuerySet[Photo]:
         )
         .select_related("thumbnail", "search_instance", "main_file")
         # The edit row is a reverse one-to-one: a LEFT JOIN, one row per photo.
-        .annotate(**{THUMBNAIL_VERSION: thumbnail_version_annotation()})
+        .annotate(**summary_annotations())
         .only(
             "image_hash",
             "thumbnail__aspect_ratio",
@@ -724,6 +734,10 @@ class PhotoSerializer(serializers.ModelSerializer):
     ocr = serializers.SerializerMethodField()
     # The edited picture (``api.editing``): its version and size, owner only.
     edit = serializers.SerializerMethodField()
+    trim = serializers.SerializerMethodField(
+        help_text="Owner only: the video's trim, null for a video never trimmed "
+        "and for a photo"
+    )
     turn_state = serializers.SerializerMethodField(
         help_text="Owner only: what a rotation names as from_turn_state"
     )
@@ -835,6 +849,7 @@ class PhotoSerializer(serializers.ModelSerializer):
             "metadata",
             "ocr",
             "edit",
+            "trim",
             "turn_state",
             "local_orientation",
             "original_mime_type",
@@ -879,6 +894,9 @@ class PhotoSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance: Photo) -> dict[str, Any]:
         data = super().to_representation(instance)
+        trimmed = trimmed_length(_edit_of(instance)) if instance.video else None
+        if trimmed is not None:
+            data["video_length"] = length_text(trimmed)
         # A visitor who is not signed in sees what public pages show; a
         # library share decides for its owner's photos (#2731); otherwise an
         # album the viewer sees the photo in (#464), or its public switches.
@@ -1063,6 +1081,20 @@ class PhotoSerializer(serializers.ModelSerializer):
         if request is None or request.user != obj.owner:
             return None
         return edit_summary(_edit_of(obj))
+
+    @extend_schema_field(PhotoTrimSummarySerializer(allow_null=True))
+    def get_trim(self, obj: Photo) -> dict[str, float | bool] | None:
+        request = self.context.get("request")
+        if request is None or request.user != obj.owner:
+            return None
+        edit = _edit_of(obj)
+        if edit is None or edit.trim_start is None or edit.trim_end is None:
+            return None
+        return {
+            "start": edit.trim_start,
+            "end": edit.trim_end,
+            "exact": edit.trim_exact,
+        }
 
     def get_turn_state(self, obj: Photo) -> str | None:
         request = self.context.get("request")

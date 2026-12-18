@@ -1,11 +1,12 @@
-from django.db.models import Case, F, Value, When
-from django.db.models.expressions import CombinedExpression
+from django.db.models import Case, F, FloatField, Value, When
+from django.db.models.expressions import CombinedExpression, ExpressionWrapper
 from django.db.models.functions import Coalesce
 from rest_framework import serializers
 
+from api.editing.trims import placeholder_withheld
 from api.models import File, Photo, User
 from api.models.photo_edit import PhotoEdit
-from api.serializers.fields import loaded_count, prefetched
+from api.serializers.fields import loaded, loaded_count, prefetched
 from api.serializers.sync import dominant_hex
 from api.video import color
 
@@ -52,6 +53,40 @@ def thumbnail_version_annotation() -> CombinedExpression:
     )
     edits = Coalesce(F("edit__version") * 2 + ready, Value(0))
     return edits + Coalesce(F("thumbnail__revision"), Value(0))
+
+
+TRIMMED_LENGTH = "trimmed_length_annotation"
+
+
+PLACEHOLDER_WITHHELD = "placeholder_withheld_annotation"
+
+
+def summary_annotations() -> dict[str, CombinedExpression | ExpressionWrapper | Case]:
+    return {
+        THUMBNAIL_VERSION: thumbnail_version_annotation(),
+        TRIMMED_LENGTH: ExpressionWrapper(
+            F("edit__trim_end") - F("edit__trim_start"), output_field=FloatField()
+        ),
+        PLACEHOLDER_WITHHELD: placeholder_withheld(),
+    }
+
+
+def placeholder_withheld_from(photo: Photo, viewer: object) -> bool:
+    return (
+        photo.owner_id != getattr(viewer, "pk", None)
+        and loaded(photo, PLACEHOLDER_WITHHELD) is True
+    )
+
+
+def length_text(seconds: float) -> str:
+    return str(round(seconds, 3))
+
+
+def video_length_of(photo: Photo) -> str:
+    trimmed = loaded(photo, TRIMMED_LENGTH)
+    if photo.video and isinstance(trimmed, float):
+        return length_text(trimmed)
+    return photo.video_length or ""
 
 
 class PhotoSuperSimpleSerializer(serializers.ModelSerializer):
@@ -125,7 +160,7 @@ class PhotoSimpleSerializer(serializers.ModelSerializer):
         return loaded_count(obj, THUMBNAIL_VERSION)
 
     def get_video_length(self, obj: Photo) -> str:
-        return obj.video_length or ""
+        return video_length_of(obj)
 
     def get_is_hdr(self, obj: Photo) -> bool:
         return bool(obj.video and obj.video_color_transfer in color.HDR_TRANSFERS)

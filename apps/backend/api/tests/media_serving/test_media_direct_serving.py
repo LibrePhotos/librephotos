@@ -321,20 +321,19 @@ class GenerateResponseDirectDispatchTest(SimpleTestCase):
         )
 
     # -- video branch ---------------------------------------------------
-    def test_video_without_transcode_serves_the_original_main_file(self):
-        photo = FakePhoto(video=True, main_file_path="/library/clip.mov")
-        self.call(photo, "photos", "clip.mov", transcode_videos=False)
-        self.assertEqual(self.served_with(), ("/library/clip.mov", None))
-
-    def test_video_with_transcode_delegates_to_transcoder_with_proxy_off(self):
+    def test_a_video_is_answered_by_the_video_branch_with_proxy_off(self):
         photo = FakePhoto(video=True)
-        with patch.object(
-            UnifiedMediaAccessView, "_transcoded_video_response"
-        ) as transcoded:
-            transcoded.return_value = HttpResponse(b"stream")
-            response = self.call(photo, "photos", "clip.mov", transcode_videos=True)
-        transcoded.assert_called_once_with(photo, use_proxy=False)
-        self.assertEqual(response.content, b"stream")
+        for transcode in (False, True):
+            with (
+                self.subTest(transcode=transcode),
+                patch.object(UnifiedMediaAccessView, "_video_response") as video,
+            ):
+                video.return_value = HttpResponse(b"stream")
+                response = self.call(
+                    photo, "photos", "clip.mov", transcode_videos=transcode
+                )
+                video.assert_called_once_with(photo, False, transcode)
+                self.assertEqual(response.content, b"stream")
         self.served.assert_not_called()
 
     # -- default image branch -------------------------------------------

@@ -20,7 +20,7 @@ class CurrentTurn(TypedDict):
 
 
 def turn_state(edit: PhotoEdit | None, render_version: int) -> str:
-    if edit is not None and edit.shown:
+    if edit is not None and edit.shows_picture_edit:
         return f"edit-{edit.version}"
     return f"render-{render_version}"
 

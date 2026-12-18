@@ -227,6 +227,7 @@ class LongRunningJob(models.Model):
     JOB_REMOVE_SMALL_THUMBNAILS = 38
     JOB_EMBED_NATURE_PHOTOS = 39
     JOB_MEASURE_FACES = 40
+    JOB_EXPORT_MOVIE = 41
 
     JOB_TYPES = (
         (JOB_SCAN_PHOTOS, "Scan Photos"),
@@ -268,6 +269,7 @@ class LongRunningJob(models.Model):
         (JOB_REMOVE_SMALL_THUMBNAILS, "Remove Small Thumbnails"),
         (JOB_EMBED_NATURE_PHOTOS, "Embed Nature Photos"),
         (JOB_MEASURE_FACES, "Measure Faces"),
+        (JOB_EXPORT_MOVIE, "Export Movie"),
     )
 
     # The jobs that read the paths of a user's files, and those that change

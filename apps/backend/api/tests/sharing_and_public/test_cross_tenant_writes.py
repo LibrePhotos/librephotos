@@ -41,7 +41,7 @@ from rest_framework.response import Response
 from rest_framework.test import APIClient
 from rest_framework.views import APIView
 
-from api.models import Photo
+from api.models import Movie, Photo
 from api.models.photo_share import PhotoShare
 from api.tests.infra.routes import (
     MUTATING_METHODS,
@@ -413,6 +413,7 @@ class CrossTenantWriteTest(TestCase):
         self.a_face = create_test_face(photo=self.a_photo, person=self.a_person)
         self._person_groups()
         self._user_places()
+        self._movies()
 
         self.client = APIClient()
         self.client.raise_request_exception = False
@@ -486,6 +487,51 @@ class CrossTenantWriteTest(TestCase):
         self.a_user_place = create_test_user_place(
             self.attacker, "Loot Place", center=(0.5, 0.5), radius_m=100
         )
+
+    def _movie_document(self, photo):
+        clip = {
+            "id": "c1",
+            "photo_id": str(photo.pk),
+            "kind": "photo",
+            "duration": 3,
+            "fit": "fit",
+            "dissolve": 0,
+        }
+        return {
+            "version": 1,
+            "aspect": "16:9",
+            "clips": [clip],
+            "titles": [],
+            "music": None,
+        }
+
+    def _movies(self):
+        self.v_movie = Movie.objects.create(
+            owner=self.victim,
+            title="Victim Movie",
+            document=self._movie_document(self.v_pub),
+        )
+        self.a_movie = Movie.objects.create(owner=self.attacker, title="Loot Movie")
+
+    def _movie_cases(self):
+        victim = f"/api/movies/{self.v_movie.pk}/"
+        stolen = {
+            "title": "Loot",
+            "document": self._movie_document(self.v_pub),
+            "base_version": 1,
+        }
+        return [
+            ("post", "/api/movies/", {"title": "Loot", "photo_ids": self._ids()}),
+            ("post", "/api/movies/media/", {"photo_ids": self._ids()}),
+            ("put", f"/api/movies/{self.a_movie.pk}/", stolen),
+            ("put", victim, stolen),
+            ("delete", victim, None),
+            ("post", f"{victim}duplicate/", {"title": "Loot"}),
+            ("put", f"{victim}music/", {}),
+            ("delete", f"{victim}music/", None),
+            ("post", f"{victim}export/", {"base_version": 1}),
+            ("delete", f"{victim}export/", None),
+        ]
 
     def _person_groups(self):
         """A group of each user's (#1126): the victim's holds their person."""
@@ -614,6 +660,9 @@ class CrossTenantWriteTest(TestCase):
                 },
             ),
             ("delete", f"/api/photos/{self.v_pub.pk}/edit/", None),
+            ("put", f"/api/photos/{self.v_pub.pk}/trim/", {"start": 1, "end": 2}),
+            ("delete", f"/api/photos/{self.v_pub.pk}/trim/", None),
+            *self._movie_cases(),
             ("post", f"/api/photos/{self.v_pub.pk}/show-in-folder/", {}),
             ("post", f"/api/photos/{self.v_pub.pk}/metadata/revert/{uuid.uuid4()}", {}),
             (

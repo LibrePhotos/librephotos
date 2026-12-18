@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatValue, including, parseValue, sliderSpec, snapValue } from "./sliderSpec";
+import { fittedValueWidth, formatValue, including, parseValue, sliderSpec, snapValue } from "./sliderSpec";
 
 describe("sliderSpec", () => {
   it("steps Exposure in hundredths of a stop and the others in whole numbers", () => {
@@ -63,5 +63,10 @@ describe("value formatting", () => {
     expect(parseValue(contrast, "abc")).toBeNull();
     expect(parseValue(contrast, "")).toBeNull();
     expect(parseValue(contrast, "-")).toBeNull();
+  });
+
+  it("fits a value field followed by a unit to its text", () => {
+    expect(fittedValueWidth("100")).toBe("calc(3ch + 16px)");
+    expect(fittedValueWidth("0")).toBe("calc(2ch + 16px)");
   });
 });
