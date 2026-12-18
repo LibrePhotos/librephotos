@@ -16,7 +16,12 @@ export type ThumbActions = Readonly<{
   remove: (spread: number) => void;
 }>;
 
-export type ThumbBlocks = Readonly<{ duplicate: string | null; remove: string | null; movable: boolean }>;
+export type ThumbBlocks = Readonly<{
+  add: string | null;
+  duplicate: string | null;
+  remove: string | null;
+  movable: boolean;
+}>;
 
 type StripThumbProps = Readonly<{
   id: string;
@@ -53,16 +58,20 @@ export function StripThumb({ id, index, label, width, current, blocks, actions }
       data-dragging={sortable.isDragging || undefined}
     >
       <UnstyledButton
-        className={classes.picture}
+        className={classes.pick}
         aria-label={label}
         aria-current={current ? "page" : undefined}
         onClick={() => actions.go(index)}
         {...sortable.attributes}
         {...sortable.listeners}
       >
-        <SpreadView document={editor.document} spreadIndex={index} photos={editor.photos} width={width} />
+        <span className={classes.picture}>
+          <SpreadView document={editor.document} spreadIndex={index} photos={editor.photos} width={width} />
+        </span>
+        <span className={classes.label} aria-hidden>
+          {label}
+        </span>
       </UnstyledButton>
-      <span className={classes.label}>{label}</span>
       <Menu position="top" withinPortal>
         <Menu.Target>
           <ActionIcon
@@ -77,9 +86,11 @@ export function StripThumb({ id, index, label, width, current, blocks, actions }
           </ActionIcon>
         </Menu.Target>
         <Menu.Dropdown>
-          <Menu.Item leftSection={<IconPlus size={16} />} onClick={() => actions.addAfter(index)}>
-            {t("photoBookEditor.strip.addPages")}
-          </Menu.Item>
+          <DisabledReason reason={blocks.add}>
+            <Menu.Item leftSection={<IconPlus size={16} />} onClick={() => actions.addAfter(index)}>
+              {t("photoBookEditor.strip.addPages")}
+            </Menu.Item>
+          </DisabledReason>
           {blocks.duplicate !== "hidden" && (
             <DisabledReason reason={blocks.duplicate}>
               <Menu.Item leftSection={<IconCopy size={16} />} onClick={() => actions.duplicate(index)}>

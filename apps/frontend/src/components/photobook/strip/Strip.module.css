@@ -22,19 +22,30 @@
   gap: 6px;
 }
 
+.pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  touch-action: none;
+}
+
 .picture {
   display: block;
   padding: 2px;
   border-radius: 4px;
   outline: 2px solid transparent;
-  touch-action: none;
 }
 
 .thumb[data-current] .picture {
   outline-color: var(--app-book-selection);
 }
 
-.picture:focus-visible {
+.pick:focus-visible {
+  outline: none;
+}
+
+.pick:focus-visible .picture {
   outline-color: var(--app-book-selection);
 }
 
@@ -80,12 +91,11 @@
   top: 50%;
   left: 50%;
   z-index: 2;
-  transform: translate(-50%, -70%);
+  margin: calc(var(--ai-size) * -0.7) 0 0 calc(var(--ai-size) / -2);
   opacity: 0;
 }
 
-.gap:hover .addBetween,
-.addBetween:focus-visible {
+.gap:hover .addBetween {
   opacity: 1;
 }
 

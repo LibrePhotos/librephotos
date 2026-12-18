@@ -9,10 +9,11 @@ import {
   type UniqueIdentifier,
 } from "@dnd-kit/core";
 import { horizontalListSortingStrategy, SortableContext } from "@dnd-kit/sortable";
-import { ActionIcon, Tooltip } from "@mantine/core";
+import { ActionIcon } from "@mantine/core";
 import { IconPlus } from "@tabler/icons-react";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { DisabledReason } from "../../common/DisabledReason";
 import { useBook } from "../editor/EditorContext";
 import { showSpread } from "../editor/selection";
 import { pageSizeOf } from "../layout/sizes";
@@ -29,7 +30,7 @@ import {
   type SpreadChange,
 } from "../panels/spreadChanges";
 import classes from "./Strip.module.css";
-import { previewIndex, spreadNumbers } from "./stripOrder";
+import { previewIndex, roomForPages, spreadNumbers } from "./stripOrder";
 import { StripThumb, type ThumbActions, type ThumbBlocks } from "./StripThumb";
 
 const THUMB_HEIGHT = 54;
@@ -62,6 +63,7 @@ function useBlocks(): (index: number) => ThumbBlocks {
   return index => {
     const blocks = spreadBlocks(document, index);
     return {
+      add: roomForPages(document.pages.length) ? null : reasonOf("full"),
       duplicate: blocks.duplicate === "cover" ? "hidden" : reasonOf(blocks.duplicate),
       remove: reasonOf(blocks.remove),
       movable: blocks.move === null,
@@ -97,19 +99,21 @@ export function PageStrip(): ReactNode {
     const numbers = spreadNumbers(shownAt, document.pages.length);
     return numbers.length === 0 ? t("photoBookEditor.cover") : numbers.join("–");
   };
+  const full = roomForPages(document.pages.length) ? null : t("photoBookEditor.strip.bookFull");
   const addButton = (index: number, between: boolean) => (
-    <Tooltip label={t("photoBookEditor.strip.addPages")}>
+    <DisabledReason reason={full} label={t("photoBookEditor.strip.addPages")}>
       <ActionIcon
         className={between ? classes.addBetween : classes.add}
         radius="xl"
         size={between ? "sm" : "md"}
         variant="default"
+        tabIndex={between ? -1 : undefined}
         aria-label={t("photoBookEditor.strip.addPages")}
         onClick={() => actions.addAfter(index)}
       >
         <IconPlus size={between ? 12 : 16} />
       </ActionIcon>
-    </Tooltip>
+    </DisabledReason>
   );
   return (
     <nav

@@ -9,7 +9,7 @@ import {
   spreadBlocks,
   spreadPageIds,
 } from "../panels/spreadChanges";
-import { previewIndex, spreadNumbers } from "./stripOrder";
+import { previewIndex, roomForPages, spreadNumbers } from "./stripOrder";
 
 const book = (count: number): PhotoBookDocument => ({
   ...emptyDocument("square-21"),
@@ -89,5 +89,13 @@ describe("spread changes", () => {
     expect([0, 1, 2, 3, 4].map(index => previewIndex(index, 1, 3))).toEqual([0, 3, 1, 2, 4]);
     expect([0, 1, 2, 3, 4].map(index => previewIndex(index, 3, 1))).toEqual([0, 2, 3, 1, 4]);
     expect(previewIndex(2, 2, 2)).toBe(2);
+  });
+});
+
+describe("room for more pages", () => {
+  it("allows two more pages only while the book stays within its limit", () => {
+    expect(roomForPages(198)).toBe(true);
+    expect(roomForPages(199)).toBe(false);
+    expect(roomForPages(200)).toBe(false);
   });
 });

@@ -2,6 +2,7 @@ import { ActionIcon, UnstyledButton } from "@mantine/core";
 import { IconPlus } from "@tabler/icons-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { DisabledReason } from "../../common/DisabledReason";
 import { SpreadView } from "../canvas/PageView";
 import { useBook } from "../editor/EditorContext";
 import { showSpread } from "../editor/selection";
@@ -9,7 +10,7 @@ import { pageSizeOf } from "../layout/sizes";
 import { spreadBounds, spreadIndexOf } from "../layout/spreads";
 import { addPagesAfter } from "../panels/spreadChanges";
 import classes from "./Strip.module.css";
-import { spreadNumbers } from "./stripOrder";
+import { roomForPages, spreadNumbers } from "./stripOrder";
 
 const THUMB_HEIGHT = 52;
 
@@ -36,37 +37,43 @@ export function PhoneStrip({ current, onPick }: PhoneStripProps): ReactNode {
         return (
           <div key={spread.index} className={classes.thumb} data-current={shown || undefined}>
             <UnstyledButton
-              className={classes.picture}
+              className={classes.pick}
               aria-label={label}
               aria-current={shown ? "page" : undefined}
               onClick={() => onPick(firstPageOf(spread.index, current))}
             >
-              <SpreadView
-                document={document}
-                spreadIndex={spread.index}
-                photos={photos}
-                width={(THUMB_HEIGHT * bounds.w) / page.h}
-              />
+              <span className={classes.picture}>
+                <SpreadView
+                  document={document}
+                  spreadIndex={spread.index}
+                  photos={photos}
+                  width={(THUMB_HEIGHT * bounds.w) / page.h}
+                />
+              </span>
+              <span className={classes.label} aria-hidden>
+                {label}
+              </span>
             </UnstyledButton>
-            <span className={classes.label}>{label}</span>
           </div>
         );
       })}
-      <ActionIcon
-        className={classes.add}
-        size={44}
-        radius="xl"
-        variant="default"
-        aria-label={t("photoBookEditor.strip.addPages")}
-        onClick={() => {
-          const result = addPagesAfter(document, spreads.length - 1);
-          if (result.document === document) return;
-          commands.change(() => result.document, showSpread(selection, result.spread));
-          onPick(document.pages.length);
-        }}
-      >
-        <IconPlus size={20} />
-      </ActionIcon>
+      <DisabledReason reason={roomForPages(document.pages.length) ? null : t("photoBookEditor.strip.bookFull")}>
+        <ActionIcon
+          className={classes.add}
+          size={44}
+          radius="xl"
+          variant="default"
+          aria-label={t("photoBookEditor.strip.addPages")}
+          onClick={() => {
+            const result = addPagesAfter(document, spreads.length - 1);
+            if (result.document === document) return;
+            commands.change(() => result.document, showSpread(selection, result.spread));
+            onPick(document.pages.length);
+          }}
+        >
+          <IconPlus size={20} />
+        </ActionIcon>
+      </DisabledReason>
     </nav>
   );
 }
