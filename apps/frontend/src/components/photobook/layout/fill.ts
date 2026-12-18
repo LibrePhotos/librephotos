@@ -43,7 +43,7 @@ const CAPTION_PT = 9;
 const TITLE_PT_PER_MM = 0.2;
 const YEARS_PT = 11;
 
-export const titlePt = (page: Size) => Math.round(page.w * TITLE_PT_PER_MM);
+const titlePt = (page: Size) => Math.round(page.w * TITLE_PT_PER_MM);
 const lineMm = (pt: number) => ((pt * 25.4) / 72) * 1.3;
 
 type Builder = { next: number };

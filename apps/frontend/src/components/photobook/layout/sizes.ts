@@ -14,7 +14,6 @@ export function pageSizeOf(document: Pick<PhotoBookDocument, "size">): Size {
 
 export const mmToPt = (mm: number) => (mm * 72) / MM_PER_INCH;
 export const ptToMm = (pt: number) => (pt * MM_PER_INCH) / 72;
-export const mmToPx = (mm: number, dpi: number) => (mm * dpi) / MM_PER_INCH;
 
 export const roundMm = (value: number) => Math.round(value * 100) / 100;
 

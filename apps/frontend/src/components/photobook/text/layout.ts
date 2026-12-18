@@ -8,7 +8,7 @@ const MEASURE_PX = 100;
 export type TextLook = Pick<PhotoBookTextItem, "text" | "font" | "size" | "align" | "bold" | "italic" | "w">;
 export type TextMeasure = (text: string, look: TextLook, px: number) => number;
 
-export type TextLine = Readonly<{ text: string; x: number; width: number }>;
+type TextLine = Readonly<{ text: string; x: number; width: number }>;
 export type TextLayout = Readonly<{
   lines: readonly TextLine[];
   fontSize: number;

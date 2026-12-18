@@ -36,7 +36,7 @@ export const showSpread = (selection: BookSelection, spread: number): BookSelect
     ? selection
     : { spread, items: [], editing: null, reposition: null };
 
-export function spreadOfItem(document: PhotoBookDocument, itemId: string): number | null {
+function spreadOfItem(document: PhotoBookDocument, itemId: string): number | null {
   const found = findItem(document, itemId);
   return found === null ? null : spreadIndexOf(found.pageIndex);
 }
@@ -72,5 +72,3 @@ export const repositionSelection = (selection: BookSelection, itemId: string | n
   editing: null,
   reposition: itemId,
 });
-
-export const isSelected = (selection: BookSelection, itemId: string) => selection.items.includes(itemId);
