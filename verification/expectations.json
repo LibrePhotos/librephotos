@@ -13200,6 +13200,29 @@
       "mutation": "A 409 takes the stored version as the new base and saves again without asking: another tab's movie or photo book is overwritten unseen"
     },
     {
+      "spec": "web-ui/BookDrafts.tla",
+      "config": "web-ui/BookDrafts.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/BookDrafts.tla",
+      "config": "web-ui/BookDraftsFlushFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingTypedLost"
+      },
+      "mutation": "The leave guard flushes the autosave before the open drafts settle: text being typed or a crop being dragged is committed after the last save and lost"
+    },
+    {
+      "spec": "web-ui/BookDrafts.tla",
+      "config": "web-ui/BookDraftsOwnDraft.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ScreenIsDocument"
+      },
+      "mutation": "The open text box keeps its own draft when undo changes the text: the box shows text the document no longer holds and puts it back on close"
+    },
+    {
       "spec": "metadata/VideoTrim.tla",
       "config": "metadata/VideoTrim.cfg",
       "expect": "ok"

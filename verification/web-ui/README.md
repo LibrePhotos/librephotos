@@ -584,6 +584,38 @@ with the document; the export, which flushes first.
 
 Last confirmed against the code with the PR that added it.
 
+## BookDrafts
+
+The photo book editor holds two kinds of draft that the document does not have yet: the text box being typed in
+(`photobook/canvas/TextEditor.tsx`, `textDraft.ts`) and the photo being repositioned (`canvas/useModeCommit.ts`). Each
+registers with `photobook/workspace/drafts.ts`; `settleDrafts()` (`useBookViewState.ts`) commits them all with
+`flushSync`, so the document holds them when it returns.
+
+Promises: what is on screen when the user leaves the editor is what the autosave sends (`NothingTypedLost`); outside an
+open draft the screen shows the document, also after undo (`ScreenIsDocument`).
+
+| Action | Code |
+|---|---|
+| `Type` | a key in the text box or a drag of the crop: the draft moves on, the document does not |
+| `Commit` | blur, Enter, Esc or a click elsewhere: `commands.change` with the draft (`textDraftChange`, `useRepositionCommit`) |
+| `Undo` | undo after a commit: the text box adjusts its draft to `item.text` during render |
+| `Leave` | `BookWorkspace.tsx`: the leave guard's `flush` calls `settleDrafts()` and then `autosave.flush()`; `useDraftsUnload.ts` settles on `beforeunload` |
+| `Unmount` | each draft's effect cleanup commits into a document that is no longer saved |
+
+Bounds: two drafts (a text and a crop), 3 changes each.
+
+| Config | SettleFirst | DraftFollows | Kind | Expected |
+|---|---|---|---|---|
+| BookDrafts | TRUE | TRUE | current code | ok |
+| BookDraftsFlushFirst | FALSE | TRUE | mutation | NothingTypedLost |
+| BookDraftsOwnDraft | TRUE | FALSE | mutation | ScreenIsDocument |
+
+Not modelled: the autosave itself (MovieAutosave), the font fit on open, which takes the fitted document as the saved
+one when nothing else changed (`fitBaseline.ts`), and the drag store, whose live values are only drawn and are
+committed in one `commands.change` on pointer up.
+
+Last confirmed against the code with the PR that added it.
+
 ## Needs no model
 
 - **The caption draft** (`Description.tsx`) keeps what is typed and says when the saved caption changed elsewhere.
