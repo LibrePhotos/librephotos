@@ -4,7 +4,7 @@ import { pageBoxes, pageContent, roundedPath } from "./content";
 import { fileNameOf } from "./export";
 import { pageDrawing } from "./page";
 import { targetSize } from "./pictures";
-import { splitRgba } from "./textImage";
+import { contrastColour, textPlanes } from "./textImage";
 import { createPdfWriter, deflate, pdfText } from "./writer";
 
 const PHOTO = "4f1c2d3e-0000-4000-8000-000000000001";
@@ -162,10 +162,13 @@ describe("export helpers", () => {
     });
   });
 
-  it("splits a canvas into colour and alpha", () => {
-    const { rgb, alpha } = splitRgba(new Uint8ClampedArray([1, 2, 3, 4, 5, 6, 7, 8]));
-    expect([...rgb]).toEqual([1, 2, 3, 5, 6, 7]);
-    expect([...alpha]).toEqual([4, 8]);
+  it("prints text in its own colour and keeps the colours of emoji", () => {
+    expect(contrastColour("#1a80ff")).toBe("#ff0000");
+    const inked = new Uint8ClampedArray([26, 128, 255, 255, 0, 0, 0, 3, 250, 200, 40, 255, 0, 0, 0, 0]);
+    const contrast = new Uint8ClampedArray([255, 0, 0, 255, 255, 0, 0, 3, 250, 200, 40, 255, 0, 0, 0, 0]);
+    const { rgb, alpha } = textPlanes(inked, contrast, "#1a80ff");
+    expect([...rgb]).toEqual([26, 128, 255, 26, 128, 255, 250, 200, 40, 0, 0, 0]);
+    expect([...alpha]).toEqual([255, 3, 255, 0]);
   });
 
   it("names the file after the title", () => {

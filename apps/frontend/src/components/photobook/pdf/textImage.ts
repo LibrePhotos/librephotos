@@ -2,10 +2,12 @@ import type { PhotoBookTextItem } from "@librephotos/api-client";
 import type { Box } from "../layout/sizes";
 import { MM_PER_INCH } from "../layout/sizes";
 import { canvasMeasure, drawText } from "../text/draw";
+import type { TextLayout } from "../text/layout";
 import { layoutText } from "../text/layout";
 import { makeCanvas, MAX_CANVAS_PIXELS } from "./canvas";
 
 const TEXT_DPI = 600;
+const INK_DIFFERENCE = 64;
 
 export type TextImage = Readonly<{
   rgb: Uint8Array<ArrayBuffer>;
@@ -15,27 +17,52 @@ export type TextImage = Readonly<{
   box: Box;
 }>;
 
-export function splitRgba(
-  rgba: Uint8ClampedArray
-): Readonly<{ rgb: Uint8Array<ArrayBuffer>; alpha: Uint8Array<ArrayBuffer> }> {
-  const pixels = rgba.length / 4;
+type Planes = Readonly<{ rgb: Uint8Array<ArrayBuffer>; alpha: Uint8Array<ArrayBuffer> }>;
+
+function channelsOf(colour: string): readonly number[] {
+  const value = Number.parseInt(colour.slice(1), 16);
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+}
+
+export function contrastColour(colour: string): string {
+  const flipped = channelsOf(colour).map(channel => (channel < 128 ? "ff" : "00"));
+  return `#${flipped.join("")}`;
+}
+
+export function textPlanes(inked: Uint8ClampedArray, contrast: Uint8ClampedArray, colour: string): Planes {
+  const ink = channelsOf(colour);
+  const pixels = inked.length / 4;
   const rgb = new Uint8Array(pixels * 3);
   const alpha = new Uint8Array(pixels);
   for (let pixel = 0; pixel < pixels; pixel++) {
-    rgb[pixel * 3] = rgba[pixel * 4] ?? 0;
-    rgb[pixel * 3 + 1] = rgba[pixel * 4 + 1] ?? 0;
-    rgb[pixel * 3 + 2] = rgba[pixel * 4 + 2] ?? 0;
-    alpha[pixel] = rgba[pixel * 4 + 3] ?? 0;
+    const at = pixel * 4;
+    alpha[pixel] = inked[at + 3] ?? 0;
+    let difference = 0;
+    for (let channel = 0; channel < 3; channel++)
+      difference = Math.max(difference, Math.abs((inked[at + channel] ?? 0) - (contrast[at + channel] ?? 0)));
+    const ownColour = difference < INK_DIFFERENCE;
+    for (let channel = 0; channel < 3; channel++)
+      rgb[pixel * 3 + channel] = ownColour ? (inked[at + channel] ?? 0) : (ink[channel] ?? 0);
   }
   return { rgb, alpha };
 }
 
-function solidRgb(pixels: number, colour: string): Uint8Array<ArrayBuffer> {
-  const value = Number.parseInt(colour.slice(1), 16);
-  const channels = [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-  const rgb = new Uint8Array(pixels * 3);
-  for (let index = 0; index < rgb.length; index++) rgb[index] = channels[index % 3] ?? 0;
-  return rgb;
+function render(
+  item: PhotoBookTextItem,
+  layout: TextLayout,
+  colour: string,
+  size: Readonly<{ width: number; height: number; perMm: number; pad: number }>
+): Uint8ClampedArray {
+  const canvas = makeCanvas(size.width, size.height);
+  try {
+    drawText(canvas.context, { ...item, colour }, layout, size.perMm, {
+      x: size.pad * size.perMm,
+      y: size.pad * size.perMm,
+    });
+    return canvas.context.getImageData(0, 0, size.width, size.height).data;
+  } finally {
+    canvas.release();
+  }
 }
 
 export function textImage(item: PhotoBookTextItem, box: Box, dpi = TEXT_DPI): TextImage | null {
@@ -49,14 +76,9 @@ export function textImage(item: PhotoBookTextItem, box: Box, dpi = TEXT_DPI): Te
     perMm = Math.sqrt(MAX_CANVAS_PIXELS / (padded.w * padded.h));
   const width = Math.max(1, Math.floor(padded.w * perMm));
   const height = Math.max(1, Math.floor(padded.h * perMm));
-  const canvas = makeCanvas(width, height);
-  try {
-    drawText(canvas.context, item, layout, perMm, { x: pad * perMm, y: pad * perMm });
-    const { alpha } = splitRgba(canvas.context.getImageData(0, 0, width, height).data);
-    if (!alpha.some(value => value > 0)) return null;
-    const rgb = solidRgb(alpha.length, item.colour);
-    return { rgb, alpha, width, height, box: { ...padded, w: width / perMm, h: height / perMm } };
-  } finally {
-    canvas.release();
-  }
+  const size = { width, height, perMm, pad };
+  const inked = render(item, layout, item.colour, size);
+  const { rgb, alpha } = textPlanes(inked, render(item, layout, contrastColour(item.colour), size), item.colour);
+  if (!alpha.some(value => value > 0)) return null;
+  return { rgb, alpha, width, height, box: { ...padded, w: width / perMm, h: height / perMm } };
 }
