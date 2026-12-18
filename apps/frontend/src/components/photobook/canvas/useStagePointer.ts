@@ -48,20 +48,20 @@ export function useStagePointer(model: StageModel, stage: RefObject<HTMLDivEleme
     const startY = event.clientY;
     const pointer = event.pointerId;
     let moving = false;
-    element.setPointerCapture(pointer);
     const onMove = (move: PointerEvent) => {
       if (move.pointerId !== pointer) return;
       const dxPx = move.clientX - startX;
       const dyPx = move.clientY - startY;
       if (!moving && Math.hypot(dxPx, dyPx) < DRAG_THRESHOLD_PX) return;
+      if (!moving && element.isConnected) element.setPointerCapture(pointer);
       moving = true;
       const px = latest.current.model.pxPerMm;
       gesture.move(dxPx / px, dyPx / px, move.altKey);
     };
     const stop = () => {
-      element.removeEventListener("pointermove", onMove);
-      element.removeEventListener("pointerup", onUp);
-      element.removeEventListener("pointercancel", onCancel);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
       window.removeEventListener("keydown", onKey, true);
     };
     const onUp = () => {
@@ -79,9 +79,9 @@ export function useStagePointer(model: StageModel, stage: RefObject<HTMLDivEleme
       stop();
       gesture.cancel();
     };
-    element.addEventListener("pointermove", onMove);
-    element.addEventListener("pointerup", onUp);
-    element.addEventListener("pointercancel", onCancel);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
     window.addEventListener("keydown", onKey, true);
   };
 

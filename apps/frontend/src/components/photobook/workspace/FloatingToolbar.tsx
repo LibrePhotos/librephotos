@@ -52,7 +52,7 @@ export function FloatingToolbar(): ReactNode {
   if (!shown) return null;
   const style: CSSProperties = spot === null ? { visibility: "hidden" } : { left: spot.x, top: spot.y };
   return (
-    <div ref={bar} className={classes.floating} style={style}>
+    <div ref={bar} className={classes.floating} style={style} data-floating>
       <SelectionToolbar compact />
     </div>
   );

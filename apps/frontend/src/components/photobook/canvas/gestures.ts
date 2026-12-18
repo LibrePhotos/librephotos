@@ -11,10 +11,7 @@ import type { DragStore } from "./dragStore";
 import { snapMove, snapResize, type Handle, type SnapContext } from "./geometry";
 import { bookMeasure } from "./measure";
 
-export type GestureCommands = Pick<
-  HistoryCommands<PhotoBookDocument, BookSelection>,
-  "begin" | "preview" | "end" | "cancel"
->;
+export type GestureCommands = Pick<HistoryCommands<PhotoBookDocument, BookSelection>, "begin" | "preview" | "end">;
 
 export type Gesture = Readonly<{
   move: (dx: number, dy: number, free: boolean) => void;
@@ -33,7 +30,6 @@ export function moveGesture(
   let last = { dx: 0, dy: 0 };
   return {
     move: (dx, dy, free) => {
-      if (!started) commands.begin();
       started = true;
       const snapped = free ? { dx, dy, guides: [] } : snapMove(start, dx, dy, snap);
       last = { dx: snapped.dx, dy: snapped.dy };
@@ -43,13 +39,14 @@ export function moveGesture(
       store.set(null);
       if (!started) return false;
       const { dx, dy } = last;
+      commands.begin();
       commands.preview(document => moveItems(document, ids, dx, dy));
       commands.end();
       return true;
     },
     cancel: () => {
       store.set(null);
-      if (started) commands.cancel();
+      started = false;
     },
   };
 }
@@ -67,7 +64,6 @@ export function resizeGesture(
   let last = target.box;
   return {
     move: (dx, dy, free) => {
-      if (!started) commands.begin();
       started = true;
       const snapped = snapResize(target.box, handle, dx, dy, free ? { ...snap, tolerance: 0 } : snap);
       last = snapped.box;
@@ -77,6 +73,7 @@ export function resizeGesture(
       store.set(null);
       if (!started) return false;
       const box = fromSpread(last, target.side, target.pageW);
+      commands.begin();
       commands.preview(document => {
         const resized = resizeItem(document, target.id, box);
         return target.kind === "text" ? fitTextHeight(resized, target.id, bookMeasure()) : resized;
@@ -86,7 +83,7 @@ export function resizeGesture(
     },
     cancel: () => {
       store.set(null);
-      if (started) commands.cancel();
+      started = false;
     },
   };
 }

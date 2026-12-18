@@ -56,6 +56,7 @@ export function SpreadStage({ sheet, pxPerMm, store, touch }: SpreadStageProps):
       ref={stage}
       className={classes.stage}
       style={size}
+      data-stage
       data-tool={view.tool}
       onPointerDown={pointer.onPointerDown}
       onDoubleClick={pointer.onDoubleClick}

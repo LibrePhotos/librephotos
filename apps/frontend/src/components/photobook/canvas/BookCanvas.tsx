@@ -2,6 +2,7 @@ import { useElementSize, useMergedRef } from "@mantine/hooks";
 import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useBook } from "../editor/EditorContext";
+import { useBookView } from "../workspace/BookViewContext";
 import classes from "./BookCanvas.module.css";
 import { createDragStore } from "./dragStore";
 import { pageSheet, spreadSheet, type Sheet } from "./sheet";
@@ -42,7 +43,8 @@ function useSheet(shows: CanvasShows): Sheet | null {
 
 export function BookCanvas({ shows, zoom, touch = false, padding, children }: BookCanvasProps): ReactNode {
   const { t } = useTranslation();
-  const { document } = useBook();
+  const { document, selection, commands } = useBook();
+  const view = useBookView();
   const store = useMemo(createDragStore, []);
   const sheet = useSheet(shows);
   const { ref: sized, width, height } = useElementSize<HTMLDivElement>();
@@ -63,7 +65,19 @@ export function BookCanvas({ shows, zoom, touch = false, padding, children }: Bo
     sheet.windowX + sheet.windowW > sheet.pageW ? sheet.right : null,
   ];
   return (
-    <div ref={viewport} className={classes.viewport} data-zoomed={zoom.zoom > 1 || undefined}>
+    <div
+      ref={viewport}
+      className={classes.viewport}
+      data-zoomed={zoom.zoom > 1 || undefined}
+      onPointerDown={event => {
+        if (event.button !== 0 || !(event.target instanceof Element)) return;
+        if (event.target.closest("[data-stage], [data-floating]") !== null) return;
+        if (view.tool !== "select") view.setTool("select");
+        if (selection.items.length > 0 || selection.editing !== null || selection.reposition !== null) {
+          commands.select({ spread: selection.spread, items: [], editing: null, reposition: null });
+        }
+      }}
+    >
       <div className={classes.area} style={area}>
         <div className={classes.column}>
           <div className={classes.labels} style={labelWidth} aria-hidden>
