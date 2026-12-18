@@ -15,6 +15,7 @@ import {
 } from "../editor/selection";
 import type { BookEditorModel } from "../editor/useBookEditor";
 import { spreadPages } from "../layout/spreads";
+import { newTextSpot } from "../panels/textSpot";
 import { bookKeyAction, type BookKeyAction } from "./bookKeys";
 import type { BookView } from "./BookViewContext";
 import { copiedItems, pastedPhotoIds, pasteItems } from "./clipboard";
@@ -81,10 +82,15 @@ function clipboardAction(context: KeyContext, kind: "copy" | "paste" | "duplicat
   }
 }
 
+const KEY_TEXT_PT = 24;
+
 function addText({ editor, view }: KeyContext): void {
-  const result = addTextItem(editor.document, view.targetPage, { text: "" });
+  const spot = newTextSpot(editor.document, view.targetPage, KEY_TEXT_PT);
+  const result = addTextItem(editor.document, view.targetPage, { ...spot, size: KEY_TEXT_PT, text: "" });
   const id = result.ids[0];
-  if (id !== undefined) editor.commands.change(() => result.document, editTextSelection(editor.selection, id));
+  if (id === undefined) return;
+  const fitted = fitTextHeight(result.document, id, bookMeasure());
+  editor.commands.change(() => fitted, editTextSelection(selectItems(fitted, editor.selection, [id]), id));
 }
 
 function run(context: KeyContext, action: BookKeyAction): void {
