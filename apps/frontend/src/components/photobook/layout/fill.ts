@@ -10,7 +10,7 @@ import {
 import { PHOTO_BOOK_COLOURS } from "../../../theme/palette";
 import { cutText } from "../document/edit";
 import { captionDate, captionYears } from "../text/caption";
-import { evenGroups, groupPhotos, type Density, type Group, type GroupPhoto } from "./fillGroups";
+import { groupPhotos, type Density, type Group, type GroupPhoto } from "./fillGroups";
 import { defaultFocus } from "./focus";
 import { bestLayout, emptyFrame, layoutsFor } from "./layouts";
 import { seededRandom, seedOf } from "./random";
@@ -192,13 +192,13 @@ export function fillBook(photos: readonly FillPhoto[], options: FillOptions): Fi
   const cover = coverPhoto(ordered, page);
   const inner = ordered.filter(photo => photo !== cover);
   const random = seededRandom(seedOf(ordered.map(photo => photo.id)));
-  const groups = groupPhotos(
+  const fitting = groupPhotos(
     inner.map(photo => ({ id: photo.id, aspect: aspectOf(photo) })),
     options.density,
     page.w / page.h,
-    random
+    random,
+    PHOTO_BOOK_MAX_PAGES - 1
   );
-  const fitting = evenGroups(groups.slice(0, PHOTO_BOOK_MAX_PAGES - 2));
   const placed = fitting.reduce((sum, group) => sum + group.photos.length, cover === undefined ? 0 : 1);
   const sources = new Map(ordered.map(photo => [photo.id, photo]));
   const years = captionYears(ordered.map(photo => photo.takenAt));

@@ -114,6 +114,27 @@ describe("fillBook", () => {
     }
   });
 
+  it("keeps every page but the last in the density's range", () => {
+    const ranges = { airy: [1, 2], balanced: [2, 3], dense: [4, 6] } as const;
+    const sizes = ["a4-landscape", "a4-portrait", "square-21", "square-30", "letter-landscape"] as const;
+    for (const count of [7, 12, 16, 18, 60]) {
+      for (const size of sizes) {
+        for (const density of ["airy", "balanced", "dense"] as const) {
+          const { document, placed } = fillBook(photos(count), { ...options, size, density });
+          expect(placed).toBe(count);
+          const counts = document.pages
+            .slice(1, -1)
+            .map(page => page.items.filter(item => item.kind === "photo").length);
+          const [min, max] = ranges[density];
+          for (const photosOnPage of counts) {
+            expect(photosOnPage).toBeGreaterThanOrEqual(min);
+            expect(photosOnPage).toBeLessThanOrEqual(max);
+          }
+        }
+      }
+    }
+  });
+
   it("scales the cover title with the page and puts the face in the frame", () => {
     const square30 = fillBook(photos(3), { ...options, size: "square-30" }).document;
     const square21 = fillBook(photos(3), { ...options, size: "square-21" }).document;
