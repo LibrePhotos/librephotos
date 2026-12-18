@@ -258,7 +258,9 @@ def values_with_origins(
             for index, value in enumerate(
                 _file_values(et, tags, file, data, requested)
             ):
-                corrected_value = file_properties.get(index, value)
+                corrected_value = (
+                    file_properties.get(index, value) if origin == 0 else value
+                )
                 if corrected_value is not None:
                     values[index], origins[index] = corrected_value, origin
     return values, origins
