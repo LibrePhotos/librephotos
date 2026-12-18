@@ -16,6 +16,7 @@ from service.exif.jpeg_xl import CONTAINER_SIGNATURE, has_brotli_boxes, unpacked
 EXIFTOOL = shutil.which("exiftool")
 JPEG_XL_FORMAT = pillow_jxl.JpegXLImagePlugin.JXLImageFile.format
 TAGS = [
+    "File:FileSize",
     "EXIF:DateTimeOriginal",
     "EXIF:Make",
     "EXIF:Model",
@@ -111,13 +112,14 @@ class JpegXlMetadataTest(SimpleTestCase):
             response.get_json(),
             {
                 "values": [
+                    os.path.getsize(self.jxl),
                     "2021:07:04 12:34:56",
                     "Canon",
                     "EOS R5",
                     52.520008,
                     13.404954,
                 ],
-                "origins": [0, 0, 0, 0, 0],
+                "origins": [0, 0, 0, 0, 0, 0],
             },
         )
 
