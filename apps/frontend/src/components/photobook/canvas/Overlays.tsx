@@ -7,6 +7,8 @@ import { HANDLES, TEXT_HANDLES, unionBox } from "./geometry";
 import type { Sheet } from "./sheet";
 import type { DropTarget } from "./usePhotoDrop";
 
+const SMALL_BOX_PX = 32;
+
 type Frame = Readonly<{ windowX: number; pxPerMm: number }>;
 
 const boxStyle = (box: Box, { windowX, pxPerMm }: Frame): CSSProperties => ({
@@ -98,6 +100,7 @@ export function SelectionOverlay(props: SelectionProps): ReactNode {
             className={classes.handle}
             data-handle={handle}
             data-large={large || undefined}
+            data-small={(!large && single.box.h * pxPerMm < SMALL_BOX_PX) || undefined}
             tabIndex={large ? -1 : undefined}
             style={boxStyle(single.box, frame)}
           />

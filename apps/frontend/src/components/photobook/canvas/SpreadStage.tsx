@@ -1,5 +1,6 @@
 import type { CSSProperties, FocusEvent, ReactNode, RefObject } from "react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { useBook } from "../editor/EditorContext";
 import { selectItems } from "../editor/selection";
 import { useBookView } from "../workspace/BookViewContext";
@@ -31,6 +32,7 @@ export function SpreadStage({ sheet, pxPerMm, store, touch, touchRef }: SpreadSt
   const stage = useRef<HTMLDivElement>(null);
   const { document, selection, photos } = editor;
   const model = useMemo(() => stageModel(document, sheet, pxPerMm), [document, sheet, pxPerMm]);
+  const { t } = useTranslation();
   const pointer = useStagePointer(model, stage, store, touch);
   useEffect(() => {
     touchRef.current = pointer.onTouch;
@@ -91,7 +93,13 @@ export function SpreadStage({ sheet, pxPerMm, store, touch, touchRef }: SpreadSt
       <div className={classes.trim}>
         {papers.map(({ page, left }) => {
           const paper: CSSProperties = { ...place(left), backgroundColor: page.background };
-          return <div key={page.id} className={classes.paperShadow} style={paper} />;
+          return (
+            <div key={page.id} className={classes.paperShadow} style={paper}>
+              {page.items.length === 0 && (
+                <span className={classes.emptyPage}>{t("photoBookEditor.canvas.emptyPage")}</span>
+              )}
+            </div>
+          );
         })}
         {model.items.map(({ item, box }) => (
           <ItemView

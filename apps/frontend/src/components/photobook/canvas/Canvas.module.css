@@ -96,6 +96,21 @@
   top: 0;
 }
 
+.paperShadow:has(.emptyPage) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.emptyPage {
+  padding: 0 12%;
+  color: var(--app-book-empty-icon);
+  font-size: var(--mantine-font-size-sm);
+  text-align: center;
+  pointer-events: none;
+  user-select: none;
+}
+
 .stage::before {
   position: absolute;
   inset: 0;
@@ -253,6 +268,22 @@
   width: 8px;
   height: 22px;
   border-radius: 4px;
+}
+
+.handle[data-small]::before {
+  width: 8px;
+  height: 8px;
+}
+
+.handle[data-small]::after {
+  width: 14px;
+  height: 14px;
+}
+
+.handle[data-small][data-handle="e"]::before,
+.handle[data-small][data-handle="w"]::before {
+  width: 6px;
+  height: 12px;
 }
 
 .handle[data-handle="nw"]::before,

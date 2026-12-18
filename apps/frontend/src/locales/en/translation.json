@@ -6044,6 +6044,7 @@
       "addPhoto": "Add photo",
       "editText": "Edit text",
       "emptyFrame": "Empty frame",
+      "emptyPage": "Add photos or pick a layout",
       "lowResolution": "{{dpi}} dpi · make the frame smaller",
       "photo": "Photo",
       "photoOn": "Photo, {{date}}",
