@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { DIALOG_SIZE } from "../modals/dialogSize";
 import { modalTitleStyles } from "../modals/modalTitleStyles";
 import { BOOK_KEYS, MOD, MOVIE_KEYS, TRIM_KEYS, type EditorShortcut } from "./editorShortcuts";
-import { openEditorKind } from "./fullScreenEditor";
+import { editorPortalHost, openEditorKind } from "./fullScreenEditor";
 import { CHORD_KEY, goToShortcuts, HELP_KEY } from "./goToShortcuts";
 
 const FACE_KEYS = [
@@ -93,6 +93,7 @@ export function ShortcutsModal({ opened, onClose, isAdmin }: Props) {
       title={t("shortcuts.title")}
       styles={modalTitleStyles}
       zIndex={1600}
+      portalProps={{ target: editor === null ? undefined : editorPortalHost() }}
     >
       {/* No focus ring at open: nothing is focused until Tab */}
       <FocusTrap.InitialFocus />
