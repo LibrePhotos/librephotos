@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addTextItem } from "../document/items";
 import { addPage, emptyDocument } from "../document/pages";
-import { changedSpread } from "./redoJump";
+import { changedSpread } from "./historyJump";
 
 describe("redo goes to the change", () => {
   const base = [1, 2, 3, 4, 5].reduce(

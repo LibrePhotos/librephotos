@@ -17,6 +17,7 @@ export type BookView = {
   setTargetPage: (pageId: string) => void;
   settleDrafts: () => void;
   registerDraft: (draft: Draft) => () => void;
+  undo: () => void;
   redo: () => void;
 };
 

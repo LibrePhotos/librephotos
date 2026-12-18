@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { autosaveReducer, initialAutosave, statusOf } from "../../videoeditor/persistence/autosaveState";
-import { textDraftChange, textDraftDirty } from "../canvas/textDraft";
+import { textDiscard, textDraftChange, textDraftDirty, textEnding } from "../canvas/textDraft";
 import { addTextItem } from "../document/items";
 import { emptyDocument } from "../document/pages";
 import { findItem } from "../document/query";
@@ -19,6 +19,19 @@ describe("open drafts", () => {
     drafts.settle();
     expect(settled).toEqual(["text"]);
     expect(drafts.dirty()).toBe(false);
+  });
+
+  it("drops what can be dropped on undo and settles the rest", () => {
+    const drafts = createDrafts();
+    const done: string[] = [];
+    drafts.register({ dirty: () => true, settle: () => done.push("slider") });
+    drafts.register({ dirty: () => false, settle: () => done.push("clean") });
+    expect(drafts.discard()).toBe(false);
+    expect(done).toEqual(["slider"]);
+    drafts.register({ dirty: () => true, settle: () => done.push("crop"), discard: () => true });
+    expect(drafts.discard()).toBe(true);
+    expect(done).toEqual(["slider"]);
+    expect(drafts.discard()).toBe(false);
   });
 
   it("is clean when every draft is clean", () => {
@@ -54,6 +67,23 @@ describe("text draft", () => {
     expect(textDraftDirty("Hello", "Hello")).toBe(false);
     expect(textDraftDirty("", "")).toBe(false);
     expect(textDraftDirty("Hello!", "Hello")).toBe(true);
+  });
+});
+
+describe("ending a text edit", () => {
+  it("takes a new text back without a step when it is left empty and nothing else changed", () => {
+    expect(textEnding("", "", true, true)).toBe("takeBack");
+    expect(textEnding(" ", "", true, false)).toBe("remove");
+    expect(textEnding("", "Hello", false, true)).toBe("remove");
+    expect(textEnding("Hello", "Hello", false, true)).toBe("keep");
+    expect(textEnding("Hi", "", true, true)).toBe("write");
+  });
+
+  it("lets undo drop a changed draft, and pass to history otherwise", () => {
+    expect(textDiscard("", "Hello", false, true)).toBe("drop");
+    expect(textDiscard("Hello", "Hello", false, true)).toBe("pass");
+    expect(textDiscard("Hi", "", true, true)).toBe("pass");
+    expect(textDiscard("Hi", "", true, false)).toBe("remove");
   });
 });
 

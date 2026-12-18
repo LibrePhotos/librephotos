@@ -92,9 +92,9 @@ function run(context: KeyContext, action: BookKeyAction): void {
   const selection = editor.selection;
   switch (action.kind) {
     case "undo":
+      return view.undo();
     case "redo":
-      editor.commands.select(leaveModes(selection));
-      return action.kind === "undo" ? editor.commands.undo() : view.redo();
+      return view.redo();
     case "delete":
       if (selection.items.length > 0) {
         editor.commands.change(document => removeItems(document, selection.items), {

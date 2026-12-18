@@ -17,3 +17,20 @@ export function textDraftChange(itemId: string, text: string, stored: string, le
 export function textDraftDirty(draft: string, stored: string): boolean {
   return draft.trim() !== "" && draft !== stored;
 }
+
+export type TextEnding = "keep" | "write" | "remove" | "takeBack";
+
+export function textEnding(text: string, stored: string, fresh: boolean, untouched: boolean): TextEnding {
+  if (text.trim() === "") return fresh && untouched ? "takeBack" : "remove";
+  return text === stored ? "keep" : "write";
+}
+
+export function textDiscard(
+  draft: string,
+  stored: string,
+  fresh: boolean,
+  untouched: boolean
+): "drop" | "remove" | "pass" {
+  if (fresh) return untouched ? "pass" : "remove";
+  return draft === stored ? "pass" : "drop";
+}

@@ -27,7 +27,12 @@ export function useRepositionCommit(store: DragStore): void {
       if (look !== null) book.commands.change(lookChange(repositioning, look), after);
       else if (after !== undefined) book.commands.select(after);
     };
-    const unregister = registerDraft({ dirty: () => pending() !== null, settle: () => commit(true) });
+    const discard = () => {
+      if (pending() === null) return false;
+      store.set(null);
+      return true;
+    };
+    const unregister = registerDraft({ dirty: () => pending() !== null, settle: () => commit(true), discard });
     return () => {
       unregister();
       commit(false);

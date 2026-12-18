@@ -1,8 +1,9 @@
-import type { PhotoBookTextItem } from "@librephotos/api-client";
+import type { PhotoBookDocument, PhotoBookTextItem } from "@librephotos/api-client";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { removeItems } from "../document/items";
 import { useBook } from "../editor/EditorContext";
-import { editTextSelection } from "../editor/selection";
+import { editTextSelection, type BookSelection } from "../editor/selection";
 import type { Box } from "../layout/sizes";
 import { cssFont } from "../text/fonts";
 import { layoutText } from "../text/layout";
@@ -10,11 +11,19 @@ import { useBookView } from "../workspace/BookViewContext";
 import classes from "./Canvas.module.css";
 import { TextFace } from "./ItemFace";
 import { bookMeasure } from "./measure";
-import { textDraftChange, textDraftDirty } from "./textDraft";
+import { textDiscard, textDraftChange, textDraftDirty, textEnding } from "./textDraft";
 
-type TextEditorProps = Readonly<{ item: PhotoBookTextItem; box: Box; windowX: number; pxPerMm: number }>;
+type TextEditorProps = Readonly<{
+  item: PhotoBookTextItem;
+  box: Box;
+  windowX: number;
+  pxPerMm: number;
+  selectionNow: () => BookSelection;
+}>;
 
-export function TextEditor({ item, box, windowX, pxPerMm }: TextEditorProps): ReactNode {
+type DocumentChange = (document: PhotoBookDocument) => PhotoBookDocument;
+
+export function TextEditor({ item, box, windowX, pxPerMm, selectionNow }: TextEditorProps): ReactNode {
   const { t } = useTranslation();
   const editor = useBook();
   const { registerDraft } = useBookView();
@@ -28,14 +37,34 @@ export function TextEditor({ item, box, windowX, pxPerMm }: TextEditorProps): Re
   useEffect(() => {
     latest.current = { draft, editor, stored: item.text };
   });
+  const [origin] = useState(() => ({ fresh: item.text === "", document: editor.document }));
+  const untouched = () => latest.current.editor.document === origin.document;
+  const write = (change: DocumentChange, after?: BookSelection) => {
+    const book = latest.current.editor;
+    if (!origin.fresh || !untouched()) return book.commands.change(change, after);
+    const written = change(origin.document);
+    book.commands.undo();
+    book.commands.change(() => written, after ?? selectionNow());
+  };
+  const writer = useRef(write);
+  useEffect(() => {
+    writer.current = write;
+  });
   const itemId = item.id;
   useEffect(() => {
+    let closed = false;
+    const untouched = () => latest.current.editor.document === origin.document;
+    const remove = () => latest.current.editor.commands.change(document => removeItems(document, [itemId]));
     const commit = (select: boolean) => {
+      if (closed) return;
+      closed = true;
       const { draft: text, editor: book, stored } = latest.current;
+      const ending = textEnding(text, stored, origin.fresh, untouched());
+      if (ending === "takeBack") return book.commands.undo();
       const change = textDraftChange(itemId, text, stored, true);
       if (change === null) return;
       latest.current = { ...latest.current, stored: text };
-      book.commands.change(change, select ? editTextSelection(book.selection, null) : undefined);
+      writer.current(change, select ? editTextSelection(book.selection, null) : undefined);
     };
     const unregister = registerDraft({
       dirty: () => textDraftDirty(latest.current.draft, latest.current.stored),
@@ -44,12 +73,19 @@ export function TextEditor({ item, box, windowX, pxPerMm }: TextEditorProps): Re
         const book = latest.current.editor;
         if (book.selection.editing === itemId) book.commands.select(editTextSelection(book.selection, null));
       },
+      discard: () => {
+        if (closed) return false;
+        closed = true;
+        const verdict = textDiscard(latest.current.draft, latest.current.stored, origin.fresh, untouched());
+        if (verdict === "remove") remove();
+        return verdict !== "pass";
+      },
     });
     return () => {
       unregister();
       commit(false);
     };
-  }, [itemId, registerDraft]);
+  }, [itemId, registerDraft, origin]);
   const layout = useMemo(() => layoutText({ ...item, text: draft }, bookMeasure()), [item, draft]);
   const place: CSSProperties = {
     left: (box.x - windowX) * pxPerMm,
@@ -69,7 +105,7 @@ export function TextEditor({ item, box, windowX, pxPerMm }: TextEditorProps): Re
     const change = textDraftChange(itemId, draft, item.text, false);
     if (change === null) return;
     latest.current = { ...latest.current, stored: draft };
-    editor.commands.change(change);
+    write(change);
   };
   return (
     <div className={classes.textEditing} style={place}>

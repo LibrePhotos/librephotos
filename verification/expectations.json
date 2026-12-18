@@ -13223,6 +13223,15 @@
       "mutation": "The open text box keeps its own draft when undo changes the text: the box shows text the document no longer holds and puts it back on close"
     },
     {
+      "spec": "web-ui/BookDrafts.tla",
+      "config": "web-ui/BookDraftsUndoCommits.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UndoKeepsSteps"
+      },
+      "mutation": "Undo with a crop or text pending undoes the step before it, then the draft is committed on top: that step can be neither undone nor redone"
+    },
+    {
       "spec": "web-ui/PdfSaved.tla",
       "config": "web-ui/PdfSaved.cfg",
       "expect": "ok"

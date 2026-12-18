@@ -16,7 +16,7 @@ export function BookUndoRedo({ size = "lg" }: Readonly<{ size?: "lg" | "xl" }>):
         shortcut="Ctrl+Z"
         size={size}
         reason={editor.canUndo ? null : t("photoBookEditor.nothingToUndo")}
-        onClick={editor.commands.undo}
+        onClick={view.undo}
       >
         <IconArrowBackUp size={22} />
       </EditorButton>
