@@ -18,6 +18,7 @@ type BookCanvasProps = Readonly<{
   zoom: CanvasZoom;
   touch?: boolean;
   padding: Readonly<{ x: number; y: number }>;
+  onSwipe?: (step: 1 | -1) => void;
   children?: ReactNode;
 }>;
 
@@ -41,7 +42,7 @@ function useSheet(shows: CanvasShows): Sheet | null {
   );
 }
 
-export function BookCanvas({ shows, zoom, touch = false, padding, children }: BookCanvasProps): ReactNode {
+export function BookCanvas({ shows, zoom, touch = false, padding, onSwipe, children }: BookCanvasProps): ReactNode {
   const { t } = useTranslation();
   const { document, selection, commands } = useBook();
   const view = useBookView();
@@ -50,7 +51,13 @@ export function BookCanvas({ shows, zoom, touch = false, padding, children }: Bo
   const { ref: sized, width, height } = useElementSize<HTMLDivElement>();
   const element = useRef<HTMLDivElement>(null);
   const viewport = useMergedRef(sized, element);
-  useViewportPan(element, zoom);
+  const clear = () => {
+    if (view.tool !== "select") view.setTool("select");
+    if (selection.items.length > 0 || selection.editing !== null || selection.reposition !== null) {
+      commands.select({ spread: selection.spread, items: [], editing: null, reposition: null });
+    }
+  };
+  useViewportPan(element, zoom, touch ? { onSwipe, onTap: clear } : undefined);
   useRepositionCommit(store);
   const fit = sheet === null ? 1 : fitPxPerMm({ width, height }, sheet, padding);
   const { setFitPx } = zoom;
@@ -69,13 +76,12 @@ export function BookCanvas({ shows, zoom, touch = false, padding, children }: Bo
       ref={viewport}
       className={classes.viewport}
       data-zoomed={zoom.zoom > 1 || undefined}
+      data-touch={touch || undefined}
       onPointerDown={event => {
         if (event.button !== 0 || !(event.target instanceof Element)) return;
+        if (touch && event.pointerType === "touch") return;
         if (event.target.closest("[data-stage], [data-floating]") !== null) return;
-        if (view.tool !== "select") view.setTool("select");
-        if (selection.items.length > 0 || selection.editing !== null || selection.reposition !== null) {
-          commands.select({ spread: selection.spread, items: [], editing: null, reposition: null });
-        }
+        clear();
       }}
     >
       <div className={classes.area} style={area}>

@@ -28,7 +28,12 @@ function targetOf(event: ReactPointerEvent) {
   return { handle: isHandle(handle) ? handle : null, itemId, plus };
 }
 
-export function useStagePointer(model: StageModel, stage: RefObject<HTMLDivElement | null>, store: DragStore) {
+export function useStagePointer(
+  model: StageModel,
+  stage: RefObject<HTMLDivElement | null>,
+  store: DragStore,
+  touch: boolean
+) {
   const editor = useBook();
   const view = useBookView();
   const latest = useRef({ editor, view, model });
@@ -123,6 +128,7 @@ export function useStagePointer(model: StageModel, stage: RefObject<HTMLDivEleme
       return;
     }
     if (itemId === null) {
+      if (event.pointerType === "touch" && touch) return;
       if (selection.items.length > 0 || selection.editing !== null || selection.reposition !== null) {
         book.commands.select({ spread: selection.spread, items: [], editing: null, reposition: null });
       }

@@ -107,7 +107,7 @@ export function RepositionLayer({ item, photo, box, windowX, pxPerMm, store }: R
   const done = () => editor.commands.select(repositionSelection(editor.selection, null));
 
   return (
-    <div className={classes.reposition} style={frameStyle}>
+    <div className={classes.reposition} style={frameStyle} data-reposition>
       {photo !== undefined && (
         <img
           className={classes.repositionGhost}

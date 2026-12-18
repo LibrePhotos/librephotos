@@ -9,6 +9,10 @@
   touch-action: pan-x pan-y;
 }
 
+.viewport[data-touch] {
+  touch-action: none;
+}
+
 .viewport[data-panning] {
   cursor: grab;
 }

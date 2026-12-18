@@ -22,7 +22,7 @@ export function SpreadStage({ sheet, pxPerMm, store, touch }: SpreadStageProps):
   const stage = useRef<HTMLDivElement>(null);
   const { document, selection, photos } = editor;
   const model = useMemo(() => stageModel(document, sheet, pxPerMm), [document, sheet, pxPerMm]);
-  const pointer = useStagePointer(model, stage, store);
+  const pointer = useStagePointer(model, stage, store, touch);
   const drop = usePhotoDrop(model, stage);
   const width = sheet.windowW * pxPerMm;
   const size: CSSProperties = { width, height: sheetHeightPx(sheet, width) };

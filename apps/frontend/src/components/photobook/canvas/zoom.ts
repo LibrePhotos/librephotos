@@ -19,14 +19,23 @@ export function fitPxPerMm(
 
 export const percentOf = (pxPerMm: number) => Math.round((pxPerMm / SCREEN_PX_PER_MM) * 100);
 
-export function scrollToKeep(
-  anchor: Readonly<{ x: number; y: number }>,
-  scroll: Readonly<{ left: number; top: number }>,
-  ratio: number
-): Readonly<{ left: number; top: number }> {
+type Point = Readonly<{ x: number; y: number }>;
+
+export type ZoomAnchor = Readonly<{ onStage: Point; zoom: number; target: Point }>;
+
+export function anchorAt(client: Point, stage: Readonly<{ left: number; top: number }>, zoom: number): ZoomAnchor {
+  return { onStage: { x: client.x - stage.left, y: client.y - stage.top }, zoom, target: client };
+}
+
+export function anchorShift(
+  anchor: ZoomAnchor,
+  stage: Readonly<{ left: number; top: number }>,
+  zoom: number
+): Readonly<{ x: number; y: number }> {
+  const ratio = zoom / anchor.zoom;
   return {
-    left: (scroll.left + anchor.x) * ratio - anchor.x,
-    top: (scroll.top + anchor.y) * ratio - anchor.y,
+    x: stage.left + anchor.onStage.x * ratio - anchor.target.x,
+    y: stage.top + anchor.onStage.y * ratio - anchor.target.y,
   };
 }
 

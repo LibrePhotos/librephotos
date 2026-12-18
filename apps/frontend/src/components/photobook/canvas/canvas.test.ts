@@ -13,7 +13,7 @@ import { createDragStore } from "./dragStore";
 import { insertionBox, nudgeOf, resizedBox, snapMove, unionBox } from "./geometry";
 import { moveGesture, resizeGesture, type GestureCommands } from "./gestures";
 import { pageSheet, spreadSheet } from "./sheet";
-import { clampZoom, fitPxPerMm, percentOf, scrollToKeep } from "./zoom";
+import { anchorAt, anchorShift, clampZoom, fitPxPerMm, percentOf } from "./zoom";
 
 const frame = (id: string, x: number, y: number): PhotoBookPhotoItem => ({
   id,
@@ -151,7 +151,14 @@ describe("canvas geometry", () => {
 describe("zoom", () => {
   it("fits the sheet into the space and keeps the point under the pointer", () => {
     expect(fitPxPerMm({ width: 1000, height: 500 }, { windowW: 420, pageH: 210 }, { x: 40, y: 40 })).toBeCloseTo(2);
-    expect(scrollToKeep({ x: 100, y: 50 }, { left: 0, top: 0 }, 2)).toEqual({ left: 100, top: 50 });
+    const anchor = anchorAt({ x: 500, y: 300 }, { left: 300, top: 200 }, 1);
+    expect(anchorShift(anchor, { left: 300, top: 200 }, 1)).toEqual({ x: 0, y: 0 });
+    expect(anchorShift(anchor, { left: 100, top: 100 }, 2)).toEqual({ x: 0, y: 0 });
+    expect(anchorShift(anchor, { left: 300, top: 200 }, 2)).toEqual({ x: 200, y: 100 });
+    expect(anchorShift({ ...anchor, target: { x: 520, y: 300 } }, { left: 300, top: 200 }, 1)).toEqual({
+      x: -20,
+      y: 0,
+    });
     expect(clampZoom(20)).toBe(6);
     expect(clampZoom(0.2)).toBe(1);
     expect(percentOf(96 / 25.4)).toBe(100);
