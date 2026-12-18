@@ -18,6 +18,7 @@ export type BookView = {
   setTargetPage: (pageId: string) => void;
   settleDrafts: () => void;
   registerDraft: (draft: Draft) => () => void;
+  redo: () => void;
 };
 
 export const BookViewContext = createContext<BookView | null>(null);
