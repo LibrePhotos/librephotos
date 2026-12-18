@@ -2,7 +2,7 @@ const SWIPE_PX = 48;
 const SWIPE_MS = 800;
 const TAP_PX = 8;
 
-export type TouchedItem = "none" | "unselected" | "selected";
+type TouchedItem = "none" | "unselected" | "selected";
 
 export type TouchStart = Readonly<{ pinching: boolean; control: boolean; item: TouchedItem; zoomed: boolean }>;
 
@@ -33,7 +33,7 @@ export const touchedAt = (event: PointerEvent): Element | null =>
 
 const CONTROLS = "[data-handle], [data-floating], [data-reposition], textarea, input, button, [role=slider]";
 
-export function touchesControl(target: EventTarget | null): boolean {
+function touchesControl(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(CONTROLS) !== null;
 }
 

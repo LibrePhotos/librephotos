@@ -19,7 +19,7 @@ export type PinchHandlers = Readonly<{
   move: (scale: number, middle: TouchPoint) => void;
 }>;
 
-export type PinchEvent = Readonly<Pick<PointerEvent, "pointerType" | "pointerId" | "clientX" | "clientY">>;
+type PinchEvent = Readonly<Pick<PointerEvent, "pointerType" | "pointerId" | "clientX" | "clientY">>;
 
 export type PinchTracker = Readonly<{
   down: (event: PinchEvent) => void;
