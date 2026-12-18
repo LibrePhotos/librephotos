@@ -6034,6 +6034,8 @@
       "text": "Text",
       "typeCaption": "Type a caption"
     },
+    "atCover": "This is the cover",
+    "atLastPage": "This is the last page",
     "back": "Back",
     "bothPages": "Both pages",
     "canvas": {

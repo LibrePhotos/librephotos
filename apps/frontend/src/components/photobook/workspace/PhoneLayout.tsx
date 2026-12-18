@@ -9,6 +9,7 @@ import {
 } from "@tabler/icons-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { DisabledReason } from "../../common/DisabledReason";
 import { BookCanvas } from "../canvas/BookCanvas";
 import type { CanvasZoom } from "../canvas/zoom";
 import { useBook } from "../editor/EditorContext";
@@ -60,29 +61,33 @@ export function PhoneLayout({ zoom, onClose, landscape }: PhoneLayoutProps): Rea
             <FloatingToolbar />
           </BookCanvas>
           <div className={classes.pager}>
-            <ActionIcon
-              variant="subtle"
-              color="gray"
-              size="xl"
-              aria-label={t("photoBookEditor.previousPage")}
-              onClick={() => pager.go(pager.index - 1)}
-            >
-              <IconChevronLeft size={20} />
-            </ActionIcon>
+            <DisabledReason reason={pager.index === 0 ? t("photoBookEditor.atCover") : null}>
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size="xl"
+                aria-label={t("photoBookEditor.previousPage")}
+                onClick={() => pager.go(pager.index - 1)}
+              >
+                <IconChevronLeft size={20} />
+              </ActionIcon>
+            </DisabledReason>
             <Text size="md" className={classes.pagerText}>
               {pager.index === 0
                 ? t("photoBookEditor.cover")
                 : t("photoBookEditor.pageOf", { number: pager.index, count: last + 1 })}
             </Text>
-            <ActionIcon
-              variant="subtle"
-              color="gray"
-              size="xl"
-              aria-label={t("photoBookEditor.nextPage")}
-              onClick={() => pager.go(pager.index + 1)}
-            >
-              <IconChevronRight size={20} />
-            </ActionIcon>
+            <DisabledReason reason={pager.index >= last ? t("photoBookEditor.atLastPage") : null}>
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size="xl"
+                aria-label={t("photoBookEditor.nextPage")}
+                onClick={() => pager.go(pager.index + 1)}
+              >
+                <IconChevronRight size={20} />
+              </ActionIcon>
+            </DisabledReason>
             <ActionIcon
               variant={both ? "light" : "subtle"}
               color="gray"
