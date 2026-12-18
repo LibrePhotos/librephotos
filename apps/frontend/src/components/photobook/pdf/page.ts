@@ -91,16 +91,20 @@ export function pageDrawing(
   const own = { page, shift: 0 };
   const other = facing === null ? null : { page: facing, shift: side === "left" ? size.w : -size.w };
   const ordered = other === null ? [own] : side === "left" ? [own, other] : [other, own];
+  const foldClip = { ...clip, x: side === "left" ? -bleedMm : 0, w: size.w + bleedMm };
+  const crossesFold = (item: Box) => (side === "left" ? item.x < 0 : item.x + item.w > size.w);
+  const clipOf = (item: Box, shift: number) => (shift === 0 || crossesFold(item) ? clip : foldClip);
   const ops: DrawOp[] = [];
   for (const { page: source, shift } of ordered) {
     for (const item of source.items) {
       if (item.kind === "photo") {
-        const op = photoOp(item, shift, clip, photos);
+        const op = photoOp(item, shift, clipOf(item, shift), photos);
         if (op !== null) ops.push(op);
         continue;
       }
       const box = { x: item.x + shift, y: item.y, w: item.w, h: item.h };
-      if (item.text.trim().length > 0 && intersect(box, clip) !== null) ops.push({ kind: "text", item, box });
+      if (item.text.trim().length > 0 && intersect(box, clipOf(item, shift)) !== null)
+        ops.push({ kind: "text", item, box });
     }
   }
   return {

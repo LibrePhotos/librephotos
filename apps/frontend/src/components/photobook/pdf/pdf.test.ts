@@ -108,6 +108,14 @@ describe("a PDF page", () => {
     expect(own?.kind === "photo" && own.source.w).toBeCloseTo(1000);
   });
 
+  it("keeps a full-bleed frame that ends at the fold out of the facing page's bleed", () => {
+    const document = book([[], [frame("left", -3, 300)], [frame("right", 0, 300)]]);
+    const left = pageDrawing(document, 1, photos, { bleed: true, marks: false });
+    const right = pageDrawing(document, 2, photos, { bleed: true, marks: false });
+    expect(left?.ops.map(op => (op.kind === "photo" ? op.itemId : ""))).toEqual(["left"]);
+    expect(right?.ops.map(op => (op.kind === "photo" ? op.itemId : ""))).toEqual(["right"]);
+  });
+
   it("sets the boxes for bleed and crop marks", () => {
     const document = book([[]]);
     const plain = pageDrawing(document, 0, photos, { bleed: false, marks: false });
