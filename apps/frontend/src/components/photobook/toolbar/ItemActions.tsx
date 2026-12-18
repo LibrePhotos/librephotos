@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { arrange, duplicateItems, removeItems } from "../document/items";
 import { useBook } from "../editor/EditorContext";
 import { selectItems } from "../editor/selection";
+import { keepEscape } from "./keepEscape";
 import classes from "./Toolbar.module.css";
 import { ToolButton } from "./ToolButton";
 
@@ -82,7 +83,7 @@ export function MoreMenu({
           </ActionIcon>
         </Tooltip>
       </Menu.Target>
-      <Menu.Dropdown className={classes.menu}>
+      <Menu.Dropdown className={classes.menu} onKeyDown={keepEscape}>
         {extra}
         {withArrange && (
           <>

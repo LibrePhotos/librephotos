@@ -18,6 +18,7 @@ import { fitTextHeight } from "../document/textFit";
 import { useBook } from "../editor/EditorContext";
 import { sharedMeasure } from "../text/draw";
 import { familyOf, loadBookFonts, type BookFont } from "../text/fonts";
+import { keepEscape } from "./keepEscape";
 import classes from "./Toolbar.module.css";
 import { ToolButton } from "./ToolButton";
 
@@ -112,7 +113,7 @@ function ColourButton({ item }: Readonly<{ item: PhotoBookTextItem }>) {
   const [opened, { toggle, close }] = useDisclosure(false);
   const swatch: CSSProperties = { background: item.colour };
   return (
-    <Popover opened={opened} onChange={open => (open ? undefined : close())} position="bottom">
+    <Popover trapFocus opened={opened} onChange={open => (open ? undefined : close())} position="bottom">
       <Popover.Target>
         <Tooltip label={t("photoBookEditor.toolbar.colour")}>
           <ActionIcon
@@ -126,7 +127,7 @@ function ColourButton({ item }: Readonly<{ item: PhotoBookTextItem }>) {
           </ActionIcon>
         </Tooltip>
       </Popover.Target>
-      <Popover.Dropdown>
+      <Popover.Dropdown onKeyDown={keepEscape}>
         <ColorPicker
           format="hex"
           value={item.colour}

@@ -5,7 +5,7 @@ import { useDisclosure } from "@mantine/hooks";
 import {
   IconAlertTriangle,
   IconArrowsExchange,
-  IconBorderCorners,
+  IconBorderRadius,
   IconCrop,
   IconReplace,
   IconTextCaption,
@@ -18,6 +18,7 @@ import { repositionSelection } from "../editor/selection";
 import { effectiveDpi } from "../layout/placement";
 import { useBookView } from "../workspace/BookViewContext";
 import { CaptionPopover } from "./CaptionPopover";
+import { keepEscape } from "./keepEscape";
 import classes from "./Toolbar.module.css";
 import { ToolButton } from "./ToolButton";
 import { sliderSpec, useBookLiveEdit } from "./useBookLiveEdit";
@@ -53,19 +54,19 @@ function RadiusButton({ item }: Readonly<{ item: PhotoBookPhotoItem }>) {
   const [opened, { toggle, close }] = useDisclosure(false);
   const radius = useBookLiveEdit((document, value) => setRadius(document, [item.id], value), 0);
   return (
-    <Popover opened={opened} onChange={open => (open ? undefined : close())} position="bottom" width={240}>
+    <Popover trapFocus opened={opened} onChange={open => (open ? undefined : close())} position="bottom" width={240}>
       <Popover.Target>
         <span className={classes.target}>
           <ToolButton
             label={t("photoBookEditor.toolbar.corners")}
-            icon={<IconBorderCorners size={16} />}
+            icon={<IconBorderRadius size={16} />}
             iconOnly
             pressed={item.radius > 0}
             onClick={toggle}
           />
         </span>
       </Popover.Target>
-      <Popover.Dropdown>
+      <Popover.Dropdown onKeyDown={keepEscape}>
         <ValueSlider
           label={t("photoBookEditor.toolbar.corners")}
           spec={RADIUS_SPEC}

@@ -4,6 +4,7 @@ import { IconDownload } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { BottomSheet } from "../../common/BottomSheet";
+import { keepEscape } from "../toolbar/keepEscape";
 import classes from "./Export.module.css";
 import { PdfCard } from "./PdfCard";
 import { useDownloadPdf, type DownloadPdfModel } from "./useDownloadPdf";
@@ -46,6 +47,7 @@ export function DownloadPdf({ compact = false }: Readonly<{ compact?: boolean }>
   }
   return (
     <Popover
+      trapFocus
       opened={opened}
       onChange={open => (open ? undefined : close())}
       position="bottom-end"
@@ -54,7 +56,7 @@ export function DownloadPdf({ compact = false }: Readonly<{ compact?: boolean }>
       radius="md"
     >
       <Popover.Target>{button}</Popover.Target>
-      <Popover.Dropdown>
+      <Popover.Dropdown onKeyDown={keepEscape}>
         <PdfCard pdf={pdf} />
       </Popover.Dropdown>
     </Popover>

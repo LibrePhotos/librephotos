@@ -9,6 +9,7 @@ import { useBook } from "../editor/EditorContext";
 import { captionFor, type CaptionPart } from "../text/caption";
 import { sharedMeasure } from "../text/draw";
 import { CAPTION_PARTS, findCaption, setFrameCaption } from "./frameCaption";
+import { keepEscape } from "./keepEscape";
 import classes from "./Toolbar.module.css";
 
 const PART_LOOK: Readonly<Record<CaptionPart, { icon: Icon; label: ParseKeys }>> = {
@@ -64,11 +65,17 @@ export function CaptionPopover({
 }: Readonly<{ item: PhotoBookPhotoItem; children: (toggle: () => void) => ReactNode }>) {
   const [opened, { toggle, close }] = useDisclosure(false);
   return (
-    <Popover opened={opened} onChange={open => (open ? undefined : close())} position="bottom-start" width={280}>
+    <Popover
+      trapFocus
+      opened={opened}
+      onChange={open => (open ? undefined : close())}
+      position="bottom-start"
+      width={280}
+    >
       <Popover.Target>
         <span className={classes.target}>{children(toggle)}</span>
       </Popover.Target>
-      <Popover.Dropdown>
+      <Popover.Dropdown onKeyDown={keepEscape}>
         <CaptionSwitches item={item} />
       </Popover.Dropdown>
     </Popover>

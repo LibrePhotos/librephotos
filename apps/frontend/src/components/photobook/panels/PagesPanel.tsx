@@ -5,6 +5,7 @@ import { DisabledReason } from "../../common/DisabledReason";
 import { SpreadView } from "../canvas/PageView";
 import { useBook } from "../editor/EditorContext";
 import { showSpread } from "../editor/selection";
+import { spreadPages } from "../layout/spreads";
 import { spreadPageIds } from "../toolbar/selected";
 import { useBookView } from "../workspace/BookViewContext";
 import { PanelFrame } from "./PanelFrame";
@@ -94,7 +95,7 @@ export function PagesPanel() {
                     document={editor.document}
                     spreadIndex={spread.index}
                     photos={editor.photos}
-                    width={THUMB_WIDTH}
+                    width={spreadPages(spread).length === 1 ? THUMB_WIDTH / 2 : THUMB_WIDTH}
                   />
                 </div>
                 <Text size="xs" fw={current ? 700 : 500} c={current ? undefined : "dimmed"}>
