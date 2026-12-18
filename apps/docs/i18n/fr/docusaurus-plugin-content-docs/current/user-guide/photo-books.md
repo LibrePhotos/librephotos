@@ -119,8 +119,8 @@ pour un livre vide, et sinon sur **Dans ce livre**.
 
 Le panneau **Texte** ajoute à la page un titre, un sous-titre ou du texte courant, et `T` en ajoute
 un aussi. Un nouveau texte est vide et ouvert pour la saisie ; il affiche **Texte** tant que vous
-n’avez rien tapé. Il se place sur le papier libre de la page s’il y a de la place, sinon sur une
-photo, en blanc. Laissé vide, il est supprimé et ne laisse rien à annuler. Double-cliquez sur un
+n’avez rien tapé. Depuis le panneau, il se place sur le papier libre de la page s’il y a de la place,
+sinon sur une photo, en blanc. Laissé vide, il est supprimé et ne laisse rien à annuler. Double-cliquez sur un
 texte pour écrire de nouveau dedans. La barre d’outils change la police (Sans, Serif ou Manuscrite),
 la taille, la couleur, le gras, l’italique et l’alignement. Un texte que vous videz est supprimé.
 
@@ -141,7 +141,8 @@ sont pas encore dans le livre.
 Le panneau **Pages** et la bande des pages montrent chaque double page. Un clic y mène. Dans la bande
 des pages, un glisser déplace une double page ; la couverture et une dernière page seule restent à
 leur place. Leurs menus ajoutent des pages, dupliquent une double page ou la suppriment ; **Ajouter
-des pages** ajoute deux pages. La première page est la couverture et reste seule, comme la dernière
+des pages** ajoute deux pages, et après une suppression dans le panneau **Pages**, un message propose
+**Annuler**. La première page est la couverture et reste seule, comme la dernière
 page quand le nombre de pages est pair. **Fond** colore cette page ou toutes les pages.
 
 ### Annuler et enregistrer {#undo-and-saving}

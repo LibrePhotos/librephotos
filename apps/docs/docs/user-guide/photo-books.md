@@ -110,8 +110,8 @@ remembers it), on **Library** for an empty book, and else on **In this book**.
 ### Text and captions {#text-and-captions}
 
 The **Text** panel adds a heading, a subheading or body text to the page, and `T` adds one too. A new
-text is empty and open for typing; it shows **Text** until you type. It goes on free paper of the
-page when there is room, and else on a photo, in white. Left empty, it is removed and leaves nothing
+text is empty and open for typing; it shows **Text** until you type. From the panel, it goes on free
+paper of the page when there is room, and else on a photo, in white. Left empty, it is removed and leaves nothing
 to undo. Double-click a text to type in it again. The toolbar changes the font (Sans, Serif or
 Handwriting), the size, the colour, bold, italic and the alignment. A text you empty is removed.
 
@@ -130,7 +130,8 @@ with the photos that are not in the book yet.
 
 The **Pages** panel and the page strip show every spread. Click one to go there. In the page strip,
 drag a spread to move it; the cover and a last page that stands alone stay in place. Their menus add
-pages, duplicate a spread or delete it; **Add pages** adds two pages. The first page is the front
+pages, duplicate a spread or delete it; **Add pages** adds two pages, and after a delete in the
+**Pages** panel a message offers **Undo**. The first page is the front
 cover and stands alone, like the last page when the number of pages is even. **Background** colours
 this page or every page.
 

@@ -119,8 +119,8 @@ bei einem leeren Buch auf **Bibliothek** und sonst auf **In diesem Buch**.
 
 Der Bereich **Text** fügt der Seite eine Überschrift, eine Unterüberschrift oder Fließtext hinzu,
 und `T` fügt ebenfalls einen hinzu. Ein neuer Text ist leer und gleich zum Schreiben offen; bis du
-tippst, zeigt er **Text**. Er kommt auf freies Papier der Seite, wenn dort Platz ist, sonst auf ein
-Foto, in Weiß. Bleibt er leer, wird er entfernt und hinterlässt nichts zum Rückgängigmachen.
+tippst, zeigt er **Text**. Aus dem Bereich kommt er auf freies Papier der Seite, wenn dort Platz ist,
+sonst auf ein Foto, in Weiß. Bleibt er leer, wird er entfernt und hinterlässt nichts zum Rückgängigmachen.
 Doppelklicke auf einen Text, um wieder darin zu schreiben. Die Werkzeugleiste ändert die Schrift
 (Sans, Serif oder Handschrift), die Größe, die Farbe, fett, kursiv und die Ausrichtung. Ein Text,
 den du leerst, wird entfernt.
@@ -142,7 +142,8 @@ unbenutzten Fotos füllen** hängt am Ende Seiten mit den Fotos an, die noch nic
 Der Bereich **Seiten** und der Seitenstreifen zeigen jede Doppelseite. Ein Klick springt dorthin. Im
 Seitenstreifen verschiebst du eine Doppelseite durch Ziehen; der Umschlag und eine letzte Seite, die
 allein steht, bleiben an ihrem Platz. Ihre Menüs fügen Seiten hinzu, duplizieren eine Doppelseite
-oder löschen sie; **Seiten hinzufügen** fügt zwei Seiten hinzu. Die erste Seite ist der vordere
+oder löschen sie; **Seiten hinzufügen** fügt zwei Seiten hinzu, und nach dem Löschen im Bereich
+**Seiten** bietet eine Meldung **Rückgängig** an. Die erste Seite ist der vordere
 Umschlag und steht allein, ebenso die letzte Seite, wenn die Seitenzahl gerade ist. **Hintergrund**
 färbt diese Seite oder alle Seiten.
 
