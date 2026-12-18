@@ -83,6 +83,14 @@ export const ROADMAP: readonly RoadmapItem[] = [
     link: "/docs/user-guide/editing-videos",
   },
   {
+    id: "photo-books",
+    track: "feature",
+    version: "1.10.0",
+    title: "Photo books",
+    body: "Lay out an album on the pages of a book, add text and download a PDF ready for a print shop.",
+    link: "https://github.com/LibrePhotos/librephotos/issues/3051",
+  },
+  {
     id: "viewer-linux",
     track: "install",
     version: "1.9.0",

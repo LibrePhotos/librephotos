@@ -13197,7 +13197,71 @@
         "status": "invariant",
         "name": "NoSilentOverwrite"
       },
-      "mutation": "A 409 takes the stored version as the new base and saves again without asking: another tab's movie is overwritten unseen"
+      "mutation": "A 409 takes the stored version as the new base and saves again without asking: another tab's movie or photo book is overwritten unseen"
+    },
+    {
+      "spec": "web-ui/BookDrafts.tla",
+      "config": "web-ui/BookDrafts.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/BookDrafts.tla",
+      "config": "web-ui/BookDraftsFlushFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingTypedLost"
+      },
+      "mutation": "The leave guard flushes the autosave before the open drafts settle: text being typed or a crop being dragged is committed after the last save and lost"
+    },
+    {
+      "spec": "web-ui/BookDrafts.tla",
+      "config": "web-ui/BookDraftsOwnDraft.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ScreenIsDocument"
+      },
+      "mutation": "The open text box keeps its own draft when undo changes the text: the box shows text the document no longer holds and puts it back on close"
+    },
+    {
+      "spec": "web-ui/BookDrafts.tla",
+      "config": "web-ui/BookDraftsUndoCommits.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UndoKeepsSteps"
+      },
+      "mutation": "Undo with a crop or text pending undoes the step before it, then the draft is committed on top: that step can be neither undone nor redone"
+    },
+    {
+      "spec": "web-ui/BookDrafts.tla",
+      "config": "web-ui/BookDraftsRunUnregistered.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingTypedLost"
+      },
+      "mutation": "A slider run is not a registered draft: leaving within 0.7 s of a slider change saves the book without it"
+    },
+    {
+      "spec": "web-ui/PdfSaved.tla",
+      "config": "web-ui/PdfSaved.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/PdfSaved.tla",
+      "config": "web-ui/PdfSavedStale.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SavedIsCurrent"
+      },
+      "mutation": "The PDF popover keeps saying Saved after the book changed: Download again saves an old file"
+    },
+    {
+      "spec": "web-ui/PdfSaved.tla",
+      "config": "web-ui/PdfSavedKeepPart.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FreshIsWhole"
+      },
+      "mutation": "The part choice is stored with the other PDF choices: the next book's first download is one spread"
     },
     {
       "spec": "metadata/VideoTrim.tla",
@@ -13307,6 +13371,20 @@
         "name": "CopyMusicOnDisk"
       },
       "mutation": "duplicate_movie commits the copy before it links the music: the copy says it has music that is not on disk, for good when the link fails"
+    },
+    {
+      "spec": "derived/PhotoBookSave.tla",
+      "config": "derived/PhotoBookSave.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/PhotoBookSave.tla",
+      "config": "derived/PhotoBookSaveUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLostUpdate"
+      },
+      "mutation": "save_book compares base_version outside the row lock and writes from that read: two saves from one version both pass and the second overwrites the first"
     },
     {
       "spec": "derived/MovieDate.tla",

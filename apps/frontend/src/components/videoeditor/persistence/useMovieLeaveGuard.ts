@@ -1,18 +1,8 @@
-import { useBlocker } from "@tanstack/react-router";
 import type { MovieAutosave } from "./movieAutosave";
+import { useLeaveGuard, type LeaveGuard } from "./useLeaveGuard";
 
-export type MovieLeaveGuard = Readonly<{ asking: boolean; stay: () => void; leave: () => void }>;
+export type MovieLeaveGuard = LeaveGuard;
 
 export function useMovieLeaveGuard(autosave: MovieAutosave): MovieLeaveGuard {
-  const blocker = useBlocker({
-    shouldBlockFn: async () => !(await autosave.flush()),
-    enableBeforeUnload: false,
-    withResolver: true,
-  });
-  const asking = blocker.status === "blocked";
-  return {
-    asking,
-    stay: () => blocker.reset?.(),
-    leave: () => blocker.proceed?.(),
-  };
+  return useLeaveGuard(autosave);
 }

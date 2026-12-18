@@ -1,0 +1,133 @@
+.strip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 22px;
+  height: 112px;
+  padding: 0 16px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-top: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-body);
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
+.thumb {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  touch-action: none;
+}
+
+.picture {
+  display: block;
+  padding: 2px;
+  border-radius: 4px;
+  outline: 2px solid transparent;
+}
+
+.thumb[data-current] .picture {
+  outline-color: var(--app-book-selection);
+}
+
+.pick:focus-visible {
+  outline: none;
+}
+
+.pick:focus-visible .picture {
+  outline-color: var(--app-book-selection);
+}
+
+.label {
+  color: var(--mantine-color-dimmed);
+  font-size: 12px;
+  line-height: 14px;
+}
+
+.thumb[data-current] .label {
+  color: var(--mantine-color-white);
+  font-weight: 700;
+}
+
+.more {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  opacity: 0;
+}
+
+.thumb:hover .more,
+.thumb:focus-within .more,
+.more[aria-expanded="true"] {
+  opacity: 1;
+}
+
+.add {
+  flex: none;
+  margin-left: 12px;
+}
+
+.gap {
+  position: relative;
+  flex: none;
+  align-self: stretch;
+  width: 0;
+  margin: 0 -11px;
+}
+
+.addBetween {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  margin: calc(var(--ai-size) * -0.7) 0 0 calc(var(--ai-size) / -2);
+  opacity: 0;
+}
+
+.gap:hover .addBetween {
+  opacity: 1;
+}
+
+.thumb[data-dragging] {
+  z-index: 3;
+}
+
+.thumb[data-dragging] .picture {
+  box-shadow: 0 10px 24px var(--app-scrim-black-60);
+  transform: scale(1.06);
+}
+
+.strip[data-sorting] .more,
+.strip[data-sorting] .addBetween {
+  opacity: 0;
+}
+
+.phoneStrip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 92px;
+  padding: 0 12px;
+  overflow-x: auto;
+  border-top: 1px solid var(--mantine-color-default-border);
+  scrollbar-width: none;
+}
+
+@media (max-height: 700px) {
+  .strip {
+    gap: 10px;
+    height: 86px;
+  }
+}

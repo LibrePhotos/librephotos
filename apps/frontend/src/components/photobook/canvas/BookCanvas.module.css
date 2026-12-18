@@ -1,0 +1,76 @@
+.viewport {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  background: var(--app-book-workspace);
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+}
+
+.viewport[data-touch] {
+  touch-action: none;
+}
+
+.viewport[data-panning] {
+  cursor: grab;
+}
+
+.viewport:not([data-zoomed]) {
+  overflow: hidden;
+}
+
+.area {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 100%;
+  width: max-content;
+  min-height: 100%;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.labels {
+  display: flex;
+  justify-content: space-between;
+  height: 16px;
+  color: var(--mantine-color-dimmed);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.label {
+  flex: 1;
+}
+
+.label + .label {
+  text-align: right;
+}
+
+.label[data-target] {
+  color: var(--mantine-color-text);
+  font-weight: 700;
+}
+
+.hint {
+  position: sticky;
+  bottom: 16px;
+  z-index: 6;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: -48px auto 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--mantine-color-dark-6);
+  box-shadow: 0 4px 16px var(--app-scrim-black-50);
+  color: var(--mantine-color-text);
+  font-size: 13px;
+  pointer-events: none;
+}

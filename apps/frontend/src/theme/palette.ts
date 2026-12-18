@@ -52,3 +52,23 @@ export const MOVIE_TITLE_COLOURS = {
   outline: "rgba(0, 0, 0, 0.55)",
   shadow: "rgba(0, 0, 0, 0.5)",
 } as const;
+
+export const PHOTO_BOOK_COLOURS = {
+  paper: "#ffffff",
+  ink: "#1b1b1f",
+  caption: "#5f6670",
+  onPhoto: "#ffffff",
+} as const;
+
+export const PHOTO_BOOK_BACKGROUNDS = {
+  white: "#ffffff",
+  paper: "#f4efe6",
+  grey: "#e6e6e8",
+  sand: "#e3d5bf",
+  blue: "#c9d6e3",
+  sage: "#cdd8c4",
+  charcoal: "#33363b",
+  black: "#111111",
+} as const;
+
+export const PHOTO_BOOK_TEXT_SWATCHES = ["#1b1b1f", "#5f6670", "#ffffff", "#8a6a3a", "#3b5b7a", "#a33a3a"] as const;

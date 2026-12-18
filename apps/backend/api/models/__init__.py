@@ -34,6 +34,7 @@ from api.models.person import Person
 from api.models.person_group import PersonGroup
 from api.models.person_share import PersonShare, PersonSharePhoto
 from api.models.photo import Photo
+from api.models.photo_book import PhotoBook
 from api.models.photo_caption import PhotoCaption
 from api.models.photo_edit import PhotoEdit
 from api.models.photo_metadata import MetadataEdit, PhotoMetadata
@@ -99,6 +100,7 @@ __all__ = [
     "PersonSharePhoto",
     "Photo",
     "PhotoCaption",
+    "PhotoBook",
     "PhotoEdit",
     "Movie",
     "PhotoMetadata",

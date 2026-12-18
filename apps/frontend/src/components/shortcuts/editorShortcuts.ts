@@ -47,3 +47,34 @@ export const TRIM_KEYS: readonly EditorShortcut[] = [
   { label: "shortcuts.trim.save", keys: [[MOD, "S"]] },
   { label: "shortcuts.trim.close", keys: [["Esc"]] },
 ];
+
+export const BOOK_KEYS: readonly EditorShortcut[] = [
+  { label: "shortcuts.editor.undo", keys: [[MOD, "Z"]] },
+  {
+    label: "shortcuts.editor.redo",
+    keys: [
+      [MOD, "Shift", "Z"],
+      [MOD, "Y"],
+    ],
+  },
+  { label: "shortcuts.photoBook.delete", keys: [["Delete"], ["Backspace"]] },
+  { label: "shortcuts.photoBook.duplicate", keys: [[MOD, "D"]] },
+  {
+    label: "shortcuts.photoBook.copyPaste",
+    keys: [
+      [MOD, "C"],
+      [MOD, "V"],
+    ],
+  },
+  { label: "shortcuts.photoBook.nudge", keys: [["←"], ["→"], ["↑"], ["↓"]] },
+  { label: "shortcuts.photoBook.nudgeMore", keys: [["Shift", "←"]] },
+  { label: "shortcuts.photoBook.resize", keys: [["Shift", "Alt", "→"]] },
+  { label: "shortcuts.photoBook.spread", keys: [["PageUp"], ["PageDown"], ["Alt", "←"], ["Alt", "→"]] },
+  { label: "shortcuts.photoBook.selectAll", keys: [[MOD, "A"]] },
+  { label: "shortcuts.photoBook.edit", keys: [["Enter"]] },
+  { label: "shortcuts.photoBook.addText", keys: [["T"]] },
+  { label: "shortcuts.photoBook.guides", keys: [["G"]] },
+  { label: "shortcuts.movie.zoom", keys: [["+"], ["−"]] },
+  { label: "shortcuts.photoBook.fit", keys: [["0"]] },
+  { label: "shortcuts.photoBook.escape", keys: [["Esc"]] },
+];

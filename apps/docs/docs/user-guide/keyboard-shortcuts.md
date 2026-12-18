@@ -1,6 +1,6 @@
 ---
 title: "Keyboard shortcuts"
-description: "The keys of the photo viewer, and the keys that open a page."
+description: "The keys of the photo viewer, the photo book editor, and the keys that open a page."
 ---
 
 These keys work while a photo is open in the [photo viewer](photo-viewer.md):
@@ -48,3 +48,29 @@ The `f`, `0`-`9`, `Shift` + `p`, `x`, `u`, `h`, `a`, `p` and `d` shortcuts act o
 | `?` | The list of keyboard shortcuts |
 
 The account menu shows the same keys next to its pages, and **Keyboard shortcuts** in it opens the list. <Since version="1.8.0" /> The list also has the [keys on a face](./face-suggestions.md#keys-on-a-face) of the Faces page. The keys do nothing while you type in a field or while a dialog or the photo viewer is open: the viewer has its own keys, listed below, where `g` toggles fullscreen.
+
+## Photo book editor {#photo-book-editor}
+
+<Since version="1.10.0" /> These keys work in the [photo book](./photo-books.md) editor. On macOS, use `⌘` for `Ctrl`.
+
+| Key | Action |
+|-----|--------|
+| `Ctrl` + `z` | Undo |
+| `Ctrl` + `Shift` + `z` or `Ctrl` + `y` | Redo |
+| `Delete` or `Backspace` | Delete the selection |
+| `Ctrl` + `d` | Duplicate the selection |
+| `Ctrl` + `c` / `Ctrl` + `v` | Copy / paste the selection, also onto another spread |
+| `←` `→` `↑` `↓` | Move the selection by 1 mm; with nothing selected, `←` / `→` go to the previous / next spread |
+| `Shift` + arrow key | Move the selection by 10 mm |
+| `Shift` + `Alt` + arrow key | Make the selection 1 mm wider, narrower, taller or shorter |
+| `Page Up` / `Page Down` or `Alt` + `←` / `→` | Previous / next spread |
+| `Ctrl` + `a` | Select everything on the spread |
+| `Enter` | Type in the selected text, or move the selected photo inside its frame |
+| `t` | Add a text |
+| `g` | Show or hide the guides |
+| `+` / `-` | Zoom in / out |
+| `0` | Fit the spread in the window |
+| `Escape` | Leave typing or moving a photo in its frame, then select nothing |
+| `Space` + drag | Move the view |
+
+`?` shows these keys in the editor too.

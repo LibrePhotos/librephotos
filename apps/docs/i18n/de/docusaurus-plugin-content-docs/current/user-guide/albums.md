@@ -299,6 +299,12 @@ Sammlungen sind privat. Wenn du ein Album teilst, sehen die Personen, mit denen 
 
 ---
 
+## Ein Fotobuch aus einem Album machen {#photo-book-from-an-album}
+
+<Since version="1.10.0" /> Klicke in einem deiner Alben rechts im Kopf auf das **Drei-Punkte-Menü** (⋮) und wähle **Fotobuch machen**. LibrePhotos legt die Fotos des Albums auf die Seiten eines Buchs, das du ändern und als PDF herunterladen kannst. Siehe [Fotobücher](./photo-books.md).
+
+---
+
 ## Alben teilen {#sharing-albums}
 
 Eigene Alben kannst du mit anderen Benutzern deiner LibrePhotos-Installation teilen oder öffentlich über einen Link. Alle Einzelheiten zu den Teilen-Funktionen stehen in der [Anleitung zum Teilen](./sharing.md).
