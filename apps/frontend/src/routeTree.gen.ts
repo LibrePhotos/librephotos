@@ -45,6 +45,7 @@ import { Route as ProtectedMoviesIndexRouteImport } from './routes/_protected/mo
 import { Route as ProtectedMoviesIdRouteImport } from './routes/_protected/movies.$id'
 import { Route as ProtectedOrganizingTabRouteImport } from './routes/_protected/organizing.$tab'
 import { Route as ProtectedPhotoBooksIndexRouteImport } from './routes/_protected/photo-books.index'
+import { Route as ProtectedPhotoBooksIdRouteImport } from './routes/_protected/photo-books.$id'
 import { Route as ProtectedPhotoIdRouteImport } from './routes/_protected/photo.$id'
 import { Route as ProtectedSearchIndexRouteImport } from './routes/_protected/search.index'
 import { Route as ProtectedSearchQueryRouteImport } from './routes/_protected/search.$query'
@@ -275,6 +276,11 @@ const ProtectedPhotoBooksIndexRoute =
     path: '/photo-books/',
     getParentRoute: () => ProtectedRouteRoute,
   } as any)
+const ProtectedPhotoBooksIdRoute = ProtectedPhotoBooksIdRouteImport.update({
+  id: '/photo-books/$id',
+  path: '/photo-books/$id',
+  getParentRoute: () => ProtectedRouteRoute,
+} as any)
 const ProtectedPhotoIdRoute = ProtectedPhotoIdRouteImport.update({
   id: '/photo/$id',
   path: '/photo/$id',
@@ -518,6 +524,7 @@ export interface FileRoutesByFullPath {
   '/jobs/$id': typeof ProtectedJobsIdRoute
   '/movies/$id': typeof ProtectedMoviesIdRoute
   '/organizing/$tab': typeof ProtectedOrganizingTabRoute
+  '/photo-books/$id': typeof ProtectedPhotoBooksIdRoute
   '/photo/$id': typeof ProtectedPhotoIdRoute
   '/search/$query': typeof ProtectedSearchQueryRoute
   '/sharing/links': typeof ProtectedSharingLinksRoute
@@ -593,6 +600,7 @@ export interface FileRoutesByTo {
   '/jobs/$id': typeof ProtectedJobsIdRoute
   '/movies/$id': typeof ProtectedMoviesIdRoute
   '/organizing/$tab': typeof ProtectedOrganizingTabRoute
+  '/photo-books/$id': typeof ProtectedPhotoBooksIdRoute
   '/photo/$id': typeof ProtectedPhotoIdRoute
   '/search/$query': typeof ProtectedSearchQueryRoute
   '/sharing/links': typeof ProtectedSharingLinksRoute
@@ -672,6 +680,7 @@ export interface FileRoutesById {
   '/_protected/jobs/$id': typeof ProtectedJobsIdRoute
   '/_protected/movies/$id': typeof ProtectedMoviesIdRoute
   '/_protected/organizing/$tab': typeof ProtectedOrganizingTabRoute
+  '/_protected/photo-books/$id': typeof ProtectedPhotoBooksIdRoute
   '/_protected/photo/$id': typeof ProtectedPhotoIdRoute
   '/_protected/search/$query': typeof ProtectedSearchQueryRoute
   '/_protected/sharing/links': typeof ProtectedSharingLinksRoute
@@ -751,6 +760,7 @@ export interface FileRouteTypes {
     | '/jobs/$id'
     | '/movies/$id'
     | '/organizing/$tab'
+    | '/photo-books/$id'
     | '/photo/$id'
     | '/search/$query'
     | '/sharing/links'
@@ -826,6 +836,7 @@ export interface FileRouteTypes {
     | '/jobs/$id'
     | '/movies/$id'
     | '/organizing/$tab'
+    | '/photo-books/$id'
     | '/photo/$id'
     | '/search/$query'
     | '/sharing/links'
@@ -904,6 +915,7 @@ export interface FileRouteTypes {
     | '/_protected/jobs/$id'
     | '/_protected/movies/$id'
     | '/_protected/organizing/$tab'
+    | '/_protected/photo-books/$id'
     | '/_protected/photo/$id'
     | '/_protected/search/$query'
     | '/_protected/sharing/links'
@@ -1227,6 +1239,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedPhotoBooksIndexRouteImport
       parentRoute: typeof ProtectedRouteRoute
     }
+    '/_protected/photo-books/$id': {
+      id: '/_protected/photo-books/$id'
+      path: '/photo-books/$id'
+      fullPath: '/photo-books/$id'
+      preLoaderRoute: typeof ProtectedPhotoBooksIdRouteImport
+      parentRoute: typeof ProtectedRouteRoute
+    }
     '/_protected/photo/$id': {
       id: '/_protected/photo/$id'
       path: '/photo/$id'
@@ -1537,6 +1556,7 @@ interface ProtectedRouteRouteChildren {
   ProtectedJobsIdRoute: typeof ProtectedJobsIdRoute
   ProtectedMoviesIdRoute: typeof ProtectedMoviesIdRoute
   ProtectedOrganizingTabRoute: typeof ProtectedOrganizingTabRoute
+  ProtectedPhotoBooksIdRoute: typeof ProtectedPhotoBooksIdRoute
   ProtectedPhotoIdRoute: typeof ProtectedPhotoIdRoute
   ProtectedSearchQueryRoute: typeof ProtectedSearchQueryRoute
   ProtectedSharingLinksRoute: typeof ProtectedSharingLinksRoute
@@ -1602,6 +1622,7 @@ const ProtectedRouteRouteChildren: ProtectedRouteRouteChildren = {
   ProtectedJobsIdRoute: ProtectedJobsIdRoute,
   ProtectedMoviesIdRoute: ProtectedMoviesIdRoute,
   ProtectedOrganizingTabRoute: ProtectedOrganizingTabRoute,
+  ProtectedPhotoBooksIdRoute: ProtectedPhotoBooksIdRoute,
   ProtectedPhotoIdRoute: ProtectedPhotoIdRoute,
   ProtectedSearchQueryRoute: ProtectedSearchQueryRoute,
   ProtectedSharingLinksRoute: ProtectedSharingLinksRoute,

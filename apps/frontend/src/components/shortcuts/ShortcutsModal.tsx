@@ -3,7 +3,7 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { DIALOG_SIZE } from "../modals/dialogSize";
 import { modalTitleStyles } from "../modals/modalTitleStyles";
-import { MOD, MOVIE_KEYS, TRIM_KEYS, type EditorShortcut } from "./editorShortcuts";
+import { BOOK_KEYS, MOD, MOVIE_KEYS, TRIM_KEYS, type EditorShortcut } from "./editorShortcuts";
 import { openEditorKind } from "./fullScreenEditor";
 import { CHORD_KEY, goToShortcuts, HELP_KEY } from "./goToShortcuts";
 
@@ -14,6 +14,8 @@ const FACE_KEYS = [
   { label: "facesdashboard.showphoto", keys: ["P", "Enter"] },
   { label: "shortcuts.facemove", keys: ["←", "↑", "→", "↓"] },
 ] as const;
+
+const EDITOR_KINDS = ["movie", "trim", "book"] as const;
 
 type Props = Readonly<{
   opened: boolean;
@@ -76,20 +78,13 @@ export function ShortcutsModal({ opened, onClose, isAdmin }: Props) {
   const { t } = useTranslation();
   const isMac = /(Mac|iPhone|iPod|iPad)/i.test(navigator.userAgent);
   const editor = opened ? openEditorKind() : null;
-  const movieKeys = <EditorKeys title={t("shortcuts.movie.heading")} rows={MOVIE_KEYS} isMac={isMac} />;
-  const trimKeys = <EditorKeys title={t("shortcuts.trim.heading")} rows={TRIM_KEYS} isMac={isMac} />;
-  const firstKeys = editor === "trim" ? trimKeys : editor === "movie" ? movieKeys : null;
-  const lastKeys =
-    editor === "trim" ? (
-      movieKeys
-    ) : editor === "movie" ? (
-      trimKeys
-    ) : (
-      <>
-        {movieKeys}
-        {trimKeys}
-      </>
-    );
+  const editorKeys = {
+    book: <EditorKeys key="book" title={t("shortcuts.photoBook.heading")} rows={BOOK_KEYS} isMac={isMac} />,
+    movie: <EditorKeys key="movie" title={t("shortcuts.movie.heading")} rows={MOVIE_KEYS} isMac={isMac} />,
+    trim: <EditorKeys key="trim" title={t("shortcuts.trim.heading")} rows={TRIM_KEYS} isMac={isMac} />,
+  };
+  const firstKeys = editor === null ? null : editorKeys[editor];
+  const lastKeys = EDITOR_KINDS.filter(kind => kind !== editor).map(kind => editorKeys[kind]);
   return (
     <Modal
       size={DIALOG_SIZE.md}

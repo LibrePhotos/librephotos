@@ -1,0 +1,50 @@
+.viewport {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  background: var(--app-book-workspace);
+  overscroll-behavior: contain;
+}
+
+.viewport[data-panning] {
+  cursor: grab;
+}
+
+.viewport:not([data-zoomed]) {
+  overflow: hidden;
+}
+
+.area {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 100%;
+  width: max-content;
+  min-height: 100%;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.labels {
+  display: flex;
+  justify-content: space-between;
+  height: 16px;
+  color: var(--mantine-color-dimmed);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.label {
+  flex: 1;
+}
+
+.label + .label {
+  text-align: right;
+}

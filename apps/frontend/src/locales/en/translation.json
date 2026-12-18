@@ -4684,6 +4684,22 @@
       "second": "One second back or on",
       "save": "Save",
       "close": "Close"
+    },
+    "photoBook": {
+      "addText": "Add text",
+      "copyPaste": "Copy and paste",
+      "delete": "Delete",
+      "duplicate": "Duplicate",
+      "edit": "Edit text or reposition the photo",
+      "escape": "Leave a mode, then deselect",
+      "fit": "Fit",
+      "guides": "Guides",
+      "heading": "Photo book",
+      "nudge": "Move 1 mm",
+      "nudgeMore": "Move 10 mm",
+      "resize": "Resize",
+      "selectAll": "Select all on the spread",
+      "spread": "Previous or next spread"
     }
   },
   "whatsnew": {
@@ -6002,6 +6018,57 @@
       "smaller": "Smaller",
       "swap": "Swap",
       "text": "Text"
-    }
+    },
+    "back": "Back",
+    "bothPages": "Both pages",
+    "canvas": {
+      "addPhoto": "Add photo",
+      "editText": "Edit text",
+      "emptyFrame": "Empty frame",
+      "lowResolution": "{{dpi}} dpi · make the frame smaller",
+      "photo": "Photo",
+      "photoOn": "Photo, {{date}}",
+      "photoZoom": "Photo zoom",
+      "textItem": "Text: {{text}}"
+    },
+    "closePanel": "Close",
+    "conflict": {
+      "message": "This photo book was changed in another tab or app after you opened it here.",
+      "reload": "Load that version",
+      "title": "Replace the photo book saved elsewhere?"
+    },
+    "cover": "Cover",
+    "fit": "Fit",
+    "guides": "Guides",
+    "loading": "Opening the photo book",
+    "nextPage": "Next page",
+    "notSaved": "Not saved",
+    "nothingToRedo": "Nothing to redo",
+    "nothingToUndo": "Nothing to undo",
+    "page": "Page {{number}}",
+    "pageOf": "{{number}} of {{count}}",
+    "panelLabel": "Panel",
+    "panelsLabel": "Panels",
+    "percent": "{{percent}}%",
+    "placeOf": "{{shown}} of {{count}}",
+    "previousPage": "Previous page",
+    "redo": "Redo",
+    "rename": "Rename the photo book",
+    "saveFailed": "Trying again",
+    "saved": "Saved",
+    "saving": "Saving",
+    "strip": {
+      "addPages": "Add pages",
+      "coverStays": "The cover stays",
+      "delete": "Delete",
+      "duplicate": "Duplicate",
+      "label": "Spreads",
+      "lastPages": "A book keeps at least one page",
+      "more": "More for {{label}}"
+    },
+    "undo": "Undo",
+    "zoom": "Zoom",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out"
   }
 }

@@ -1,0 +1,101 @@
+import { ActionIcon, Text } from "@mantine/core";
+import {
+  IconArrowLeft,
+  IconBook,
+  IconChevronLeft,
+  IconChevronRight,
+  IconZoomIn,
+  IconZoomOut,
+} from "@tabler/icons-react";
+import { useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { BookCanvas } from "../canvas/BookCanvas";
+import type { CanvasZoom } from "../canvas/zoom";
+import { useBook } from "../editor/EditorContext";
+import { DownloadPdf } from "../export/DownloadPdf";
+import { PhoneStrip } from "../strip/PhoneStrip";
+import { BookTitle } from "./BookTitle";
+import { BookUndoRedo } from "./BookUndoRedo";
+import { useBookView } from "./BookViewContext";
+import { FloatingToolbar } from "./FloatingToolbar";
+import { PanelSheet, PhoneTabs } from "./PhoneTabs";
+import { usePhonePage } from "./usePhonePage";
+import classes from "./Workspace.module.css";
+
+const PHONE_PADDING = { x: 14, y: 36 };
+
+export function PhoneLayout({ zoom, onClose }: Readonly<{ zoom: CanvasZoom; onClose: () => void }>): ReactNode {
+  const { t } = useTranslation();
+  const editor = useBook();
+  const view = useBookView();
+  const [both, setBoth] = useState(false);
+  const pager = usePhonePage();
+  const last = editor.document.pages.length - 1;
+  const shows = both ? ({ kind: "spread" } as const) : ({ kind: "page", pageId: pager.pageId } as const);
+  return (
+    <div className={classes.phone}>
+      <header className={classes.phoneBar}>
+        <ActionIcon variant="subtle" color="gray" size="xl" aria-label={t("photoBookEditor.back")} onClick={onClose}>
+          <IconArrowLeft size={22} />
+        </ActionIcon>
+        <div className={classes.phoneTitle}>
+          <BookTitle />
+        </div>
+        <BookUndoRedo size="xl" />
+        <DownloadPdf compact />
+      </header>
+      <div className={classes.phoneCanvas}>
+        <BookCanvas shows={shows} zoom={zoom} touch padding={PHONE_PADDING}>
+          <FloatingToolbar />
+        </BookCanvas>
+        <div className={classes.pager}>
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            size="xl"
+            aria-label={t("photoBookEditor.previousPage")}
+            onClick={() => pager.go(pager.index - 1)}
+          >
+            <IconChevronLeft size={20} />
+          </ActionIcon>
+          <Text size="md" className={classes.pagerText}>
+            {pager.index === 0
+              ? t("photoBookEditor.cover")
+              : t("photoBookEditor.pageOf", { number: pager.index, count: last })}
+          </Text>
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            size="xl"
+            aria-label={t("photoBookEditor.nextPage")}
+            onClick={() => pager.go(pager.index + 1)}
+          >
+            <IconChevronRight size={20} />
+          </ActionIcon>
+          <ActionIcon
+            variant={both ? "light" : "subtle"}
+            color="gray"
+            size="xl"
+            aria-label={t("photoBookEditor.bothPages")}
+            aria-pressed={both}
+            onClick={() => setBoth(current => !current)}
+          >
+            <IconBook size={20} />
+          </ActionIcon>
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            size="xl"
+            aria-label={zoom.zoom > 1 ? t("photoBookEditor.fit") : t("photoBookEditor.zoomIn")}
+            onClick={zoom.zoom > 1 ? zoom.fit : () => zoom.setZoom(2)}
+          >
+            {zoom.zoom > 1 ? <IconZoomOut size={20} /> : <IconZoomIn size={20} />}
+          </ActionIcon>
+        </div>
+        {view.panel !== null && <PanelSheet panel={view.panel} />}
+      </div>
+      <PhoneStrip current={pager.index} onPick={pager.go} />
+      <PhoneTabs />
+    </div>
+  );
+}

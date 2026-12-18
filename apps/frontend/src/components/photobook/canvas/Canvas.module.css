@@ -76,3 +76,311 @@
     transparent
   );
 }
+
+.stage {
+  position: relative;
+  flex: none;
+  touch-action: none;
+  user-select: none;
+}
+
+.trim {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.paperShadow {
+  position: absolute;
+  top: 0;
+}
+
+.stage::before {
+  position: absolute;
+  inset: 0;
+  box-shadow: 0 10px 40px var(--app-scrim-black-60);
+  content: "";
+  pointer-events: none;
+}
+
+.item {
+  position: absolute;
+  outline: none;
+  cursor: move;
+  touch-action: none;
+}
+
+.item[data-moving] {
+  will-change: transform;
+}
+
+.item:focus-visible {
+  outline: 2px solid var(--app-book-selection);
+  outline-offset: 2px;
+}
+
+.stage[data-tool="swap"] .item {
+  cursor: copy;
+}
+
+.emptyPlus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--app-scrim-white-60);
+  color: var(--app-book-empty-icon);
+  cursor: pointer;
+}
+
+.emptyFrame:hover .emptyPlus {
+  background: var(--app-scrim-white-90);
+  color: var(--app-book-selection);
+}
+
+.lowDpi {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--app-book-warning);
+  color: var(--mantine-color-black);
+}
+
+.selection,
+.groupSelection {
+  position: absolute;
+  border: 1.5px solid var(--app-book-selection);
+  pointer-events: none;
+}
+
+.selection[data-swapping] {
+  border-style: dashed;
+}
+
+.groupSelection {
+  border-style: dashed;
+  border-width: 1px;
+}
+
+.handle {
+  position: absolute;
+  pointer-events: none;
+}
+
+.handle::before,
+.handle::after {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  content: "";
+}
+
+.handle::before {
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--app-book-selection);
+  border-radius: 50%;
+  background: var(--mantine-color-white);
+  box-shadow: 0 1px 3px var(--app-scrim-black-40);
+}
+
+.handle::after {
+  width: 24px;
+  height: 24px;
+  pointer-events: auto;
+}
+
+.handle[data-large]::before {
+  width: 18px;
+  height: 18px;
+}
+
+.handle[data-large]::after {
+  width: 44px;
+  height: 44px;
+}
+
+.handle[data-handle="n"]::before,
+.handle[data-handle="s"]::before {
+  width: 22px;
+  height: 8px;
+  border-radius: 4px;
+}
+
+.handle[data-handle="e"]::before,
+.handle[data-handle="w"]::before {
+  width: 8px;
+  height: 22px;
+  border-radius: 4px;
+}
+
+.handle[data-handle="nw"]::before,
+.handle[data-handle="nw"]::after {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+}
+
+.handle[data-handle="n"]::before,
+.handle[data-handle="n"]::after {
+  top: 0;
+  left: 50%;
+  cursor: ns-resize;
+}
+
+.handle[data-handle="ne"]::before,
+.handle[data-handle="ne"]::after {
+  top: 0;
+  left: 100%;
+  cursor: nesw-resize;
+}
+
+.handle[data-handle="e"]::before,
+.handle[data-handle="e"]::after {
+  top: 50%;
+  left: 100%;
+  cursor: ew-resize;
+}
+
+.handle[data-handle="se"]::before,
+.handle[data-handle="se"]::after {
+  top: 100%;
+  left: 100%;
+  cursor: nwse-resize;
+}
+
+.handle[data-handle="s"]::before,
+.handle[data-handle="s"]::after {
+  top: 100%;
+  left: 50%;
+  cursor: ns-resize;
+}
+
+.handle[data-handle="sw"]::before,
+.handle[data-handle="sw"]::after {
+  top: 100%;
+  left: 0;
+  cursor: nesw-resize;
+}
+
+.handle[data-handle="w"]::before,
+.handle[data-handle="w"]::after {
+  top: 50%;
+  left: 0;
+  cursor: ew-resize;
+}
+
+.snapGuide {
+  position: absolute;
+  background: var(--app-book-snap);
+  pointer-events: none;
+}
+
+.snapGuide[data-axis="x"] {
+  width: 1px;
+}
+
+.snapGuide[data-axis="y"] {
+  height: 1px;
+}
+
+.marginGuide {
+  position: absolute;
+  border: 1px dashed var(--app-book-margin);
+  pointer-events: none;
+}
+
+.bleedGuide {
+  position: absolute;
+  border: 1px solid var(--app-book-bleed);
+  pointer-events: none;
+}
+
+.dropOutline {
+  position: absolute;
+  border: 2px dashed var(--app-book-selection);
+  border-radius: 4px;
+  background: var(--app-scrim-white-16);
+  pointer-events: none;
+}
+
+.dropOutline[data-kind="frame"] {
+  border-style: solid;
+  border-width: 3px;
+  background: none;
+}
+
+.reposition {
+  position: absolute;
+  z-index: 2;
+}
+
+.repositionGhost {
+  position: absolute;
+  max-width: none;
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.repositionFrame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  outline: 2px solid var(--app-book-selection);
+  cursor: grab;
+  touch-action: none;
+}
+
+.repositionFrame:active {
+  cursor: grabbing;
+}
+
+.repositionZoom {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 200px;
+  padding: 6px 12px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: var(--mantine-color-dark-6);
+  box-shadow: 0 4px 16px var(--app-scrim-black-50);
+  color: var(--mantine-color-dimmed);
+}
+
+.repositionSlider {
+  flex: 1;
+}
+
+.textEditor {
+  position: absolute;
+  z-index: 2;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  outline: 1.5px solid var(--app-book-selection);
+  background: transparent;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+  resize: none;
+  user-select: text;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dropOutline {
+    transition:
+      left 80ms ease-out,
+      top 80ms ease-out;
+  }
+}

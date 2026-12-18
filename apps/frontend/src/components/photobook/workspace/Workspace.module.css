@@ -1,0 +1,225 @@
+.desktop {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.meta {
+  white-space: nowrap;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 72px;
+  padding: 8px 6px;
+  border-right: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-body);
+}
+
+.railSpacer {
+  flex: 1;
+}
+
+.railButton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 60px;
+  padding: 8px 0;
+  border-radius: 8px;
+  color: var(--mantine-color-dimmed);
+  font-size: 11px;
+  line-height: 13px;
+  text-align: center;
+}
+
+.railButton:hover {
+  background: var(--mantine-color-default-hover);
+  color: var(--mantine-color-text);
+}
+
+.railButton[data-active] {
+  background: var(--mantine-color-default-hover);
+  color: var(--app-book-selection);
+}
+
+.panel {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 328px;
+  min-height: 0;
+  border-right: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-body);
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 52px;
+  min-width: 0;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-body);
+}
+
+.footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px 0 16px;
+  border-top: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-body);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.separator {
+  width: 1px;
+  height: 20px;
+  margin: 0 6px;
+  background: var(--mantine-color-default-border);
+}
+
+.zoomSlider {
+  width: 110px;
+}
+
+.percent {
+  min-width: 44px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.phone {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  overflow-x: hidden;
+}
+
+.phoneBar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 56px;
+  padding: 0 10px 0 4px;
+}
+
+.phoneTitle {
+  flex: 1;
+  min-width: 0;
+}
+
+.phoneCanvas {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.pager {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 48px;
+  background: var(--app-book-workspace);
+}
+
+.pagerText {
+  min-width: 72px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.floating {
+  position: absolute;
+  z-index: 5;
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+
+.tabs {
+  display: flex;
+  flex: none;
+  height: 64px;
+  border-top: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-body);
+}
+
+.tab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  color: var(--mantine-color-dimmed);
+  font-size: 11px;
+}
+
+.tab[data-active] {
+  color: var(--app-book-selection);
+}
+
+.sheet {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  height: 52%;
+  border-radius: 16px 16px 0 0;
+  background: var(--mantine-color-body);
+  box-shadow: 0 -8px 32px var(--app-scrim-black-50);
+}
+
+.sheetHandle {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+  padding: 0 4px 0 16px;
+}
+
+.sheetBody {
+  flex: 1;
+  min-height: 0;
+}
