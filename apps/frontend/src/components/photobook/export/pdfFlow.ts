@@ -119,7 +119,15 @@ export function pdfFileName(title: string, part: PdfPart, words: PartWords): str
   const whole = fileNameOf(title);
   if (part === null) return whole;
   const name = whole.slice(0, -".pdf".length);
-  if (part.to === 0) return fileNameOf(words.cover(name));
-  if (part.from === part.to) return fileNameOf(words.page(name, part.from));
-  return fileNameOf(words.pages(name, part.from, part.to));
+  if (part.to === 0) return withPart(name, title => words.cover(title));
+  if (part.from === part.to) return withPart(name, title => words.page(title, part.from));
+  return withPart(name, title => words.pages(title, part.from, part.to));
+}
+
+const NAME_MAX = 120;
+
+function withPart(name: string, words: (title: string) => string): string {
+  const room = Math.max(1, NAME_MAX - words("").length);
+  const cut = name.length > room ? name.slice(0, room).replace(/[. ]+$/, "") : name;
+  return fileNameOf(words(cut));
 }

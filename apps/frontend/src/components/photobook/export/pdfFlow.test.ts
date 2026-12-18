@@ -125,4 +125,16 @@ describe("part export", () => {
     expect(pdfFileName("Summer", pdfPartOf(all), words)).toBe("Summer.pdf");
     expect(pdfFileName("", pdfPartOf(cover), words)).toBe("photo-book, cover.pdf");
   });
+
+  it("keeps the part words in the name of a very long title", () => {
+    const document = book(6);
+    const title =
+      "A summer in Lisbon with Mara and the whole family, the beaches, the trams and the long evenings by the river Tagus";
+    const options = exportOptionsOf(spread, document, 2);
+    const name = pdfFileName(title, pdfPartOf(options), words);
+    expect(name.endsWith(", pages 3-4.pdf")).toBe(true);
+    expect(name.length).toBeLessThanOrEqual(124);
+    expect(name).not.toBe(pdfFileName(title, null, words));
+    expect(pdfFileName("Trip: Porto / Faro?", pdfPartOf(options), words)).toBe("Trip Porto Faro, pages 3-4.pdf");
+  });
 });
