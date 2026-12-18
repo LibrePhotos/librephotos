@@ -105,7 +105,10 @@ export function BookSettingsPanel() {
           {...margin}
         />
         <ValueSlider label={t("photoBookEditor.panels.gap")} spec={GAP_SPEC} value={document.gap} unit="mm" {...gap} />
-        <DisabledReason reason={reflowed === document ? t("photoBookEditor.panels.alreadyFlowed") : null}>
+        <DisabledReason
+          position="bottom"
+          reason={reflowed === document ? t("photoBookEditor.panels.alreadyFlowed") : null}
+        >
           <Button
             variant="default"
             fullWidth
