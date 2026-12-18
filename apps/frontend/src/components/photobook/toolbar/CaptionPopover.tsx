@@ -20,12 +20,16 @@ const PART_LOOK: Readonly<Record<CaptionPart, { icon: Icon; label: ParseKeys }>>
 
 const NOTHING = { taken_at: null, place: null, caption: null };
 
-function CaptionSwitches({ item }: Readonly<{ item: PhotoBookPhotoItem }>) {
+type Kept = Readonly<{ kept: string | null; keep: (text: string | null) => void }>;
+
+function CaptionSwitches({ item, keep }: Readonly<{ item: PhotoBookPhotoItem; keep: Kept["keep"] }>) {
   const { t } = useTranslation();
   const editor = useBook();
   const photo = (item.photo_id === null ? undefined : editor.photos[item.photo_id]) ?? NOTHING;
-  const current = findCaption(editor.document, item.id, photo)?.parts ?? [];
+  const found = findCaption(editor.document, item.id, photo);
+  const current = found?.parts ?? [];
   const toggle = (part: CaptionPart, on: boolean) => {
+    if (on && found !== null && found.parts.length === 0) keep(found.item.text);
     const parts = on ? [...current, part] : current.filter(other => other !== part);
     editor.commands.change(document => setFrameCaption(document, item.id, photo, parts, sharedMeasure()));
   };
@@ -61,15 +65,16 @@ function CaptionSwitches({ item }: Readonly<{ item: PhotoBookPhotoItem }>) {
 
 const CAPTION_MAX = 300;
 
-function TypedCaption({ item }: Readonly<{ item: PhotoBookPhotoItem }>) {
+function TypedCaption({ item, kept, keep }: Readonly<{ item: PhotoBookPhotoItem } & Kept>) {
   const { t } = useTranslation();
   const editor = useBook();
   const photo = (item.photo_id === null ? undefined : editor.photos[item.photo_id]) ?? NOTHING;
   const current = findCaption(editor.document, item.id, photo)?.item.text ?? "";
   const [draft, setDraft] = useState<string | null>(null);
-  const commit = () => {
-    if (draft !== null && draft.trim() !== current) {
-      editor.commands.change(document => setFrameCaptionText(document, item.id, photo, draft, sharedMeasure()));
+  const commit = (text: string | null) => {
+    if (text !== null && text.trim() !== current) {
+      editor.commands.change(document => setFrameCaptionText(document, item.id, photo, text, sharedMeasure()));
+      keep(null);
     }
     setDraft(null);
   };
@@ -79,12 +84,12 @@ function TypedCaption({ item }: Readonly<{ item: PhotoBookPhotoItem }>) {
       label={t("photoBookEditor.toolbar.ownCaption")}
       placeholder={t("photoBookEditor.toolbar.typeCaption")}
       maxLength={CAPTION_MAX}
-      value={draft ?? current}
+      value={draft ?? kept ?? current}
       onChange={event => setDraft(event.currentTarget.value)}
-      onBlur={commit}
+      onBlur={() => commit(draft)}
       onKeyDown={event => {
         event.stopPropagation();
-        if (event.key === "Enter") commit();
+        if (event.key === "Enter") commit(draft ?? kept);
         if (event.key === "Escape") setDraft(null);
       }}
     />
@@ -96,6 +101,9 @@ export function CaptionPopover({
   children,
 }: Readonly<{ item: PhotoBookPhotoItem; children: (toggle: () => void) => ReactNode }>) {
   const [opened, { toggle, close }] = useDisclosure(false);
+  const [keptFor, setKeptFor] = useState<Readonly<{ id: string; text: string }> | null>(null);
+  const kept = keptFor?.id === item.id ? keptFor.text : null;
+  const keep = (text: string | null) => setKeptFor(text === null ? null : { id: item.id, text });
   return (
     <Popover
       trapFocus
@@ -108,9 +116,9 @@ export function CaptionPopover({
         <span className={classes.target}>{children(toggle)}</span>
       </Popover.Target>
       <Popover.Dropdown onKeyDown={keepEscape}>
-        <CaptionSwitches item={item} />
+        <CaptionSwitches item={item} keep={keep} />
         <Divider my="sm" />
-        <TypedCaption item={item} />
+        <TypedCaption item={item} kept={kept} keep={keep} />
       </Popover.Dropdown>
     </Popover>
   );
