@@ -63,6 +63,7 @@ export function StripThumb({ id, index, label, width, current, blocks, actions }
         aria-current={current ? "page" : undefined}
         onClick={() => actions.go(index)}
         {...sortable.attributes}
+        aria-disabled={undefined}
         {...sortable.listeners}
       >
         <span className={classes.picture}>
