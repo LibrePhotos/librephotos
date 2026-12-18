@@ -48,7 +48,8 @@ vitesses d’obturation.
 <Since version="1.7.0" /> Les images Docker lisent les métadonnées des fichiers JPEG XL qui les stockent dans une
 boîte `brob` compressée en Brotli (la façon dont écrivent la plupart des encodeurs `.jxl`). Jusqu’à la 1.6.0, il manquait aux images
 le décompresseur Brotli dont ExifTool a besoin pour de telles boîtes : les fichiers `.jxl` étaient donc importés sans
-métadonnées.
+métadonnées. <Since version="1.10.0" /> Les applications Windows, Mac et Linux les lisent aussi ; jusqu’à la 1.9.0,
+elles importaient ces fichiers `.jxl` sans métadonnées.
 
 ## Ce que LibrePhotos lit {#what-librephotos-reads}
 
