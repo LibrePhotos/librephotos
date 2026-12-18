@@ -1,11 +1,12 @@
 import { MOVIE_FRAME_SIZES } from "@librephotos/api-client";
 import { IconPhotoOff } from "@tabler/icons-react";
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { titlesAt } from "../document/timeline";
 import { useEditor } from "../editor/EditorContext";
 import { sizeCanvas } from "../shared/useCanvas";
-import { drawTitle } from "../titles/drawTitle";
+import { drawTitle, titleMeasure } from "../titles/drawTitle";
+import { titleAtPoint } from "../titles/layout";
 import { useContentBox } from "./useContentBox";
 import { useMissingAtPlayhead } from "./useMissingAtPlayhead";
 import classes from "./Viewer.module.css";
@@ -51,10 +52,33 @@ export function Stage({ className }: Readonly<{ className?: string }>) {
     return engine.time.subscribe(draw);
   }, [engine, timeline, document.titles, width, height]);
 
+  const editTitleAt = (event: MouseEvent<HTMLDivElement>) => {
+    const context = overlay.current?.getContext("2d");
+    if (context === null || context === undefined) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const shown = titlesAt(timeline, engine.time.get()).flatMap(span =>
+      document.titles.filter(title => title.id === span.titleId)
+    );
+    const hit = titleAtPoint(
+      shown,
+      { width, height },
+      titleMeasure(context),
+      event.clientX - rect.left,
+      event.clientY - rect.top
+    );
+    if (hit === undefined) return;
+    editor.commands.select({ kind: "title", id: hit.id });
+    requestAnimationFrame(() =>
+      window.document
+        .querySelector<HTMLTextAreaElement>(`textarea[aria-label="${t("movieEditor.titleText")}"]`)
+        ?.focus()
+    );
+  };
+
   const boxStyle: CSSProperties = { width, height };
   return (
     <div ref={area} className={className ?? classes.stageArea}>
-      <div ref={box} className={classes.stage} style={boxStyle}>
+      <div ref={box} className={classes.stage} style={boxStyle} onDoubleClick={editTitleAt}>
         <canvas ref={overlay} className={classes.overlay} width={1} height={1} aria-hidden />
         {missing && (
           <div className={classes.missing}>

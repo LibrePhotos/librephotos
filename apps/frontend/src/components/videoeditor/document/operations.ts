@@ -264,6 +264,21 @@ function placement(document: MovieDocument, at: number): Readonly<{ clipId: stri
   return { clipId: clip.id, offset: round(Math.min(local, MOVIE_MAX_SECONDS)) };
 }
 
+const FREE_POSITION_ORDER: readonly MovieTitle["position"][] = ["center", "bottom", "top"];
+
+function freePosition(document: MovieDocument, start: number, end: number): MovieTitle["position"] {
+  const spans = buildTimeline(document).titles;
+  const taken = new Set(
+    document.titles
+      .filter(other => {
+        const span = spans.find(candidate => candidate.titleId === other.id);
+        return span !== undefined && span.start < end && start < span.end;
+      })
+      .map(other => other.position)
+  );
+  return FREE_POSITION_ORDER.find(position => !taken.has(position)) ?? DEFAULT_TITLE_STYLE.position;
+}
+
 export function addTitle(
   document: MovieDocument,
   title: NewTitle
@@ -272,20 +287,18 @@ export function addTitle(
   const place = placement(document, title.at);
   if (text === null || place === null || document.titles.length >= MOVIE_MAX_TITLES) return { document, id: null };
   const id = newId("t", takenIds(document));
+  const duration = round(
+    clamp(finite(title.duration ?? TITLE_SECONDS.initial, TITLE_SECONDS.initial), TITLE_SECONDS.min, TITLE_SECONDS.max)
+  );
+  const start = clamp(finite(title.at, 0), 0, buildTimeline(document).total);
   const added: MovieTitle = {
     id,
     clip_id: place.clipId,
     offset: place.offset,
-    duration: round(
-      clamp(
-        finite(title.duration ?? TITLE_SECONDS.initial, TITLE_SECONDS.initial),
-        TITLE_SECONDS.min,
-        TITLE_SECONDS.max
-      )
-    ),
+    duration,
     text,
     size: title.size ?? DEFAULT_TITLE_STYLE.size,
-    position: title.position ?? DEFAULT_TITLE_STYLE.position,
+    position: title.position ?? freePosition(document, start, start + duration),
   };
   return { document: { ...document, titles: [...document.titles, added] }, id };
 }

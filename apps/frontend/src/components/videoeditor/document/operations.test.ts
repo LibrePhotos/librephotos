@@ -193,6 +193,15 @@ describe("clip settings", () => {
 });
 
 describe("titles", () => {
+  it("places a title shown at the same time as another where that one is not", () => {
+    const first = addTitle(movie(), { text: "One", at: 1 }).document;
+    const second = addTitle(first, { text: "Two", at: 2 }).document;
+    const third = addTitle(second, { text: "Three", at: 2.5 }).document;
+    expect(third.titles.map(title => title.position)).toEqual(["center", "bottom", "top"]);
+    expect(addTitle(first, { text: "Later", at: 8 }).document.titles[1]?.position).toBe("center");
+    expect(addTitle(first, { text: "Asked", at: 2, position: "center" }).document.titles[1]?.position).toBe("center");
+  });
+
   it("adds a title on the clip under the time, edits, moves, trims and removes it", () => {
     const base = movie();
     const { document, id } = addTitle(base, { text: "  Summer  ", at: 6.5 });

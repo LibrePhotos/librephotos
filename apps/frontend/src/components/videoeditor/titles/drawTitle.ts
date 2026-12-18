@@ -32,11 +32,18 @@ function titleFontFamily(): string {
 
 const fontOf = (fontSize: number, family: string) => `${WEIGHT} ${fontSize.toFixed(2)}px ${family}`;
 
-export function drawTitle(context: TitleCanvas, title: TitleLook, frame: FrameSize, family = titleFontFamily()): void {
-  const measure = (text: string, fontSize: number) => {
+export function titleMeasure(
+  context: Pick<TitleCanvas, "font" | "measureText">,
+  family = titleFontFamily()
+): (text: string, fontSize: number) => number {
+  return (text, fontSize) => {
     context.font = fontOf(fontSize, family);
     return context.measureText(text).width;
   };
+}
+
+export function drawTitle(context: TitleCanvas, title: TitleLook, frame: FrameSize, family = titleFontFamily()): void {
+  const measure = titleMeasure(context, family);
   const layout = layoutTitle(title, frame, measure);
   context.save();
   context.font = fontOf(layout.fontSize, family);

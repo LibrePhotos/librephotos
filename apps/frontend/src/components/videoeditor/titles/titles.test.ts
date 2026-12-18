@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { drawTitle, frameOf, type TitleCanvas } from "./drawTitle";
-import { breakTokens, directionOf, layoutTitle, wrapLines } from "./layout";
+import { breakTokens, directionOf, layoutTitle, titleAtPoint, wrapLines } from "./layout";
 
 const charWidth = (text: string) => Array.from(text).length * 10;
 
@@ -99,3 +99,21 @@ class TextMetricsLike implements TextMetrics {
   ideographicBaseline = 0;
   width = 0;
 }
+
+describe("title at a point", () => {
+  const measure = (text: string, size: number) => Array.from(text).length * size * 0.5;
+  const frame = { width: 1920, height: 1080 };
+  const top = { id: "a", text: "Top", size: "medium" as const, position: "top" as const };
+  const middle = { id: "b", text: "Middle", size: "medium" as const, position: "center" as const };
+
+  it("finds the title drawn where the pointer is", () => {
+    expect(titleAtPoint([top, middle], frame, measure, 960, 540)?.id).toBe("b");
+    expect(titleAtPoint([top, middle], frame, measure, 960, 120)?.id).toBe("a");
+    expect(titleAtPoint([top, middle], frame, measure, 960, 1000)).toBeUndefined();
+  });
+
+  it("prefers the title drawn last where two cover the point", () => {
+    const other = { ...middle, id: "c" };
+    expect(titleAtPoint([middle, other], frame, measure, 960, 540)?.id).toBe("c");
+  });
+});

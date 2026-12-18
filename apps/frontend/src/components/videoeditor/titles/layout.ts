@@ -121,3 +121,20 @@ export function layoutTitle(
     maxWidth,
   };
 }
+
+export function titleAtPoint<T extends TitleLook>(
+  titles: readonly T[],
+  frame: FrameSize,
+  measure: (text: string, fontSize: number) => number,
+  x: number,
+  y: number
+): T | undefined {
+  for (const title of [...titles].reverse()) {
+    const layout = layoutTitle(title, frame, measure);
+    const top = layout.firstBaseline - layout.lineHeight / 2 - layout.fontSize * 0.35;
+    const bottom = top + layout.lines.length * layout.lineHeight;
+    const half = layout.maxWidth / 2;
+    if (y >= top && y <= bottom && x >= layout.centerX - half && x <= layout.centerX + half) return title;
+  }
+  return undefined;
+}
