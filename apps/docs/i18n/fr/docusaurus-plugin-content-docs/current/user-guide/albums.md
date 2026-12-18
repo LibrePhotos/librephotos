@@ -299,6 +299,12 @@ Les collections sont privées. Quand vous partagez un album, les personnes avec 
 
 ---
 
+## Faire un livre photo à partir d’un album {#photo-book-from-an-album}
+
+<Since version="1.10.0" /> Dans un de vos albums, cliquez sur le **menu à trois points** (⋮) à droite de l’en-tête et choisissez **Faire un livre photo**. LibrePhotos met les photos de l’album en page dans un livre, que vous pouvez modifier et télécharger en PDF. Voir [Livres photo](./photo-books.md).
+
+---
+
 ## Partager des albums {#sharing-albums}
 
 Les albums d’utilisateur peuvent être partagés avec d’autres utilisateurs de votre instance LibrePhotos, ou publiquement via un lien. Pour tous les détails sur les fonctions de partage, voir le [guide du partage](./sharing.md).

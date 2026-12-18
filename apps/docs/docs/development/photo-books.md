@@ -43,7 +43,7 @@ The api-client's `PhotoBookDocument` (`packages/api-client/src/schemas/photoBook
 | Field | Meaning |
 | --- | --- |
 | `size` | the trimmed page: `square-21` (210 x 210 mm), `square-30` (300 x 300), `a4-landscape` (297 x 210), `a4-portrait` (210 x 297), `letter-landscape` (279.4 x 215.9) |
-| `margin`, `gap` | millimetres the layouts keep to the page edge (0 to 50) and between frames (0 to 30); they move nothing by themselves |
+| `margin`, `gap` | millimetres the layouts keep to the page edge (0 to 50) and between frames (0 to 30); changing them places the frames of every page that still has one of the layouts again (`setMarginGap`), and moves nothing else |
 | `pages` | 1 to 200 pages in reading order; the first is the front cover |
 | `background` | the page's colour, `#rrggbb` in lower case |
 | `items` | up to 40 per page, drawn in order, the last on top |
@@ -125,6 +125,8 @@ The original and the edited picture go out as `/media/` sends them: through the 
 | `text/` | fonts and `layoutText` |
 | `pdf/` | the PDF writer and the export |
 | `editor/` | the editor's state: history, selection, saving |
+
+The list at `/photo-books` and the **New photo book** dialog are in `src/components/photobooks/`. The dialog runs `fillBook` on the photos of an album or a selection (the user's own, no videos), loads the fonts, fits the text heights and creates the book with `POST /api/photo-books/`.
 
 Saving works as for a [movie](./video-editing.md#movie): the editor saves 1.5 s after the last change with the version it last got; a 409 asks whether to reload or to keep this copy.
 

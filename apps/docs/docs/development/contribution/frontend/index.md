@@ -377,6 +377,32 @@ the server side and the movie document are described in [Video editing](../../vi
 - `components/movies` is the Movies page, its cards and **New movie** (`useNewMovie`: capture-time
   order, a title from the dates, then `/movies/$id`).
 
+### The photo book editor {#photo-book-editor}
+
+<Since version="1.10.0" /> The photo book editor lives in `components/photobook/`, the list and the
+**New photo book** dialog in `components/photobooks/`; the document, the API and the PDF are described
+in [Photo books](../../photo-books.md).
+
+- `photobook/layout` holds the page sizes, spreads, the layouts for one to six photos, `fillBook`
+  (a whole book from photos in date order), `photoPlacement` (a photo in its frame, for the screen and
+  the PDF) and snapping. `photobook/document` holds the operations on the document; each returns a
+  new document, or the same object when nothing changes, so the history skips a step that did nothing.
+- `photobook/text` holds the bundled fonts (`loadBookFonts`) and `layoutText`, which breaks text into
+  lines from the browser's own measurements; the canvas and the PDF draw the same lines.
+- `photobook/editor` is the editor's state: `useBookEditor` with the video editor's history (a drag
+  is `begin`, `preview`, `end`, one undo step), the selection and the autosave, which saves with
+  `base_version` like a movie.
+- `photobook/canvas` draws pages as DOM: `PageView` and `SpreadView` are the static views the page
+  strip, the panels and the Photo books list use, the stage adds the gestures. `photobook/panels`,
+  `photobook/toolbar` and `photobook/workspace` are the rail's panels, the toolbar for the selection
+  and the editor's frame.
+- `photobook/pdf` writes the PDF in the browser without a library (`exportBook`), one page at a time,
+  with the full-size pictures from `GET /api/photo-books/pictures/<photo_id>/`.
+- `components/photobooks` is the Photo books page and its cards, **Make photo book** in an album's
+  menu and **New photo book** for a selection (`bookPhotos`: the user's own photos, no videos), and the
+  dialog, which runs `fillBook` on every change to show the page count, then loads the fonts, fits the
+  text heights (`fitTextHeights`) and creates the book. The dialog is its own chunk.
+
 ### Token refresh and the end of a session {#session-end}
 
 <Since version="1.8.0" /> The shared transport (`packages/api-client/src/transport/client.ts`) refreshes a token for the session that sent the request, and only for it. The web, the mobile app and the desktop app all use it, each with its own token supplier (cookies, expo-secure-store, the desktop's session with its Rust mirror and keychain).

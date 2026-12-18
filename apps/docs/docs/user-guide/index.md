@@ -30,6 +30,7 @@ New here? Begin with [First steps](first-steps.md).
 
 - [Editing photos](editing-photos.md): crop, straighten and adjust photos without changing the original file.
 - [Editing videos](editing-videos.md): trim videos, and make short movies from videos and photos.
+- [Photo books](photo-books.md): lay out photos on the pages of a book and download a PDF to print.
 - [Albums](albums.md): your own albums, and the albums LibrePhotos makes for people, places, events and things.
 - [Tags](tags.md): put your own words on photos.
 - [Face recognition](face-recognition.md): name the people in your photos.
