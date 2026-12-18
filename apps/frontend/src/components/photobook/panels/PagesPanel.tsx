@@ -1,3 +1,4 @@
+import { PHOTO_BOOK_MAX_PAGES } from "@librephotos/api-client";
 import { ActionIcon, Menu, Text, UnstyledButton } from "@mantine/core";
 import { IconCopy, IconDots, IconPlus, IconTrash } from "@tabler/icons-react";
 import type { ParseKeys } from "i18next";
@@ -57,6 +58,7 @@ function SpreadMenu({ spread }: Readonly<{ spread: number }>) {
   const blocks = spreadBlocks(editor.document, spread);
   const blocked = blocks.remove === null ? null : t(REMOVE_REASONS[blocks.remove]);
   const full = blocks.duplicate === "full" ? t("photoBookEditor.strip.bookFull") : null;
+  const noRoom = editor.document.pages.length + 2 > PHOTO_BOOK_MAX_PAGES ? t("photoBookEditor.strip.bookFull") : null;
   return (
     <Menu position="bottom-end" withinPortal>
       <Menu.Target>
@@ -72,9 +74,11 @@ function SpreadMenu({ spread }: Readonly<{ spread: number }>) {
         </ActionIcon>
       </Menu.Target>
       <Menu.Dropdown>
-        <Menu.Item leftSection={<IconPlus size={16} />} onClick={() => apply(addPagesAfter)}>
-          {t("photoBookEditor.panels.addPages")}
-        </Menu.Item>
+        <DisabledReason reason={noRoom}>
+          <Menu.Item leftSection={<IconPlus size={16} />} onClick={() => apply(addPagesAfter)}>
+            {t("photoBookEditor.panels.addPages")}
+          </Menu.Item>
+        </DisabledReason>
         {blocks.duplicate !== "cover" && (
           <DisabledReason reason={full}>
             <Menu.Item leftSection={<IconCopy size={16} />} onClick={() => apply(duplicateSpread)}>
