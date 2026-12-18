@@ -5794,5 +5794,19 @@
       "stay": "Stay",
       "leave": "Leave without saving"
     }
+  },
+  "photoBookEditor": {
+    "panels": {
+      "layouts": "Layouts",
+      "photos": "Photos",
+      "text": "Text",
+      "background": "Background",
+      "pages": "Pages",
+      "book": "Book"
+    },
+    "export": {
+      "download": "Download PDF",
+      "pdf": "PDF"
+    }
   }
 }
