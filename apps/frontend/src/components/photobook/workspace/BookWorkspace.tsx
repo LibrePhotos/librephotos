@@ -1,5 +1,5 @@
 import type { PhotoBook } from "@librephotos/api-client";
-import type { ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { LeaveModal } from "../../videoeditor/editor/LeaveModal";
 import { useEditorLayoutChoice } from "../../videoeditor/editor/useEditorLayoutChoice";
 import { useLeaveGuard } from "../../videoeditor/persistence/useLeaveGuard";
@@ -9,9 +9,11 @@ import { useBookEditor } from "../editor/useBookEditor";
 import { BookConflictModal } from "./BookConflictModal";
 import { BookViewContext } from "./BookViewContext";
 import { DesktopLayout } from "./DesktopLayout";
+import { createDrafts } from "./drafts";
 import { PhoneLayout } from "./PhoneLayout";
 import { useBookKeys } from "./useBookKeys";
 import { useBookViewState } from "./useBookViewState";
+import { useDraftsUnload } from "./useDraftsUnload";
 import { useFontsFitted } from "./useFontsFitted";
 
 export type BookWorkspaceProps = Readonly<{
@@ -23,9 +25,22 @@ export type BookWorkspaceProps = Readonly<{
 export function BookWorkspace({ book, reload, onClose }: BookWorkspaceProps): ReactNode {
   const editor = useBookEditor(book, reload);
   const layout = useEditorLayoutChoice();
-  const view = useBookViewState(editor, layout);
+  const [drafts] = useState(createDrafts);
+  const view = useBookViewState(editor, layout, drafts);
   const zoom = useCanvasZoom();
-  const guard = useLeaveGuard(editor.save.autosave);
+  const { autosave } = editor.save;
+  const { settleDrafts } = view;
+  const settled = useMemo(
+    () => ({
+      flush: () => {
+        settleDrafts();
+        return autosave.flush();
+      },
+    }),
+    [autosave, settleDrafts]
+  );
+  const guard = useLeaveGuard(settled);
+  useDraftsUnload(drafts, settleDrafts);
   useFontsFitted(editor);
   useBookKeys({ editor, view, zoom }, !guard.asking && editor.save.status !== "conflict");
   return (

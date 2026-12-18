@@ -1,41 +1,54 @@
 import type { PhotoBookTextItem } from "@librephotos/api-client";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { editText, removeItems } from "../document/items";
-import { fitTextHeight } from "../document/textFit";
 import { useBook } from "../editor/EditorContext";
 import { editTextSelection } from "../editor/selection";
 import type { Box } from "../layout/sizes";
 import { cssFont } from "../text/fonts";
 import { layoutText } from "../text/layout";
+import { useBookView } from "../workspace/BookViewContext";
 import classes from "./Canvas.module.css";
 import { bookMeasure } from "./measure";
+import { textDraftChange, textDraftDirty } from "./textDraft";
 
 type TextEditorProps = Readonly<{ item: PhotoBookTextItem; box: Box; windowX: number; pxPerMm: number }>;
 
 export function TextEditor({ item, box, windowX, pxPerMm }: TextEditorProps): ReactNode {
   const { t } = useTranslation();
   const editor = useBook();
+  const { registerDraft } = useBookView();
   const [draft, setDraft] = useState(item.text);
-  const latest = useRef({ draft, editor });
+  const [seen, setSeen] = useState(item.text);
+  if (seen !== item.text) {
+    setSeen(item.text);
+    setDraft(item.text);
+  }
+  const latest = useRef({ draft, editor, stored: item.text });
   useEffect(() => {
-    latest.current = { draft, editor };
+    latest.current = { draft, editor, stored: item.text };
   });
   const itemId = item.id;
-  useEffect(
-    () => () => {
-      const { draft: text, editor: book } = latest.current;
-      if (text.trim() === "") {
-        book.commands.change(document => removeItems(document, [itemId]));
-        return;
-      }
-      book.commands.change(document => {
-        const edited = editText(document, itemId, { text });
-        return edited === document ? document : fitTextHeight(edited, itemId, bookMeasure());
-      });
-    },
-    [itemId]
-  );
+  useEffect(() => {
+    const commit = (select: boolean) => {
+      const { draft: text, editor: book, stored } = latest.current;
+      const change = textDraftChange(itemId, text, stored, true);
+      if (change === null) return;
+      latest.current = { ...latest.current, stored: text };
+      book.commands.change(change, select ? editTextSelection(book.selection, null) : undefined);
+    };
+    const unregister = registerDraft({
+      dirty: () => textDraftDirty(latest.current.draft, latest.current.stored),
+      settle: () => {
+        commit(true);
+        const book = latest.current.editor;
+        if (book.selection.editing === itemId) book.commands.select(editTextSelection(book.selection, null));
+      },
+    });
+    return () => {
+      unregister();
+      commit(false);
+    };
+  }, [itemId, registerDraft]);
   const layout = useMemo(() => layoutText({ ...item, text: draft }, bookMeasure()), [item, draft]);
   const style: CSSProperties = {
     left: (box.x - windowX) * pxPerMm,
@@ -48,17 +61,25 @@ export function TextEditor({ item, box, windowX, pxPerMm }: TextEditorProps): Re
     textAlign: item.align,
     direction: layout.direction,
   };
+  const commitOnBlur = () => {
+    const change = textDraftChange(itemId, draft, item.text, false);
+    if (change === null) return;
+    latest.current = { ...latest.current, stored: draft };
+    editor.commands.change(change);
+  };
   return (
     <textarea
       className={classes.textEditor}
       style={style}
       value={draft}
       maxLength={2000}
+      placeholder={t("photoBookEditor.canvas.textPlaceholder")}
       aria-label={t("photoBookEditor.canvas.editText")}
       autoFocus
       spellCheck
       onChange={event => setDraft(event.currentTarget.value)}
       onFocus={event => event.currentTarget.setSelectionRange(draft.length, draft.length)}
+      onBlur={commitOnBlur}
       onPointerDown={event => event.stopPropagation()}
       onKeyDown={event => {
         event.stopPropagation();
