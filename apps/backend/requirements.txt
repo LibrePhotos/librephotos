@@ -36,7 +36,7 @@ psycopg[binary]==3.3.10
 # sentry-sdk, cryptography (api/updates/signature.py, api/models/encrypted_fields.py),
 # numpy through onnxruntime and opencv. opencv-python-headless 5 needs numpy >= 2.
 requests==2.34.2
-brotlicffi==1.2.1.0
+Brotli==1.2.1
 urllib3==2.8.0
 cryptography==50.0.2
 numpy==2.5.5

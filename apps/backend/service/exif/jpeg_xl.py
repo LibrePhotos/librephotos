@@ -7,7 +7,7 @@ from collections.abc import Iterator, Sequence
 from contextlib import ExitStack, contextmanager
 from typing import BinaryIO
 
-import brotlicffi
+import brotli
 
 from api.mime import JPEG_XL_EXTENSION, extension
 
@@ -67,7 +67,7 @@ def has_brotli_boxes(path: str) -> bool:
 
 
 def _decompress_limited(source: BinaryIO, size: int) -> bytes:
-    decompressor = brotlicffi.Decompressor()
+    decompressor = brotli.Decompressor()
     parts: list[bytes] = []
     unpacked_size = 0
     compressed_remaining = size
@@ -129,7 +129,7 @@ def _unpack_into(source: BinaryIO, target: BinaryIO) -> bool:
                 unpacked = _decompress_limited(
                     source, payload_size - len(compressed_type)
                 )
-            except ValueError, brotlicffi.error:
+            except ValueError, brotli.error:
                 unpacked = None
         if unpacked_type is None or unpacked is None:
             source.seek(payload_start)
