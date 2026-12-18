@@ -31,7 +31,8 @@ The **New photo book** dialog then asks for:
 
 The line at the bottom says how many pages the book will have with these choices. Click **Create**:
 LibrePhotos puts the photos in date order, makes a cover from one of the first photos, lets a photo
-fill a page now and then, and adds a last page with the years. The book opens in the editor.
+fill a page now and then, and ends on the last photos, never on an empty page; a last page with one photo
+shows the years under it. The book opens in the editor.
 
 Only your own photos go into a book, and no videos. When you start from a selection with nothing
 of that kind in it, the menu entry says why it is greyed out. A selection made with **Select all**

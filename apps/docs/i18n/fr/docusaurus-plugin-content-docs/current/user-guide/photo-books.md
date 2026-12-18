@@ -32,8 +32,8 @@ La fenêtre **Nouveau livre photo** demande alors :
 
 La ligne du bas indique combien de pages le livre aura avec ces choix. Cliquez sur **Créer** :
 LibrePhotos range les photos par date, fait une couverture avec une des premières photos, laisse de
-temps en temps une photo occuper toute une page et ajoute une dernière page avec les années. Le
-livre s’ouvre dans l’éditeur.
+temps en temps une photo occuper toute une page et finit sur les dernières photos, jamais sur une page
+vide ; sous une photo seule en dernière page figurent les années. Le livre s’ouvre dans l’éditeur.
 
 Seules vos propres photos entrent dans un livre, et aucune vidéo. Si une sélection n’en contient
 aucune, l’entrée grisée du menu dit pourquoi. Une sélection faite avec **Tout sélectionner** ne

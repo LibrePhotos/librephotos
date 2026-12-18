@@ -32,8 +32,8 @@ Der Dialog **Neues Fotobuch** fragt dann nach:
 
 Die Zeile unten sagt, wie viele Seiten das Buch mit dieser Wahl bekommt. Klicke auf **Erstellen**:
 LibrePhotos legt die Fotos nach Datum, macht aus einem der ersten Fotos einen Umschlag, lässt ab
-und zu ein Foto eine ganze Seite füllen und hängt eine letzte Seite mit den Jahren an. Das Buch
-öffnet sich im Editor.
+und zu ein Foto eine ganze Seite füllen und endet mit den letzten Fotos, nie mit einer leeren Seite;
+unter einem einzelnen Foto auf der letzten Seite stehen die Jahre. Das Buch öffnet sich im Editor.
 
 In ein Buch kommen nur deine eigenen Fotos und keine Videos. Ist in einer Auswahl nichts davon,
 sagt der ausgegraute Menüpunkt, warum. Eine Auswahl mit **Alle auswählen** geht hier nicht: Wähle
