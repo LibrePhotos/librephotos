@@ -58,6 +58,9 @@ describe("fill from unused photos", () => {
     expect(result.pages).toBe(result.document.pages.length - 1);
     expect(new Set(usedPhotoIds(result.document))).toEqual(new Set(photos.map(photo => photo.id)));
     expect(result.placed).toBe(9);
+    const added = result.document.pages.slice(1);
+    expect(added.flatMap(page => page.items.filter(item => item.kind === "text"))).toEqual([]);
+    for (const page of added) expect(layoutOfPage(result.document, page.id)?.id).not.toBe("full-bleed");
     expect(appendFilled(document, []).document).toBe(document);
   });
 });

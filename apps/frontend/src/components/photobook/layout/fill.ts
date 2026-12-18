@@ -31,6 +31,7 @@ export type FillOptions = Readonly<{
   captions: "none" | "date" | "date-place";
   title: string;
   places?: Readonly<Record<string, string>>;
+  continuation?: boolean;
 }>;
 export type FillResult = Readonly<{
   document: PhotoBookDocument;
@@ -181,7 +182,8 @@ function innerPages(
 ): PhotoBookPage[] {
   return groups.map((group, index) => {
     const single = group.photos[0];
-    if (group.last === true && single !== undefined) return lastPage(builder, sources.get(single.id), options, years);
+    if (group.last === true && single !== undefined && options.continuation !== true)
+      return lastPage(builder, sources.get(single.id), options, years);
     return groupPage(builder, group, options, sources, sideOfIndex(index + 1));
   });
 }
@@ -189,7 +191,7 @@ function innerPages(
 export function fillBook(photos: readonly FillPhoto[], options: FillOptions): FillResult {
   const page = pageSizeOf(options);
   const ordered = byDate(photos);
-  const cover = coverPhoto(ordered, page);
+  const cover = options.continuation === true ? undefined : coverPhoto(ordered, page);
   const inner = ordered.filter(photo => photo !== cover);
   const random = seededRandom(seedOf(ordered.map(photo => photo.id)));
   const fitting = groupPhotos(
@@ -204,7 +206,8 @@ export function fillBook(photos: readonly FillPhoto[], options: FillOptions): Fi
   const years = captionYears(ordered.map(photo => photo.takenAt));
   const builder: Builder = { next: 0 };
   const coverOnly = coverPage(builder, cover, options);
-  const pages = [coverOnly, ...innerPages(builder, fitting, options, sources, years)];
+  const insides = innerPages(builder, fitting, options, sources, years);
+  const pages = options.continuation === true && insides.length > 0 ? insides : [coverOnly, ...insides];
   const document: PhotoBookDocument = {
     version: 1,
     size: options.size,

@@ -29,6 +29,7 @@ export function appendFilled(document: PhotoBookDocument, photos: readonly FillP
     density: "balanced",
     captions: "none",
     title: "",
+    continuation: true,
   });
   const pages = filled.document.pages
     .filter(page => page.items.some(item => item.kind === "photo"))
