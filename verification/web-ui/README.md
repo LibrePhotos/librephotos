@@ -550,13 +550,17 @@ it says that the drive is not connected. A drive that goes after the save is the
 
 ## MovieAutosave
 
+The movie editor and the photo book editor share this machine (`videoeditor/persistence/autosave.ts`, `useAutosave.ts`;
+the book wires it in `photobook/editor/useBookEditor.ts` and `bookSaver.ts` against `PUT /api/photo-books/<id>/`, whose
+409 is `photo_book_moved_on`). The model names the movie; the book behaves the same.
+
 Promises: when the movie editor says `saved` and no other tab saved the movie since, the server holds what is on screen
 (`SavedMeansStored`); this tab never overwrites a movie another tab saved unless the user chose to keep this tab's
 version or loaded the stored one first (`NoSilentOverwrite`); one save is in flight at a time (`OneInFlight`).
 
 | Action | Code |
 |---|---|
-| `Edit` | `movieAutosave.ts` `edit(draft)`: `autosaveReducer` `edited` |
+| `Edit` | `autosave.ts` `edit(draft)`: `autosaveReducer` `edited` |
 | `Send` | the debounce timer, the retry timer or `flush()` call `send()`, which goes only when `canSend` (nothing in flight, no conflict, something unsaved) |
 | `Accept` | `PUT /api/movies/<id>/` with `base_version` equal to the stored version stores the draft and answers the new version |
 | `Refuse` | the same PUT with another `base_version`: 409 `movie_moved_on` naming the stored version |
