@@ -127,7 +127,15 @@ export function RepositionLayer({ item, photo, box, windowX, pxPerMm, store }: R
           <img className={classes.picture} src={pictureUrl(photo)} alt="" draggable={false} style={pictureStyle} />
         )}
       </div>
-      <div className={classes.repositionZoom} onPointerDown={event => event.stopPropagation()}>
+      <div
+        className={classes.repositionZoom}
+        onPointerDown={event => event.stopPropagation()}
+        onKeyDown={event => {
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          done();
+        }}
+      >
         <IconZoomIn size={16} aria-hidden />
         <Slider
           className={classes.repositionSlider}

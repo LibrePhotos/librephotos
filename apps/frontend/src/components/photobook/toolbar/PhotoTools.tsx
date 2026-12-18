@@ -67,7 +67,7 @@ function RadiusButton({ item }: Readonly<{ item: PhotoBookPhotoItem }>) {
           />
         </span>
       </Popover.Target>
-      <Popover.Dropdown onKeyDown={keepEscape}>
+      <Popover.Dropdown onKeyDown={keepEscape} className={classes.touchSliders}>
         <ValueSlider
           label={t("photoBookEditor.toolbar.corners")}
           spec={RADIUS_SPEC}
@@ -104,7 +104,11 @@ export function PhotoMainTools({ item, compact }: Readonly<{ item: PhotoBookPhot
         shortcut="Enter"
         reason={empty}
         pressed={editor.selection.reposition === item.id}
-        onClick={() => editor.commands.select(repositionSelection(editor.selection, item.id))}
+        onClick={() =>
+          editor.commands.select(
+            repositionSelection(editor.selection, editor.selection.reposition === item.id ? null : item.id)
+          )
+        }
       />
       <CaptionPopover item={item}>
         {toggle => (
