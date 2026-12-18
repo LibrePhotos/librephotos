@@ -1,5 +1,4 @@
-import { ActionIcon, Text, UnstyledButton } from "@mantine/core";
-import { IconX } from "@tabler/icons-react";
+import { UnstyledButton } from "@mantine/core";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { BookPanel } from "../panels/BookPanel";
@@ -34,24 +33,10 @@ export function PhoneTabs(): ReactNode {
 
 export function PanelSheet({ panel }: Readonly<{ panel: BookPanelId }>): ReactNode {
   const { t } = useTranslation();
-  const view = useBookView();
   const entry = BOOK_PANELS.find(candidate => candidate.id === panel);
   return (
     <section className={classes.sheet} aria-label={entry === undefined ? undefined : t(entry.label)}>
-      <div className={classes.sheetHandle}>
-        <Text size="sm" fw={700}>
-          {entry === undefined ? "" : t(entry.label)}
-        </Text>
-        <ActionIcon
-          variant="subtle"
-          color="gray"
-          size="lg"
-          aria-label={t("photoBookEditor.closePanel")}
-          onClick={() => view.openPanel(null)}
-        >
-          <IconX size={18} />
-        </ActionIcon>
-      </div>
+      <span className={classes.sheetGrip} aria-hidden />
       <div className={classes.sheetBody}>
         <BookPanel id={panel} />
       </div>

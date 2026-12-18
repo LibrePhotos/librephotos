@@ -3,7 +3,7 @@ import { pageOfItem } from "../document/query";
 import type { BookSelection } from "../editor/selection";
 import { spreadPages, spreadsOf } from "../layout/spreads";
 
-export function pagesOfSpread(document: PhotoBookDocument, spreadIndex: number): string[] {
+function pagesOfSpread(document: PhotoBookDocument, spreadIndex: number): string[] {
   const spread = spreadsOf(document)[spreadIndex];
   return spread === undefined ? [] : spreadPages(spread).map(({ page }) => page.id);
 }

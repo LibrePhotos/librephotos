@@ -12,6 +12,7 @@ import { useBookView } from "../workspace/BookViewContext";
 import type { DragStore } from "./dragStore";
 import { HANDLES, unionBox, type Handle } from "./geometry";
 import { moveGesture, resizeGesture, type Gesture } from "./gestures";
+import { onPinchStart } from "./pinch";
 import { boxesExcept, entryOf, pageAt, pointIn, type StageModel } from "./stageModel";
 
 const DRAG_THRESHOLD_PX = 3;
@@ -63,6 +64,7 @@ export function useStagePointer(model: StageModel, stage: RefObject<HTMLDivEleme
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onCancel);
       window.removeEventListener("keydown", onKey, true);
+      stopPinch();
     };
     const onUp = () => {
       stop();
@@ -83,6 +85,7 @@ export function useStagePointer(model: StageModel, stage: RefObject<HTMLDivEleme
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onCancel);
     window.addEventListener("keydown", onKey, true);
+    const stopPinch = onPinchStart(onCancel);
   };
 
   const startMove = (event: ReactPointerEvent<HTMLDivElement>, selection: BookSelection) => {

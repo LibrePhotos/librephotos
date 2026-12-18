@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { typing } from "../../videoeditor/editor/keyTargets";
+import { watchPinch } from "./pinch";
 import { scrollToKeep, type CanvasZoom } from "./zoom";
 
 type Anchor = Readonly<{ x: number; y: number; ratio: number }>;
@@ -60,11 +61,23 @@ export function useViewportPan(viewport: RefObject<HTMLDivElement | null>, zoom:
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);
     };
+    const stopPinch = watchPinch(
+      element,
+      () => latest.current.zoom,
+      (zoom, at) => {
+        const current = latest.current;
+        const next = Math.min(6, Math.max(1, zoom));
+        if (next === current.zoom) return;
+        anchor.current = { ...at, ratio: next / current.zoom };
+        current.setZoom(next);
+      }
+    );
     element.addEventListener("wheel", onWheel, { passive: false });
     element.addEventListener("pointerdown", onPointerDown, true);
     window.addEventListener("keydown", onKey);
     window.addEventListener("keyup", onKey);
     return () => {
+      stopPinch();
       element.removeEventListener("wheel", onWheel);
       element.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("keydown", onKey);

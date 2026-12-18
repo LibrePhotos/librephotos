@@ -11,7 +11,7 @@ import { useRepositionCommit } from "./useModeCommit";
 import { useViewportPan } from "./useViewportPan";
 import { fitPxPerMm, type CanvasZoom } from "./zoom";
 
-export type CanvasShows = Readonly<{ kind: "spread" } | { kind: "page"; pageId: string }>;
+type CanvasShows = Readonly<{ kind: "spread" } | { kind: "page"; pageId: string }>;
 
 type BookCanvasProps = Readonly<{
   shows: CanvasShows;

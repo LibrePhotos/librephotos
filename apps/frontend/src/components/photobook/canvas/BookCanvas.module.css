@@ -6,6 +6,7 @@
   overflow: auto;
   background: var(--app-book-workspace);
   overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
 }
 
 .viewport[data-panning] {

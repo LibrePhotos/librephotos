@@ -168,7 +168,13 @@
 .floating {
   position: absolute;
   z-index: 5;
+  max-width: calc(100% - 16px);
+  padding: 4px 6px;
   transform: translateX(-50%);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 14px;
+  background: var(--mantine-color-dark-6);
+  box-shadow: 0 6px 24px var(--app-scrim-black-50);
   pointer-events: auto;
 }
 
@@ -210,13 +216,13 @@
   box-shadow: 0 -8px 32px var(--app-scrim-black-50);
 }
 
-.sheetHandle {
-  display: flex;
+.sheetGrip {
   flex: none;
-  align-items: center;
-  justify-content: space-between;
-  height: 36px;
-  padding: 0 4px 0 16px;
+  width: 36px;
+  height: 4px;
+  margin: 8px auto 0;
+  border-radius: 2px;
+  background: var(--mantine-color-default-border);
 }
 
 .sheetBody {

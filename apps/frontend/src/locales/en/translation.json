@@ -6031,7 +6031,6 @@
       "photoZoom": "Photo zoom",
       "textItem": "Text: {{text}}"
     },
-    "closePanel": "Close",
     "conflict": {
       "message": "This photo book was changed in another tab or app after you opened it here.",
       "reload": "Load that version",

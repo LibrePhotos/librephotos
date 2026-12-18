@@ -9,7 +9,7 @@ import classes from "./Canvas.module.css";
 import { dragOf, useLiveDrag, type DragStore } from "./dragStore";
 import { PhotoFace, TextFace } from "./ItemFace";
 
-export const LOW_DPI = 150;
+const LOW_DPI = 150;
 
 type ItemViewProps = Readonly<{
   item: PhotoBookItem;

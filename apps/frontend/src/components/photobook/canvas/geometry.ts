@@ -8,7 +8,7 @@ export const TEXT_HANDLES: readonly Handle[] = ["w", "e"];
 
 const MIN_MM = 5;
 
-export function handleEdges(handle: Handle): Edges {
+function handleEdges(handle: Handle): Edges {
   return {
     left: handle.includes("w"),
     right: handle.includes("e"),
@@ -44,7 +44,7 @@ export function unionBox(boxes: readonly Box[]): Box | null {
   return { x: left, y: top, w: right - left, h: bottom - top };
 }
 
-export const contains = (box: Box, point: Point) =>
+const contains = (box: Box, point: Point) =>
   point.x >= box.x && point.x <= box.x + box.w && point.y >= box.y && point.y <= box.y + box.h;
 
 export function photoAt(items: readonly SpreadItem[], point: Point): SpreadItem | null {
