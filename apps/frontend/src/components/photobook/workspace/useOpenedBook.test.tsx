@@ -70,11 +70,13 @@ describe("useOpenedBook", () => {
     );
     const client = new QueryClient({ defaultOptions: { queries: { staleTime: 5 * 60 * 1000, retry: false } } });
     client.setQueryData(photoBookKeys.detail(BOOK_ID), bookAt(1));
+    client.setQueryData(photoBookKeys.list(), []);
     const { seen, unmount } = await openWith(client);
     expect(seen.first?.version).toBe(1);
     expect(seen.last?.version).toBe(1);
     await unmount();
     expect(client.getQueryData(photoBookKeys.detail(BOOK_ID))).toBeUndefined();
+    expect(client.getQueryState(photoBookKeys.list())?.isInvalidated).toBe(true);
   });
 
   it("fetches the stored book when the cached copy is old", async () => {

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { autosaveReducer, initialAutosave, statusOf } from "../../videoeditor/persistence/autosaveState";
 import { textDraftChange, textDraftDirty } from "../canvas/textDraft";
 import { addTextItem } from "../document/items";
 import { emptyDocument } from "../document/pages";
 import { findItem } from "../document/query";
 import { createDrafts } from "./drafts";
+import { fitOnlyEdit } from "./fitBaseline";
 
 describe("open drafts", () => {
   it("settles every open draft once and forgets it", () => {
@@ -52,5 +54,23 @@ describe("text draft", () => {
     expect(textDraftDirty("Hello", "Hello")).toBe(false);
     expect(textDraftDirty("", "")).toBe(false);
     expect(textDraftDirty("Hello!", "Hello")).toBe(true);
+  });
+});
+
+describe("font fit on open", () => {
+  const opened = initialAutosave(4);
+  it("treats the fit as the stored book when it is the only change", () => {
+    const fitted = autosaveReducer(opened, { type: "edited" });
+    expect(fitOnlyEdit(fitted)).toBe(true);
+    const adopted = autosaveReducer(fitted, { type: "reloaded", version: fitted.base });
+    expect(statusOf(adopted)).toBe("saved");
+    expect(adopted.base).toBe(4);
+  });
+
+  it("leaves a real edit or a save in flight alone", () => {
+    const twice = autosaveReducer(autosaveReducer(opened, { type: "edited" }), { type: "edited" });
+    expect(fitOnlyEdit(twice)).toBe(false);
+    expect(fitOnlyEdit(autosaveReducer(twice, { type: "sent" }))).toBe(false);
+    expect(fitOnlyEdit(opened)).toBe(false);
   });
 });

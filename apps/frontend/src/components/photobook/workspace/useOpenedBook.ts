@@ -30,6 +30,7 @@ export function useOpenedBook(bookId: string) {
   useEffect(
     () => () => {
       queryClient.removeQueries({ queryKey: photoBookKeys.detail(bookId), exact: true });
+      void queryClient.invalidateQueries({ queryKey: photoBookKeys.list() });
     },
     [queryClient, bookId]
   );
