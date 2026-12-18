@@ -13197,7 +13197,7 @@
         "status": "invariant",
         "name": "NoSilentOverwrite"
       },
-      "mutation": "A 409 takes the stored version as the new base and saves again without asking: another tab's movie is overwritten unseen"
+      "mutation": "A 409 takes the stored version as the new base and saves again without asking: another tab's movie or photo book is overwritten unseen"
     },
     {
       "spec": "metadata/VideoTrim.tla",
@@ -13307,6 +13307,20 @@
         "name": "CopyMusicOnDisk"
       },
       "mutation": "duplicate_movie commits the copy before it links the music: the copy says it has music that is not on disk, for good when the link fails"
+    },
+    {
+      "spec": "derived/PhotoBookSave.tla",
+      "config": "derived/PhotoBookSave.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/PhotoBookSave.tla",
+      "config": "derived/PhotoBookSaveUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLostUpdate"
+      },
+      "mutation": "save_book compares base_version outside the row lock and writes from that read: two saves from one version both pass and the second overwrites the first"
     },
     {
       "spec": "derived/MovieDate.tla",
