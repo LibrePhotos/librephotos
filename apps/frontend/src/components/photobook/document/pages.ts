@@ -1,0 +1,139 @@
+import {
+  PHOTO_BOOK_MAX_PAGES,
+  type PhotoBookDocument,
+  type PhotoBookItem,
+  type PhotoBookPage,
+  type PhotoBookSize,
+} from "@librephotos/api-client";
+import { PHOTO_BOOK_COLOURS } from "../../../theme/palette";
+import { applyLayout, layoutOfPage, layoutsFor } from "../layout/layouts";
+import { pageSizeOf, roundMm } from "../layout/sizes";
+import { clamp, mapPages } from "./edit";
+import { freeId, takenIds } from "./ids";
+
+const COLOUR = /^#[0-9a-f]{6}$/;
+export const DEFAULT_MARGIN = 12;
+export const DEFAULT_GAP = 4;
+
+export function emptyDocument(size: PhotoBookSize = "a4-landscape"): PhotoBookDocument {
+  return {
+    version: 1,
+    size,
+    margin: DEFAULT_MARGIN,
+    gap: DEFAULT_GAP,
+    pages: [{ id: "p1", background: PHOTO_BOOK_COLOURS.paper, items: [] }],
+  };
+}
+
+export type PageResult = Readonly<{ document: PhotoBookDocument; id: string | null }>;
+
+function withFreshIds(page: PhotoBookPage, taken: Set<string>): PhotoBookPage {
+  return {
+    ...page,
+    id: freeId("p", taken),
+    items: page.items.map((item): PhotoBookItem => ({ ...item, id: freeId(item.kind === "photo" ? "f" : "t", taken) })),
+  };
+}
+
+export function addPage(document: PhotoBookDocument, index: number, page?: PhotoBookPage): PageResult {
+  if (document.pages.length >= PHOTO_BOOK_MAX_PAGES) return { document, id: null };
+  const at = clamp(Math.round(index), 0, document.pages.length);
+  const neighbour = document.pages[at - 1] ?? document.pages[at];
+  const template = page ?? { id: "p", background: neighbour?.background ?? PHOTO_BOOK_COLOURS.paper, items: [] };
+  const fresh = withFreshIds(template, takenIds(document));
+  const pages = [...document.pages.slice(0, at), fresh, ...document.pages.slice(at)];
+  return { document: { ...document, pages }, id: fresh.id };
+}
+
+export function duplicatePage(document: PhotoBookDocument, pageId: string): PageResult {
+  const index = document.pages.findIndex(page => page.id === pageId);
+  const page = document.pages[index];
+  if (page === undefined) return { document, id: null };
+  return addPage(document, index + 1, page);
+}
+
+export function removePages(document: PhotoBookDocument, pageIds: readonly string[]): PhotoBookDocument {
+  const remove = new Set(pageIds);
+  const pages = document.pages.filter(page => !remove.has(page.id));
+  if (pages.length === document.pages.length || pages.length === 0) return document;
+  return { ...document, pages };
+}
+
+export function movePage(document: PhotoBookDocument, pageId: string, toIndex: number): PhotoBookDocument {
+  const from = document.pages.findIndex(page => page.id === pageId);
+  const page = document.pages[from];
+  if (page === undefined) return document;
+  const rest = document.pages.filter(other => other.id !== pageId);
+  const to = clamp(Math.round(toIndex), 0, rest.length);
+  if (to === from) return document;
+  return { ...document, pages: [...rest.slice(0, to), page, ...rest.slice(to)] };
+}
+
+export function setBackground(
+  document: PhotoBookDocument,
+  pageIds: readonly string[] | "all",
+  colour: string
+): PhotoBookDocument {
+  const value = colour.toLowerCase();
+  if (!COLOUR.test(value)) return document;
+  const chosen = pageIds === "all" ? null : new Set(pageIds);
+  return mapPages(document, page =>
+    (chosen === null || chosen.has(page.id)) && page.background !== value ? { ...page, background: value } : page
+  );
+}
+
+function relayout(document: PhotoBookDocument, layoutIds: ReadonlyMap<string, string>): PhotoBookDocument {
+  let next = document;
+  for (const page of document.pages) {
+    const id = layoutIds.get(page.id);
+    if (id === undefined) continue;
+    const count = page.items.filter(item => item.kind === "photo").length;
+    const layout = layoutsFor(count, pageSizeOf(next), next.margin, next.gap).find(candidate => candidate.id === id);
+    if (layout !== undefined) next = applyLayout(next, page.id, layout);
+  }
+  return next;
+}
+
+function layoutIdsOf(document: PhotoBookDocument): Map<string, string> {
+  const ids = new Map<string, string>();
+  for (const page of document.pages) {
+    if (!page.items.some(item => item.kind === "photo")) continue;
+    const layout = layoutOfPage(document, page.id);
+    if (layout !== null) ids.set(page.id, layout.id);
+  }
+  return ids;
+}
+
+function scaleItem(item: PhotoBookItem, sx: number, sy: number): PhotoBookItem {
+  const box = {
+    x: roundMm(clamp(item.x * sx, -1000, 1000)),
+    y: roundMm(clamp(item.y * sy, -1000, 1000)),
+    w: roundMm(clamp(item.w * sx, 1, 1000)),
+    h: roundMm(clamp(item.h * sy, 1, 1000)),
+  };
+  if (item.kind === "photo") return { ...item, ...box };
+  return { ...item, ...box, size: Math.round(clamp(item.size * Math.min(sx, sy), 6, 200) * 10) / 10 };
+}
+
+export function setBookSize(document: PhotoBookDocument, size: PhotoBookSize): PhotoBookDocument {
+  if (document.size === size) return document;
+  const layoutIds = layoutIdsOf(document);
+  const before = pageSizeOf(document);
+  const after = pageSizeOf({ size });
+  const sx = after.w / before.w;
+  const sy = after.h / before.h;
+  const scaled: PhotoBookDocument = {
+    ...document,
+    size,
+    pages: document.pages.map(page => ({ ...page, items: page.items.map(item => scaleItem(item, sx, sy)) })),
+  };
+  return relayout(scaled, layoutIds);
+}
+
+export function setMarginGap(document: PhotoBookDocument, margin: number, gap: number): PhotoBookDocument {
+  const nextMargin = roundMm(clamp(margin, 0, 50));
+  const nextGap = roundMm(clamp(gap, 0, 30));
+  if (nextMargin === document.margin && nextGap === document.gap) return document;
+  const layoutIds = layoutIdsOf(document);
+  return relayout({ ...document, margin: nextMargin, gap: nextGap }, layoutIds);
+}

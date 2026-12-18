@@ -52,3 +52,10 @@ export const MOVIE_TITLE_COLOURS = {
   outline: "rgba(0, 0, 0, 0.55)",
   shadow: "rgba(0, 0, 0, 0.5)",
 } as const;
+
+export const PHOTO_BOOK_COLOURS = {
+  paper: "#ffffff",
+  ink: "#1b1b1f",
+  caption: "#5f6670",
+  onPhoto: "#ffffff",
+} as const;
