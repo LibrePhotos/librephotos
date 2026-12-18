@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import datetime
 import os
 import shutil
 import tempfile
@@ -125,7 +126,7 @@ class MovieRenderTest(SimpleTestCase):
             folder=os.path.join(work, "work"),
             output=output,
             threads=2,
-            creation_time="2026-12-17T10:00:00.000000Z",
+            created=datetime.datetime(2026, 12, 17, 10, tzinfo=datetime.UTC),
             progress=lambda percent: None,
             check=check or (lambda: None),
         )

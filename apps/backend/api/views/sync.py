@@ -25,6 +25,7 @@ from rest_framework.views import APIView
 from api.drf.exceptions import Gone
 from api.drf.params import parse_query
 from api.drf.request_user import request_user
+from api.editing.trims import placeholder_withheld
 from api.models import (
     AlbumAuto,
     AlbumPlace,
@@ -45,6 +46,7 @@ from api.serializers.sync import (
     AUTO_ALBUM_VALUES,
     PERSON_VALUES,
     PHOTO_VALUES,
+    PLACEHOLDER_WITHHELD,
     SHARED_USER_VALUES,
     USER_ALBUM_VALUES,
     SyncQuery,
@@ -307,7 +309,7 @@ def synced_photos(user: User) -> QuerySet[Photo]:
 )
 class SyncPhotosView(BaseSyncView[Photo]):
     entity = DeletionLog.ENTITY_PHOTO
-    values_fields = PHOTO_VALUES + ("has_motion",)
+    values_fields = PHOTO_VALUES + ("has_motion", PLACEHOLDER_WITHHELD)
 
     def scoped_queryset(self, user: User) -> QuerySet[Photo]:
         return synced_photos(user)
@@ -329,12 +331,15 @@ class SyncPhotosView(BaseSyncView[Photo]):
         motion = File.objects.filter(
             pk=OuterRef("main_file"), embedded_media__isnull=False
         )
-        return qs.annotate(has_motion=Exists(motion))
+        return qs.annotate(
+            has_motion=Exists(motion), **{PLACEHOLDER_WITHHELD: placeholder_withheld()}
+        )
 
     def serialize_page(self, rows: list[Row], user: User) -> list[Row]:
         grants = GrantLookup(user)
         return [
-            serialize_shared_photo_row(r, grants.for_owner(r["owner_id"])) for r in rows
+            serialize_shared_photo_row(r, grants.for_owner(r["owner_id"]), user.pk)
+            for r in rows
         ]
 
 

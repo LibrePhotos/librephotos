@@ -7,6 +7,7 @@ from unittest import mock
 from api.jobs.worker import LeaseLostError
 from api.models import LongRunningJob, Movie, Photo
 from api.movies import exports, files
+from api.movies.processes import RenderError
 from api.photos.upload_copies import UPLOAD_DEVICE
 from api.tests.movies.fixtures import MovieTestCase, probe
 
@@ -201,3 +202,17 @@ class MovieExportJobTest(MovieTestCase):
         self.run_export(movie)
         self.assertFalse(os.path.exists(files.export_dir(movie.pk, job.job_id)))
         self.assertEqual(self.library_videos(), [])
+
+    def test_a_failed_render_tells_the_person_in_one_plain_sentence(self):
+        movie, job = self.start()
+        failure = RenderError("ffmpeg (encoder) exited with 1: x264 [error]: malloc")
+        with mock.patch("api.movies.exports.render", side_effect=failure):
+            self.run_export(movie)
+        job.refresh_from_db()
+        self.assertTrue(job.failed)
+        self.assertEqual(self.state(movie)["error"], exports.RENDER_FAILED)
+
+    def test_a_job_failed_elsewhere_shows_no_technical_error(self):
+        movie, job = self.start()
+        LongRunningJob.objects.get(pk=job.pk).fail(error=OSError("[Errno 5] I/O"))
+        self.assertEqual(self.state(movie)["error"], "The export failed.")

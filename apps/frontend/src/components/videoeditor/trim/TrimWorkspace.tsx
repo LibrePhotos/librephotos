@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useEditorLeaveGuard } from "../../editor/shell/useEditorLeaveGuard";
 import { useNewMovie } from "../../movies/useNewMovie";
+import { useOpenShortcuts, useShortcutsOpened } from "../../shortcuts/shortcutsOverlay";
 import { useSourcePeaks } from "../shared/usePeaks";
 import { formatLength } from "../timeline/format";
 import { RevertTrimModal, TrimConflictModal, UnsavedTrimModal } from "./TrimDialogs";
@@ -13,7 +14,6 @@ import { TrimPhonePanel } from "./TrimPhonePanel";
 import { fileNameOf, trimMediaOf } from "./trimSource";
 import {
   clampRange,
-  cutsExactly,
   isWhole,
   keptLength,
   sameRange,
@@ -24,7 +24,8 @@ import {
 } from "./trimState";
 import { TrimTimeline, type Edge } from "./TrimTimeline";
 import { TrimTopBar } from "./TrimTopBar";
-import { LiveTime, TrimTransport } from "./TrimTransport";
+import { TrimTransport } from "./TrimTransport";
+import { useHasSound } from "./useHasSound";
 import { useKeyframe } from "./useKeyframe";
 import { useTrimKeys } from "./useTrimKeys";
 import { useTrimLayout } from "./useTrimLayout";
@@ -71,15 +72,23 @@ export function TrimWorkspace({ photo, trim, duration, onClose }: Props) {
   const dirty = !sameRange(present, baseline);
   const guard = useEditorLeaveGuard(dirty, onClose);
   const newMovie = useNewMovie();
-  const peaks = useSourcePeaks(compact ? null : media.file.url, duration);
+  const openShortcuts = useOpenShortcuts();
+  const shortcutsOpened = useShortcutsOpened();
+  const sound = useHasSound(media.file.url) !== false;
+  const peaks = useSourcePeaks(compact || !sound ? null : media.file.url, duration);
   const keyframe = useKeyframe(media.file.url, range.start, !range.exact && media.file.playable);
   const kept = keptLength(range, keyframe, duration);
-  const exactCut = cutsExactly(range, keyframe, duration);
   const persistence = useTrimPersistence({
     photoId: photo.id,
     imageHash: photo.image_hash,
     baseVersion: trim.version,
     onSaved: setSaved,
+    onLoaded: stored => {
+      const range = savedRange(stored);
+      setSaved(range);
+      setDrag(null);
+      dispatch({ type: "reset", range: range ?? wholeVideo(duration) });
+    },
     onDone: onClose,
   });
 
@@ -124,7 +133,8 @@ export function TrimWorkspace({ photo, trim, duration, onClose }: Props) {
       if (dirty) save();
     },
     close: guard.requestClose,
-    enabled: guard.question === null && !revertAsked && !persistence.conflictAsked,
+    help: () => openShortcuts?.(),
+    enabled: guard.question === null && !revertAsked && !persistence.conflictAsked && !shortcutsOpened,
   });
 
   const timeline = (
@@ -135,7 +145,8 @@ export function TrimWorkspace({ photo, trim, duration, onClose }: Props) {
       player={player}
       file={media.file}
       aspect={media.aspect}
-      peaks={peaks}
+      peaks={sound ? peaks : null}
+      sound={sound}
       compact={compact}
       onMove={onMove}
       onCommit={onCommit}
@@ -180,11 +191,12 @@ export function TrimWorkspace({ photo, trim, duration, onClose }: Props) {
               player={player}
               playing={state.playing}
               muted={muted}
+              sound={sound}
               onMute={() => setMuted(value => !value)}
               range={range}
               keyframe={keyframe}
               kept={kept}
-              exactCut={exactCut}
+              duration={duration}
               onExact={exact => set({ ...present, exact })}
               canUndo={history.past.length > 0}
               canRedo={history.future.length > 0}
@@ -213,7 +225,6 @@ export function TrimWorkspace({ photo, trim, duration, onClose }: Props) {
               duration={duration}
               keyframe={keyframe}
               kept={kept}
-              exactCut={exactCut}
               onStart={time => set(moveEdge("start", time))}
               onEnd={time => set(moveEdge("end", time))}
               onExact={exact => set({ ...present, exact })}
@@ -221,13 +232,7 @@ export function TrimWorkspace({ photo, trim, duration, onClose }: Props) {
               changed={!isWhole(present, duration)}
             />
           </div>
-          <div className={classes.bottom}>
-            <div className={classes.tools}>
-              <LiveTime player={player} className={classes.toolTime} />
-              <span className={classes.toolTotal}>/ {formatLength(duration)}</span>
-            </div>
-            {timeline}
-          </div>
+          <div className={classes.bottom}>{timeline}</div>
         </div>
       )}
       <UnsavedTrimModal
@@ -239,8 +244,9 @@ export function TrimWorkspace({ photo, trim, duration, onClose }: Props) {
       />
       <TrimConflictModal
         opened={persistence.conflictAsked}
-        onClose={persistence.keepEditing}
-        onConfirm={persistence.overwrite}
+        onLoad={persistence.loadStored}
+        onReplace={persistence.overwrite}
+        loading={persistence.loading}
       />
       <RevertTrimModal
         opened={revertAsked}

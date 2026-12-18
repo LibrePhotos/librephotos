@@ -38,6 +38,10 @@ export function clampRange(range: TrimRange, duration: number, moved: "start" | 
   return { ...range, end: Math.min(limit, end) };
 }
 
+export function fitsOtherEdge(range: TrimRange, edge: "start" | "end", time: number): boolean {
+  return edge === "start" ? time <= range.end - TRIM_MIN_LENGTH : time >= range.start + TRIM_MIN_LENGTH;
+}
+
 export function trimHistory(range: TrimRange): TrimHistory {
   return { past: [], present: range, future: [] };
 }
@@ -72,6 +76,16 @@ export function cutsExactly(range: TrimRange, keyframe: number | null, duration:
 export function cutStart(range: TrimRange, keyframe: number | null, duration: number): number {
   if (cutsExactly(range, keyframe, duration)) return range.start;
   return keyframe !== null && keyframe < range.start ? keyframe : range.start;
+}
+
+export type CutNote = "encodes" | "keyframe" | null;
+
+export function cutNoteOf(range: TrimRange, keyframe: number | null, duration: number): CutNote {
+  if (isWhole(range, duration)) return null;
+  if (range.exact) return "encodes";
+  if (keyframe === null) return null;
+  if (cutsExactly(range, keyframe, duration)) return "encodes";
+  return range.start - keyframe > 0.005 ? "keyframe" : null;
 }
 
 export function keptLength(range: TrimRange, keyframe: number | null, duration: number): number {

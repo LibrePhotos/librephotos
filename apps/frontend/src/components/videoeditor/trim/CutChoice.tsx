@@ -5,21 +5,11 @@ import { useTranslation } from "react-i18next";
 import { Segmented } from "../../common/Segmented";
 import { formatPosition } from "../timeline/format";
 import classes from "./TrimEditor.module.css";
+import { cutNoteOf, type TrimRange } from "./trimState";
 
-type Props = Readonly<{
-  exact: boolean;
-  start: number;
-  keyframe: number | null;
-  onChange: (exact: boolean) => void;
-}>;
+type SwitchProps = Readonly<{ exact: boolean; onChange: (exact: boolean) => void }>;
 
-function cutNote(exact: boolean, start: number, keyframe: number | null): "exact" | "keyframe" | null {
-  if (exact) return "exact";
-  if (keyframe !== null && start - keyframe > 0.005) return "keyframe";
-  return null;
-}
-
-export function CutSwitch({ exact, onChange }: Pick<Props, "exact" | "onChange">) {
+export function CutSwitch({ exact, onChange }: SwitchProps) {
   const { t } = useTranslation();
   return (
     <div className={classes.cutSwitch}>
@@ -36,14 +26,16 @@ export function CutSwitch({ exact, onChange }: Pick<Props, "exact" | "onChange">
   );
 }
 
-export function CutNote({ exact, start, keyframe }: Omit<Props, "onChange">) {
+type NoteProps = Readonly<{ range: TrimRange; keyframe: number | null; duration: number }>;
+
+export function CutNote({ range, keyframe, duration }: NoteProps) {
   const { t } = useTranslation();
-  const note = cutNote(exact, start, keyframe);
+  const note = cutNoteOf(range, keyframe, duration);
   if (note === null) return null;
   return (
     <Text size="xs" c="dimmed" className={classes.note} aria-live="polite">
       <IconDiamond size={12} aria-hidden />
-      {note === "exact" ? t("trim.encodesAgain") : t("trim.startsAt", { time: formatPosition(keyframe ?? start) })}
+      {note === "encodes" ? t("trim.encodesAgain") : t("trim.startsAt", { time: formatPosition(keyframe ?? 0) })}
     </Text>
   );
 }

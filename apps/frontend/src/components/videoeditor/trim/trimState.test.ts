@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { formatPosition } from "../timeline/format";
 import {
   clampRange,
+  cutNoteOf,
   cutsExactly,
   cutStart,
+  fitsOtherEdge,
   isWhole,
   keptLength,
   trimHistory,
@@ -44,6 +46,39 @@ describe("what a save keeps", () => {
   });
 });
 
+describe("the note under Fast and Exact", () => {
+  it("says nothing while nothing is cut, in either mode", () => {
+    expect(cutNoteOf(wholeVideo(15.44), 0, 15.44)).toBeNull();
+    expect(cutNoteOf(wholeVideo(15.44, true), 0, 15.44)).toBeNull();
+    expect(cutNoteOf(wholeVideo(15.44), null, 15.44)).toBeNull();
+  });
+
+  it("says nothing in Fast before the keyframe at In is known", () => {
+    expect(cutNoteOf({ start: 4.8, end: 15.44, exact: false }, null, 15.44)).toBeNull();
+    expect(cutNoteOf({ start: 4.8, end: 15.44, exact: true }, null, 15.44)).toBe("encodes");
+  });
+
+  it("names the keyframe a fast cut starts at, and nothing when In sits on it", () => {
+    expect(cutNoteOf({ start: 4.8, end: 10, exact: false }, 3.04, 15.44)).toBe("keyframe");
+    expect(cutNoteOf({ start: 3.04, end: 10, exact: false }, 3.04, 15.44)).toBeNull();
+    expect(cutNoteOf({ start: 0, end: 10, exact: false }, 0, 15.44)).toBeNull();
+  });
+
+  it("says Encodes again when a fast cut's keyframe would keep the whole video", () => {
+    expect(cutNoteOf({ start: 2, end: 15.44, exact: false }, 0, 15.44)).toBe("encodes");
+  });
+});
+
+describe("typed In and Out", () => {
+  it("refuses an In past Out and an Out before In", () => {
+    const range = { start: 2, end: 8, exact: false };
+    expect(fitsOtherEdge(range, "start", 7.9)).toBe(true);
+    expect(fitsOtherEdge(range, "start", 9)).toBe(false);
+    expect(fitsOtherEdge(range, "end", 2.1)).toBe(true);
+    expect(fitsOtherEdge(range, "end", 1)).toBe(false);
+  });
+});
+
 describe("trim history", () => {
   it("undoes and redoes a step and drops the redo on a new one", () => {
     const first = { start: 1, end: 5, exact: false };
@@ -79,6 +114,7 @@ describe("lengths", () => {
   it("writes the kept length in tenths", () => {
     expect(formatKeep(7.56)).toBe("0:07.6");
     expect(formatKeep(65.04)).toBe("1:05.0");
+    expect(formatKeep(15.44)).toBe("0:15.4");
   });
 
   it("labels half-second ruler steps apart", () => {

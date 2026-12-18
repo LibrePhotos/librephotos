@@ -21,11 +21,12 @@ type Props = Readonly<{
   player: TrimPlayer;
   playing: boolean;
   muted: boolean;
+  sound: boolean;
   onMute: () => void;
   range: TrimRange;
   keyframe: number | null;
   kept: number;
-  exactCut: boolean;
+  duration: number;
   onExact: (exact: boolean) => void;
   canUndo: boolean;
   canRedo: boolean;
@@ -37,7 +38,7 @@ type Props = Readonly<{
 const ICON = 22;
 
 export function TrimPhonePanel(props: Props) {
-  const { player, playing, muted, onMute, range, keyframe, kept, exactCut, onExact, timeline } = props;
+  const { player, playing, muted, sound, onMute, range, keyframe, kept, duration, onExact, timeline } = props;
   const { t } = useTranslation();
   const playLabel = playing ? t("trim.pause") : t("trim.play");
   const muteLabel = muted ? t("trim.unmute") : t("trim.mute");
@@ -73,9 +74,11 @@ export function TrimPhonePanel(props: Props) {
           >
             <IconArrowForwardUp size={ICON} />
           </ActionIcon>
-          <ActionIcon variant="subtle" color="gray" size={44} radius="xl" aria-label={muteLabel} onClick={onMute}>
-            {muted ? <IconVolumeOff size={ICON} /> : <IconVolume size={ICON} />}
-          </ActionIcon>
+          {sound && (
+            <ActionIcon variant="subtle" color="gray" size={44} radius="xl" aria-label={muteLabel} onClick={onMute}>
+              {muted ? <IconVolumeOff size={ICON} /> : <IconVolume size={ICON} />}
+            </ActionIcon>
+          )}
         </div>
       </div>
       {timeline}
@@ -86,7 +89,7 @@ export function TrimPhonePanel(props: Props) {
         <div className={classes.phoneCut}>
           <CutSwitch exact={range.exact} onChange={onExact} />
           <div className={classes.noteSlot}>
-            <CutNote exact={exactCut} start={range.start} keyframe={keyframe} />
+            <CutNote range={range} keyframe={keyframe} duration={duration} />
           </div>
         </div>
       </div>

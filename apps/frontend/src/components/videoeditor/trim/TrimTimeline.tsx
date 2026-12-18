@@ -21,6 +21,7 @@ type Props = Readonly<{
   file: VideoFile;
   aspect: number;
   peaks: Float32Array | null;
+  sound: boolean;
   compact: boolean;
   onMove: (edge: Edge, time: number) => void;
   onCommit: () => void;
@@ -30,6 +31,7 @@ type Props = Readonly<{
 const FRAME = 1 / 30;
 const HANDLE = 12;
 const WAVE_HEIGHT = 32;
+const WAVE_GAP = 4;
 
 type Drag = Readonly<{ kind: "edge"; edge: Edge; x: number; time: number } | { kind: "seek" }>;
 
@@ -60,13 +62,14 @@ function usePlayhead(player: TrimPlayer, width: number, duration: number) {
 }
 
 export function TrimTimeline(props: Props) {
-  const { duration, range, keyframe, player, file, aspect, peaks, compact, onMove, onCommit, onNudge } = props;
+  const { duration, range, keyframe, player, file, aspect, peaks, sound, compact, onMove, onCommit, onNudge } = props;
   const { t } = useTranslation();
   const { ref: sizeRef, width } = useElementSize();
   const playhead = usePlayhead(player, width, duration);
   const drag = useRef<Drag | null>(null);
   const [dragging, setDragging] = useState<Edge | null>(null);
-  const stripHeight = compact ? 52 : 88;
+  const wave = !compact && sound;
+  const stripHeight = compact ? 52 : wave ? 88 : 88 + WAVE_GAP + WAVE_HEIGHT;
   const hit = compact ? 44 : 24;
   const xOf = (time: number) => (duration > 0 ? (time / duration) * width : 0);
   const timeAt = (clientX: number, element: HTMLElement) => {
@@ -169,7 +172,7 @@ export function TrimTimeline(props: Props) {
             />
           )}
         </div>
-        {!compact && (
+        {wave && (
           <div className={cx(classes.lane, classes.wave)} style={waveStyle}>
             {width > 0 && <Waveform peaks={peaks} from={0} to={1} width={width} height={WAVE_HEIGHT} />}
           </div>

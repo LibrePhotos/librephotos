@@ -8,13 +8,14 @@ beforeAll(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 });
 
-async function renderKeys() {
+async function renderKeys(enabled = true) {
   const player = createTrimPlayer();
   const seek = vi.spyOn(player, "seek");
   const pause = vi.spyOn(player, "pause");
   vi.spyOn(player.time, "get").mockReturnValue(5.5);
   const toStart = vi.fn<() => void>();
   const toEnd = vi.fn<() => void>();
+  const help = vi.fn<() => void>();
   const noop = () => {};
   function Probe() {
     useTrimKeys({
@@ -27,7 +28,8 @@ async function renderKeys() {
       redo: noop,
       save: noop,
       close: noop,
-      enabled: true,
+      help,
+      enabled,
     });
     return null;
   }
@@ -35,11 +37,11 @@ async function renderKeys() {
   await act(async () => {
     root.render(<Probe />);
   });
-  const press = (key: string) =>
+  const press = (key: string, shiftKey = false) =>
     act(() => {
-      document.documentElement.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      document.documentElement.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey, bubbles: true }));
     });
-  return { press, seek, pause, toStart, toEnd, unmount: () => act(() => root.unmount()) };
+  return { press, seek, pause, toStart, toEnd, help, unmount: () => act(() => root.unmount()) };
 }
 
 describe("useTrimKeys", () => {
@@ -53,5 +55,16 @@ describe("useTrimKeys", () => {
     keys.press("End");
     expect(keys.toEnd).toHaveBeenCalledTimes(1);
     keys.unmount();
+  });
+
+  it("opens the shortcuts on ?, but not while another dialog has the keys", async () => {
+    const keys = await renderKeys();
+    keys.press("?", true);
+    expect(keys.help).toHaveBeenCalledTimes(1);
+    keys.unmount();
+    const blocked = await renderKeys(false);
+    blocked.press("?", true);
+    expect(blocked.help).not.toHaveBeenCalled();
+    blocked.unmount();
   });
 });

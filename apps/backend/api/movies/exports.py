@@ -21,6 +21,8 @@ from api.directory_watcher import create_new_image
 from api.jobs import worker
 from api.jobs.queue import enqueue_job, enqueue_task, remove_queued_tasks
 from api.jobs.upload_import import attach_upload, import_uploaded_photo
+from api.metadata.photo_datetime import extract_date_time
+from api.metadata.reader import MetadataReadError
 from api.mime import MOVIE_EXTENSION, MOVIE_TITLE_EXTENSION
 from api.models.long_running_job import JobCancelledError, LongRunningJob
 from api.models.movie import Movie
@@ -63,6 +65,7 @@ STAGING_PREFIX: Final = ".staging-"
 VIDEO_BYTES_PER_SECOND: Final = 2_000_000
 SPARE_BYTES: Final = 256 * 1024 * 1024
 MAX_FILE_NAME: Final = 100
+RENDER_FAILED: Final = "The movie could not be rendered."
 
 
 def title_file_name(title_id: str) -> str:
@@ -77,6 +80,10 @@ class ExportRefusedError(Exception):
         self.code = code
         self.message = message
         self.field = field
+
+
+class ExportProblemError(RenderError):
+    pass
 
 
 class MovieMovedOnError(Exception):
@@ -124,8 +131,7 @@ def _job_state(movie: Movie, job: LongRunningJob) -> tuple[str, str | None]:
     if job.cancelled:
         return "cancelled", None
     if job.failed:
-        result = job.result if isinstance(job.result, dict) else {}
-        return "failed", error or str(result.get("error") or "The export failed.")
+        return "failed", error or "The export failed."
     if job.finished:
         if movie.export_photo_id is None and not movie.export_path:
             return "failed", error or "The export failed."
@@ -331,9 +337,9 @@ def _check_space(timeline: Timeline, work: str, library: str) -> None:
     video = int(timeline.total * VIDEO_BYTES_PER_SECOND)
     sound = timeline.sample_count * 2 * 4
     if _free_bytes(work) < video + sound + SPARE_BYTES:
-        raise RenderError("There is not enough free space to render the movie.")
+        raise ExportProblemError("There is not enough free space to render the movie.")
     if _free_bytes(library) < video + SPARE_BYTES // 4:
-        raise RenderError(
+        raise ExportProblemError(
             "There is not enough free space in the folder with your photos."
         )
 
@@ -344,7 +350,7 @@ def _inputs(user: User, document: Document) -> tuple[ClipInput, ...]:
     for clip in document.clips:
         photo = photos.get(clip.photo_id)
         if photo is None or not is_available(photo) or photo.main_file is None:
-            raise RenderError(f"The clip {clip.id} is not in the library any more.")
+            raise ExportProblemError("A clip is not in the library any more.")
         if clip.kind == "video":
             probed = cached_probe(photo.main_file.path, photo.main_file.hash)
             inputs.append(
@@ -383,8 +389,12 @@ def _library_folder(user: User) -> str:
     return os.path.join(user.upload_root(), UPLOAD_DEVICE)
 
 
-def _creation_time() -> str:
-    return timezone.now().astimezone(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%S.000000Z")
+def _created_at(user: User) -> datetime.datetime:
+    try:
+        zone: datetime.tzinfo = ZoneInfo(user.default_timezone)
+    except ZoneInfoNotFoundError, ValueError:
+        zone = datetime.UTC
+    return timezone.now().astimezone(zone).replace(microsecond=0)
 
 
 def _render(user: User, folder: str, job: LongRunningJob) -> str:
@@ -393,7 +403,7 @@ def _render(user: User, folder: str, job: LongRunningJob) -> str:
         return rendered
     refused = library_problem(user)
     if refused is not None:
-        raise RenderError(refused.message)
+        raise ExportProblemError(refused.message)
     plan = _plan(user, folder)
     library = _library_folder(user)
     os.makedirs(library, exist_ok=True)
@@ -407,7 +417,7 @@ def _render(user: User, folder: str, job: LongRunningJob) -> str:
                 folder=work,
                 output=partial,
                 threads=ffmpeg_budget.cpu_share(2),
-                creation_time=_creation_time(),
+                created=_created_at(user),
                 progress=_Progress(job),
                 check=lambda: _check(job),
             ),
@@ -427,14 +437,11 @@ def file_name(title: str) -> str:
     return f"{stem or 'movie'}{MOVIE_EXTENSION}"
 
 
-def _device_time(user: User) -> tuple[datetime.datetime, int]:
+def _date(photo: Photo) -> None:
     try:
-        zone: datetime.tzinfo = ZoneInfo(user.default_timezone)
-    except ZoneInfoNotFoundError, ValueError:
-        zone = datetime.UTC
-    local = timezone.now().astimezone(zone)
-    offset = local.utcoffset() or datetime.timedelta()
-    return local.replace(tzinfo=datetime.UTC), int(offset.total_seconds()) // 60
+        extract_date_time(photo, commit=True)
+    except MetadataReadError as error:
+        logger.warning("the movie %s is dated by its import: %s", photo.pk, error)
 
 
 def _import(movie: Movie, job_id: str, rendered: str) -> Photo | None:
@@ -464,16 +471,16 @@ def _import(movie: Movie, job_id: str, rendered: str) -> Photo | None:
                 try:
                     photo = create_new_image(user, copy.path)
                     if photo is None:
-                        raise RenderError(
+                        raise ExportProblemError(
                             "The movie could not be added to the library."
                         )
+                    _date(photo)
                     upload_job = attach_upload(user)
                     enqueue_task(
                         import_uploaded_photo,
                         str(photo.pk),
                         copy.path,
                         upload_job.job_id,
-                        device_time=_device_time(user),
                     )
                 except BaseException:
                     discard_unheld(copy)
@@ -501,7 +508,7 @@ def _finish(movie: Movie, job_id: str, job: LongRunningJob) -> None:
         files.remove_path(folder)
         return
     if not os.path.isdir(folder):
-        raise RenderError("The files of this export are gone.")
+        raise ExportProblemError("The files of this export are gone.")
     job.update_progress(current=0, target=100, step="render")
     rendered = _render(movie.owner, folder, job)
     _check(job)
@@ -537,7 +544,10 @@ def export_movie(movie_id: str, version: int, job_id: str) -> None:
         files.remove_path(files.export_dir(movie.pk, job_id))
     except (RenderError, DocumentError, OSError) as error:
         logger.warning("export %s of movie %s failed: %s", job_id, movie_id, error)
-        _record_error(movie.pk, job_id, str(error))
+        readable = (
+            str(error) if isinstance(error, ExportProblemError) else RENDER_FAILED
+        )
+        _record_error(movie.pk, job_id, readable)
         job.fail(error=str(error))
         files.remove_path(files.export_dir(movie.pk, job_id))
     except Exception as error:

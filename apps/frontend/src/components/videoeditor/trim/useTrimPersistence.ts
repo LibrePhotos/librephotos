@@ -13,6 +13,7 @@ type Args = Readonly<{
   imageHash: string;
   baseVersion: number;
   onSaved: (range: TrimRange | null) => void;
+  onLoaded: (trim: PhotoTrim) => void;
   onDone: () => void;
 }>;
 
@@ -23,7 +24,8 @@ export type TrimPersistence = Readonly<{
   reverting: boolean;
   conflictAsked: boolean;
   overwrite: () => void;
-  keepEditing: () => void;
+  loadStored: () => void;
+  loading: boolean;
 }>;
 
 type SaveRequest = Readonly<{ range: TrimRange; base: number }>;
@@ -39,7 +41,14 @@ function shownTrim(photo: Photo, trim: PhotoTrim | null): Photo {
   };
 }
 
-export function useTrimPersistence({ photoId, imageHash, baseVersion, onSaved, onDone }: Args): TrimPersistence {
+export function useTrimPersistence({
+  photoId,
+  imageHash,
+  baseVersion,
+  onSaved,
+  onLoaded,
+  onDone,
+}: Args): TrimPersistence {
   const { t } = useTranslation();
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -118,10 +127,20 @@ export function useTrimPersistence({ photoId, imageHash, baseVersion, onSaved, o
     send(retry.range, retry.after);
   };
 
-  const keepEditing = () => {
-    named.current = null;
-    conflictDialog.close();
-  };
+  const loadMutation = useMutation({
+    mutationFn: () => endpoints.fetchPhotoTrim(client, photoId),
+    meta: mutationErrorMeta({ reportsErrors: true }),
+    onSuccess: (stored: PhotoTrim) => {
+      queryClient.setQueryData(photoKeys.trim(photoId), stored);
+      show(stored);
+      base.current = stored.version;
+      named.current = null;
+      pending.current = null;
+      conflictDialog.close();
+      onLoaded(stored);
+    },
+    onError: reportSaveFailure,
+  });
 
   const revert = (after: () => void = onDone) =>
     revertMutation.mutate(undefined, {
@@ -139,6 +158,7 @@ export function useTrimPersistence({ photoId, imageHash, baseVersion, onSaved, o
     reverting: revertMutation.isPending,
     conflictAsked,
     overwrite,
-    keepEditing,
+    loadStored: () => loadMutation.mutate(),
+    loading: loadMutation.isPending,
   };
 }

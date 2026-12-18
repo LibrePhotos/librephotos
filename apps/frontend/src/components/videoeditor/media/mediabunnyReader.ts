@@ -24,6 +24,7 @@ type Opened = Readonly<{
 export type DemuxReader = Readonly<{
   keyframeAtOrBefore: (url: string, time: number) => Promise<number | null>;
   canDecodeVideo: (url: string) => Promise<boolean>;
+  hasAudio: (url: string) => Promise<boolean>;
   frames: (
     url: string,
     times: readonly number[],
@@ -125,6 +126,7 @@ export function createDemuxReader(fetchFn?: typeof fetch): DemuxReader {
     keyframeAtOrBefore: (url, time) =>
       keyframeAtOrBefore(url, time).catch(error => (forget(url), Promise.reject(error))),
     canDecodeVideo: url => canDecodeVideo(url).catch(() => false),
+    hasAudio: async url => (await open(url).audio) !== null,
     frames,
     audioPeaks,
     dispose: () => {

@@ -179,8 +179,11 @@ PHOTO_ROW_FIELDS: FieldRules = {
 }
 
 
+PLACEHOLDER_WITHHELD = "placeholder_withheld"
+
+
 def serialize_shared_photo_row(
-    row: dict[str, Any], grant: LibraryGrant | None
+    row: dict[str, Any], grant: LibraryGrant | None, viewer_id: int | None = None
 ) -> dict[str, Any]:
     """``serialize_photo_row`` for a photo of someone who shares their
     library with the requester: the share's switches decide, as they do for
@@ -190,6 +193,9 @@ def serialize_shared_photo_row(
     data = serialize_photo_row(row)
     if grant is not None:
         redact(data, PHOTO_ROW_FIELDS, grant)
+    if row.get(PLACEHOLDER_WITHHELD) and row["owner_id"] != viewer_id:
+        data["dominant_color"] = None
+        data["thumbhash"] = None
     return data
 
 

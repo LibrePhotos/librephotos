@@ -69,6 +69,7 @@ from api.serializers.simple import (
     has_animated_preview,
     has_video_poster,
     length_text,
+    placeholder_withheld_from,
     summary_annotations,
     video_length_of,
 )
@@ -250,8 +251,14 @@ class PhotoSummarySerializer(serializers.ModelSerializer):
         else:
             return ""
 
+    def _placeholder_withheld(self, obj: Photo) -> bool:
+        request = self.context.get("request")
+        return placeholder_withheld_from(obj, getattr(request, "user", None))
+
     def get_dominantColor(self, obj: Photo) -> str:
         thumbnail = thumbnail_of(obj)
+        if self._placeholder_withheld(obj):
+            return ""
         if thumbnail and thumbnail.dominant_color:
             dominant_color = thumbnail.dominant_color[1:-1]
             r, g, b = (int(x) for x in dominant_color.split(", "))
@@ -261,6 +268,8 @@ class PhotoSummarySerializer(serializers.ModelSerializer):
 
     def get_thumbhash(self, obj: Photo) -> str | None:
         thumbnail = thumbnail_of(obj)
+        if self._placeholder_withheld(obj):
+            return None
         return thumbnail.thumbhash if thumbnail else None
 
     def get_thumbnail_version(self, obj: Photo) -> int:

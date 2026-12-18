@@ -191,33 +191,12 @@
 }
 
 .bottom {
+  padding-top: 16px;
   padding-bottom: 28px;
 }
 
 .cutSwitch {
   display: grid;
-}
-
-.tools {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 6px;
-  min-height: 40px;
-  padding-top: 10px;
-  margin-bottom: 18px;
-  border-bottom: 1px solid var(--mantine-color-dark-5);
-}
-
-.toolTime {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.toolTotal {
-  color: var(--mantine-color-dimmed);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
 }
 
 .phone {

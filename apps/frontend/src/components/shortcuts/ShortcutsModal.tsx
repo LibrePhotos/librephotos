@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { DIALOG_SIZE } from "../modals/dialogSize";
 import { modalTitleStyles } from "../modals/modalTitleStyles";
 import { MOD, MOVIE_KEYS, TRIM_KEYS, type EditorShortcut } from "./editorShortcuts";
-import { fullScreenEditorOpen } from "./fullScreenEditor";
+import { openEditorKind } from "./fullScreenEditor";
 import { CHORD_KEY, goToShortcuts, HELP_KEY } from "./goToShortcuts";
 
 const FACE_KEYS = [
@@ -75,13 +75,21 @@ function EditorKeys({
 export function ShortcutsModal({ opened, onClose, isAdmin }: Props) {
   const { t } = useTranslation();
   const isMac = /(Mac|iPhone|iPod|iPad)/i.test(navigator.userAgent);
-  const inEditor = opened && fullScreenEditorOpen();
-  const editorKeys = (
-    <>
-      <EditorKeys title={t("shortcuts.movie.heading")} rows={MOVIE_KEYS} isMac={isMac} />
-      <EditorKeys title={t("shortcuts.trim.heading")} rows={TRIM_KEYS} isMac={isMac} />
-    </>
-  );
+  const editor = opened ? openEditorKind() : null;
+  const movieKeys = <EditorKeys title={t("shortcuts.movie.heading")} rows={MOVIE_KEYS} isMac={isMac} />;
+  const trimKeys = <EditorKeys title={t("shortcuts.trim.heading")} rows={TRIM_KEYS} isMac={isMac} />;
+  const firstKeys = editor === "trim" ? trimKeys : editor === "movie" ? movieKeys : null;
+  const lastKeys =
+    editor === "trim" ? (
+      movieKeys
+    ) : editor === "movie" ? (
+      trimKeys
+    ) : (
+      <>
+        {movieKeys}
+        {trimKeys}
+      </>
+    );
   return (
     <Modal
       size={DIALOG_SIZE.md}
@@ -94,7 +102,7 @@ export function ShortcutsModal({ opened, onClose, isAdmin }: Props) {
       {/* No focus ring at open: nothing is focused until Tab */}
       <FocusTrap.InitialFocus />
       <Stack gap="sm">
-        {inEditor && editorKeys}
+        {firstKeys}
         <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
           {t("shortcuts.goto")}
         </Text>
@@ -159,7 +167,7 @@ export function ShortcutsModal({ opened, onClose, isAdmin }: Props) {
             ))}
           </Table.Tbody>
         </Table>
-        {!inEditor && editorKeys}
+        {lastKeys}
         <Text size="xs" c="dimmed">
           {t("shortcuts.note")}
         </Text>

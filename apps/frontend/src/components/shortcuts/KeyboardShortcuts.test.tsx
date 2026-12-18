@@ -7,6 +7,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "../../i18n";
+import { FULL_SCREEN_EDITOR, TRIM_EDITOR } from "./fullScreenEditor";
 import { KeyboardShortcuts } from "./KeyboardShortcuts";
 
 const stubs = vi.hoisted(() => ({
@@ -146,5 +147,19 @@ describe("KeyboardShortcuts", () => {
     await press("g");
     await press("s");
     expect(stubs.navigate).not.toHaveBeenCalled();
+  });
+
+  it("lists the open trim editor's keys first", async () => {
+    document.body.setAttribute(FULL_SCREEN_EDITOR, TRIM_EDITOR);
+    await render();
+    await press("?");
+    document.body.removeAttribute(FULL_SCREEN_EDITOR);
+
+    const text = dialog()?.textContent ?? "";
+    expect(text.indexOf(i18n.t("shortcuts.trim.heading"))).toBeGreaterThan(-1);
+    expect(text.indexOf(i18n.t("shortcuts.trim.heading"))).toBeLessThan(
+      text.indexOf(i18n.t("shortcuts.movie.heading"))
+    );
+    expect(text.indexOf(i18n.t("shortcuts.trim.heading"))).toBeLessThan(text.indexOf(i18n.t("shortcuts.goto")));
   });
 });
