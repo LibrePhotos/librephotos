@@ -65,6 +65,7 @@ STAGING_PREFIX: Final = ".staging-"
 VIDEO_BYTES_PER_SECOND: Final = 2_000_000
 SPARE_BYTES: Final = 256 * 1024 * 1024
 MAX_FILE_NAME: Final = 100
+RENDER_FAILED: Final = "The movie could not be rendered."
 
 
 def title_file_name(title_id: str) -> str:
@@ -79,6 +80,10 @@ class ExportRefusedError(Exception):
         self.code = code
         self.message = message
         self.field = field
+
+
+class ExportProblemError(RenderError):
+    pass
 
 
 class MovieMovedOnError(Exception):
@@ -126,8 +131,7 @@ def _job_state(movie: Movie, job: LongRunningJob) -> tuple[str, str | None]:
     if job.cancelled:
         return "cancelled", None
     if job.failed:
-        result = job.result if isinstance(job.result, dict) else {}
-        return "failed", error or str(result.get("error") or "The export failed.")
+        return "failed", error or "The export failed."
     if job.finished:
         if movie.export_photo_id is None and not movie.export_path:
             return "failed", error or "The export failed."
@@ -333,9 +337,9 @@ def _check_space(timeline: Timeline, work: str, library: str) -> None:
     video = int(timeline.total * VIDEO_BYTES_PER_SECOND)
     sound = timeline.sample_count * 2 * 4
     if _free_bytes(work) < video + sound + SPARE_BYTES:
-        raise RenderError("There is not enough free space to render the movie.")
+        raise ExportProblemError("There is not enough free space to render the movie.")
     if _free_bytes(library) < video + SPARE_BYTES // 4:
-        raise RenderError(
+        raise ExportProblemError(
             "There is not enough free space in the folder with your photos."
         )
 
@@ -346,7 +350,7 @@ def _inputs(user: User, document: Document) -> tuple[ClipInput, ...]:
     for clip in document.clips:
         photo = photos.get(clip.photo_id)
         if photo is None or not is_available(photo) or photo.main_file is None:
-            raise RenderError(f"The clip {clip.id} is not in the library any more.")
+            raise ExportProblemError("A clip is not in the library any more.")
         if clip.kind == "video":
             probed = cached_probe(photo.main_file.path, photo.main_file.hash)
             inputs.append(
@@ -399,7 +403,7 @@ def _render(user: User, folder: str, job: LongRunningJob) -> str:
         return rendered
     refused = library_problem(user)
     if refused is not None:
-        raise RenderError(refused.message)
+        raise ExportProblemError(refused.message)
     plan = _plan(user, folder)
     library = _library_folder(user)
     os.makedirs(library, exist_ok=True)
@@ -467,7 +471,7 @@ def _import(movie: Movie, job_id: str, rendered: str) -> Photo | None:
                 try:
                     photo = create_new_image(user, copy.path)
                     if photo is None:
-                        raise RenderError(
+                        raise ExportProblemError(
                             "The movie could not be added to the library."
                         )
                     _date(photo)
@@ -504,7 +508,7 @@ def _finish(movie: Movie, job_id: str, job: LongRunningJob) -> None:
         files.remove_path(folder)
         return
     if not os.path.isdir(folder):
-        raise RenderError("The files of this export are gone.")
+        raise ExportProblemError("The files of this export are gone.")
     job.update_progress(current=0, target=100, step="render")
     rendered = _render(movie.owner, folder, job)
     _check(job)
@@ -540,7 +544,10 @@ def export_movie(movie_id: str, version: int, job_id: str) -> None:
         files.remove_path(files.export_dir(movie.pk, job_id))
     except (RenderError, DocumentError, OSError) as error:
         logger.warning("export %s of movie %s failed: %s", job_id, movie_id, error)
-        _record_error(movie.pk, job_id, str(error))
+        readable = (
+            str(error) if isinstance(error, ExportProblemError) else RENDER_FAILED
+        )
+        _record_error(movie.pk, job_id, readable)
         job.fail(error=str(error))
         files.remove_path(files.export_dir(movie.pk, job_id))
     except Exception as error:
