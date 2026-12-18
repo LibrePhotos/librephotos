@@ -1,5 +1,5 @@
 import type { PhotoBookTextItem } from "@librephotos/api-client";
-import "./bookFonts.css";
+import "./bookFonts.module.css";
 
 export type BookFont = PhotoBookTextItem["font"];
 export type FontLook = Pick<PhotoBookTextItem, "font" | "bold" | "italic">;

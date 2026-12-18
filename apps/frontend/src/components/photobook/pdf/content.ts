@@ -25,7 +25,7 @@ export function roundedPath(box: Box, radius: number): string {
   ].join("\n");
 }
 
-function rgb(colour: string): string {
+function pdfColour(colour: string): string {
   const value = Number.parseInt(colour.slice(1), 16);
   const channel = (shift: number) => n(((value >> shift) & 255) / 255);
   return `${channel(16)} ${channel(8)} ${channel(0)}`;
@@ -41,7 +41,7 @@ const MARK_WIDTH_MM = 0.1;
 export function pageContent(drawing: PageDrawing, placed: readonly Placed[]): string {
   const { clip } = drawing;
   const lines = ["q", mmSpace(drawing)];
-  lines.push(`${rgb(drawing.background)} rg`, `${n(clip.x)} ${n(clip.y)} ${n(clip.w)} ${n(clip.h)} re f`);
+  lines.push(`${pdfColour(drawing.background)} rg`, `${n(clip.x)} ${n(clip.y)} ${n(clip.w)} ${n(clip.h)} re f`);
   lines.push(`${n(clip.x)} ${n(clip.y)} ${n(clip.w)} ${n(clip.h)} re W n`);
   for (const image of placed) {
     const { box } = image;

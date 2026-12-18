@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const fontDir = resolve(__dirname, "fonts");
-const stylesheet = readFileSync(resolve(__dirname, "bookFonts.css"), "utf8");
+const stylesheet = readFileSync(resolve(__dirname, "bookFonts.module.css"), "utf8");
 
 describe("the photo book fonts", () => {
   it("names every font file they ship, and no other", () => {
