@@ -18,6 +18,8 @@ import type {
   MovieDuplicate,
   MovieExportStart,
   MovieListResponse,
+  PhotoBookCreate,
+  PhotoBookDuplicate,
   PhotoTrim,
   PhotoTrimUpdate,
   PigPhoto,
@@ -32,6 +34,7 @@ import {
   jobKeys,
   movieKeys,
   NO_TIMELINE_FILTER,
+  photoBookKeys,
   photoGridKeys,
   photoKeys,
   searchKeys,
@@ -588,6 +591,64 @@ export function useDeleteMovieMutation() {
     onSuccess: (_answer, movieId) => {
       queryClient.removeQueries({ queryKey: movieKeys.detail(movieId) });
       void queryClient.invalidateQueries({ queryKey: movieKeys.list() });
+    },
+  });
+}
+
+export function usePhotoBooksQuery(enabled = true) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: photoBookKeys.list(),
+    queryFn: () => endpoints.fetchPhotoBooks(client),
+    enabled,
+  });
+}
+
+export function usePhotoBookQuery(bookId: string | undefined) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: photoBookKeys.detail(bookId ?? ""),
+    queryFn: () => {
+      if (!hasId(bookId)) throw missing("photo book");
+      return endpoints.fetchPhotoBook(client, bookId);
+    },
+    enabled: hasId(bookId),
+  });
+}
+
+export function useCreatePhotoBookMutation() {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (book: PhotoBookCreate) => endpoints.createPhotoBook(client, book),
+    onSuccess: book => {
+      queryClient.setQueryData(photoBookKeys.detail(book.id), book);
+      void queryClient.invalidateQueries({ queryKey: photoBookKeys.list() });
+    },
+  });
+}
+
+export function useDuplicatePhotoBookMutation() {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ bookId, title }: { bookId: string } & PhotoBookDuplicate) =>
+      endpoints.duplicatePhotoBook(client, bookId, title === undefined ? {} : { title }),
+    onSuccess: book => {
+      queryClient.setQueryData(photoBookKeys.detail(book.id), book);
+      void queryClient.invalidateQueries({ queryKey: photoBookKeys.list() });
+    },
+  });
+}
+
+export function useDeletePhotoBookMutation() {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (bookId: string) => endpoints.deletePhotoBook(client, bookId),
+    onSuccess: (_answer, bookId) => {
+      queryClient.removeQueries({ queryKey: photoBookKeys.detail(bookId) });
+      void queryClient.invalidateQueries({ queryKey: photoBookKeys.list() });
     },
   });
 }

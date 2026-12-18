@@ -84,6 +84,7 @@ from api.views import (
     password_reset,
     person_groups,
     person_sharing,
+    photo_books,
     photo_dates,
     photo_drive,
     photo_edits,
@@ -817,6 +818,17 @@ urlpatterns = [
     path("api/movies/<uuid:movie_id>/duplicate/", movies.MovieDuplicateView.as_view()),
     path("api/movies/<uuid:movie_id>/music/", movies.MovieMusicView.as_view()),
     path("api/movies/<uuid:movie_id>/export/", movies.MovieExportView.as_view()),
+    path("api/photo-books/", photo_books.PhotoBooksView.as_view()),
+    path("api/photo-books/photos/", photo_books.PhotoBookPhotosView.as_view()),
+    path(
+        "api/photo-books/pictures/<uuid:photo_id>/",
+        photo_books.PhotoBookPictureView.as_view(),
+    ),
+    path("api/photo-books/<uuid:book_id>/", photo_books.PhotoBookView.as_view()),
+    path(
+        "api/photo-books/<uuid:book_id>/duplicate/",
+        photo_books.PhotoBookDuplicateView.as_view(),
+    ),
     path(
         "api/photos/<uuid:photo_id>/show-in-folder/",
         desktop_app.ShowInFolderView.as_view(),

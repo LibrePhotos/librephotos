@@ -832,6 +832,10 @@ SPECTACULAR_SETTINGS = {
         "MovieExportStateEnum": "api.serializers.movies.MOVIE_EXPORT_STATES",
         "MovieVideoKindEnum": "api.serializers.movies.MOVIE_VIDEO_KINDS",
         "MoviePhotoKindEnum": "api.serializers.movies.MOVIE_PHOTO_KINDS",
+        "PhotoBookSizeEnum": "api.serializers.photo_books.PHOTO_BOOK_SIZES",
+        "PhotoBookFontEnum": "api.serializers.photo_books.PHOTO_BOOK_FONTS",
+        "PhotoBookAlignEnum": "api.serializers.photo_books.PHOTO_BOOK_ALIGNS",
+        "PhotoBookTextKindEnum": "api.serializers.photo_books.PHOTO_BOOK_TEXT_KINDS",
     },
     "POSTPROCESSING_HOOKS": [
         "drf_spectacular.hooks.postprocess_schema_enums",

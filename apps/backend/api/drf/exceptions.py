@@ -165,6 +165,15 @@ class MovieMovedOn(Conflict):
         self.entry_fields = {"version": str(version)}
 
 
+class PhotoBookMovedOn(Conflict):
+    default_detail = "The photo book was saved again."
+    default_code = "photo_book_moved_on"
+
+    def __init__(self, message: str, version: int) -> None:
+        super().__init__(message)
+        self.entry_fields = {"version": str(version)}
+
+
 class ExportRunning(Conflict):
     default_detail = "The movie is being exported."
     default_code = "export_running"

@@ -9548,6 +9548,380 @@
         }
       }
     },
+    "/api/photo-books/": {
+      "get": {
+        "operationId": "photo_book_list",
+        "description": "The user's photo books, last changed first, each with its first page and that page's photos.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PhotoBookSummary"
+                  }
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "post": {
+        "operationId": "photo_book_create",
+        "description": "Make a photo book. 400 invalid_document or too_large naming the field, unknown_photo for a photo id that is not one of the user's photos or is a video.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoBookCreateRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoBookCreateRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoBookCreateRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoBook"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/photo-books/{book_id}/": {
+      "get": {
+        "operationId": "photo_book_retrieve",
+        "description": "The photo book with its document and every photo it uses.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoBook"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "put": {
+        "operationId": "photo_book_update",
+        "description": "Save the title and the document. 400 invalid_document, unknown_photo or too_large naming the field; 409 photo_book_moved_on, with the stored version, when base_version is not the stored version.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoBookUpdateRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoBookUpdateRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoBookUpdateRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoBook"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "description": "photo_book_moved_on: the stored version is another one"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "photo_book_destroy",
+        "description": "Delete the photo book; its photos stay in the library.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
+    "/api/photo-books/{book_id}/duplicate/": {
+      "post": {
+        "operationId": "photo_book_duplicate",
+        "description": "Copy the photo book, titled title or as the book is.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoBookDuplicateRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoBookDuplicateRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoBookDuplicateRequestRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoBook"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/photo-books/photos/": {
+      "post": {
+        "operationId": "photo_book_photos",
+        "description": "What a photo book needs to know about these photos: the user's own photos only, videos and other ids left out.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoBookPhotosRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoBookPhotosRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoBookPhotosRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoBookPhotosResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/photo-books/pictures/{photo_id}/": {
+      "get": {
+        "operationId": "photo_book_picture",
+        "description": "The photo as every browser draws it, at full size and upright, for the PDF: the edited picture of an edited photo, the original when it is a JPEG, PNG or WebP the user has not turned, else a JPEG made from the original. Owner only; 404 no_picture for a video or a missing file.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "jwtCookieAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": "The picture"
+          },
+          "206": {
+            "content": {
+              "image/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": "The byte range a Range header asked for"
+          }
+        }
+      }
+    },
     "/api/photo-day-counts/": {
       "get": {
         "operationId": "api_photo_day_counts_list",
@@ -30777,6 +31151,757 @@
           "video_playback_type",
           "white_balance",
           "width"
+        ]
+      },
+      "PhotoBook": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "size": {
+            "$ref": "#/components/schemas/PhotoBookSizeEnum"
+          },
+          "page_count": {
+            "type": "integer"
+          },
+          "photo_count": {
+            "type": "integer"
+          },
+          "cover": {
+            "$ref": "#/components/schemas/PhotoBookPage"
+          },
+          "photos": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PhotoBookPhoto"
+            }
+          },
+          "version": {
+            "type": "integer"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "document": {
+            "$ref": "#/components/schemas/PhotoBookDocument"
+          }
+        },
+        "required": [
+          "cover",
+          "document",
+          "id",
+          "page_count",
+          "photo_count",
+          "photos",
+          "size",
+          "title",
+          "updated_at",
+          "version"
+        ]
+      },
+      "PhotoBookAlignEnum": {
+        "enum": [
+          "left",
+          "center",
+          "right"
+        ],
+        "type": "string",
+        "description": "* `left` - left\n* `center` - center\n* `right` - right"
+      },
+      "PhotoBookCreateRequestRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "document": {
+            "$ref": "#/components/schemas/PhotoBookDocumentRequest"
+          }
+        },
+        "required": [
+          "document",
+          "title"
+        ]
+      },
+      "PhotoBookDocument": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "maximum": 1,
+            "minimum": 1
+          },
+          "size": {
+            "$ref": "#/components/schemas/PhotoBookSizeEnum"
+          },
+          "margin": {
+            "type": "number",
+            "format": "double",
+            "maximum": 50.0,
+            "minimum": 0.0
+          },
+          "gap": {
+            "type": "number",
+            "format": "double",
+            "maximum": 30.0,
+            "minimum": 0.0
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PhotoBookPage"
+            }
+          }
+        },
+        "required": [
+          "gap",
+          "margin",
+          "pages",
+          "size",
+          "version"
+        ]
+      },
+      "PhotoBookDocumentRequest": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "maximum": 1,
+            "minimum": 1
+          },
+          "size": {
+            "$ref": "#/components/schemas/PhotoBookSizeEnum"
+          },
+          "margin": {
+            "type": "number",
+            "format": "double",
+            "maximum": 50.0,
+            "minimum": 0.0
+          },
+          "gap": {
+            "type": "number",
+            "format": "double",
+            "maximum": 30.0,
+            "minimum": 0.0
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PhotoBookPageRequest"
+            }
+          }
+        },
+        "required": [
+          "gap",
+          "margin",
+          "pages",
+          "size",
+          "version"
+        ]
+      },
+      "PhotoBookDuplicateRequestRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
+      "PhotoBookFontEnum": {
+        "enum": [
+          "sans",
+          "serif",
+          "hand"
+        ],
+        "type": "string",
+        "description": "* `sans` - sans\n* `serif` - serif\n* `hand` - hand"
+      },
+      "PhotoBookItem": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/PhotoBookPhotoItem"
+          },
+          {
+            "$ref": "#/components/schemas/PhotoBookTextItem"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "null": "#/components/schemas/PhotoBookTextItem"
+          }
+        }
+      },
+      "PhotoBookItemRequest": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/PhotoBookPhotoItemRequest"
+          },
+          {
+            "$ref": "#/components/schemas/PhotoBookTextItemRequest"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "null": "#/components/schemas/PhotoBookTextItemRequest"
+          }
+        }
+      },
+      "PhotoBookPage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 36,
+            "pattern": "^[A-Za-z0-9_-]{1,36}$"
+          },
+          "background": {
+            "type": "string",
+            "maxLength": 7,
+            "pattern": "^#[0-9a-f]{6}$"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PhotoBookItem"
+            },
+            "maxItems": 40
+          }
+        },
+        "required": [
+          "background",
+          "id",
+          "items"
+        ]
+      },
+      "PhotoBookPageRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "pattern": "^[A-Za-z0-9_-]{1,36}$"
+          },
+          "background": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 7,
+            "pattern": "^#[0-9a-f]{6}$"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PhotoBookItemRequest"
+            },
+            "maxItems": 40
+          }
+        },
+        "required": [
+          "background",
+          "id",
+          "items"
+        ]
+      },
+      "PhotoBookPhoto": {
+        "type": "object",
+        "properties": {
+          "image_hash": {
+            "type": "string"
+          },
+          "thumbnail_version": {
+            "type": "integer"
+          },
+          "width": {
+            "type": "integer",
+            "nullable": true
+          },
+          "height": {
+            "type": "integer",
+            "nullable": true
+          },
+          "taken_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "place": {
+            "type": "string",
+            "nullable": true
+          },
+          "caption": {
+            "type": "string",
+            "nullable": true
+          },
+          "available": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "available",
+          "caption",
+          "height",
+          "image_hash",
+          "place",
+          "taken_at",
+          "thumbnail_version",
+          "width"
+        ]
+      },
+      "PhotoBookPhotoItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 36,
+            "pattern": "^[A-Za-z0-9_-]{1,36}$"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MoviePhotoKindEnum"
+          },
+          "x": {
+            "type": "number",
+            "format": "double",
+            "maximum": 1000.0,
+            "minimum": -1000.0
+          },
+          "y": {
+            "type": "number",
+            "format": "double",
+            "maximum": 1000.0,
+            "minimum": -1000.0
+          },
+          "w": {
+            "type": "number",
+            "format": "double",
+            "maximum": 1000.0,
+            "minimum": 1.0
+          },
+          "h": {
+            "type": "number",
+            "format": "double",
+            "maximum": 1000.0,
+            "minimum": 1.0
+          },
+          "photo_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "fit": {
+            "$ref": "#/components/schemas/MovieFitEnum"
+          },
+          "focus_x": {
+            "type": "number",
+            "format": "double",
+            "maximum": 1.0,
+            "minimum": 0.0
+          },
+          "focus_y": {
+            "type": "number",
+            "format": "double",
+            "maximum": 1.0,
+            "minimum": 0.0
+          },
+          "zoom": {
+            "type": "number",
+            "format": "double",
+            "maximum": 8.0,
+            "minimum": 1.0
+          },
+          "radius": {
+            "type": "number",
+            "format": "double",
+            "maximum": 500.0,
+            "minimum": 0.0
+          }
+        },
+        "required": [
+          "fit",
+          "focus_x",
+          "focus_y",
+          "h",
+          "id",
+          "kind",
+          "photo_id",
+          "radius",
+          "w",
+          "x",
+          "y",
+          "zoom"
+        ]
+      },
+      "PhotoBookPhotoItemRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "pattern": "^[A-Za-z0-9_-]{1,36}$"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MoviePhotoKindEnum"
+          },
+          "x": {
+            "type": "number",
+            "format": "double",
+            "maximum": 1000.0,
+            "minimum": -1000.0
+          },
+          "y": {
+            "type": "number",
+            "format": "double",
+            "maximum": 1000.0,
+            "minimum": -1000.0
+          },
+          "w": {
+            "type": "number",
+            "format": "double",
+            "maximum": 1000.0,
+            "minimum": 1.0
+          },
+          "h": {
+            "type": "number",
+            "format": "double",
+            "maximum": 1000.0,
+            "minimum": 1.0
+          },
+          "photo_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "fit": {
+            "$ref": "#/components/schemas/MovieFitEnum"
+          },
+          "focus_x": {
+            "type": "number",
+            "format": "double",
+            "maximum": 1.0,
+            "minimum": 0.0
+          },
+          "focus_y": {
+            "type": "number",
+            "format": "double",
+            "maximum": 1.0,
+            "minimum": 0.0
+          },
+          "zoom": {
+            "type": "number",
+            "format": "double",
+            "maximum": 8.0,
+            "minimum": 1.0
+          },
+          "radius": {
+            "type": "number",
+            "format": "double",
+            "maximum": 500.0,
+            "minimum": 0.0
+          }
+        },
+        "required": [
+          "fit",
+          "focus_x",
+          "focus_y",
+          "h",
+          "id",
+          "kind",
+          "photo_id",
+          "radius",
+          "w",
+          "x",
+          "y",
+          "zoom"
+        ]
+      },
+      "PhotoBookPhotosRequestRequest": {
+        "type": "object",
+        "properties": {
+          "photo_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "photo_ids"
+        ]
+      },
+      "PhotoBookPhotosResponse": {
+        "type": "object",
+        "properties": {
+          "photos": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PhotoBookPhoto"
+            }
+          }
+        },
+        "required": [
+          "photos"
+        ]
+      },
+      "PhotoBookSizeEnum": {
+        "enum": [
+          "square-21",
+          "square-30",
+          "a4-landscape",
+          "a4-portrait",
+          "letter-landscape"
+        ],
+        "type": "string",
+        "description": "* `square-21` - square-21\n* `square-30` - square-30\n* `a4-landscape` - a4-landscape\n* `a4-portrait` - a4-portrait\n* `letter-landscape` - letter-landscape"
+      },
+      "PhotoBookSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "size": {
+            "$ref": "#/components/schemas/PhotoBookSizeEnum"
+          },
+          "page_count": {
+            "type": "integer"
+          },
+          "photo_count": {
+            "type": "integer"
+          },
+          "cover": {
+            "$ref": "#/components/schemas/PhotoBookPage"
+          },
+          "photos": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PhotoBookPhoto"
+            }
+          },
+          "version": {
+            "type": "integer"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "cover",
+          "id",
+          "page_count",
+          "photo_count",
+          "photos",
+          "size",
+          "title",
+          "updated_at",
+          "version"
+        ]
+      },
+      "PhotoBookTextItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 36,
+            "pattern": "^[A-Za-z0-9_-]{1,36}$"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PhotoBookTextKindEnum"
+          },
+          "x": {
+            "type": "number",
+            "format": "double",
+            "maximum": 1000.0,
+            "minimum": -1000.0
+          },
+          "y": {
+            "type": "number",
+            "format": "double",
+            "maximum": 1000.0,
+            "minimum": -1000.0
+          },
+          "w": {
+            "type": "number",
+            "format": "double",
+            "maximum": 1000.0,
+            "minimum": 1.0
+          },
+          "h": {
+            "type": "number",
+            "format": "double",
+            "maximum": 1000.0,
+            "minimum": 1.0
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "font": {
+            "$ref": "#/components/schemas/PhotoBookFontEnum"
+          },
+          "size": {
+            "type": "number",
+            "format": "double",
+            "maximum": 200.0,
+            "minimum": 6.0
+          },
+          "colour": {
+            "type": "string",
+            "maxLength": 7,
+            "pattern": "^#[0-9a-f]{6}$"
+          },
+          "align": {
+            "$ref": "#/components/schemas/PhotoBookAlignEnum"
+          },
+          "bold": {
+            "type": "boolean"
+          },
+          "italic": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "align",
+          "bold",
+          "colour",
+          "font",
+          "h",
+          "id",
+          "italic",
+          "kind",
+          "size",
+          "text",
+          "w",
+          "x",
+          "y"
+        ]
+      },
+      "PhotoBookTextItemRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "pattern": "^[A-Za-z0-9_-]{1,36}$"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PhotoBookTextKindEnum"
+          },
+          "x": {
+            "type": "number",
+            "format": "double",
+            "maximum": 1000.0,
+            "minimum": -1000.0
+          },
+          "y": {
+            "type": "number",
+            "format": "double",
+            "maximum": 1000.0,
+            "minimum": -1000.0
+          },
+          "w": {
+            "type": "number",
+            "format": "double",
+            "maximum": 1000.0,
+            "minimum": 1.0
+          },
+          "h": {
+            "type": "number",
+            "format": "double",
+            "maximum": 1000.0,
+            "minimum": 1.0
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "font": {
+            "$ref": "#/components/schemas/PhotoBookFontEnum"
+          },
+          "size": {
+            "type": "number",
+            "format": "double",
+            "maximum": 200.0,
+            "minimum": 6.0
+          },
+          "colour": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 7,
+            "pattern": "^#[0-9a-f]{6}$"
+          },
+          "align": {
+            "$ref": "#/components/schemas/PhotoBookAlignEnum"
+          },
+          "bold": {
+            "type": "boolean"
+          },
+          "italic": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "align",
+          "bold",
+          "colour",
+          "font",
+          "h",
+          "id",
+          "italic",
+          "kind",
+          "size",
+          "text",
+          "w",
+          "x",
+          "y"
+        ]
+      },
+      "PhotoBookTextKindEnum": {
+        "enum": [
+          "text"
+        ],
+        "type": "string",
+        "description": "* `text` - text"
+      },
+      "PhotoBookUpdateRequestRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "document": {
+            "$ref": "#/components/schemas/PhotoBookDocumentRequest"
+          },
+          "base_version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "base_version",
+          "document",
+          "title"
         ]
       },
       "PhotoCaptionRequestRequest": {
