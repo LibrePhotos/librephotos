@@ -15,7 +15,7 @@ const LARGEST_MM = 300;
 const MAX_PX_PER_MM = 0.6;
 const STAGE_FILL = 0.8;
 
-export function coverScale(stageWidth: number, stageHeight: number): number {
+function coverScale(stageWidth: number, stageHeight: number): number {
   if (stageWidth <= 0 || stageHeight <= 0) return MAX_PX_PER_MM;
   return Math.min(MAX_PX_PER_MM, (stageWidth * STAGE_FILL) / LARGEST_MM, (stageHeight * STAGE_FILL) / LARGEST_MM);
 }
@@ -41,7 +41,7 @@ export function PhotoBookCard({ book, onRename, onDuplicate, onDelete }: Props) 
           <Text component="p" className={classes.title} lineClamp={1} title={book.title}>
             {book.title}
           </Text>
-          <Text component="p" size="xs" c="dimmed" lineClamp={1}>
+          <Text component="p" size="xs" c="dimmed" lineClamp={2}>
             {bookMeta(book, t, locale)}
           </Text>
         </div>

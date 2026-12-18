@@ -15,7 +15,7 @@ import classes from "./NewPhotoBook.module.css";
 import { useCreateBookInDialogMutation } from "./photoBookMutations";
 import { SizePicker } from "./SizePicker";
 
-export function createFailure(error: unknown, t: TFunction): string {
+function createFailure(error: unknown, t: TFunction): string {
   const code = error instanceof ApiError ? error.serverCode : null;
   if (code === "unknown_photo") return t("photoBooks.errors.unknownPhoto");
   if (code === "too_large") return t("photoBooks.errors.tooLarge");
@@ -64,9 +64,11 @@ export function NewPhotoBookForm({ source, defaultTitle, onCancel, onCreated }: 
   return (
     <form onSubmit={event => void submit(event)}>
       <Stack gap="md">
-        {source.name !== null && hasPhotos && (
+        {hasPhotos && (
           <Text size="sm" c="dimmed">
-            {t("photoBooks.from", { name: source.name, count: source.photos.length })}
+            {source.name === null
+              ? t("photoBooks.photoCount", { count: source.photos.length })
+              : t("photoBooks.from", { name: source.name, count: source.photos.length })}
           </Text>
         )}
         <SizePicker value={size} onChange={value => form.setFieldValue("size", value)} />

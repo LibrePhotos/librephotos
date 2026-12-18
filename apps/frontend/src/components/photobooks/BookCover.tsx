@@ -4,11 +4,11 @@ import React, { useMemo } from "react";
 import { PageView } from "../photobook/canvas/PageView";
 import classes from "./PhotoBookCard.module.css";
 
-export function coverDocument(book: Pick<PhotoBookSummary, "size" | "cover">): PhotoBookDocument {
+function coverDocument(book: Pick<PhotoBookSummary, "size" | "cover">): PhotoBookDocument {
   return { version: 1, size: book.size, margin: 0, gap: 0, pages: [book.cover] };
 }
 
-export function coverWidthPx(book: Pick<PhotoBookSummary, "size">, pxPerMm: number): number {
+function coverWidthPx(book: Pick<PhotoBookSummary, "size">, pxPerMm: number): number {
   return Math.round(PHOTO_BOOK_PAGE_MM[book.size][0] * pxPerMm);
 }
 

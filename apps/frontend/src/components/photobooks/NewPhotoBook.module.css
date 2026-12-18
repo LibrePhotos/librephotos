@@ -180,8 +180,16 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .densities {
-    grid-template-columns: minmax(0, 1fr);
+  .densityOption {
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 6px;
+    text-align: center;
+  }
+
+  .diagram {
+    width: 64px;
+    height: 31px;
   }
 
   .titleRow {

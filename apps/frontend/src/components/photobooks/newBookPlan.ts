@@ -28,7 +28,7 @@ export function placeOf(location: string | undefined): string {
     .join(", ");
 }
 
-export function placesOf(photos: readonly PigPhoto[]): Record<string, string> {
+function placesOf(photos: readonly PigPhoto[]): Record<string, string> {
   const places: Record<string, string> = {};
   for (const photo of photos) {
     const place = placeOf(photo.location);
@@ -37,7 +37,7 @@ export function placesOf(photos: readonly PigPhoto[]): Record<string, string> {
   return places;
 }
 
-export function fillOptions(choices: NewBookChoices, places: Readonly<Record<string, string>>): FillOptions {
+function fillOptions(choices: NewBookChoices, places: Readonly<Record<string, string>>): FillOptions {
   return {
     size: choices.size,
     margin: DEFAULT_MARGIN,

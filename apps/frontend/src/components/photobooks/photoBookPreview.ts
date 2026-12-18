@@ -1,6 +1,6 @@
 import type { PhotoBookSummary } from "@librephotos/api-client";
 
-export function coverPhotoHash(book: Pick<PhotoBookSummary, "cover" | "photos">): string | undefined {
+function coverPhotoHash(book: Pick<PhotoBookSummary, "cover" | "photos">): string | undefined {
   for (const item of book.cover.items) {
     if (item.kind !== "photo" || item.photo_id === null) continue;
     const photo = book.photos[item.photo_id];

@@ -38,8 +38,3 @@ export function bookMeta(book: Readonly<{ size: PhotoBookSize; page_count: numbe
     size: sizeLabel(book.size, t, language),
   });
 }
-
-export function pageAspect(size: PhotoBookSize): number {
-  const [w, h] = PHOTO_BOOK_PAGE_MM[size];
-  return w / h;
-}
