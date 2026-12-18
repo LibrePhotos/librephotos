@@ -65,3 +65,12 @@ export function panelFits(
 ): boolean {
   return tool === "ratio" || toolsFor(selection, clip, missing).some(other => other.id === tool);
 }
+
+export function cutNumbers(
+  clips: readonly Pick<MovieClip, "id">[],
+  clipId: string
+): Readonly<{ first: number; second: number }> | null {
+  const index = clips.findIndex(clip => clip.id === clipId);
+  if (index < 0 || index >= clips.length - 1) return null;
+  return { first: index + 1, second: index + 2 };
+}

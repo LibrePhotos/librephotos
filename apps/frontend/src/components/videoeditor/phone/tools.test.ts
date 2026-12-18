@@ -1,7 +1,7 @@
 import type { MovieClip } from "@librephotos/api-client";
 import { describe, expect, it } from "vitest";
 import { NOTHING } from "../editor/selection";
-import { panelFits, toolsFor } from "./tools";
+import { cutNumbers, panelFits, toolsFor } from "./tools";
 
 const photo: MovieClip = { id: "a", photo_id: "p", kind: "photo", duration: 3, fit: "fit", dissolve: 0 };
 
@@ -24,5 +24,12 @@ describe("phone tools", () => {
   it("offer only removal for a missing clip", () => {
     expect(toolsFor({ kind: "clips", ids: ["a"] }, photo, true).map(tool => tool.id)).toEqual(["delete"]);
     expect(panelFits("duration", { kind: "clips", ids: ["a"] }, photo, true)).toBe(false);
+  });
+
+  it("name the cut a clip's dissolve changes", () => {
+    const clips = [{ id: "a" }, { id: "b" }, { id: "c" }];
+    expect(cutNumbers(clips, "b")).toEqual({ first: 2, second: 3 });
+    expect(cutNumbers(clips, "c")).toBeNull();
+    expect(cutNumbers(clips, "x")).toBeNull();
   });
 });

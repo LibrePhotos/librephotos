@@ -31,9 +31,8 @@
 .stage {
   position: relative;
   display: flex;
-  flex: 3 1 0;
+  flex: 1 1 0;
   min-height: min(56.25vw, 36vh);
-  max-height: 50vh;
   overflow: hidden;
   background: var(--mantine-color-black);
 }
@@ -85,7 +84,7 @@
 .timeline {
   position: relative;
   display: flex;
-  flex: 1 0 196px;
+  flex: 0 0 196px;
 }
 
 .tools {

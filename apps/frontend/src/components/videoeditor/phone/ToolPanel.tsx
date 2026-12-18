@@ -15,9 +15,10 @@ import { TitleDuration, TitleStyle, TitleText } from "../inspector/TitleInspecto
 import { useLiveEdit } from "../inspector/useLiveEdit";
 import { pictureUrlOf } from "../shared/mediaReader";
 import { seconds } from "../timeline/format";
+import { closeOnEscape } from "./panelKeys";
 import classes from "./Phone.module.css";
 import { TOOL_LOOKS } from "./toolLooks";
-import type { PanelTool } from "./tools";
+import { cutNumbers, type PanelTool } from "./tools";
 
 function ClipVolume({ clip }: Readonly<{ clip: MovieClip }>) {
   const { t } = useTranslation();
@@ -131,8 +132,18 @@ export function ToolPanel({ tool, onDone }: Readonly<{ tool: PanelTool; onDone: 
   const clipId = selection.kind === "clips" ? selection.ids[0] : undefined;
   const clip = clipId === undefined ? undefined : document.clips.find(other => other.id === clipId);
   const entry = clip === undefined ? undefined : media[clip.photo_id];
+  const cutId = selection.kind === "cut" ? selection.clipId : tool === "dissolve" ? clip?.id : undefined;
+  const cut = cutId === undefined ? null : cutNumbers(document.clips, cutId);
+  const cutText = cut === null ? null : t("movieEditor.cutBetween", { first: cut.first, second: cut.second });
   let heading: ReactNode = <Text fw={600}>{t(TOOL_LOOKS[tool].label)}</Text>;
-  if (selection.kind === "cut") heading = <Text fw={600}>{t("movieEditor.dissolve")}</Text>;
+  if (selection.kind === "cut") {
+    heading = (
+      <>
+        <Text fw={600}>{t("movieEditor.dissolve")}</Text>
+        {cutText !== null && <Text c="dimmed">{cutText}</Text>}
+      </>
+    );
+  }
   if (clip !== undefined) {
     heading = (
       <>
@@ -140,12 +151,17 @@ export function ToolPanel({ tool, onDone }: Readonly<{ tool: PanelTool; onDone: 
         <Text fw={600} c="white">
           {t(TOOL_LOOKS[tool].label)}
         </Text>
-        <Text c="dimmed">{seconds(clipLength(clip))}</Text>
+        <Text c="dimmed">{cutText ?? seconds(clipLength(clip))}</Text>
       </>
     );
   }
   return (
-    <div className={classes.panel} role="region" aria-label={t(TOOL_LOOKS[tool].label)}>
+    <div
+      className={classes.panel}
+      role="region"
+      aria-label={t(TOOL_LOOKS[tool].label)}
+      onKeyDownCapture={closeOnEscape(onDone)}
+    >
       <div className={classes.panelHead}>
         {heading}
         <span className={classes.spacer} />
