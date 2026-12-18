@@ -23,6 +23,7 @@ type FilmstripMethod = "decoder" | "seeking" | "poster" | "none";
 
 export type MediaReader = Readonly<{
   keyframeAtOrBefore: (url: string, time: number, signal?: AbortSignal) => Promise<number | null>;
+  hasAudio: (url: string, signal?: AbortSignal) => Promise<boolean | null>;
   filmstrip: (
     request: FilmstripRequest,
     onFrame: (time: number, frame: ImageBitmap) => void,
@@ -173,6 +174,15 @@ export function createMediaReader(options: MediaReaderOptions = {}): MediaReader
     keyframeAtOrBefore: async (url, time, signal) => {
       const reader = await demux();
       return limit(() => reader.keyframeAtOrBefore(url, time), signal);
+    },
+    hasAudio: async (url, signal) => {
+      try {
+        const reader = await demux();
+        return await limit(() => reader.hasAudio(url), signal);
+      } catch (error) {
+        if (isAbort(error)) throw error;
+        return null;
+      }
     },
     filmstrip,
     clipPeaks,

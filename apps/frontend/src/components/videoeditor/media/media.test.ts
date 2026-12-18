@@ -12,6 +12,7 @@ function fakeDemuxer(overrides: Partial<DemuxReader> = {}): DemuxReader {
   return {
     keyframeAtOrBefore: async (_url, time) => Math.floor(time / 2) * 2,
     canDecodeVideo: async () => true,
+    hasAudio: async () => true,
     frames: async (_url, times, _height, onFrame) => {
       for (const time of times) onFrame(time, bitmap());
     },
@@ -105,6 +106,17 @@ describe("media reader", () => {
     );
     expect(method).toBe("poster");
     expect(got).toEqual([1, 2]);
+  });
+
+  it("tells whether a file has sound, and null when it cannot read the file", async () => {
+    const silent = createMediaReader({ loadDemuxer: async () => fakeDemuxer({ hasAudio: async () => false }) });
+    expect(await silent.hasAudio("silent.mp4")).toBe(false);
+    const sound = createMediaReader({ loadDemuxer: async () => fakeDemuxer() });
+    expect(await sound.hasAudio("sound.mp4")).toBe(true);
+    const unreadable = createMediaReader({
+      loadDemuxer: async () => fakeDemuxer({ hasAudio: () => Promise.reject(new Error("unsupported")) }),
+    });
+    expect(await unreadable.hasAudio("clip.avi")).toBeNull();
   });
 
   it("stops on abort", async () => {

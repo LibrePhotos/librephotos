@@ -5007,7 +5007,8 @@
     "unsaved": "Your trim is not saved yet.",
     "elsewhere": {
       "title": "Replace the trim saved elsewhere?",
-      "message": "This video was trimmed in another tab or app after you opened it here."
+      "message": "This video was trimmed in another tab or app after you opened it here.",
+      "load": "Load that version"
     },
     "saved": "Trim saved",
     "reverted": "The video plays whole again",

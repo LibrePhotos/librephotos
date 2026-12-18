@@ -11,12 +11,24 @@ type Keys = Readonly<{
   redo: () => void;
   save: () => void;
   close: () => void;
+  help: () => void;
   enabled: boolean;
 }>;
 
 const onButton = (event: KeyboardEvent) => event.target instanceof HTMLButtonElement;
 
-function trimKeyBindings({ player, setIn, setOut, toStart, toEnd, undo, redo, save, close }: Omit<Keys, "enabled">) {
+function trimKeyBindings({
+  player,
+  setIn,
+  setOut,
+  toStart,
+  toEnd,
+  undo,
+  redo,
+  save,
+  close,
+  help,
+}: Omit<Keys, "enabled">) {
   return {
     k: player.pause,
     l: player.play,
@@ -36,6 +48,8 @@ function trimKeyBindings({ player, setIn, setOut, toStart, toEnd, undo, redo, sa
     "mod+shift+z": redo,
     "mod+s": save,
     Escape: close,
+    "?": help,
+    "shift+?": help,
   };
 }
 

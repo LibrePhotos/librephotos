@@ -11,10 +11,12 @@ import { TOOLBAR_BUTTON, TOOLBAR_ICON_SIZE } from "../../lightbox/LightboxToolba
 import { ViewerDarkScope } from "../../lightbox/ViewerDarkScope";
 import classes from "./TrimEditor.module.css";
 import { TrimWorkspace } from "./TrimWorkspace";
+import { useTrimEditorMark } from "./useTrimEditorMark";
 
 export type TrimEditorProps = Readonly<{ photo: Photo; onClose: () => void }>;
 
 export function TrimEditor({ photo, onClose }: TrimEditorProps) {
+  useTrimEditorMark();
   return (
     <Modal.Root opened onClose={() => {}} fullScreen closeOnEscape={false}>
       <Modal.Overlay color="black" backgroundOpacity={1} />

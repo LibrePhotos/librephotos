@@ -47,18 +47,34 @@ export function UnsavedTrimModal({ opened, onKeep, onDiscard, onSave, saving }: 
 
 type ConfirmProps = Readonly<{ opened: boolean; onClose: () => void; onConfirm: () => void; loading?: boolean }>;
 
-export function TrimConflictModal({ opened, onClose, onConfirm }: ConfirmProps) {
+type ConflictProps = Readonly<{ opened: boolean; onLoad: () => void; onReplace: () => void; loading: boolean }>;
+
+export function TrimConflictModal({ opened, onLoad, onReplace, loading }: ConflictProps) {
   const { t } = useTranslation();
   return (
-    <ConfirmModal
+    <Modal
+      size={DIALOG_SIZE.sm}
+      styles={modalTitleStyles}
+      zIndex={1500}
       opened={opened}
-      onClose={onClose}
-      onConfirm={onConfirm}
+      onClose={() => undefined}
       title={t("trim.elsewhere.title")}
-      message={t("trim.elsewhere.message")}
-      confirmLabel={t("editor.editedElsewhere.confirm")}
-      cancelLabel={t("editor.editedElsewhere.keep")}
-    />
+      closeOnClickOutside={false}
+      closeOnEscape={false}
+      withCloseButton={false}
+    >
+      <Stack gap="sm">
+        <Text size="sm">{t("trim.elsewhere.message")}</Text>
+        <Group justify="flex-end" gap="xs" wrap="wrap">
+          <Button variant="default" loading={loading} onClick={onLoad} data-autofocus>
+            {t("trim.elsewhere.load")}
+          </Button>
+          <Button disabled={loading} onClick={onReplace}>
+            {t("editor.editedElsewhere.confirm")}
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
   );
 }
 

@@ -18,13 +18,22 @@ const API = createApiClient({
 const stubs = vi.hoisted(() => ({
   save: vi.fn<(client: unknown, id: string, body: { base_version: number }) => Promise<unknown>>(),
   remove: vi.fn<(client: unknown, id: string) => Promise<unknown>>(),
+  fetch: vi.fn<(client: unknown, id: string) => Promise<unknown>>(),
   success: vi.fn<(message: string) => void>(),
   failure: vi.fn<(error: unknown) => void>(),
 }));
 
 vi.mock("@librephotos/api-client", async importOriginal => {
   const actual = await importOriginal<typeof import("@librephotos/api-client")>();
-  return { ...actual, endpoints: { ...actual.endpoints, savePhotoTrim: stubs.save, deletePhotoTrim: stubs.remove } };
+  return {
+    ...actual,
+    endpoints: {
+      ...actual.endpoints,
+      savePhotoTrim: stubs.save,
+      deletePhotoTrim: stubs.remove,
+      fetchPhotoTrim: stubs.fetch,
+    },
+  };
 });
 vi.mock("../../../service/notifications", () => ({ notification: { success: stubs.success } }));
 vi.mock("../../../api_client/mutationErrors", async importOriginal => ({
@@ -54,9 +63,17 @@ async function renderPersistence(baseVersion = 2) {
   const result: { current?: TrimPersistence } = {};
   const onSaved = vi.fn<(range: unknown) => void>();
   const onDone = vi.fn<() => void>();
+  const onLoaded = vi.fn<(trim: unknown) => void>();
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   function Probe() {
-    result.current = useTrimPersistence({ photoId: PHOTO_ID, imageHash: HASH, baseVersion, onSaved, onDone });
+    result.current = useTrimPersistence({
+      photoId: PHOTO_ID,
+      imageHash: HASH,
+      baseVersion,
+      onSaved,
+      onLoaded,
+      onDone,
+    });
     return null;
   }
   const root = createRoot(document.createElement("div"));
@@ -73,7 +90,7 @@ async function renderPersistence(baseVersion = 2) {
     if (!result.current) throw new Error("not rendered");
     return result.current;
   };
-  return { current, client, onSaved, onDone };
+  return { current, client, onSaved, onLoaded, onDone };
 }
 
 const bases = () => stubs.save.mock.calls.map(([, , body]) => body.base_version);
@@ -107,15 +124,20 @@ describe("useTrimPersistence", () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps its own base when the user keeps editing", async () => {
-    stubs.save.mockRejectedValueOnce(movedOn(7)).mockRejectedValueOnce(movedOn(7));
-    const { current } = await renderPersistence(2);
+  it("loads the trim saved elsewhere and saves on its version next", async () => {
+    stubs.save.mockRejectedValueOnce(movedOn(7)).mockResolvedValueOnce(trimAt(8));
+    stubs.fetch.mockResolvedValueOnce(trimAt(7));
+    const { current, client, onLoaded, onDone } = await renderPersistence(2);
 
     await act(async () => current().save(RANGE));
-    await act(async () => current().keepEditing());
-    await act(async () => current().save(RANGE));
+    await act(async () => current().loadStored());
 
-    expect(bases()).toEqual([2, 2]);
+    expect(current().conflictAsked).toBe(false);
+    expect(onLoaded).toHaveBeenCalledWith(trimAt(7));
+    expect(onDone).not.toHaveBeenCalled();
+    expect(client.getQueryData(photoKeys.trim(PHOTO_ID))).toMatchObject({ version: 7 });
+    await act(async () => current().save(RANGE));
+    expect(bases()).toEqual([2, 7]);
   });
 
   it("reports other failures instead of asking", async () => {

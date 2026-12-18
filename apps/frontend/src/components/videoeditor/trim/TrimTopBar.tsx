@@ -57,7 +57,7 @@ export function TrimTopBar(props: TrimTopBarProps) {
     <DisabledReason reason={!props.dirty && t("editor.nothingToSave")} position="bottom">
       <Button
         size="compact-md"
-        h={compact ? PHONE_TARGET : undefined}
+        h={compact ? PHONE_TARGET : TOOLBAR_BUTTON.size}
         radius="xl"
         px="md"
         loading={props.saving}
@@ -81,6 +81,7 @@ export function TrimTopBar(props: TrimTopBarProps) {
       variant="subtle"
       color="gray"
       radius="xl"
+      h={TOOLBAR_BUTTON.size}
       leftSection={<IconMovie size={18} />}
       loading={props.newMoviePending}
       onClick={props.onNewMovie}
@@ -138,13 +139,7 @@ export function TrimTopBar(props: TrimTopBarProps) {
         ) : (
           <>
             {props.trimmed && (
-              <Button
-                variant="subtle"
-                color="gray"
-                radius="xl"
-                leftSection={<IconHistory size={18} />}
-                onClick={props.onRevert}
-              >
+              <Button variant="subtle" color="gray" radius="xl" h={TOOLBAR_BUTTON.size} onClick={props.onRevert}>
                 {t("trim.revertShort")}
               </Button>
             )}

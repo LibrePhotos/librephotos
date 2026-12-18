@@ -6,6 +6,12 @@ import { createContext, useContext } from "react";
  */
 export const ShortcutsOverlayContext = createContext<(() => void) | null>(null);
 
+export const ShortcutsOpenedContext = createContext(false);
+
+export function useShortcutsOpened(): boolean {
+  return useContext(ShortcutsOpenedContext);
+}
+
 export function useOpenShortcuts(): (() => void) | null {
   return useContext(ShortcutsOverlayContext);
 }
