@@ -148,10 +148,10 @@ def unpacked_jpeg_xl(path: str) -> Iterator[str]:
         return
     candidate = ""
     try:
-        with tempfile.NamedTemporaryFile(
-            prefix="librephotos-jxl-", suffix=JPEG_XL_EXTENSION, delete=False
-        ) as target:
-            candidate = target.name
+        fd, candidate = tempfile.mkstemp(
+            prefix="librephotos-jxl-", suffix=JPEG_XL_EXTENSION
+        )
+        with os.fdopen(fd, "wb") as target:
             with open(path, "rb") as source:
                 changed = _unpack_into(source, target)
         yield candidate if changed else path
