@@ -116,6 +116,12 @@ describe("a PDF page", () => {
     expect(right?.ops.map(op => (op.kind === "photo" ? op.itemId : ""))).toEqual(["right"]);
   });
 
+  it("keeps a frame that ends on the fold of a US Letter page out of the facing page", () => {
+    const document = { ...book([[], [frame("left", 0.04, 279.36)], []]), size: "letter-landscape" as const };
+    const right = pageDrawing(document, 2, photos, { bleed: true, marks: false });
+    expect(right?.ops).toEqual([]);
+  });
+
   it("sets the boxes for bleed and crop marks", () => {
     const document = book([[]]);
     const plain = pageDrawing(document, 0, photos, { bleed: false, marks: false });

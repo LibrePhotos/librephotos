@@ -6,6 +6,7 @@ import { facingPage, sideOfIndex } from "../layout/spreads";
 const MARKS_SLUG_MM = 10;
 const MARK_FROM_MM = BLEED_MM + 1;
 const MARK_TO_MM = MARKS_SLUG_MM - 1;
+const FOLD_TOLERANCE_MM = 0.005;
 
 export type PhotoOp = Readonly<{
   kind: "photo";
@@ -48,7 +49,7 @@ function photoOp(
   const placement = photoPlacement(size, pixels, item);
   const visible = { ...placement.visible, x: placement.visible.x + frame.x, y: placement.visible.y + frame.y };
   const draw = intersect(visible, clip);
-  if (draw === null) return null;
+  if (draw === null || draw.w < FOLD_TOLERANCE_MM || draw.h < FOLD_TOLERANCE_MM) return null;
   const photoX = frame.x + placement.photo.x;
   const photoY = frame.y + placement.photo.y;
   const source = {
@@ -92,7 +93,8 @@ export function pageDrawing(
   const other = facing === null ? null : { page: facing, shift: side === "left" ? size.w : -size.w };
   const ordered = other === null ? [own] : side === "left" ? [own, other] : [other, own];
   const foldClip = { ...clip, x: side === "left" ? -bleedMm : 0, w: size.w + bleedMm };
-  const crossesFold = (item: Box) => (side === "left" ? item.x < 0 : item.x + item.w > size.w);
+  const crossesFold = (item: Box) =>
+    side === "left" ? item.x < -FOLD_TOLERANCE_MM : item.x + item.w > size.w + FOLD_TOLERANCE_MM;
   const clipOf = (item: Box, shift: number) => (shift === 0 || crossesFold(item) ? clip : foldClip);
   const ops: DrawOp[] = [];
   for (const { page: source, shift } of ordered) {
