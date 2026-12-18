@@ -96,6 +96,7 @@
   --app-video-missing-edge: var(--mantine-color-red-6);
   --app-book-workspace: #0e0f11;
   --app-book-selection: var(--mantine-primary-color-4);
+  --app-book-marquee: color-mix(in srgb, var(--mantine-primary-color-4) 14%, transparent);
   --app-book-snap: var(--mantine-color-pink-5);
   --app-book-margin: var(--mantine-color-cyan-5);
   --app-book-bleed: var(--mantine-color-red-5);

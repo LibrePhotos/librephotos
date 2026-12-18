@@ -6,7 +6,8 @@ import type { Guide } from "../layout/snapping";
 export type LiveDrag =
   | Readonly<{ kind: "move"; ids: readonly string[]; dx: number; dy: number; guides: readonly Guide[] }>
   | Readonly<{ kind: "resize"; id: string; box: Box; guides: readonly Guide[] }>
-  | Readonly<{ kind: "look"; id: string; look: FocusZoom }>;
+  | Readonly<{ kind: "look"; id: string; look: FocusZoom }>
+  | Readonly<{ kind: "marquee"; box: Box }>;
 
 export type DragStore = Readonly<{
   get: () => LiveDrag | null;
@@ -51,5 +52,6 @@ export function useLiveDrag<T>(store: DragStore, select: (drag: LiveDrag | null)
 export function dragOf(drag: LiveDrag | null, itemId: string): LiveDrag | null {
   if (drag === null) return null;
   if (drag.kind === "move") return drag.ids.includes(itemId) ? drag : null;
+  if (drag.kind === "marquee") return null;
   return drag.id === itemId ? drag : null;
 }

@@ -35,6 +35,33 @@ export function resizedBox(box: Box, handle: Handle, dx: number, dy: number): Bo
   return { x, y, w, h };
 }
 
+export const isCorner = (handle: Handle) => handle.length === 2;
+
+export function proportionalBox(box: Box, handle: Handle, dx: number, dy: number): Box {
+  const free = resizedBox(box, handle, dx, dy);
+  if (!isCorner(handle)) return free;
+  const scale = Math.max(free.w / box.w, free.h / box.h, MIN_MM / Math.min(box.w, box.h));
+  const w = box.w * scale;
+  const h = box.h * scale;
+  const edges = handleEdges(handle);
+  return {
+    x: edges.left === true ? box.x + box.w - w : box.x,
+    y: edges.top === true ? box.y + box.h - h : box.y,
+    w,
+    h,
+  };
+}
+
+export function marqueeBox(a: Point, b: Point): Box {
+  return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
+}
+
+const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+export function marqueeHits(items: readonly SpreadItem[], marquee: Box): string[] {
+  return items.filter(entry => overlaps(entry.box, marquee)).map(entry => entry.item.id);
+}
+
 export function unionBox(boxes: readonly Box[]): Box | null {
   if (boxes.length === 0) return null;
   const left = Math.min(...boxes.map(box => box.x));
@@ -95,8 +122,10 @@ export function snapResize(
   handle: Handle,
   dx: number,
   dy: number,
-  context: SnapContext
+  context: SnapContext,
+  keepRatio = false
 ): Readonly<{ box: Box; guides: readonly Guide[] }> {
+  if (keepRatio && isCorner(handle)) return { box: proportionalBox(start, handle, dx, dy), guides: [] };
   const resized = resizedBox(start, handle, dx, dy);
   const snapped = snapBox(resized, { ...context, spreadWidth: 2 * context.page.w, edges: handleEdges(handle) });
   return { box: snapped.box, guides: snapped.guides };

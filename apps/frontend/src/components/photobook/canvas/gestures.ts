@@ -13,8 +13,10 @@ import { bookMeasure } from "./measure";
 
 export type GestureCommands = Pick<HistoryCommands<PhotoBookDocument, BookSelection>, "begin" | "preview" | "end">;
 
+export type GestureKeys = Readonly<{ free: boolean; keepRatio: boolean }>;
+
 export type Gesture = Readonly<{
-  move: (dx: number, dy: number, free: boolean) => void;
+  move: (dx: number, dy: number, keys: GestureKeys) => void;
   finish: () => boolean;
   cancel: () => void;
 }>;
@@ -29,7 +31,7 @@ export function moveGesture(
   let started = false;
   let last = { dx: 0, dy: 0 };
   return {
-    move: (dx, dy, free) => {
+    move: (dx, dy, { free }) => {
       started = true;
       const snapped = free ? { dx, dy, guides: [] } : snapMove(start, dx, dy, snap);
       last = { dx: snapped.dx, dy: snapped.dy };
@@ -63,9 +65,10 @@ export function resizeGesture(
   let started = false;
   let last = target.box;
   return {
-    move: (dx, dy, free) => {
+    move: (dx, dy, { free, keepRatio }) => {
       started = true;
-      const snapped = snapResize(target.box, handle, dx, dy, free ? { ...snap, tolerance: 0 } : snap);
+      const context = free ? { ...snap, tolerance: 0 } : snap;
+      const snapped = snapResize(target.box, handle, dx, dy, context, keepRatio && target.kind === "photo");
       last = snapped.box;
       store.set({ kind: "resize", id: target.id, box: snapped.box, guides: snapped.guides });
     },

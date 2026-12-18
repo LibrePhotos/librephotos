@@ -10,7 +10,16 @@ import {
 import { emptyDocument } from "../document/pages";
 import { START, type BookSelection } from "../editor/selection";
 import { createDragStore } from "./dragStore";
-import { insertionBox, nudgeOf, resizedBox, snapMove, unionBox } from "./geometry";
+import {
+  insertionBox,
+  marqueeBox,
+  marqueeHits,
+  nudgeOf,
+  proportionalBox,
+  resizedBox,
+  snapMove,
+  unionBox,
+} from "./geometry";
 import { moveGesture, resizeGesture, type GestureCommands } from "./gestures";
 import { pageSheet, spreadSheet } from "./sheet";
 import { anchorAt, anchorShift, clampZoom, fitPxPerMm, percentOf } from "./zoom";
@@ -29,6 +38,8 @@ const frame = (id: string, x: number, y: number): PhotoBookPhotoItem => ({
   zoom: 1,
   radius: 0,
 });
+
+const FREE = { free: true, keepRatio: false };
 
 const book: PhotoBookDocument = {
   ...emptyDocument("square-21"),
@@ -62,7 +73,7 @@ describe("drag gestures", () => {
     const { state, commands, undo } = recorder(book);
     const store = createDragStore();
     const gesture = moveGesture(commands, store, ["f1"], { x: 20, y: 20, w: 40, h: 30 }, snap);
-    for (let step = 1; step <= 30; step += 1) gesture.move(step, step / 2, true);
+    for (let step = 1; step <= 30; step += 1) gesture.move(step, step / 2, FREE);
     expect(state.history.present.document).toBe(book);
     expect(gesture.finish()).toBe(true);
     expect(state.history.past).toHaveLength(1);
@@ -79,7 +90,7 @@ describe("drag gestures", () => {
     const store = createDragStore();
     expect(moveGesture(commands, store, ["f1"], { x: 20, y: 20, w: 40, h: 30 }, snap).finish()).toBe(false);
     const cancelled = moveGesture(commands, store, ["f1"], { x: 20, y: 20, w: 40, h: 30 }, snap);
-    cancelled.move(10, 10, true);
+    cancelled.move(10, 10, FREE);
     cancelled.cancel();
     expect(cancelled.finish()).toBe(false);
     expect(state.history.past).toHaveLength(0);
@@ -95,8 +106,8 @@ describe("drag gestures", () => {
       pageW: 210,
     };
     const gesture = resizeGesture(commands, createDragStore(), target, "se", snap);
-    gesture.move(5, 10, true);
-    gesture.move(10, 20, true);
+    gesture.move(5, 10, FREE);
+    gesture.move(10, 20, FREE);
     gesture.finish();
     expect(state.history.past).toHaveLength(1);
     expect(state.history.present.document.pages[1]?.items[0]).toMatchObject({ x: 20, y: 20, w: 50, h: 50 });
@@ -105,7 +116,7 @@ describe("drag gestures", () => {
   it("moves an item over the fold onto the facing page", () => {
     const { state, commands } = recorder(book);
     const gesture = moveGesture(commands, createDragStore(), ["f1"], { x: 20, y: 20, w: 40, h: 30 }, snap);
-    gesture.move(200, 0, true);
+    gesture.move(200, 0, FREE);
     gesture.finish();
     const [left, right] = [state.history.present.document.pages[1], state.history.present.document.pages[2]];
     expect(left?.items.map(item => item.id)).toEqual(["f2"]);
@@ -162,5 +173,27 @@ describe("zoom", () => {
     expect(clampZoom(20)).toBe(6);
     expect(clampZoom(0.2)).toBe(1);
     expect(percentOf(96 / 25.4)).toBe(100);
+  });
+
+  it("keeps the proportions on a corner resize with Shift", () => {
+    const start = { x: 10, y: 10, w: 40, h: 20 };
+    const grown = proportionalBox(start, "se", 20, 2);
+    expect(grown.w / grown.h).toBeCloseTo(2);
+    expect(grown).toMatchObject({ x: 10, y: 10, w: 60 });
+    const fromTopLeft = proportionalBox(start, "nw", -10, 0);
+    expect(fromTopLeft.x + fromTopLeft.w).toBeCloseTo(50);
+    expect(fromTopLeft.y + fromTopLeft.h).toBeCloseTo(30);
+    expect(fromTopLeft.w / fromTopLeft.h).toBeCloseTo(2);
+    expect(proportionalBox(start, "e", 5, 9)).toEqual({ x: 10, y: 10, w: 45, h: 20 });
+  });
+
+  it("selects every item the marquee touches", () => {
+    const items = [
+      { item: frame("a", 0, 0), pageId: "p", side: "left" as const, box: { x: 0, y: 0, w: 40, h: 30 } },
+      { item: frame("b", 0, 0), pageId: "p", side: "left" as const, box: { x: 100, y: 100, w: 40, h: 30 } },
+    ];
+    expect(marqueeHits(items, marqueeBox({ x: 50, y: 50 }, { x: 30, y: 20 }))).toEqual(["a"]);
+    expect(marqueeHits(items, marqueeBox({ x: -5, y: -5 }, { x: 200, y: 200 }))).toEqual(["a", "b"]);
+    expect(marqueeHits(items, marqueeBox({ x: 50, y: 50 }, { x: 60, y: 60 }))).toEqual([]);
   });
 });

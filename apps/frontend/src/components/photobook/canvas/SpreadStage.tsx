@@ -11,6 +11,7 @@ import { RepositionLayer } from "./RepositionLayer";
 import { sheetHeightPx, type Sheet } from "./sheet";
 import { stageModel } from "./stageModel";
 import { TextEditor } from "./TextEditor";
+import { useMarquee } from "./useMarquee";
 import { usePhotoDrop } from "./usePhotoDrop";
 import { useStagePointer } from "./useStagePointer";
 
@@ -24,6 +25,7 @@ export function SpreadStage({ sheet, pxPerMm, store, touch }: SpreadStageProps):
   const model = useMemo(() => stageModel(document, sheet, pxPerMm), [document, sheet, pxPerMm]);
   const pointer = useStagePointer(model, stage, store, touch);
   const drop = usePhotoDrop(model, stage);
+  useMarquee(model, stage, store);
   const width = sheet.windowW * pxPerMm;
   const size: CSSProperties = { width, height: sheetHeightPx(sheet, width) };
   const place = (left: number): CSSProperties => ({

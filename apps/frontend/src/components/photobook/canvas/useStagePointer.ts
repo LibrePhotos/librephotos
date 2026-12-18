@@ -62,7 +62,7 @@ export function useStagePointer(
       if (!moving && element.isConnected) element.setPointerCapture(pointer);
       moving = true;
       const px = latest.current.model.pxPerMm;
-      gesture.move(dxPx / px, dyPx / px, move.altKey);
+      gesture.move(dxPx / px, dyPx / px, { free: move.altKey, keepRatio: move.shiftKey });
     };
     const stop = () => {
       window.removeEventListener("pointermove", onMove);

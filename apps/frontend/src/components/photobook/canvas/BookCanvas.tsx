@@ -78,6 +78,7 @@ export function BookCanvas({ shows, zoom, touch = false, padding, onSwipe, child
       className={classes.viewport}
       data-zoomed={zoom.zoom > 1 || undefined}
       data-touch={touch || undefined}
+      data-viewport
       onPointerDown={event => {
         if (event.button !== 0 || !(event.target instanceof Element)) return;
         if (touch && event.pointerType === "touch") return;

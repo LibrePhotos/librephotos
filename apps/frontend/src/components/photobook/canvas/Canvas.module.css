@@ -167,6 +167,13 @@
   pointer-events: none;
 }
 
+.marquee {
+  position: absolute;
+  border: 1px solid var(--app-book-selection);
+  background: var(--app-book-marquee);
+  pointer-events: none;
+}
+
 .targetPage {
   position: absolute;
   top: 0;

@@ -101,6 +101,7 @@ export function SelectionOverlay(props: SelectionProps): ReactNode {
             style={boxStyle(single.box, frame)}
           />
         ))}
+      {live?.kind === "marquee" && <div className={classes.marquee} style={boxStyle(live.box, frame)} />}
       {guides.map(guide => (
         <div
           key={`${guide.axis}${guide.at}${guide.from}`}
