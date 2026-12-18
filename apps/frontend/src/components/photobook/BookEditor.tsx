@@ -1,7 +1,10 @@
+import { ApiError } from "@librephotos/api-client";
 import { Button, Center, Stack } from "@mantine/core";
+import { IconBook2 } from "@tabler/icons-react";
 import { useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { EmptyState } from "../common/EmptyState";
 import { ErrorState } from "../common/ErrorState";
 import { FeatureBoundary, FeatureFallback } from "../common/FeatureBoundary";
 import { PageLoader } from "../common/PageLoader";
@@ -19,6 +22,19 @@ function Loaded({ bookId, onClose }: BookEditorProps): ReactNode {
   const { t } = useTranslation();
   const { query, initial, reload } = useOpenedBook(bookId);
   if (initial !== null) return <BookWorkspace book={initial} reload={reload} onClose={onClose} />;
+  if (query.error instanceof ApiError && query.error.status === 404) {
+    return (
+      <Center className={editorClasses.empty}>
+        <EmptyState
+          icon={<IconBook2 size={40} stroke={1.5} />}
+          title={t("photoBookEditor.notFound")}
+          description={t("photoBookEditor.notFoundHint")}
+          actionLabel={t("photoBooks.title")}
+          actionLink="/photo-books"
+        />
+      </Center>
+    );
+  }
   if (query.isError) {
     return (
       <Center className={editorClasses.empty}>

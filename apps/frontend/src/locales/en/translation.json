@@ -6059,6 +6059,8 @@
     "guides": "Guides",
     "loading": "Opening the photo book",
     "nextPage": "Next page",
+    "notFound": "This photo book does not exist",
+    "notFoundHint": "It may have been deleted.",
     "notSaved": "Not saved",
     "nothingToRedo": "Nothing to redo",
     "nothingToUndo": "Nothing to undo",
