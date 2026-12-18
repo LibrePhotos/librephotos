@@ -24,6 +24,7 @@ export const STORAGE_KEYS = {
   facesTabScrollPositions: "lp:faces.tabScrollPositions.v1",
   lightboxWallDisplay: "lp:lightbox.wallDisplay.v1",
   movieFailedExportsClosed: "lp:movies.failedExportsClosed.v1",
+  photoBookNewChoices: "lp:photoBooks.newChoices.v1",
   // How tall the user made the Places map (#343)
   placesMapHeight: "lp:places.mapHeight.v1",
   placesMapMode: "lp:places.mapMode.v1",

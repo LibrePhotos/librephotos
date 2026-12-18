@@ -14,10 +14,11 @@ type Props = Readonly<{
   onAddToAlbum: () => void;
   onAddTags: () => void;
   newMovie?: ReactNode;
+  newPhotoBook?: ReactNode;
 }>;
 
 /** The selection toolbar's "+": add the selected photos to an album or give them tags. */
-export function AddToMenu({ reason, selection, onAddToAlbum, onAddTags, newMovie }: Props) {
+export function AddToMenu({ reason, selection, onAddToAlbum, onAddTags, newMovie, newPhotoBook }: Props) {
   const { t } = useTranslation();
   return (
     <Menu width={220} position="bottom-end">
@@ -48,10 +49,11 @@ export function AddToMenu({ reason, selection, onAddToAlbum, onAddTags, newMovie
           {t("selectionactions.tag")}
         </Menu.Item>
 
-        {newMovie && (
+        {(newMovie || newPhotoBook) && (
           <>
             <Menu.Divider />
             {newMovie}
+            {newPhotoBook}
           </>
         )}
       </Menu.Dropdown>

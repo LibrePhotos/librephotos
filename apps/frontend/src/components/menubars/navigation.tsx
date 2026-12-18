@@ -65,7 +65,12 @@ export function getNavigationItems(
       ],
     },
     // The face dashboard belongs to People, which is under Albums
-    { label: t("sidemenu.albums"), link: "/album", icon: Album, activePrefixes: ["/album", "/faces", "/movies"] },
+    {
+      label: t("sidemenu.albums"),
+      link: "/album",
+      icon: Album,
+      activePrefixes: ["/album", "/faces", "/movies", "/photo-books"],
+    },
     {
       label: t("sidemenu.sharing"),
       link: "/sharing",

@@ -26,6 +26,7 @@ import { PersonRemovePhotosModal } from "../album/PersonRemovePhotosModal";
 import { DisabledReason } from "../common/DisabledReason";
 import { ModalDownloadOptions } from "../modals/ModalDownloadOptions";
 import { SelectionNewMovieItem } from "../movies/SelectionNewMovieItem";
+import { useSelectionNewPhotoBook } from "../photobooks/SelectionNewPhotoBook";
 import { shareReach } from "../sharing/shareReach";
 import { useShowsSharing } from "../sharing/useShowsSharing";
 import { AddToMenu } from "./AddToMenu";
@@ -127,6 +128,7 @@ export function SelectionActions(props: Readonly<Props>) {
   const [isDownloadModalOpen, { open: openDownloadModal, close: closeDownloadModal }] = useDisclosure(false);
   const [isRemoveFromPersonOpen, { open: openRemoveFromPerson, close: closeRemoveFromPerson }] = useDisclosure(false);
   const editDialogs = useSelectionEditDialogs();
+  const newPhotoBook = useSelectionNewPhotoBook(selected);
   const albumPage = albumPageKind(location.pathname);
 
   // After Select all an upper bound: the excluded photos may include some the query no longer matches
@@ -174,7 +176,9 @@ export function SelectionActions(props: Readonly<Props>) {
         onAddToAlbum={onAddToAlbum}
         onAddTags={onAddTags}
         newMovie={<SelectionNewMovieItem selected={selected} />}
+        newPhotoBook={newPhotoBook.item}
       />
+      {newPhotoBook.dialog}
 
       {/* Wide enough for the one-line notes under Hide and Archive; its right edge on the bar's. */}
       <Menu width={260} position="bottom-end" offset={{ mainAxis: 14, alignmentAxis: -24 }}>

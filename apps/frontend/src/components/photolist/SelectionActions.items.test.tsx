@@ -42,6 +42,9 @@ const page = vi.hoisted(() => ({
 // The Files items have their own tests (FileActionItems.test.tsx).
 vi.mock("./FileActionItems", () => ({ FileActionItems: () => null, SelectionFileItems: () => null }));
 vi.mock("../movies/SelectionNewMovieItem", () => ({ SelectionNewMovieItem: () => null }));
+vi.mock("../photobooks/SelectionNewPhotoBook", () => ({
+  useSelectionNewPhotoBook: () => ({ item: null, dialog: null }),
+}));
 vi.mock("@tanstack/react-router", () => ({ useLocation: () => ({ pathname: page.pathname }) }));
 vi.mock("../../api_client/urls", () => ({
   serverAddress: "",
