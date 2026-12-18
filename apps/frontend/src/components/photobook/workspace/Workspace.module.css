@@ -137,8 +137,14 @@
 }
 
 .phoneTitle {
+  display: flex;
   flex: 1;
   min-width: 0;
+  overflow: hidden;
+}
+
+.phoneTitle > * {
+  max-width: 100%;
 }
 
 .phoneMiddle {

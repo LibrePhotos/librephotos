@@ -13,7 +13,7 @@ function usePlace(): string {
   const { document, selection } = useBook();
   const numbers = spreadNumbers(selection.spread, document.pages.length);
   const shown = numbers.length === 0 ? t("photoBookEditor.cover") : numbers.join("–");
-  return t("photoBookEditor.placeOf", { shown, count: document.pages.length - 1 });
+  return t("photoBookEditor.placeOf", { shown, count: document.pages.length });
 }
 
 export function Footer({ zoom }: Readonly<{ zoom: CanvasZoom }>): ReactNode {

@@ -378,6 +378,11 @@
   user-select: text;
 }
 
+.textEditor::placeholder {
+  color: inherit;
+  opacity: 0.45;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .dropOutline {
     transition:

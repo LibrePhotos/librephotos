@@ -79,7 +79,7 @@ function clipboardAction(context: KeyContext, kind: "copy" | "paste" | "duplicat
 }
 
 function addText({ editor, view }: KeyContext): void {
-  const result = addTextItem(editor.document, view.targetPage);
+  const result = addTextItem(editor.document, view.targetPage, { text: "" });
   const id = result.ids[0];
   if (id !== undefined) editor.commands.change(() => result.document, editTextSelection(editor.selection, id));
 }

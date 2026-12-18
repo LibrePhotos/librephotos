@@ -72,7 +72,7 @@ export function PhoneLayout({ zoom, onClose, landscape }: PhoneLayoutProps): Rea
             <Text size="md" className={classes.pagerText}>
               {pager.index === 0
                 ? t("photoBookEditor.cover")
-                : t("photoBookEditor.pageOf", { number: pager.index, count: last })}
+                : t("photoBookEditor.pageOf", { number: pager.index, count: last + 1 })}
             </Text>
             <ActionIcon
               variant="subtle"
