@@ -282,8 +282,12 @@
 }
 
 .portals {
-  position: absolute;
-  inset: 0 auto auto 0;
-  width: 0;
-  height: 0;
+  position: fixed;
+  z-index: var(--mantine-z-index-max);
+  inset: 0;
+  pointer-events: none;
+}
+
+.portals > * {
+  pointer-events: auto;
 }
