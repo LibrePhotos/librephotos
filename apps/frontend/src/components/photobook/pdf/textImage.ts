@@ -30,6 +30,14 @@ export function splitRgba(
   return { rgb, alpha };
 }
 
+function solidRgb(pixels: number, colour: string): Uint8Array<ArrayBuffer> {
+  const value = Number.parseInt(colour.slice(1), 16);
+  const channels = [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+  const rgb = new Uint8Array(pixels * 3);
+  for (let index = 0; index < rgb.length; index++) rgb[index] = channels[index % 3] ?? 0;
+  return rgb;
+}
+
 export function textImage(item: PhotoBookTextItem, box: Box, dpi = TEXT_DPI): TextImage | null {
   const measuring = makeCanvas(1, 1);
   const layout = layoutText(item, canvasMeasure(measuring.context));
@@ -44,8 +52,9 @@ export function textImage(item: PhotoBookTextItem, box: Box, dpi = TEXT_DPI): Te
   const canvas = makeCanvas(width, height);
   try {
     drawText(canvas.context, item, layout, perMm, { x: pad * perMm, y: pad * perMm });
-    const { rgb, alpha } = splitRgba(canvas.context.getImageData(0, 0, width, height).data);
+    const { alpha } = splitRgba(canvas.context.getImageData(0, 0, width, height).data);
     if (!alpha.some(value => value > 0)) return null;
+    const rgb = solidRgb(alpha.length, item.colour);
     return { rgb, alpha, width, height, box: { ...padded, w: width / perMm, h: height / perMm } };
   } finally {
     canvas.release();

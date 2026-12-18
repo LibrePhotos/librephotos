@@ -30,6 +30,14 @@ export function sharedMeasure(): TextMeasure {
   return canvasMeasure(context);
 }
 
+function baselineOffset(context: TextCanvas, linePx: number): number | null {
+  const metrics = context.measureText("Hg");
+  const ascent = metrics.fontBoundingBoxAscent;
+  const descent = metrics.fontBoundingBoxDescent;
+  if (!Number.isFinite(ascent) || !Number.isFinite(descent)) return null;
+  return (linePx - (ascent + descent)) / 2 + ascent;
+}
+
 export function drawText(
   context: TextCanvas,
   item: Pick<PhotoBookTextItem, "font" | "bold" | "italic" | "colour">,
@@ -40,12 +48,14 @@ export function drawText(
   context.save();
   context.font = cssFont(item, layout.fontSize * pxPerMm);
   context.textAlign = "left";
-  context.textBaseline = "middle";
   context.direction = layout.direction;
   context.fillStyle = item.colour;
+  const linePx = layout.lineHeight * pxPerMm;
+  const baseline = baselineOffset(context, linePx);
+  context.textBaseline = baseline === null ? "middle" : "alphabetic";
+  const offset = baseline ?? linePx / 2;
   layout.lines.forEach((line, index) => {
-    const y = origin.y + (index + 0.5) * layout.lineHeight * pxPerMm;
-    context.fillText(line.text, origin.x + line.x * pxPerMm, y);
+    context.fillText(line.text, origin.x + line.x * pxPerMm, origin.y + index * linePx + offset);
   });
   context.restore();
 }
