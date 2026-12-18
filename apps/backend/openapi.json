@@ -9870,7 +9870,7 @@
     "/api/photo-books/pictures/{photo_id}/": {
       "get": {
         "operationId": "photo_book_picture",
-        "description": "The photo as every browser draws it, at full size and upright, for the PDF: the edited picture of an edited photo, the original when it is a JPEG, PNG or WebP the user has not turned, else a JPEG made from the original. Owner only; 404 no_picture for a video or a missing file.",
+        "description": "The photo as every browser draws it, at full size and upright, for the PDF: the edited picture of an edited photo, the original when it is a JPEG, PNG or WebP the user has not turned, else a JPEG made from the original (at most 8000 px on the long edge). Owner only; 404 no_picture for a video or a missing file.",
         "parameters": [
           {
             "in": "path",
@@ -31321,6 +31321,27 @@
           }
         }
       },
+      "PhotoBookFocus": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0
+          },
+          "y": {
+            "type": "number",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ]
+      },
       "PhotoBookFontEnum": {
         "enum": [
           "sans",
@@ -31450,11 +31471,20 @@
           },
           "available": {
             "type": "boolean"
+          },
+          "focus": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PhotoBookFocus"
+              }
+            ],
+            "nullable": true
           }
         },
         "required": [
           "available",
           "caption",
+          "focus",
           "height",
           "image_hash",
           "place",

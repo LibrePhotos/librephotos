@@ -50,9 +50,9 @@ def _book(request: Request, book_id: uuid.UUID) -> PhotoBook:
     )
 
 
-def _detail(request: Request, book_id: uuid.UUID) -> dict[str, object]:
+def _detail(request: Request, book: PhotoBook) -> dict[str, object]:
     return PhotoBookSerializer(
-        photo_book_answers.detail(request_user(request), _book(request, book_id))
+        photo_book_answers.detail(request_user(request), book)
     ).data
 
 
@@ -91,7 +91,7 @@ class PhotoBooksView(APIView):
             )
         except DocumentError as error:
             raise _invalid(error) from error
-        return Response(_detail(request, book.pk), status=status.HTTP_201_CREATED)
+        return Response(_detail(request, book), status=status.HTTP_201_CREATED)
 
 
 class PhotoBookView(APIView):
@@ -103,7 +103,7 @@ class PhotoBookView(APIView):
         responses={200: PhotoBookSerializer},
     )
     def get(self, request: Request, book_id: uuid.UUID) -> Response:
-        return Response(_detail(request, book_id))
+        return Response(_detail(request, _book(request, book_id)))
 
     @extend_schema(
         operation_id="photo_book_update",
@@ -124,7 +124,7 @@ class PhotoBookView(APIView):
         book = _book(request, book_id)
         data = parse_body(request, PhotoBookUpdateRequest)
         try:
-            store.save_book(
+            saved = store.save_book(
                 book.pk,
                 request_user(request),
                 data["title"],
@@ -135,7 +135,7 @@ class PhotoBookView(APIView):
             raise _invalid(error) from error
         except store.PhotoBookMovedOnError as error:
             raise PhotoBookMovedOn(MOVED_ON, error.version) from error
-        return Response(_detail(request, book_id))
+        return Response(_detail(request, saved))
 
     @extend_schema(
         operation_id="photo_book_destroy",
@@ -161,7 +161,7 @@ class PhotoBookDuplicateView(APIView):
         book = _book(request, book_id)
         data = parse_body(request, PhotoBookDuplicateRequest)
         copy = store.duplicate_book(book.pk, request_user(request), data.get("title"))
-        return Response(_detail(request, copy.pk), status=status.HTTP_201_CREATED)
+        return Response(_detail(request, copy), status=status.HTTP_201_CREATED)
 
 
 class PhotoBookPhotosView(APIView):
@@ -194,6 +194,9 @@ class PhotoBookPictureView(MediaServingView):
             raise NotFound(NO_PICTURE, code="no_picture")
         return photo
 
+    def _asks_for_original(self, photo: Photo) -> bool:
+        return False
+
     def _picture(self, photo: Photo) -> HttpResponseBase:
         path = file_on_disk(photo)
         if shown_edit(photo) is not None or (
@@ -216,7 +219,7 @@ class PhotoBookPictureView(MediaServingView):
             "The photo as every browser draws it, at full size and upright, for the "
             "PDF: the edited picture of an edited photo, the original when it is a "
             "JPEG, PNG or WebP the user has not turned, else a JPEG made from the "
-            "original. Owner only; 404 no_picture for a video or a missing file."
+            "original (at most 8000 px on the long edge). Owner only; 404 no_picture for a video or a missing file."
         ),
         responses={
             (200, "image/*"): OpenApiResponse(

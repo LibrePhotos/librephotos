@@ -44,6 +44,7 @@ const photo = {
   place: "Bergen, Vestland",
   caption: null,
   available: true,
+  focus: { x: 0.4, y: 0.3 },
 };
 const summary = {
   id: BOOK_ID,

@@ -244,6 +244,7 @@ export const CONTRACT_MAP: Readonly<Record<string, ContractEntry>> = {
   PhotoBookTextItem: { schema: S.PhotoBookTextItem, components: ["PhotoBookTextItem", "PhotoBookTextItemRequest"] },
   PhotoBookPage: { schema: S.PhotoBookPage, components: ["PhotoBookPage", "PhotoBookPageRequest"] },
   PhotoBookDocument: { schema: S.PhotoBookDocument, components: ["PhotoBookDocument", "PhotoBookDocumentRequest"] },
+  PhotoBookFocus: { schema: S.PhotoBookFocus, components: ["PhotoBookFocus"] },
   PhotoBookPhoto: { schema: S.PhotoBookPhoto, components: ["PhotoBookPhoto"] },
   PhotoBookSummary: { schema: S.PhotoBookSummary, components: ["PhotoBookSummary"] },
   PhotoBook: { schema: S.PhotoBook, components: ["PhotoBook"] },

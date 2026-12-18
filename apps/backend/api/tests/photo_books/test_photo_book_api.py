@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import uuid
 from datetime import UTC, datetime
@@ -106,6 +107,21 @@ class PhotoBookCrudTest(PhotoBookTestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(error(response)["code"], "invalid_document")
         self.assertEqual(error(response)["field"], "document.pages.0.items.0.zoom")
+
+    def test_a_lone_surrogate_and_a_huge_integer_answer_400(self):
+        document = book_document([text_item("t1")])
+        document["pages"][0]["items"][0]["text"] = "a\ud83d"
+        body = json.dumps({"title": "Norway", "document": document})
+        response = self.client.post(
+            "/api/photo-books/", body, content_type="application/json"
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(error(response)["field"], "document.pages.0.items.0.text")
+        document = self.document()
+        document["pages"][0]["items"][0]["x"] = 10**400
+        response = self.create(document)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(error(response)["field"], "document.pages.0.items.0.x")
 
     def test_a_document_over_512_kib_is_too_large(self):
         page = [{**text_item(f"t{n}"), "text": "x" * 2000} for n in range(40)]

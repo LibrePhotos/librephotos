@@ -132,3 +132,35 @@ class DocumentTest(SimpleTestCase):
         with self.assertRaises(DocumentError) as raised:
             parse_document(document(photo(x=float("inf"))))
         self.assertEqual(raised.exception.field, "document.pages.0.items.0.x")
+
+    def test_a_huge_integer_is_refused_as_a_number(self):
+        with self.assertRaises(DocumentError) as raised:
+            parse_document(document(photo(x=10**400)))
+        self.assertEqual(raised.exception.field, "document.pages.0.items.0.x")
+
+    def test_a_lone_surrogate_or_nul_in_a_text_is_refused(self):
+        def text(value: str) -> dict[str, Any]:
+            return {
+                "id": "t1",
+                "kind": "text",
+                "x": 0,
+                "y": 0,
+                "w": 100,
+                "h": 10,
+                "text": value,
+                "font": "sans",
+                "size": 12,
+                "colour": "#202020",
+                "align": "left",
+                "bold": False,
+                "italic": False,
+            }
+
+        for value in ("a\ud83d", "a\x00b"):
+            with self.assertRaises(DocumentError) as raised:
+                parse_document(document(text(value)))
+            self.assertEqual(raised.exception.field, "document.pages.0.items.0.text")
+        parsed = parse_document(document(text("a\U0001f600")))
+        self.assertEqual(
+            document_to_json(parsed)["pages"][0]["items"][0]["text"], "a\U0001f600"
+        )

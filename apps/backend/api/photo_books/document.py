@@ -41,6 +41,7 @@ RADIUS: Final = (0.0, 500.0)
 TEXT_SIZE: Final = (6.0, 200.0)
 ID_PATTERN: Final = re.compile(r"[A-Za-z0-9_-]{1,36}")
 COLOUR_PATTERN: Final = re.compile(r"#[0-9a-f]{6}")
+SURROGATE: Final = re.compile(r"[\ud800-\udfff]")
 UUID_PATTERN: Final = re.compile(
     r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
 )
@@ -121,7 +122,9 @@ class Document:
 
 def serialised_bytes(raw: Json) -> int:
     return len(
-        json.dumps(raw, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        json.dumps(raw, separators=(",", ":"), ensure_ascii=False).encode(
+            "utf-8", "surrogatepass"
+        )
     )
 
 
@@ -145,7 +148,10 @@ class _Reader:
         value = self.raw[key]
         if isinstance(value, bool) or not isinstance(value, int | float):
             raise DocumentError(self.at(key), "Must be a number.")
-        number = float(value)
+        try:
+            number = float(value)
+        except OverflowError:
+            raise DocumentError(self.at(key), "Must be a finite number.") from None
         low, high = bounds
         if not math.isfinite(number) or number < low or number > high:
             raise DocumentError(self.at(key), f"Must be between {low:g} and {high:g}.")
@@ -181,6 +187,10 @@ class _Reader:
         value = self.raw[key]
         if not isinstance(value, str) or len(value) > longest:
             raise DocumentError(self.at(key), f"Must be at most {longest} characters.")
+        if "\x00" in value or SURROGATE.search(value):
+            raise DocumentError(
+                self.at(key), "Must be text without NUL or a lone surrogate."
+            )
         return value
 
     def boolean(self, key: str) -> bool:

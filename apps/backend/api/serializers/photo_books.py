@@ -131,6 +131,11 @@ class PhotoBookPhotosRequest(serializers.Serializer[None]):
     )
 
 
+class PhotoBookFocusSerializer(serializers.Serializer[None]):
+    x = serializers.FloatField(min_value=0, max_value=1)
+    y = serializers.FloatField(min_value=0, max_value=1)
+
+
 class PhotoBookPhotoSerializer(serializers.Serializer[None]):
     image_hash = serializers.CharField()
     thumbnail_version = serializers.IntegerField()
@@ -140,6 +145,7 @@ class PhotoBookPhotoSerializer(serializers.Serializer[None]):
     place = serializers.CharField(allow_null=True)
     caption = serializers.CharField(allow_null=True)
     available = serializers.BooleanField()
+    focus = PhotoBookFocusSerializer(allow_null=True)
 
 
 class PhotoBookSummarySerializer(serializers.Serializer[Mapping[str, object]]):

@@ -7,7 +7,7 @@ from typing import Any
 from api.models.photo import Photo
 from api.models.photo_book import PhotoBook
 from api.models.user import User
-from api.photo_books.photos import describe, owned_photos
+from api.photo_books.photos import describe, face_focus, owned_photos
 from api.serializers.fields import loaded_count
 from api.serializers.simple import THUMBNAIL_VERSION, thumbnail_version_annotation
 
@@ -25,10 +25,12 @@ def _photos(user: User, photo_ids: Iterable[str]) -> list[Photo]:
 
 def photo_map(user: User, photo_ids: Iterable[str]) -> dict[str, dict[str, Any]]:
     answer = {}
-    for photo in _photos(user, photo_ids):
+    photos = _photos(user, photo_ids)
+    focus = face_focus(photos)
+    for photo in photos:
         if photo.video:
             continue
-        entry = asdict(describe(photo))
+        entry = asdict(describe(photo, focus.get(str(photo.pk))))
         entry["thumbnail_version"] = loaded_count(photo, THUMBNAIL_VERSION)
         answer[str(photo.pk)] = entry
     return answer

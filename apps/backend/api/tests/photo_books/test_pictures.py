@@ -108,6 +108,8 @@ class PhotoBookPictureTest(PhotoBookTestCase):
             "/api/photo-books/photos/", {"photo_ids": [str(photo.pk)]}, format="json"
         ).json()["photos"][str(photo.pk)]
         self.assertEqual((entry["width"], entry["height"]), (30, 20))
+        asked = self.client.get(f"/api/photo-books/pictures/{photo.pk}/?original=1")
+        self.assertEqual(drawn(body(asked)).size, (30, 20))
 
     def test_behind_the_proxy_nginx_sends_the_original(self):
         photo = self.photo_file(jpeg())

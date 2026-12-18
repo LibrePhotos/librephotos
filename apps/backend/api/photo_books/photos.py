@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Iterable
+from collections import defaultdict
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Final
@@ -11,6 +12,7 @@ import PIL.Image
 from django.db.models import QuerySet
 
 from api.editing import files as edit_files
+from api.models.face import Face
 from api.models.photo import Photo
 from api.models.photo_edit import PhotoEdit
 from api.models.user import User
@@ -18,6 +20,15 @@ from api.photos.right_drive import on_wrong_drive
 
 PLACE_LEVEL_SPLIT: Final = re.compile(r"\s+/\s+")
 SHORT_PLACE_LEVELS: Final = 2
+
+
+type FaceBox = tuple[int, int, int, int]
+
+
+@dataclass(frozen=True)
+class Focus:
+    x: float
+    y: float
 
 
 @dataclass(frozen=True)
@@ -29,6 +40,7 @@ class PhotoInfo:
     place: str | None
     caption: str | None
     available: bool
+    focus: Focus | None
 
 
 def owned_photos(user: User, photo_ids: Iterable[str]) -> QuerySet[Photo]:
@@ -125,7 +137,58 @@ def _caption(photo: Photo) -> str | None:
     return caption
 
 
-def describe(photo: Photo) -> PhotoInfo:
+def _big_thumbnail_size(photo: Photo) -> tuple[int, int] | None:
+    thumbnail = getattr(photo, "thumbnail", None)
+    big = getattr(thumbnail, "thumbnail_big", None)
+    if not big:
+        return None
+    try:
+        with PIL.Image.open(big.path) as image:
+            return image.width, image.height
+    except OSError, ValueError, PIL.Image.DecompressionBombError:
+        return None
+
+
+def _centre(boxes: Sequence[FaceBox], size: tuple[int, int]) -> Focus | None:
+    width, height = size
+    inside = [
+        (left, top, right, bottom)
+        for top, right, bottom, left in boxes
+        if 0 <= (left + right) / 2 <= width and 0 <= (top + bottom) / 2 <= height
+    ]
+    if not inside or width <= 0 or height <= 0:
+        return None
+    left = max(0, min(box[0] for box in inside))
+    top = max(0, min(box[1] for box in inside))
+    right = min(width, max(box[2] for box in inside))
+    bottom = min(height, max(box[3] for box in inside))
+    return Focus(
+        x=round((left + right) / 2 / width, 4), y=round((top + bottom) / 2 / height, 4)
+    )
+
+
+def face_focus(photos: Sequence[Photo]) -> dict[str, Focus]:
+    by_photo = {str(photo.pk): photo for photo in photos if not photo.video}
+    if not by_photo:
+        return {}
+    boxes: dict[str, list[FaceBox]] = defaultdict(list)
+    rows = Face.objects.filter(
+        photo_id__in=list(by_photo), deleted=False, video_time__isnull=True
+    ).values_list(
+        "photo_id", "location_top", "location_right", "location_bottom", "location_left"
+    )
+    for face_photo, top, right, bottom, left in rows:
+        boxes[str(face_photo)].append((top, right, bottom, left))
+    focus: dict[str, Focus] = {}
+    for photo_id, faces in boxes.items():
+        size = _big_thumbnail_size(by_photo[photo_id])
+        centre = None if size is None else _centre(faces, size)
+        if centre is not None:
+            focus[photo_id] = centre
+    return focus
+
+
+def describe(photo: Photo, focus: Focus | None) -> PhotoInfo:
     width, height = picture_size(photo)
     return PhotoInfo(
         image_hash=photo.image_hash,
@@ -135,4 +198,5 @@ def describe(photo: Photo) -> PhotoInfo:
         place=_place(photo),
         caption=_caption(photo),
         available=is_available(photo),
+        focus=focus,
     )

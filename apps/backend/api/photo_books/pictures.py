@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 DRAWABLE_TYPES: Final = frozenset({"image/jpeg", "image/png", "image/webp"})
 UPRIGHT: Final = frozenset({0, 1})
 JPEG_TYPE: Final = "image/jpeg"
+LONG_EDGE: Final = 8000
 
 
 class UnreadablePictureError(Exception):
@@ -29,7 +30,7 @@ def is_drawable(path: str, local_orientation: int) -> bool:
 
 
 def _upright_pixels(path: str, local_orientation: int) -> npt.NDArray[np.uint8]:
-    source = load_source(path, local_orientation or 1)
+    source = load_source(path, local_orientation or 1, LONG_EDGE)
     if source.kind == "srgb8":
         return source.pixels.astype("uint8", copy=False)
     return render(source, DEFAULT_RECIPE)
