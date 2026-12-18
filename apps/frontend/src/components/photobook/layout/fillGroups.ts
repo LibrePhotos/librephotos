@@ -3,7 +3,7 @@ export type Density = "airy" | "balanced" | "dense";
 export type GroupPhoto = Readonly<{ id: string; aspect: number }>;
 export type Group = Readonly<{ photos: readonly GroupPhoto[]; alone: boolean; last?: boolean }>;
 
-export const DENSITY_RANGES: Readonly<Record<Density, readonly [number, number]>> = {
+const DENSITY_RANGES: Readonly<Record<Density, readonly [number, number]>> = {
   airy: [1, 2],
   balanced: [2, 3],
   dense: [4, 6],

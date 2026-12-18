@@ -131,6 +131,8 @@ The list at `/photo-books` and the **New photo book** dialog are in `src/compone
 
 `fillBook` places every photo with `defaultFocus`: the server's `focus`, else a point a little above the centre (0.5, 0.38). Every other operation that puts a photo into a frame without the user choosing a crop does the same; a crop the user set stays when the frame's layout changes. The book ends on its last photos, never on an empty page: the page count is even where the photos allow it, and a last page with one photo has the years of the photos under it. The cover title is 0.2 pt per millimetre of page width (60 pt on a 30 cm page, 42 pt on 21 cm), at most three lines (smaller when it needs more), and grows upwards from the bottom margin.
 
+Every page but the last holds the number of photos the density promises (`DENSITY_RANGES` in `layout/fillGroups.ts`: Airy 1 to 2, Balanced 2 to 3, Dense 4 to 6); Airy puts a single photo across a whole page every third page. **Fill from unused photos** runs `fillBook` with `continuation: true`: photo pages only, no cover page and no page with the years. `setBookSize(document, size, aspectOf)` is the one call for a new size: a page that still follows a layout gets the best layout for the new size (a page with one photo keeps its layout), a page arranged by hand is scaled. A photo added to a page goes under the page's texts. When pages are added, moved or removed, a layout page that changes sides keeps a small nudge of its frames.
+
 Saving works as for a [movie](./video-editing.md#movie): the editor saves 1.5 s after the last change with the version it last got; a 409 asks whether to reload or to keep this copy.
 
 ## The PDF
@@ -140,4 +142,6 @@ One PDF page per book page, in reading order, written by `pdf/writer.ts` without
 - With bleed, a page is 3 mm larger on every side, and its `TrimBox` marks the trimmed page. On the fold side that strip shows the facing page only where a frame reaches over the fold. Crop marks are optional.
 - Text is drawn on the CSS line box (half-leading from the font's ascent and descent), so it sits where the editor shows it.
 - Each frame's photo is drawn from the full-size picture at no more than the chosen resolution (300 dpi for print, 150 dpi for the screen) and stored as a JPEG.
+- Text is a picture in the text colour; emoji keep their own colours. Text with an emoji is drawn twice, the second time in a contrasting colour: the pixels that change follow the text colour, the others keep theirs.
+- The export yields to the browser before each picture and text and after each page, so the progress and **Cancel** answer during a long export.
 - A frame whose photo has fewer than 150 dpi at its printed size is counted in the warning before the export.
