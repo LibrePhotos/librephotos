@@ -31,7 +31,7 @@ function FillFromAlbum() {
   const [added, setAdded] = useState<number | null>(null);
   if (albumIdOf(source) === null) return null;
   const unused = filtered(state.photos, new Set(editor.usedPhotoIds), "unused");
-  const reason = state.loading ? null : unused.length === 0 ? t("photoBookEditor.panels.allUsed") : null;
+  const allUsed = !state.loading && !busy && unused.length === 0;
   const fill = async () => {
     setBusy(true);
     try {
@@ -51,7 +51,11 @@ function FillFromAlbum() {
   };
   return (
     <>
-      <DisabledReason reason={reason}>
+      {allUsed ? (
+        <Text size="xs" c="dimmed">
+          {t("photoBookEditor.panels.allUsed")}
+        </Text>
+      ) : (
         <Button
           variant="default"
           fullWidth
@@ -61,7 +65,7 @@ function FillFromAlbum() {
         >
           {t("photoBookEditor.panels.fillUnused", { count: unused.length })}
         </Button>
-      </DisabledReason>
+      )}
       {added !== null && (
         <Text size="xs" c="dimmed" role="status">
           {t("photoBookEditor.panels.pagesAdded", { count: added })}
