@@ -40,6 +40,7 @@ function FillFromAlbum() {
         id: photo.id,
         aspectRatio: aspectFrom(known[photo.id]),
         takenAt: photo.takenAt,
+        focus: known[photo.id]?.focus ?? null,
       }));
       const result = appendFilled(editor.document, photos);
       if (result.pages > 0) editor.commands.change(() => result.document);

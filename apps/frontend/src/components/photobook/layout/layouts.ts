@@ -1,16 +1,20 @@
-import type { PhotoBookDocument, PhotoBookItem, PhotoBookPhotoItem } from "@librephotos/api-client";
+import type { PhotoBookDocument, PhotoBookItem, PhotoBookPage, PhotoBookPhotoItem } from "@librephotos/api-client";
 import { freeId, takenIds } from "../document/ids";
 import { CAPTION_SHARE, framesOf, TEMPLATES, type LayoutTemplate } from "./layoutTrees";
 import { BLEED_MM, insideBox, pageSizeOf, roundBox, type Box, type Size } from "./sizes";
+import { sideOfPage, type Side } from "./spreads";
 
 export type Layout = Readonly<{ id: string; frames: readonly Box[] }>;
 
 export const MAX_LAYOUT_PHOTOS = 6;
 
-function framesFor(template: LayoutTemplate, page: Size, margin: number, gap: number): Box[] {
+function bleedFrame(page: Size, side: Side): Box {
+  return { x: side === "left" ? -BLEED_MM : 0, y: -BLEED_MM, w: page.w + BLEED_MM, h: page.h + 2 * BLEED_MM };
+}
+
+function framesFor(template: LayoutTemplate, page: Size, margin: number, gap: number, side: Side): Box[] {
   const inside = insideBox(page, margin);
-  if (template.tree === "bleed")
-    return [{ x: -BLEED_MM, y: -BLEED_MM, w: page.w + 2 * BLEED_MM, h: page.h + 2 * BLEED_MM }];
+  if (template.tree === "bleed") return [bleedFrame(page, side)];
   if (template.tree === "caption") {
     const room = Math.max(inside.h * CAPTION_SHARE, gap);
     return [{ ...inside, h: inside.h - room }];
@@ -18,12 +22,17 @@ function framesFor(template: LayoutTemplate, page: Size, margin: number, gap: nu
   return framesOf(template.tree, inside, gap);
 }
 
-export function layoutsFor(count: number, page: Size, margin: number, gap: number): Layout[] {
+export function layoutsFor(count: number, page: Size, margin: number, gap: number, side: Side = "right"): Layout[] {
   const templates = TEMPLATES[count] ?? [];
   return templates.map(template => ({
     id: template.id,
-    frames: framesFor(template, page, margin, gap).map(roundBox),
+    frames: framesFor(template, page, margin, gap, side).map(roundBox),
   }));
+}
+
+function pageLayouts(document: PhotoBookDocument, pageId: string, count: number): Layout[] {
+  const side = sideOfPage(document, pageId) ?? "right";
+  return layoutsFor(count, pageSizeOf(document), document.margin, document.gap, side);
 }
 
 function cropOf(frame: Box, aspect: number): number {
@@ -45,11 +54,12 @@ export function bestLayout(
   page: Size,
   margin: number,
   gap: number,
-  exclude: readonly string[] = []
+  exclude: readonly string[] = [],
+  side: Side = "right"
 ): Layout | null {
   let best: Layout | null = null;
   let bestCrop = Infinity;
-  for (const layout of layoutsFor(aspectRatios.length, page, margin, gap)) {
+  for (const layout of layoutsFor(aspectRatios.length, page, margin, gap, side)) {
     if (exclude.includes(layout.id)) continue;
     const crop = layoutCrop(layout, aspectRatios);
     if (crop < bestCrop - 1e-6) {
@@ -69,11 +79,13 @@ const sameBox = (a: Box, b: Box, tolerance = 0.5) =>
   Math.abs(a.w - b.w) < tolerance &&
   Math.abs(a.h - b.h) < tolerance;
 
-export function layoutOfPage(document: PhotoBookDocument, pageId: string): Layout | null {
-  const page = document.pages.find(candidate => candidate.id === pageId);
-  if (page === undefined) return null;
+export function layoutOfPageOn(
+  document: PhotoBookDocument,
+  page: Pick<PhotoBookPage, "items">,
+  side: Side
+): Layout | null {
   const frames = photoItemsOf(page.items);
-  const layouts = layoutsFor(frames.length, pageSizeOf(document), document.margin, document.gap);
+  const layouts = layoutsFor(frames.length, pageSizeOf(document), document.margin, document.gap, side);
   return (
     layouts.find(layout =>
       layout.frames.every((frame, index) => {
@@ -84,15 +96,27 @@ export function layoutOfPage(document: PhotoBookDocument, pageId: string): Layou
   );
 }
 
+export function layoutOfPage(document: PhotoBookDocument, pageId: string): Layout | null {
+  const page = document.pages.find(candidate => candidate.id === pageId);
+  if (page === undefined) return null;
+  return layoutOfPageOn(document, page, sideOfPage(document, pageId) ?? "right");
+}
+
 export function isLayoutPage(document: PhotoBookDocument, pageId: string): boolean {
   const page = document.pages.find(candidate => candidate.id === pageId);
   if (page === undefined) return false;
   return photoItemsOf(page.items).length === 0 || layoutOfPage(document, pageId) !== null;
 }
 
-export function applyLayout(document: PhotoBookDocument, pageId: string, layout: Layout): PhotoBookDocument {
+function onSide(document: PhotoBookDocument, pageId: string, layout: Layout): Layout {
+  const own = pageLayouts(document, pageId, layout.frames.length).find(candidate => candidate.id === layout.id);
+  return own ?? layout;
+}
+
+export function applyLayout(document: PhotoBookDocument, pageId: string, chosen: Layout): PhotoBookDocument {
   const page = document.pages.find(candidate => candidate.id === pageId);
   if (page === undefined) return document;
+  const layout = onSide(document, pageId, chosen);
   const frames = photoItemsOf(page.items);
   const filled = frames.filter(frame => frame.photo_id !== null).length;
   if (filled > layout.frames.length) return document;
@@ -134,8 +158,7 @@ export function emptyFrame(id: string, box: Box): PhotoBookPhotoItem {
 export function nextLayout(document: PhotoBookDocument, pageId: string): PhotoBookDocument {
   const page = document.pages.find(candidate => candidate.id === pageId);
   if (page === undefined) return document;
-  const count = photoItemsOf(page.items).length;
-  const layouts = layoutsFor(count, pageSizeOf(document), document.margin, document.gap);
+  const layouts = pageLayouts(document, pageId, photoItemsOf(page.items).length);
   if (layouts.length === 0) return document;
   const current = layoutOfPage(document, pageId);
   const index = current === null ? -1 : layouts.findIndex(layout => layout.id === current.id);

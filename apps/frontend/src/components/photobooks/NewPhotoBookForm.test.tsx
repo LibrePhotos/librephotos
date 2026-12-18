@@ -9,7 +9,7 @@ import { planBook } from "./newBookPlan";
 import { NewPhotoBookForm } from "./NewPhotoBookForm";
 
 vi.mock("./finishedDocument", () => ({
-  finishedDocument: async (document: unknown) => document,
+  finishedDocument: async (plan: { document: unknown }) => plan.document,
 }));
 
 type Answer = Readonly<{ status: number; body: unknown }>;

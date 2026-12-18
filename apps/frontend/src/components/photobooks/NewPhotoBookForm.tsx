@@ -51,7 +51,7 @@ export function NewPhotoBookForm({ source, defaultTitle, onCancel, onCreated }: 
     setFailure(null);
     setWorking(true);
     try {
-      const document = await finishedDocument(planBook(source.photos, values).document);
+      const document = await finishedDocument(planBook(source.photos, values));
       const book = await create.mutateAsync({ title: values.title.trim(), document });
       if (source.albumId !== undefined) rememberBookAlbum(book.id, source.albumId);
       writeChoices(values);

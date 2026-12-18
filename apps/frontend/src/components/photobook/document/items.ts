@@ -7,7 +7,17 @@ import {
 import { PHOTO_BOOK_COLOURS } from "../../../theme/palette";
 import { pageSizeOf, roundMm, type Box } from "../layout/sizes";
 import { facingPage, sideAtCentre, sideOfIndex } from "../layout/spreads";
-import { clamp, COORDINATE_LIMIT, findPage, mapItems, mapPages, MIN_ITEM_MM, replacePage, updateItem } from "./edit";
+import {
+  clamp,
+  COORDINATE_LIMIT,
+  cutText,
+  findPage,
+  mapItems,
+  mapPages,
+  MIN_ITEM_MM,
+  replacePage,
+  updateItem,
+} from "./edit";
 import { freeId, takenIds } from "./ids";
 import { findItem } from "./query";
 
@@ -110,7 +120,7 @@ export function editText(document: PhotoBookDocument, id: string, patch: TextPat
     const next = { ...item, ...patch };
     return {
       ...next,
-      text: next.text.slice(0, 2000),
+      text: cutText(next.text),
       size: Math.round(clamp(next.size, 6, 200) * 10) / 10,
       colour: /^#[0-9a-f]{6}$/.test(next.colour.toLowerCase()) ? next.colour.toLowerCase() : item.colour,
       h: length(next.h, 1),

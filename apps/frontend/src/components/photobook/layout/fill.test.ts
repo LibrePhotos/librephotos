@@ -1,7 +1,15 @@
 import { PhotoBookDocument } from "@librephotos/api-client";
 import { describe, expect, it } from "vitest";
+import { fitTitle } from "../document/textFit";
+import { layoutText } from "../text/layout";
 import { fillBook, type FillOptions, type FillPhoto } from "./fill";
 import { layoutOfPage } from "./layouts";
+import { pageSizeOf } from "./sizes";
+
+function must<T>(value: T | undefined): T {
+  if (value === undefined) throw new Error("missing");
+  return value;
+}
 
 function photos(count: number): FillPhoto[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -24,7 +32,7 @@ const options: FillOptions = {
 };
 
 describe("fillBook", () => {
-  it("makes a valid book with a cover, every photo once and a back page", () => {
+  it("makes a valid book with a cover and every photo once", () => {
     const input = photos(12);
     const { document, placed, skipped } = fillBook(input, options);
     expect(PhotoBookDocument.parse(document)).toEqual(document);
@@ -32,13 +40,16 @@ describe("fillBook", () => {
     expect(skipped).toBe(0);
     const cover = document.pages[0];
     expect(cover?.items.map(item => item.kind)).toEqual(["photo", "text"]);
-    expect(cover?.items[0]).toMatchObject({ x: -3, y: -3 });
+    expect(cover?.items[0]).toMatchObject({ x: 0, y: -3, w: 300 });
     const used = document.pages.flatMap(page =>
       page.items.flatMap(item => (item.kind === "photo" ? [item.photo_id] : []))
     );
     expect(new Set(used).size).toBe(12);
-    expect(document.pages.at(-1)?.items).toEqual([expect.objectContaining({ kind: "text", text: "2024" })]);
-    for (const page of document.pages.slice(1, -1)) expect(layoutOfPage(document, page.id)).not.toBeNull();
+    expect(document.pages.at(-1)?.items).toEqual([
+      expect.objectContaining({ kind: "photo" }),
+      expect.objectContaining({ kind: "text", text: "2024" }),
+    ]);
+    for (const page of document.pages.slice(1)) expect(layoutOfPage(document, page.id)).not.toBeNull();
   });
 
   it("is deterministic and keeps the date order", () => {
@@ -81,6 +92,58 @@ describe("fillBook", () => {
     const dense = fillBook(photos(500), { ...options, density: "dense" });
     expect(dense.skipped).toBe(0);
     expect(new Blob([JSON.stringify(dense.document)]).size).toBeLessThan(512 * 1024);
+  });
+
+  it("ends on photos, never on a blank page, with an even page count when it can", () => {
+    for (const count of [1, 2, 3, 7, 12, 60]) {
+      for (const dated of [true, false]) {
+        for (const density of ["airy", "balanced", "dense"] as const) {
+          const input = photos(count).map(photo => (dated ? photo : { ...photo, takenAt: null }));
+          const { document } = fillBook(input, { ...options, density });
+          for (const page of document.pages.slice(1)) {
+            expect(page.items.some(item => item.kind === "photo" && item.photo_id !== null)).toBe(true);
+          }
+          if (count > 1) expect(document.pages.length % 2).toBe(0);
+          const last = must(document.pages.at(-1));
+          const years = last.items.filter(item => item.kind === "text");
+          const single = last.items.filter(item => item.kind === "photo").length === 1;
+          if (dated && count > 1 && single) expect(years).toEqual([expect.objectContaining({ text: "2024" })]);
+          if (!dated && count > 1) expect(years).toEqual([]);
+        }
+      }
+    }
+  });
+
+  it("scales the cover title with the page and puts the face in the frame", () => {
+    const square30 = fillBook(photos(3), { ...options, size: "square-30" }).document;
+    const square21 = fillBook(photos(3), { ...options, size: "square-21" }).document;
+    const titleOf = (document: PhotoBookDocument) => must(document.pages[0]).items.find(item => item.kind === "text");
+    expect(titleOf(square30)).toMatchObject({ size: 60 });
+    expect(titleOf(square21)).toMatchObject({ size: 42 });
+    const faced = fillBook(
+      photos(3).map(photo => ({ ...photo, focus: { x: 0.25, y: 0.2 } })),
+      options
+    ).document.pages.flatMap(page => page.items.filter(item => item.kind === "photo"));
+    for (const frame of faced) expect(frame).toMatchObject({ focus_x: 0.25, focus_y: 0.2 });
+    const plain = fillBook(photos(3), options).document.pages.flatMap(page =>
+      page.items.filter(item => item.kind === "photo")
+    );
+    for (const frame of plain) expect(frame).toMatchObject({ focus_x: 0.5, focus_y: 0.38 });
+  });
+
+  it("grows a long cover title upwards and keeps it on the page in at most three lines", () => {
+    const measure = (text: string, _look: unknown, px: number) => text.length * 0.55 * px;
+    for (const size of ["square-21", "square-30", "a4-portrait"] as const) {
+      for (const title of ["Summer", "A long summer by the sea with friends", "x ".repeat(100)]) {
+        const plan = fillBook(photos(5), { ...options, size, title });
+        const fitted = fitTitle(plan.document, must(plan.titleId ?? undefined), measure);
+        const item = must(must(fitted.pages[0]).items.find(entry => entry.id === plan.titleId));
+        const page = pageSizeOf(fitted);
+        expect(item.y + item.h).toBeLessThanOrEqual(page.h - 12 + 0.01);
+        expect(item.y).toBeGreaterThan(0);
+        if (item.kind === "text") expect(layoutText(item, measure).lines.length).toBeLessThanOrEqual(3);
+      }
+    }
   });
 
   it("makes a cover with only the title when there are no photos", () => {

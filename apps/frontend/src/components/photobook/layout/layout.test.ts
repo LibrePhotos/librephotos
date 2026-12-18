@@ -29,6 +29,7 @@ const photoInfo = (width: number | null, height: number | null) => ({
   place: null,
   caption: null,
   available: true,
+  focus: null,
 });
 
 describe("sizes", () => {
@@ -142,7 +143,13 @@ describe("layouts", () => {
         for (const layout of layouts) {
           expect(layout.frames).toHaveLength(count);
           if (layout.id === "full-bleed") {
-            expect(layout.frames[0]).toEqual({ x: -3, y: -3, w: size.w + 6, h: size.h + 6 });
+            expect(layout.frames[0]).toEqual({ x: 0, y: -3, w: size.w + 3, h: size.h + 6 });
+            expect(layoutsFor(count, size, 12, 4, "left")[0]?.frames[0]).toEqual({
+              x: -3,
+              y: -3,
+              w: size.w + 3,
+              h: size.h + 6,
+            });
             continue;
           }
           const right = Math.max(...layout.frames.map(frame => frame.x + frame.w));
@@ -151,6 +158,21 @@ describe("layouts", () => {
           expect(right).toBeCloseTo(size.w - 12, 1);
           expect(top).toBeCloseTo(12, 1);
           for (const frame of layout.frames) expect(Math.min(frame.w, frame.h)).toBeGreaterThan(20);
+        }
+      }
+    }
+  });
+
+  it("never lets a frame of any layout cross the fold", () => {
+    for (const size of sizes) {
+      for (const margin of [0, 12]) {
+        for (let count = 1; count <= 6; count++) {
+          for (const frame of layoutsFor(count, size, margin, 4, "left").flatMap(layout => layout.frames)) {
+            expect(frame.x + frame.w).toBeLessThanOrEqual(size.w);
+          }
+          for (const frame of layoutsFor(count, size, margin, 4, "right").flatMap(layout => layout.frames)) {
+            expect(frame.x).toBeGreaterThanOrEqual(0);
+          }
         }
       }
     }

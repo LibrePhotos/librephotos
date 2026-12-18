@@ -6,8 +6,9 @@ import {
   type PhotoBookSize,
 } from "@librephotos/api-client";
 import { PHOTO_BOOK_COLOURS } from "../../../theme/palette";
-import { applyLayout, layoutOfPage, layoutsFor } from "../layout/layouts";
+import { applyLayout, layoutOfPage, layoutOfPageOn, layoutsFor } from "../layout/layouts";
 import { pageSizeOf, roundMm } from "../layout/sizes";
+import { sideOfIndex } from "../layout/spreads";
 import { clamp, mapPages } from "./edit";
 import { freeId, takenIds } from "./ids";
 
@@ -27,6 +28,17 @@ export function emptyDocument(size: PhotoBookSize = "a4-landscape"): PhotoBookDo
 
 export type PageResult = Readonly<{ document: PhotoBookDocument; id: string | null }>;
 
+function keepLayouts(before: PhotoBookDocument, after: PhotoBookDocument): PhotoBookDocument {
+  if (after === before) return after;
+  const sides = new Map(before.pages.map((page, index) => [page.id, sideOfIndex(index)]));
+  return after.pages.reduce((current, page, index) => {
+    const side = sides.get(page.id);
+    if (side === undefined || side === sideOfIndex(index)) return current;
+    const layout = layoutOfPage(before, page.id);
+    return layout === null ? current : applyLayout(current, page.id, layout);
+  }, after);
+}
+
 function withFreshIds(page: PhotoBookPage, taken: Set<string>): PhotoBookPage {
   return {
     ...page,
@@ -42,7 +54,10 @@ export function addPage(document: PhotoBookDocument, index: number, page?: Photo
   const template = page ?? { id: "p", background: neighbour?.background ?? PHOTO_BOOK_COLOURS.paper, items: [] };
   const fresh = withFreshIds(template, takenIds(document));
   const pages = [...document.pages.slice(0, at), fresh, ...document.pages.slice(at)];
-  return { document: { ...document, pages }, id: fresh.id };
+  const added = keepLayouts(document, { ...document, pages });
+  const copied =
+    page === undefined ? null : (layoutOfPageOn(document, page, "left") ?? layoutOfPageOn(document, page, "right"));
+  return { document: copied === null ? added : applyLayout(added, fresh.id, copied), id: fresh.id };
 }
 
 export function duplicatePage(document: PhotoBookDocument, pageId: string): PageResult {
@@ -56,7 +71,7 @@ export function removePages(document: PhotoBookDocument, pageIds: readonly strin
   const remove = new Set(pageIds);
   const pages = document.pages.filter(page => !remove.has(page.id));
   if (pages.length === document.pages.length || pages.length === 0) return document;
-  return { ...document, pages };
+  return keepLayouts(document, { ...document, pages });
 }
 
 export function movePage(document: PhotoBookDocument, pageId: string, toIndex: number): PhotoBookDocument {
@@ -66,7 +81,7 @@ export function movePage(document: PhotoBookDocument, pageId: string, toIndex: n
   const rest = document.pages.filter(other => other.id !== pageId);
   const to = clamp(Math.round(toIndex), 0, rest.length);
   if (to === from) return document;
-  return { ...document, pages: [...rest.slice(0, to), page, ...rest.slice(to)] };
+  return keepLayouts(document, { ...document, pages: [...rest.slice(0, to), page, ...rest.slice(to)] });
 }
 
 export function setBackground(

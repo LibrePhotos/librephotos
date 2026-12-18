@@ -1,8 +1,23 @@
-import type { PhotoBookDocument, PhotoBookItem, PhotoBookPage } from "@librephotos/api-client";
+import {
+  PHOTO_BOOK_MAX_TEXT,
+  type PhotoBookDocument,
+  type PhotoBookItem,
+  type PhotoBookPage,
+} from "@librephotos/api-client";
 
 export const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 export const COORDINATE_LIMIT = 1000;
 export const MIN_ITEM_MM = 5;
+
+export function cutText(text: string): string {
+  if (text.length <= PHOTO_BOOK_MAX_TEXT) return text;
+  let kept = "";
+  for (const character of text) {
+    if (kept.length + character.length > PHOTO_BOOK_MAX_TEXT) break;
+    kept += character;
+  }
+  return kept;
+}
 
 function shallowEqual(a: object, b: object): boolean {
   const left = Object.entries(a);

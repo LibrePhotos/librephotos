@@ -88,6 +88,9 @@ export const PhotoBookDocument = z
   });
 export type PhotoBookDocument = z.infer<typeof PhotoBookDocument>;
 
+export const PhotoBookFocus = z.object({ x: between(0, 1), y: between(0, 1) });
+export type PhotoBookFocus = z.infer<typeof PhotoBookFocus>;
+
 export const PhotoBookPhoto = z.object({
   image_hash: z.string(),
   thumbnail_version: z.number(),
@@ -97,6 +100,7 @@ export const PhotoBookPhoto = z.object({
   place: z.string().nullable(),
   caption: z.string().nullable(),
   available: z.boolean(),
+  focus: PhotoBookFocus.nullable(),
 });
 export type PhotoBookPhoto = z.infer<typeof PhotoBookPhoto>;
 

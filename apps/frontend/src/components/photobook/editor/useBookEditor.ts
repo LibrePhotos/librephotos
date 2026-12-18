@@ -62,7 +62,7 @@ export function useBookEditor(book: PhotoBook, reload: () => Promise<PhotoBook |
       const known = await addPhotos(photoIds);
       const entries = photoIds
         .filter(id => known[id] !== undefined)
-        .map(id => ({ id, aspectRatio: aspectFrom(known[id]) }));
+        .map(id => ({ id, aspectRatio: aspectFrom(known[id]), focus: known[id]?.focus ?? null }));
       const current = latest.current.document;
       const result = addPhotoItems(current, pageId, entries, id => aspectFrom(known[id]), at);
       if (result.ids.length > 0) {

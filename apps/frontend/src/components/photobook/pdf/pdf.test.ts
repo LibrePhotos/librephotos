@@ -43,6 +43,7 @@ const photos = {
     place: null,
     caption: null,
     available: true,
+    focus: null,
   },
 };
 

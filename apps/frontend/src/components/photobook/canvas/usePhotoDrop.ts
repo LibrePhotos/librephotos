@@ -60,9 +60,9 @@ export function usePhotoDrop(model: StageModel, stage: RefObject<HTMLDivElement 
       const frameId = at.frame.item.id;
       void editor
         .addPhotos([photoId])
-        .then(() =>
+        .then(known =>
           editor.commands.change(
-            document => setPhoto(document, frameId, photoId),
+            document => setPhoto(document, frameId, photoId, known[photoId]),
             selectItems(editor.document, editor.selection, [frameId])
           )
         );

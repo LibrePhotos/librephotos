@@ -1,7 +1,7 @@
 export type Density = "airy" | "balanced" | "dense";
 
 export type GroupPhoto = Readonly<{ id: string; aspect: number }>;
-export type Group = Readonly<{ photos: readonly GroupPhoto[]; alone: boolean }>;
+export type Group = Readonly<{ photos: readonly GroupPhoto[]; alone: boolean; last?: boolean }>;
 
 const RANGES: Readonly<Record<Density, readonly [number, number]>> = {
   airy: [1, 2],
@@ -70,4 +70,38 @@ export function groupPhotos(
     rest = rest.slice(take);
   }
   return balanceEnd(groups, density);
+}
+
+function splitGroup(groups: readonly Group[], index: number): Group[] {
+  const group = groups[index];
+  if (group === undefined) return [...groups];
+  const half = Math.ceil(group.photos.length / 2);
+  return [
+    ...groups.slice(0, index),
+    { photos: group.photos.slice(0, half), alone: false },
+    { photos: group.photos.slice(half), alone: false },
+    ...groups.slice(index + 1),
+  ];
+}
+
+function withLastSingle(groups: readonly Group[]): Group[] {
+  const last = groups.at(-1);
+  if (last === undefined || last.photos.length !== 1) return [...groups];
+  return [...groups.slice(0, -1), { photos: last.photos, alone: false, last: true }];
+}
+
+export function evenGroups(groups: readonly Group[]): Group[] {
+  if (groups.length % 2 === 1) return withLastSingle(groups);
+  const last = groups.at(-1);
+  if (last === undefined) return [];
+  if (last.photos.length > 1) {
+    const photos = last.photos.slice(0, -1);
+    const single = last.photos.slice(-1);
+    return withLastSingle([...groups.slice(0, -1), { photos, alone: false }, { photos: single, alone: false }]);
+  }
+  const splittable = groups.findLastIndex(group => group.photos.length > 1);
+  if (splittable >= 0) return withLastSingle(splitGroup(groups, splittable));
+  const previous = groups.at(-2);
+  if (previous === undefined) return withLastSingle(groups);
+  return [...groups.slice(0, -2), { photos: [...previous.photos, ...last.photos], alone: false }];
 }

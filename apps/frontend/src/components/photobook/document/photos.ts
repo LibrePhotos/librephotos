@@ -1,29 +1,40 @@
 import {
   PHOTO_BOOK_MAX_ITEMS,
   type PhotoBookDocument,
+  type PhotoBookFocus,
   type PhotoBookItem,
   type PhotoBookPhotoItem,
 } from "@librephotos/api-client";
+import { defaultFocus, type FocusSource } from "../layout/focus";
 import { applyLayout, bestLayout, emptyFrame, isLayoutPage, MAX_LAYOUT_PHOTOS } from "../layout/layouts";
 import { pageSizeOf, roundMm, type Point } from "../layout/sizes";
+import { sideOfPage } from "../layout/spreads";
 import { clamp, findPage, mapPages, replacePage, updateItem } from "./edit";
 import { freeId, takenIds } from "./ids";
 import type { ItemsResult } from "./items";
 import { findItem } from "./query";
 
-export type NewPhoto = Readonly<{ id: string; aspectRatio: number | null }>;
+export type NewPhoto = Readonly<{ id: string; aspectRatio: number | null; focus?: PhotoBookFocus | null }>;
 export type AspectOf = (photoId: string) => number | null;
 
-const CENTRE = { focus_x: 0.5, focus_y: 0.5, zoom: 1 } as const;
+const placed = (photo: FocusSource) => ({ ...defaultFocus(photo), zoom: 1 });
+const focusOf = (photo: NewPhoto): FocusSource => ({ focus: photo.focus ?? null });
 const fraction = (value: number) => Math.round(clamp(value, 0, 1) * 10000) / 10000;
 
 function photoPatch(item: PhotoBookItem, patch: Partial<PhotoBookPhotoItem>): PhotoBookItem {
   return item.kind === "photo" ? { ...item, ...patch } : item;
 }
 
-export function setPhoto(document: PhotoBookDocument, itemId: string, photoId: string | null): PhotoBookDocument {
+export function setPhoto(
+  document: PhotoBookDocument,
+  itemId: string,
+  photoId: string | null,
+  photo: FocusSource
+): PhotoBookDocument {
   return updateItem(document, itemId, item =>
-    item.kind === "photo" && item.photo_id === photoId ? item : photoPatch(item, { photo_id: photoId, ...CENTRE })
+    item.kind === "photo" && item.photo_id === photoId
+      ? item
+      : photoPatch(item, { photo_id: photoId, ...placed(photo) })
   );
 }
 
@@ -99,6 +110,7 @@ function freeFrames(
     return {
       ...emptyFrame(freeId("f", taken), { x: roundMm(x), y: roundMm(y), w: roundMm(w), h: roundMm(h) }),
       photo_id: photo.id,
+      ...defaultFocus(focusOf(photo)),
     };
   });
 }
@@ -119,12 +131,16 @@ function fillLayoutPage(
     const photo = queue.shift();
     if (photo === undefined) return item;
     ids.push(item.id);
-    return { ...item, photo_id: photo.id, ...CENTRE };
+    return { ...item, photo_id: photo.id, ...placed(focusOf(photo)) };
   });
   const frames = items.filter(item => item.kind === "photo").length;
   if (frames + queue.length > MAX_LAYOUT_PHOTOS) return null;
   for (const photo of queue) {
-    const frame = { ...emptyFrame(freeId("f", taken), { x: 0, y: 0, w: 1, h: 1 }), photo_id: photo.id };
+    const frame = {
+      ...emptyFrame(freeId("f", taken), { x: 0, y: 0, w: 1, h: 1 }),
+      photo_id: photo.id,
+      ...defaultFocus(focusOf(photo)),
+    };
     ids.push(frame.id);
     items.push(frame);
   }
@@ -132,7 +148,8 @@ function fillLayoutPage(
   const aspects = items.flatMap(item =>
     item.kind === "photo" ? [item.photo_id === null ? 0 : (aspectOf(item.photo_id) ?? 0)] : []
   );
-  const layout = bestLayout(aspects, pageSizeOf(document), document.margin, document.gap, ["full-bleed"]);
+  const side = sideOfPage(document, pageId) ?? "right";
+  const layout = bestLayout(aspects, pageSizeOf(document), document.margin, document.gap, ["full-bleed"], side);
   return { document: layout === null ? filled : applyLayout(filled, pageId, layout), ids };
 }
 

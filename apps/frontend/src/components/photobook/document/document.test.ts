@@ -1,6 +1,7 @@
 import { PhotoBookDocument, type PhotoBookItem, type PhotoBookPage } from "@librephotos/api-client";
 import { describe, expect, it } from "vitest";
-import { layoutOfPage } from "../layout/layouts";
+import { applyLayout, layoutOfPage, layoutsFor } from "../layout/layouts";
+import { pageSizeOf } from "../layout/sizes";
 import { addTextItem, arrange, duplicateItems, editText, moveItems, removeItems, resizeItem } from "./items";
 import {
   addPage,
@@ -58,6 +59,28 @@ describe("pages", () => {
     expect(movePage(moved, "p1", 1)).toBe(moved);
     expect(removePages(moved, ["p1", must(copied.id)])).toBe(moved);
     expect(removePages(moved, ["p1"]).pages).toHaveLength(1);
+  });
+
+  it("keeps a full-bleed page at the fold when it changes side", () => {
+    const start = book(page("c"), page("l"), page("x", [frame("big", A)]));
+    const bleed = must(layoutsFor(1, pageSizeOf(start), start.margin, start.gap)[0]);
+    const laid = applyLayout(start, "x", bleed);
+    const size = pageSizeOf(laid);
+    expect(must(findItem(laid, "big")).item).toMatchObject({ x: 0, w: size.w + 3 });
+    const moved = movePage(laid, "x", 1);
+    expect(must(findItem(moved, "big")).item).toMatchObject({ x: -3, w: size.w + 3 });
+    expect(layoutOfPage(moved, "x")?.id).toBe("full-bleed");
+    const back = movePage(moved, "x", 2);
+    expect(must(findItem(back, "big")).item).toMatchObject({ x: 0, w: size.w + 3 });
+    const removed = removePages(moved, ["c"]);
+    expect(must(findItem(removed, "big")).item).toMatchObject({ x: 0 });
+    const inserted = addPage(moved, 0).document;
+    expect(must(findItem(inserted, "big")).item).toMatchObject({ x: 0 });
+    const copy = duplicatePage(moved, "x");
+    const copied = must(must(copy.document.pages.find(p => p.id === copy.id)).items[0]);
+    expect(copied).toMatchObject({ x: 0, w: size.w + 3 });
+    const free = book(page("c"), page("l"), page("r", [frame("drag", A, { x: -40, y: 10, w: 80, h: 40 })]));
+    expect(must(findItem(movePage(free, "r", 1), "drag")).item).toMatchObject({ x: -40 });
   });
 
   it("refuses a page past 200", () => {
@@ -122,9 +145,11 @@ describe("photos", () => {
 
   it("sets, swaps and adjusts photos", () => {
     const doc = book(page("a", [frame("f1", A)]), page("b", [frame("f2", B)]));
-    const set = setPhoto(doc, "f1", C);
-    expect(must(findItem(set, "f1")).item).toMatchObject({ photo_id: C, focus_x: 0.5, zoom: 1 });
-    expect(setPhoto(set, "f1", C)).toBe(set);
+    const set = setPhoto(doc, "f1", C, undefined);
+    expect(must(findItem(set, "f1")).item).toMatchObject({ photo_id: C, focus_x: 0.5, focus_y: 0.38, zoom: 1 });
+    expect(setPhoto(set, "f1", C, undefined)).toBe(set);
+    const faced = setPhoto(doc, "f1", C, { focus: { x: 0.2, y: 0.7 } });
+    expect(must(findItem(faced, "f1")).item).toMatchObject({ photo_id: C, focus_x: 0.2, focus_y: 0.7 });
     const swapped = swapPhotos(doc, "f1", "f2");
     expect(must(findItem(swapped, "f1")).item).toMatchObject({ photo_id: B });
     expect(must(findItem(swapped, "f2")).item).toMatchObject({ photo_id: A, focus_x: 0.3 });
