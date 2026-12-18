@@ -1,0 +1,78 @@
+.sheet {
+  position: relative;
+  overflow: hidden;
+  flex: none;
+  contain: layout paint;
+}
+
+.paper {
+  position: absolute;
+}
+
+.staticItem {
+  position: absolute;
+  pointer-events: none;
+}
+
+.photoFrame,
+.emptyFrame,
+.missingFrame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.emptyFrame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--app-book-empty);
+  color: var(--app-book-empty-icon);
+}
+
+.missingFrame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--app-book-missing);
+  color: var(--app-book-empty-icon);
+}
+
+.picture {
+  position: absolute;
+  max-width: none;
+  user-select: none;
+  pointer-events: none;
+}
+
+.textBox {
+  position: absolute;
+  inset: 0;
+}
+
+.textBox[data-hidden] {
+  visibility: hidden;
+}
+
+.textLine {
+  position: absolute;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.fold {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 4%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background: linear-gradient(
+    to right,
+    transparent,
+    var(--app-scrim-black-6) 40%,
+    var(--app-scrim-black-15) 50%,
+    var(--app-scrim-black-6) 60%,
+    transparent
+  );
+}

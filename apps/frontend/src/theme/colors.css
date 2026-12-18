@@ -94,6 +94,15 @@
   --app-video-music-text: var(--mantine-color-teal-1);
   --app-video-missing-bg: #3b1214;
   --app-video-missing-edge: var(--mantine-color-red-6);
+  --app-book-workspace: #0e0f11;
+  --app-book-selection: var(--mantine-primary-color-4);
+  --app-book-snap: var(--mantine-color-pink-5);
+  --app-book-margin: var(--mantine-color-cyan-5);
+  --app-book-bleed: var(--mantine-color-red-5);
+  --app-book-warning: var(--mantine-color-orange-5);
+  --app-book-empty: #ebe8e3;
+  --app-book-empty-icon: #8f8a82;
+  --app-book-missing: #d6d2cb;
 }
 
 /*
