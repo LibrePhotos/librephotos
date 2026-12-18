@@ -125,7 +125,8 @@ texte pour écrire de nouveau dedans. La barre d’outils change la police (Sans
 la taille, la couleur, le gras, l’italique et l’alignement. Un texte que vous videz est supprimé.
 
 **Légende** sur une photo sélectionnée écrit dessous sa date, son lieu ou sa description, d’après
-ce que LibrePhotos sait de la photo. **Votre légende** est une légende que vous tapez vous-même.
+ce que LibrePhotos sait de la photo. **Votre légende** est une légende que vous tapez vous-même. Activer **Date**, **Lieu** ou
+**Description** remplace une légende tapée par ce texte ; annuler ramène la vôtre.
 
 ### Mises en page et Mélanger {#layouts-and-shuffle}
 

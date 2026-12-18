@@ -127,7 +127,8 @@ den du leerst, wird entfernt.
 
 **Bildunterschrift** an einem ausgewählten Foto schreibt sein Datum, seinen Ort oder seine
 Beschreibung darunter, aus dem, was LibrePhotos über das Foto weiß. **Deine Bildunterschrift** ist
-eine Bildunterschrift, die du selbst tippst.
+eine Bildunterschrift, die du selbst tippst. Schaltest du **Datum**, **Ort** oder **Beschreibung**
+ein, ersetzt dieser Text eine getippte Bildunterschrift; Rückgängig holt deine zurück.
 
 ### Layouts und Mischen {#layouts-and-shuffle}
 

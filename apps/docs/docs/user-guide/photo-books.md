@@ -116,7 +116,8 @@ to undo. Double-click a text to type in it again. The toolbar changes the font (
 Handwriting), the size, the colour, bold, italic and the alignment. A text you empty is removed.
 
 **Caption** on a selected photo writes its date, its place or its description under it, from what
-LibrePhotos knows about the photo. **Your caption** is a caption you type yourself.
+LibrePhotos knows about the photo. **Your caption** is a caption you type yourself. Turning on **Date**, **Place** or **Description**
+puts that text in place of a caption you typed; undo brings yours back.
 
 ### Layouts and Shuffle {#layouts-and-shuffle}
 
