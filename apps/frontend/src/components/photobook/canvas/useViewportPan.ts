@@ -115,7 +115,11 @@ export function useViewportPan(viewport: RefObject<HTMLDivElement | null>, zoom:
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== " " || typing(event.target)) return;
-      space = event.type === "keydown";
+      const down = event.type === "keydown";
+      if (down && !space && !element.matches(":hover")) return;
+      if (!down && !space) return;
+      event.preventDefault();
+      space = down;
       if (space) element.dataset.panning = "";
       else delete element.dataset.panning;
     };
