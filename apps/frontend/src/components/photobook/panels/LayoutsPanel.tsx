@@ -8,6 +8,7 @@ import { useBook } from "../editor/EditorContext";
 import { showSpread } from "../editor/selection";
 import { applyLayout, layoutOfPage, layoutsFor, MAX_LAYOUT_PHOTOS, nextLayout, type Layout } from "../layout/layouts";
 import { pageSizeOf } from "../layout/sizes";
+import { sideOfPage } from "../layout/spreads";
 import { activePage, spreadPageIds } from "../toolbar/selected";
 import { useBookView } from "../workspace/BookViewContext";
 import { LayoutDiagram } from "./LayoutDiagram";
@@ -55,7 +56,7 @@ function LayoutChoice({
   const filled = (page?.items ?? []).filter(item => item.kind === "photo" && item.photo_id !== null).length;
   const reason = filled > layout.frames.length ? t("photoBookEditor.panels.tooManyPhotos", { count: filled }) : null;
   return (
-    <DisabledReason reason={reason}>
+    <DisabledReason reason={reason} position="bottom">
       <UnstyledButton
         className={classes.layout}
         data-current={current || undefined}
@@ -78,6 +79,7 @@ export function LayoutsPanel() {
   const size = pageSizeOf(document);
   const current = pageId === null ? null : layoutOfPage(document, pageId);
   const currentCount = current?.frames.length ?? 0;
+  const side = (pageId === null ? null : sideOfPage(document, pageId)) ?? "right";
   const shuffleReason =
     pageId === null || nextLayout(document, pageId) === document ? t("photoBookEditor.toolbar.noOtherLayout") : null;
   return (
@@ -106,7 +108,7 @@ export function LayoutsPanel() {
           <div key={count} className={classes.group}>
             <SectionLabel>{t("photoBookEditor.panels.photoCount", { count })}</SectionLabel>
             <div className={classes.layouts}>
-              {layoutsFor(count, size, document.margin, document.gap).map((layout, index) => (
+              {layoutsFor(count, size, document.margin, document.gap, side).map((layout, index) => (
                 <LayoutChoice
                   key={layout.id}
                   number={index + 1}

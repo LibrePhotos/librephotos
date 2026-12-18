@@ -63,7 +63,7 @@ export function BackgroundPanel() {
             const look: CSSProperties = { background: swatch.colour };
             const chosen = current === swatch.colour;
             return (
-              <Tooltip key={swatch.key} label={t(swatch.key)}>
+              <Tooltip key={swatch.key} label={t(swatch.key)} position="bottom">
                 <UnstyledButton
                   className={classes.swatch}
                   style={look}

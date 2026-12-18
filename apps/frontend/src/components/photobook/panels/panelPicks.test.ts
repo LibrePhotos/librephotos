@@ -52,15 +52,17 @@ describe("click on a photo", () => {
 describe("new text", () => {
   it("never lands on top of an earlier one", () => {
     let document = book;
-    const spots = new Set<string>();
     for (let index = 0; index < 5; index += 1) {
-      const spot = newTextSpot(document, "p2", 11);
+      const spot = newTextSpot(document, "p2", 28);
       expect(spot).not.toBeNull();
       if (spot === null) return;
-      spots.add(`${spot.x}:${spot.y}`);
-      document = addTextItem(document, "p2", { ...spot, size: 11 }).document;
+      document = addTextItem(document, "p2", { ...spot, size: 28 }).document;
     }
-    expect(spots.size).toBe(5);
+    const boxes = document.pages[2]?.items ?? [];
+    expect(boxes).toHaveLength(5);
+    boxes.forEach((a, i) =>
+      boxes.slice(i + 1).forEach(b => expect(a.y + a.h <= b.y || b.y + b.h <= a.y || a.x !== b.x).toBe(true))
+    );
     expect(newTextSpot(document, "missing", 11)).toBeNull();
   });
 });
