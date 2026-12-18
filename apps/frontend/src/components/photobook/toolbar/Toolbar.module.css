@@ -141,3 +141,10 @@
   height: 44px;
   min-height: 44px;
 }
+
+@media (pointer: coarse) {
+  .touchSliders :global(.mantine-Slider-thumb) {
+    width: 24px;
+    height: 24px;
+  }
+}

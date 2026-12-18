@@ -293,3 +293,10 @@
     transition: none;
   }
 }
+
+@media (pointer: coarse) {
+  .stack :global(.mantine-Slider-thumb) {
+    width: 24px;
+    height: 24px;
+  }
+}

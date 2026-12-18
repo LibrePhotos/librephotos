@@ -112,13 +112,21 @@ function SizeField({ item, compact }: Readonly<{ item: PhotoBookTextItem; compac
   );
 }
 
-function ColourButton({ item }: Readonly<{ item: PhotoBookTextItem }>) {
+const PHONE_PICKER_PX = 330;
+
+function ColourButton({ item, compact }: Readonly<{ item: PhotoBookTextItem; compact: boolean }>) {
   const { t } = useTranslation();
   const change = useTextChange(item);
   const [opened, { toggle, close }] = useDisclosure(false);
   const swatch: CSSProperties = { background: item.colour };
   return (
-    <Popover trapFocus opened={opened} onChange={open => (open ? undefined : close())} position="bottom">
+    <Popover
+      trapFocus
+      opened={opened}
+      onChange={open => (open ? undefined : close())}
+      position="bottom"
+      width={compact ? PHONE_PICKER_PX : undefined}
+    >
       <Popover.Target>
         <Tooltip label={t("photoBookEditor.toolbar.colour")}>
           <ActionIcon
@@ -136,6 +144,7 @@ function ColourButton({ item }: Readonly<{ item: PhotoBookTextItem }>) {
       <Popover.Dropdown onKeyDown={keepEscape}>
         <ColorPicker
           format="hex"
+          fullWidth={compact}
           value={item.colour}
           swatches={[...PHOTO_BOOK_TEXT_SWATCHES]}
           swatchesPerRow={6}
@@ -159,7 +168,7 @@ export function TextTools({ item, compact }: Readonly<{ item: PhotoBookTextItem;
     <>
       <FontSelect item={item} compact={compact} />
       <SizeField item={item} compact={compact} />
-      <ColourButton item={item} />
+      <ColourButton item={item} compact={compact} />
       <ToolButton
         label={t("photoBookEditor.toolbar.bold")}
         icon={<IconBold size={18} />}
