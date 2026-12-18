@@ -57,13 +57,13 @@ Le menu du compte affiche les mêmes touches à côté de ses pages, et **Raccou
 |-----|--------|
 | `Ctrl` + `z` | Annuler |
 | `Ctrl` + `Shift` + `z` ou `Ctrl` + `y` | Rétablir |
-| `Suppr` ou `Retour arrière` | Supprimer la sélection |
+| `Delete` ou `Backspace` | Supprimer la sélection |
 | `Ctrl` + `d` | Dupliquer la sélection |
 | `Ctrl` + `c` / `Ctrl` + `v` | Copier / coller la sélection, aussi sur une autre double page |
 | `←` `→` `↑` `↓` | Déplacer la sélection de 1 mm ; sans sélection, `←` / `→` vont à la double page précédente / suivante |
 | `Shift` + flèche | Déplacer la sélection de 10 mm |
 | `Shift` + `Alt` + flèche | Rendre la sélection plus large, plus étroite, plus haute ou plus basse de 1 mm |
-| `Page préc.` / `Page suiv.` ou `Alt` + `←` / `→` | Double page précédente / suivante |
+| `Page Up` / `Page Down` ou `Alt` + `←` / `→` | Double page précédente / suivante |
 | `Ctrl` + `a` | Tout sélectionner sur la double page |
 | `Enter` | Écrire dans le texte sélectionné, ou déplacer la photo sélectionnée dans son cadre |
 | `t` | Ajouter un texte |
@@ -71,6 +71,6 @@ Le menu du compte affiche les mêmes touches à côté de ses pages, et **Raccou
 | `+` / `-` | Zoomer / dézoomer |
 | `0` | Ajuster la double page à la fenêtre |
 | `Escape` | Arrêter la saisie ou le déplacement d’une photo dans son cadre, puis ne plus rien sélectionner |
-| `Espace` + glisser | Déplacer la vue |
+| `Space` + glisser | Déplacer la vue |
 
 `?` affiche aussi ces touches dans l’éditeur.

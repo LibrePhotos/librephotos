@@ -57,13 +57,13 @@ Das Kontomenü zeigt dieselben Tasten neben seinen Seiten. **Tastenkürzel** dar
 |-----|--------|
 | `Ctrl` + `z` | Rückgängig |
 | `Ctrl` + `Shift` + `z` oder `Ctrl` + `y` | Wiederholen |
-| `Entf` oder `Rücktaste` | Die Auswahl löschen |
+| `Delete` oder `Backspace` | Die Auswahl löschen |
 | `Ctrl` + `d` | Die Auswahl duplizieren |
 | `Ctrl` + `c` / `Ctrl` + `v` | Die Auswahl kopieren / einfügen, auch auf einer anderen Doppelseite |
 | `←` `→` `↑` `↓` | Die Auswahl um 1 mm verschieben; ohne Auswahl gehen `←` / `→` zur vorherigen / nächsten Doppelseite |
 | `Shift` + Pfeiltaste | Die Auswahl um 10 mm verschieben |
 | `Shift` + `Alt` + Pfeiltaste | Die Auswahl 1 mm breiter, schmaler, höher oder niedriger machen |
-| `Bild auf` / `Bild ab` oder `Alt` + `←` / `→` | Vorherige / nächste Doppelseite |
+| `Page Up` / `Page Down` oder `Alt` + `←` / `→` | Vorherige / nächste Doppelseite |
 | `Ctrl` + `a` | Alles auf der Doppelseite auswählen |
 | `Enter` | Im ausgewählten Text schreiben oder das ausgewählte Foto in seinem Rahmen verschieben |
 | `t` | Einen Text hinzufügen |
@@ -71,6 +71,6 @@ Das Kontomenü zeigt dieselben Tasten neben seinen Seiten. **Tastenkürzel** dar
 | `+` / `-` | Hinein- / herauszoomen |
 | `0` | Die Doppelseite ins Fenster einpassen |
 | `Escape` | Das Schreiben oder das Verschieben eines Fotos im Rahmen beenden, dann nichts auswählen |
-| `Leertaste` + Ziehen | Die Ansicht verschieben |
+| `Space` + Ziehen | Die Ansicht verschieben |
 
 `?` zeigt diese Tasten auch im Editor.
