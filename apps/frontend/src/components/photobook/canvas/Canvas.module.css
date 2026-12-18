@@ -191,6 +191,10 @@
   }
 }
 
+.item[data-marked] {
+  outline: 2px solid var(--app-book-selection);
+}
+
 .selection[data-swapping] {
   border-style: dashed;
 }

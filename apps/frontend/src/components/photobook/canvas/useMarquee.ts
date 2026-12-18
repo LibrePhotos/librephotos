@@ -2,6 +2,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import { useBook } from "../editor/EditorContext";
 import { selectItems } from "../editor/selection";
 import type { DragStore } from "./dragStore";
+import { followPointer } from "./followPointer";
 import { marqueeBox, marqueeHits } from "./geometry";
 import { pointIn, type StageModel } from "./stageModel";
 
@@ -25,27 +26,28 @@ export function useMarquee(model: StageModel, stage: RefObject<HTMLDivElement | 
       const start = pointIn(latest.current.model, element, event.clientX, event.clientY);
       const startX = event.clientX;
       const startY = event.clientY;
-      const additive = event.shiftKey;
+      const kept = event.shiftKey ? latest.current.editor.selection.items : [];
       let moved = false;
       const boxAt = (move: PointerEvent) =>
         marqueeBox(start, pointIn(latest.current.model, element, move.clientX, move.clientY));
-      const onMove = (move: PointerEvent) => {
-        if (!moved && Math.hypot(move.clientX - startX, move.clientY - startY) < MARQUEE_PX) return;
-        moved = true;
-        store.set({ kind: "marquee", box: boxAt(move) });
-      };
-      const onUp = (up: PointerEvent) => {
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
-        if (!moved) return;
-        store.set(null);
-        const { editor: book, model: current } = latest.current;
-        const hits = marqueeHits(current.items, boxAt(up));
-        const ids = additive ? [...new Set([...book.selection.items, ...hits])] : hits;
-        book.commands.select(selectItems(book.document, { ...book.selection, editing: null, reposition: null }, ids));
-      };
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
+      followPointer(event, {
+        move: move => {
+          if (!moved && Math.hypot(move.clientX - startX, move.clientY - startY) < MARQUEE_PX) return;
+          moved = true;
+          const box = boxAt(move);
+          store.set({ kind: "marquee", box, hits: marqueeHits(latest.current.model.items, box) });
+        },
+        up: up => {
+          if (!moved) return;
+          store.set(null);
+          const { editor: book, model: current } = latest.current;
+          const ids = [...new Set([...kept, ...marqueeHits(current.items, boxAt(up))])];
+          book.commands.select(selectItems(book.document, { ...book.selection, editing: null, reposition: null }, ids));
+        },
+        stopped: () => {
+          if (moved) store.set(null);
+        },
+      });
     };
     viewport.addEventListener("pointerdown", onDown);
     return () => viewport.removeEventListener("pointerdown", onDown);

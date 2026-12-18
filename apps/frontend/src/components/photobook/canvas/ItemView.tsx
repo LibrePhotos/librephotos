@@ -37,6 +37,7 @@ export const ItemView = memo(function ItemView(props: ItemViewProps): ReactNode 
   const { t } = useTranslation();
   const label = useItemLabel(item, photo);
   const live = useLiveDrag(store, drag => dragOf(drag, item.id));
+  const marked = useLiveDrag(store, drag => drag?.kind === "marquee" && drag.hits.includes(item.id));
   const shown = live?.kind === "resize" ? live.box : box;
   const shownItem: PhotoBookItem =
     live?.kind === "resize"
@@ -59,6 +60,7 @@ export const ItemView = memo(function ItemView(props: ItemViewProps): ReactNode 
       data-item={item.id}
       data-selected={selected || undefined}
       data-moving={live?.kind === "move" || undefined}
+      data-marked={marked || undefined}
       role="button"
       tabIndex={0}
       aria-label={label}

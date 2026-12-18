@@ -7,7 +7,7 @@ export type LiveDrag =
   | Readonly<{ kind: "move"; ids: readonly string[]; dx: number; dy: number; guides: readonly Guide[] }>
   | Readonly<{ kind: "resize"; id: string; box: Box; guides: readonly Guide[] }>
   | Readonly<{ kind: "look"; id: string; look: FocusZoom }>
-  | Readonly<{ kind: "marquee"; box: Box }>;
+  | Readonly<{ kind: "marquee"; box: Box; hits: readonly string[] }>;
 
 export type DragStore = Readonly<{
   get: () => LiveDrag | null;
