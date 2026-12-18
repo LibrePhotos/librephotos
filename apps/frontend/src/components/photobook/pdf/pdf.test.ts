@@ -1,7 +1,7 @@
 import type { PhotoBookDocument, PhotoBookItem } from "@librephotos/api-client";
 import { describe, expect, it } from "vitest";
 import { pageBoxes, pageContent, roundedPath } from "./content";
-import { fileNameOf } from "./export";
+import { exportBook, fileNameOf } from "./export";
 import { pageDrawing } from "./page";
 import { targetSize } from "./pictures";
 import { contrastColour, textPlanes } from "./textImage";
@@ -175,6 +175,36 @@ describe("export helpers", () => {
     const { rgb, alpha } = textPlanes(inked, contrast, "#1a80ff");
     expect([...rgb]).toEqual([26, 128, 255, 26, 128, 255, 250, 200, 40, 0, 0, 0]);
     expect([...alpha]).toEqual([255, 3, 255, 0]);
+  });
+
+  it("lets the browser run between pages and stops at once when cancelled", async () => {
+    const document = book([[], [], [], []]);
+    const ticks: string[] = [];
+    const controller = new AbortController();
+    const run = exportBook({
+      document,
+      photos,
+      title: "t",
+      options: { dpi: 150, bleed: false, marks: false },
+      loadPicture: () => Promise.reject(new Error("unused")),
+      compress: identity,
+      signal: controller.signal,
+      onProgress: done => {
+        ticks.push(`page ${done}`);
+        if (done === 1) {
+          const channel = new MessageChannel();
+          channel.port1.onmessage = () => {
+            channel.port1.close();
+            ticks.push("browser");
+          };
+          channel.port2.postMessage(null);
+        }
+        if (done === 2) controller.abort();
+      },
+    });
+    await expect(run).rejects.toThrow("aborted");
+    expect(ticks.slice(0, 3)).toEqual(["page 0", "page 1", "browser"]);
+    expect(ticks).not.toContain("page 3");
   });
 
   it("names the file after the title", () => {

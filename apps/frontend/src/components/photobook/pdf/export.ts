@@ -32,6 +32,17 @@ function checkAbort(signal: AbortSignal): void {
   if (signal.aborted) throw abortError();
 }
 
+function yieldToBrowser(): Promise<void> {
+  return new Promise(resolve => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => {
+      channel.port1.close();
+      resolve();
+    };
+    channel.port2.postMessage(null);
+  });
+}
+
 function pageRange(document: PhotoBookDocument, pages: ExportOptions["pages"]): readonly [number, number] {
   const last = document.pages.length - 1;
   if (pages === undefined) return [0, last];
@@ -93,6 +104,8 @@ async function writePage(
       }
       continue;
     }
+    await yieldToBrowser();
+    checkAbort(signal);
     const image = textImage(op.item, op.box);
     if (image === null) continue;
     images.set(name, await writer.maskedImage(image.rgb, image.alpha, image.width, image.height));
@@ -123,6 +136,8 @@ export async function exportBook(input: ExportInput): Promise<ExportResult> {
   for (const [index, drawing] of drawings.entries()) {
     await writePage(drawing, input, writer, cache, tally, signal);
     input.onProgress?.(index + 1, drawings.length);
+    await yieldToBrowser();
+    checkAbort(signal);
   }
   checkAbort(signal);
   return { blob: writer.finish({ title: input.title }), skipped: tally.skipped.size, capped: tally.capped };
