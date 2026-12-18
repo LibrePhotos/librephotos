@@ -5908,6 +5908,8 @@
       "pages": "Pages",
       "pagesAdded_one": "{{count}} page added",
       "pagesAdded_other": "{{count}} pages added",
+      "pagesDeleted_one": "{{count}} page deleted",
+      "pagesDeleted_other": "{{count}} pages deleted",
       "paper": "Warm paper",
       "photo": "Photo",
       "photoCount_one": "{{count}} photo",

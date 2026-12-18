@@ -19,6 +19,7 @@ import {
   type SpreadBlock,
   type SpreadChange,
 } from "./spreadChanges";
+import { useDeletedToast } from "./useDeletedToast";
 
 const REMOVE_REASONS: Readonly<Record<SpreadBlock, ParseKeys>> = {
   only: "photoBookEditor.strip.lastPages",
@@ -46,10 +47,12 @@ function useSpreadName() {
 function SpreadMenu({ spread }: Readonly<{ spread: number }>) {
   const { t } = useTranslation();
   const editor = useBook();
+  const deleted = useDeletedToast();
   const apply = (change: (document: typeof editor.document, spread: number) => SpreadChange) => {
     const result = change(editor.document, spread);
-    if (result.document === editor.document) return;
+    if (result.document === editor.document) return result;
     editor.commands.change(() => result.document, showSpread(editor.selection, result.spread));
+    return result;
   };
   const blocks = spreadBlocks(editor.document, spread);
   const blocked = blocks.remove === null ? null : t(REMOVE_REASONS[blocks.remove]);
@@ -80,7 +83,11 @@ function SpreadMenu({ spread }: Readonly<{ spread: number }>) {
           </DisabledReason>
         )}
         <DisabledReason reason={blocked}>
-          <Menu.Item leftSection={<IconTrash size={16} />} color="red" onClick={() => apply(deleteSpread)}>
+          <Menu.Item
+            leftSection={<IconTrash size={16} />}
+            color="red"
+            onClick={() => deleted(editor.document, apply(deleteSpread).document)}
+          >
             {t("photoBookEditor.panels.delete")}
           </Menu.Item>
         </DisabledReason>

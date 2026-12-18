@@ -232,6 +232,7 @@
 
 .spread[data-current] .spreadPicture {
   outline: 2px solid var(--app-book-selection);
+  outline-offset: -2px;
 }
 
 .spreadFooter {
