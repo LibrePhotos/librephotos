@@ -79,6 +79,13 @@ class JpegXlMetadataTest(SimpleTestCase):
                 lossless_jpeg=False,
                 exif=image.info["exif"],
             )
+        cls.sidecar = os.path.join(cls.directory, "camera.xmp")
+        with open(cls.sidecar, "w", encoding="utf-8") as sidecar:
+            sidecar.write(
+                '<x:xmpmeta xmlns:x="adobe:ns:meta/">'
+                '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/>'
+                "</x:xmpmeta>"
+            )
         exif_main.app.config["TESTING"] = True
         exif_main.stop_exiftools()
         cls.addClassCleanup(exif_main.stop_exiftools)
@@ -101,7 +108,7 @@ class JpegXlMetadataTest(SimpleTestCase):
         response = test_client(exif_main.app).post(
             "/get-tags",
             json={
-                "files_by_reverse_priority": [self.jxl],
+                "files_by_reverse_priority": [self.jxl, self.sidecar],
                 "tags": TAGS,
                 "struct": False,
                 "origins": True,
