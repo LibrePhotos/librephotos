@@ -14,7 +14,7 @@ export type LiveRun = Readonly<{
   cancel: () => void;
 }>;
 
-export const LIVE_IDLE_MS = 700;
+const LIVE_IDLE_MS = 700;
 
 export function liveRun(commands: LiveCommands, idleMs = LIVE_IDLE_MS): LiveRun {
   let open = false;

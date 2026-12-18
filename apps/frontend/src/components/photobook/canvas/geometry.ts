@@ -35,7 +35,7 @@ export function resizedBox(box: Box, handle: Handle, dx: number, dy: number): Bo
   return { x, y, w, h };
 }
 
-export const isCorner = (handle: Handle) => handle.length === 2;
+const isCorner = (handle: Handle) => handle.length === 2;
 
 export function proportionalBox(box: Box, handle: Handle, dx: number, dy: number): Box {
   const free = resizedBox(box, handle, dx, dy);

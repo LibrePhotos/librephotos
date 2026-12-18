@@ -13,7 +13,7 @@ import { bookMeasure } from "./measure";
 
 export type GestureCommands = Pick<HistoryCommands<PhotoBookDocument, BookSelection>, "begin" | "preview" | "end">;
 
-export type GestureKeys = Readonly<{ free: boolean; keepRatio: boolean }>;
+type GestureKeys = Readonly<{ free: boolean; keepRatio: boolean }>;
 
 export type Gesture = Readonly<{
   move: (dx: number, dy: number, keys: GestureKeys) => void;

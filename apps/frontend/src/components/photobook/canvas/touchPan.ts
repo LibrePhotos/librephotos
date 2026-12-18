@@ -2,7 +2,7 @@ export type TouchIntent = "item" | "pan" | "swipe";
 
 const SWIPE_PX = 48;
 const SWIPE_MS = 800;
-export const TAP_PX = 8;
+const TAP_PX = 8;
 
 export function touchIntent(onItem: boolean, zoomed: boolean): TouchIntent {
   if (onItem) return "item";

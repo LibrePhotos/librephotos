@@ -5,7 +5,7 @@ export function onPinchStart(listener: () => void): () => void {
   return () => pinchListeners.delete(listener);
 }
 
-export type TouchPoint = Readonly<{ x: number; y: number }>;
+type TouchPoint = Readonly<{ x: number; y: number }>;
 
 const distanceOf = (a: TouchPoint, b: TouchPoint) => Math.hypot(a.x - b.x, a.y - b.y);
 const middleOf = (a: TouchPoint, b: TouchPoint) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });

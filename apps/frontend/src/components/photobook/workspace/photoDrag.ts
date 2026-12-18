@@ -1,6 +1,6 @@
 import type { DragEvent } from "react";
 
-export const BOOK_PHOTO_DRAG_TYPE = "application/x-librephotos-book-photo";
+const BOOK_PHOTO_DRAG_TYPE = "application/x-librephotos-book-photo";
 
 export function writePhotoDrag(event: DragEvent, photoId: string): void {
   event.dataTransfer.setData(BOOK_PHOTO_DRAG_TYPE, photoId);

@@ -26,7 +26,7 @@ function firstIndexOf(document: Pages, spread: number): number {
   return document.pages.findIndex(page => page.id === idsOf(document, spread)[0]);
 }
 
-export function lonelyLastSpread(document: Pages): boolean {
+function lonelyLastSpread(document: Pages): boolean {
   const groups = spreadPageIds(document);
   return groups.length > 1 && groups.at(-1)?.length === 1;
 }
