@@ -39,8 +39,10 @@ export function DownloadPdf({ compact = false }: Readonly<{ compact?: boolean }>
     return (
       <>
         {button}
-        <BottomSheet opened={opened} onClose={close} label={t("photoBookEditor.export.download")}>
-          <PdfCard pdf={pdf} />
+        <BottomSheet opened={opened} onClose={close} label={t("photoBookEditor.export.download")} zIndex={500}>
+          <div className={classes.sheet}>
+            <PdfCard pdf={pdf} />
+          </div>
         </BottomSheet>
       </>
     );

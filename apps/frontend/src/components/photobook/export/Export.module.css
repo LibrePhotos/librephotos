@@ -2,6 +2,10 @@
   padding: 4px 2px;
 }
 
+.sheet {
+  padding: 4px 16px 20px;
+}
+
 .segments > * {
   width: 100%;
 }

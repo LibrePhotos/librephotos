@@ -35,7 +35,8 @@ export function BackgroundPanel() {
   const view = useBookView();
   const [scope, setScope] = useState<Scope>("page");
   const pageId = activePage(editor.document, editor.selection, view.targetPage);
-  const current = (pageId === null ? undefined : findPage(editor.document, pageId))?.background ?? "#ffffff";
+  const current =
+    (pageId === null ? undefined : findPage(editor.document, pageId))?.background ?? PHOTO_BOOK_BACKGROUNDS.white;
   const apply = (colour: string) => {
     const value = colour.toLowerCase();
     if (!HEX.test(value)) return;
