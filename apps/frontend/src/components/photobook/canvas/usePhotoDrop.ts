@@ -1,34 +1,28 @@
+import type { PhotoBookDocument } from "@librephotos/api-client";
 import { useState, type DragEvent, type RefObject } from "react";
 import { setPhoto } from "../document/photos";
 import { useBook } from "../editor/EditorContext";
 import { selectItems } from "../editor/selection";
 import type { Box } from "../layout/sizes";
-import { roundBox } from "../layout/sizes";
 import { carriesPhotoDrag, readPhotoDrag } from "../workspace/photoDrag";
-import { insertionBox, photoAt } from "./geometry";
+import { insertPreview, sameBoxes } from "./dropPreview";
+import { photoAt } from "./geometry";
 import { pageAt, pointIn, type StageModel } from "./stageModel";
 
-export type DropTarget = Readonly<{ kind: "frame" | "insert"; box: Box }>;
+export type DropTarget = Readonly<{ kind: "frame" | "insert"; boxes: readonly Box[] }>;
 
 const sameTarget = (a: DropTarget | null, b: DropTarget | null) =>
-  a === b ||
-  (a !== null &&
-    b !== null &&
-    a.kind === b.kind &&
-    a.box.x === b.box.x &&
-    a.box.y === b.box.y &&
-    a.box.w === b.box.w &&
-    a.box.h === b.box.h);
+  a === b || (a !== null && b !== null && a.kind === b.kind && sameBoxes(a.boxes, b.boxes));
 
-function dropAt(model: StageModel, element: Element, event: DragEvent) {
+function dropAt(model: StageModel, document: PhotoBookDocument, element: Element, event: DragEvent) {
   const point = pointIn(model, element, event.clientX, event.clientY);
   const frame = photoAt(model.items, point);
-  if (frame !== null) return { point, frame, page: null, target: { kind: "frame" as const, box: frame.box } };
+  if (frame !== null) return { point, frame, page: null, target: { kind: "frame" as const, boxes: [frame.box] } };
   const page = pageAt(model, point);
   if (page === null) return null;
-  const size = { w: model.sheet.pageW, h: model.sheet.pageH };
-  const box = roundBox(insertionBox(point, size, page.left));
-  return { point, frame: null, page, target: { kind: "insert" as const, box } };
+  const centre = { x: point.x - page.left, y: point.y };
+  const boxes = insertPreview(document, page.pageId, page.left, centre);
+  return { point, centre, frame: null, page, target: boxes.length === 0 ? null : { kind: "insert" as const, boxes } };
 }
 
 export function usePhotoDrop(model: StageModel, stage: RefObject<HTMLDivElement | null>) {
@@ -40,7 +34,7 @@ export function usePhotoDrop(model: StageModel, stage: RefObject<HTMLDivElement 
     if (!carriesPhotoDrag(event) || stage.current === null) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = "copy";
-    show(dropAt(model, stage.current, event)?.target ?? null);
+    show(dropAt(model, editor.document, stage.current, event)?.target ?? null);
   };
 
   const onDragLeave = (event: DragEvent<HTMLDivElement>) => {
@@ -54,7 +48,7 @@ export function usePhotoDrop(model: StageModel, stage: RefObject<HTMLDivElement 
     const photoId = readPhotoDrag(event);
     if (photoId === null || stage.current === null) return;
     event.preventDefault();
-    const at = dropAt(model, stage.current, event);
+    const at = dropAt(model, editor.document, stage.current, event);
     if (at === null) return;
     if (at.frame !== null) {
       const frameId = at.frame.item.id;
@@ -69,8 +63,7 @@ export function usePhotoDrop(model: StageModel, stage: RefObject<HTMLDivElement 
       return;
     }
     if (at.page === null) return;
-    const centre = { x: at.point.x - at.page.left, y: at.point.y };
-    void editor.addPhotosToPage(at.page.pageId, [photoId], centre);
+    void editor.addPhotosToPage(at.page.pageId, [photoId], at.centre);
   };
 
   return { target, onDragOver, onDragLeave, onDrop };

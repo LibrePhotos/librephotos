@@ -82,14 +82,6 @@ export function photoAt(items: readonly SpreadItem[], point: Point): SpreadItem 
   return null;
 }
 
-export function insertionBox(point: Point, page: Size, pageLeft: number): Box {
-  const w = Math.min(page.w, page.h) * 0.4;
-  const h = w;
-  const x = Math.min(Math.max(pageLeft, point.x - w / 2), pageLeft + page.w - w);
-  const y = Math.min(Math.max(0, point.y - h / 2), page.h - h);
-  return { x, y, w, h };
-}
-
 const NUDGE: Readonly<Record<string, readonly [number, number]>> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],

@@ -115,7 +115,12 @@ export function SelectionOverlay(props: SelectionProps): ReactNode {
 }
 
 export function DropOutline({ target, windowX, pxPerMm }: Readonly<{ target: DropTarget } & Frame>): ReactNode {
-  return (
-    <div className={classes.dropOutline} data-kind={target.kind} style={boxStyle(target.box, { windowX, pxPerMm })} />
-  );
+  return target.boxes.map(box => (
+    <div
+      key={`${box.x}:${box.y}:${box.w}:${box.h}`}
+      className={classes.dropOutline}
+      data-kind={target.kind}
+      style={boxStyle(box, { windowX, pxPerMm })}
+    />
+  ));
 }

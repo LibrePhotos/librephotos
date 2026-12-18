@@ -10,16 +10,8 @@ import {
 import { emptyDocument } from "../document/pages";
 import { START, type BookSelection } from "../editor/selection";
 import { createDragStore } from "./dragStore";
-import {
-  insertionBox,
-  marqueeBox,
-  marqueeHits,
-  nudgeOf,
-  proportionalBox,
-  resizedBox,
-  snapMove,
-  unionBox,
-} from "./geometry";
+import { insertPreview } from "./dropPreview";
+import { marqueeBox, marqueeHits, nudgeOf, proportionalBox, resizedBox, snapMove, unionBox } from "./geometry";
 import { moveGesture, resizeGesture, type GestureCommands } from "./gestures";
 import { pageSheet, spreadSheet } from "./sheet";
 import { anchorAt, anchorShift, clampZoom, fitPxPerMm, percentOf } from "./zoom";
@@ -138,8 +130,7 @@ describe("canvas geometry", () => {
     expect(moved.guides.some(guide => guide.axis === "x" && guide.at === 12)).toBe(true);
   });
 
-  it("keeps the drop outline inside the page and unites boxes", () => {
-    expect(insertionBox({ x: 205, y: 2 }, { w: 210, h: 210 }, 0)).toEqual({ x: 126, y: 0, w: 84, h: 84 });
+  it("unites boxes", () => {
     expect(
       unionBox([
         { x: 0, y: 0, w: 10, h: 10 },
@@ -195,5 +186,13 @@ describe("zoom", () => {
     expect(marqueeHits(items, marqueeBox({ x: 50, y: 50 }, { x: 30, y: 20 }))).toEqual(["a"]);
     expect(marqueeHits(items, marqueeBox({ x: -5, y: -5 }, { x: 200, y: 200 }))).toEqual(["a", "b"]);
     expect(marqueeHits(items, marqueeBox({ x: 50, y: 50 }, { x: 60, y: 60 }))).toEqual([]);
+  });
+
+  it("previews the frames a drop on an empty page will make", () => {
+    const empty = { ...book, pages: book.pages.map(page => ({ ...page, items: [] })) };
+    const pageId = empty.pages[1]?.id ?? "";
+    const boxes = insertPreview(empty, pageId, 210, { x: 105, y: 105 });
+    expect(boxes.length).toBeGreaterThan(0);
+    expect(boxes.every(box => box.x >= 210)).toBe(true);
   });
 });
