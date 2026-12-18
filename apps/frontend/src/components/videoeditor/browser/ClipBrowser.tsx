@@ -3,7 +3,7 @@ import { IconMusic } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useEditor } from "../editor/EditorContext";
-import { FadeOut, MusicFileButtons, MusicVolume } from "../inspector/MusicInspector";
+import { MusicFileButtons } from "../inspector/MusicInspector";
 import { MUSIC_ACCEPT, useMusicFile } from "../inspector/useMusicFile";
 import { useMusicPeaks } from "../shared/usePeaks";
 import { Waveform } from "../shared/Waveform";
@@ -39,8 +39,6 @@ function MusicPane() {
       <div className={classes.musicWave}>
         <Waveform peaks={peaks} width={270} height={46} />
       </div>
-      <MusicVolume />
-      <FadeOut />
       <MusicFileButtons />
     </div>
   );
