@@ -66,16 +66,18 @@ def has_brotli_boxes(path: str) -> bool:
     return False
 
 
-def _decompress_limited(data: bytes) -> bytes:
+def _decompress_limited(source: BinaryIO, size: int) -> bytes:
     decompressor = brotlicffi.Decompressor()
     parts: list[bytes] = []
     unpacked_size = 0
-    offset = 0
-    while offset < len(data) or not decompressor.can_accept_more_data():
+    compressed_remaining = size
+    while compressed_remaining or not decompressor.can_accept_more_data():
         chunk = b""
-        if decompressor.can_accept_more_data():
-            chunk = data[offset : offset + DECOMPRESS_CHUNK_BYTES]
-            offset += len(chunk)
+        if compressed_remaining and decompressor.can_accept_more_data():
+            chunk = source.read(min(compressed_remaining, DECOMPRESS_CHUNK_BYTES))
+            if not chunk:
+                raise InvalidBoxError("truncated JPEG XL metadata box")
+            compressed_remaining -= len(chunk)
         remaining = MAX_UNPACKED_METADATA_BYTES + 1 - unpacked_size
         part = decompressor.process(chunk, output_buffer_limit=remaining)
         unpacked_size += len(part)
@@ -118,19 +120,21 @@ def _unpack_into(source: BinaryIO, target: BinaryIO) -> bool:
             target.write(raw_header)
             _copy_bytes(source, target, payload_size)
             continue
-        payload = source.read(payload_size)
-        if len(payload) != payload_size:
-            raise InvalidBoxError("truncated JPEG XL metadata box")
-        unpacked_type = METADATA_BOX_TYPES.get(payload[:4].lower())
+        payload_start = source.tell()
+        compressed_type = source.read(4)
+        unpacked_type = METADATA_BOX_TYPES.get(compressed_type.lower())
         unpacked: bytes | None = None
-        if unpacked_type is not None:
+        if unpacked_type is not None and payload_size >= len(compressed_type):
             try:
-                unpacked = _decompress_limited(payload[4:])
+                unpacked = _decompress_limited(
+                    source, payload_size - len(compressed_type)
+                )
             except ValueError, brotlicffi.error:
                 unpacked = None
         if unpacked_type is None or unpacked is None:
+            source.seek(payload_start)
             target.write(raw_header)
-            target.write(payload)
+            _copy_bytes(source, target, payload_size)
             continue
         _write_box(target, unpacked_type, unpacked)
         changed = True
