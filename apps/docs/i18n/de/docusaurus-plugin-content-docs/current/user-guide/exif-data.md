@@ -22,7 +22,7 @@ Die Tag-Namen auf dieser Seite sind die von ExifTool. Eine Gruppe der Familie 0 
 Nach dem Update liest ein **Erneut scannen** auf der Seite Bibliothek die neuen Felder der Fotos, die schon in deiner Bibliothek sind. `python manage.py save_metadata --types face_tags` schreibt die Gesichtsbereiche von Fotos neu, die eine ältere Version geschrieben hat, und `python manage.py refresh_exposure_time` liest nur deren Belichtungszeiten noch einmal.
 :::
 
-<Since version="1.7.0" /> Die Docker-Images lesen Metadaten von JPEG-XL-Dateien, die sie in einer Brotli-komprimierten `brob`-Box speichern (so schreiben es die meisten `.jxl`-Encoder). Bis 1.6.0 fehlte den Images der Brotli-Dekompressor, den ExifTool für solche Boxen braucht. Deshalb wurden `.jxl`-Dateien ohne Metadaten importiert. <Since version="1.10.0" /> Auch die Windows-, Mac- und Linux-Apps lesen sie; bis 1.9.0 importierten sie solche `.jxl`-Dateien ohne Metadaten.
+<Since version="1.7.0" /> Die Docker-Images lesen Metadaten von JPEG-XL-Dateien, die sie in einer Brotli-komprimierten `brob`-Box speichern (so schreiben es die meisten `.jxl`-Encoder). Bis 1.6.0 fehlte den Images der Brotli-Dekompressor, den ExifTool für solche Boxen braucht. Deshalb wurden `.jxl`-Dateien ohne Metadaten importiert. <Since version="1.10.0" /> Auch die Mac- und Linux-Apps lesen sie; bis 1.9.0 importierten sie solche `.jxl`-Dateien ohne Metadaten.
 
 ## Was LibrePhotos liest {#what-librephotos-reads}
 
