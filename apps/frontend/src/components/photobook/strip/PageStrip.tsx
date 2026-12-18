@@ -100,6 +100,27 @@ export function PageStrip(): ReactNode {
     return numbers.length === 0 ? t("photoBookEditor.cover") : numbers.join("–");
   };
   const full = roomForPages(document.pages.length) ? null : t("photoBookEditor.strip.bookFull");
+  const labelOfId = (id: UniqueIdentifier | undefined) => {
+    const numbers = spreadNumbers(indexOfId(id), document.pages.length);
+    return numbers.length === 0 ? t("photoBookEditor.cover") : numbers.join("–");
+  };
+  const accessibility = {
+    screenReaderInstructions: { draggable: t("photoBookEditor.strip.moveTip") },
+    announcements: {
+      onDragStart: ({ active }: Pick<DragOverEvent, "active">) =>
+        t("photoBookEditor.strip.moveStart", { label: labelOfId(active.id) }),
+      onDragOver: ({ active, over }: Pick<DragOverEvent, "active" | "over">) =>
+        over === null
+          ? undefined
+          : t("photoBookEditor.strip.moveOver", { label: labelOfId(active.id), over: labelOfId(over.id) }),
+      onDragEnd: ({ active, over }: Pick<DragEndEvent, "active" | "over">) =>
+        over === null || over.id === active.id
+          ? t("photoBookEditor.strip.moveCancelled", { label: labelOfId(active.id) })
+          : t("photoBookEditor.strip.moveDone", { label: labelOfId(active.id), over: labelOfId(over.id) }),
+      onDragCancel: ({ active }: Pick<DragEndEvent, "active">) =>
+        t("photoBookEditor.strip.moveCancelled", { label: labelOfId(active.id) }),
+    },
+  };
   const addButton = (index: number, between: boolean) => (
     <DisabledReason reason={full} label={t("photoBookEditor.strip.addPages")}>
       <ActionIcon
@@ -123,6 +144,7 @@ export function PageStrip(): ReactNode {
     >
       <DndContext
         sensors={sensors}
+        accessibility={accessibility}
         collisionDetection={closestCenter}
         onDragOver={onDragOver}
         onDragEnd={onDragEnd}

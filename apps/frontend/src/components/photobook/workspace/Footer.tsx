@@ -12,8 +12,12 @@ function usePlace(): string {
   const { t } = useTranslation();
   const { document, selection } = useBook();
   const numbers = spreadNumbers(selection.spread, document.pages.length);
-  const shown = numbers.length === 0 ? t("photoBookEditor.cover") : numbers.join("–");
-  return t("photoBookEditor.placeOf", { shown, count: document.pages.length });
+  const total = document.pages.length;
+  if (numbers.length === 0) return t("photoBookEditor.placeCover", { total });
+  const shown = numbers.join("–");
+  return numbers.length === 1
+    ? t("photoBookEditor.placePage", { shown, total })
+    : t("photoBookEditor.placePages", { shown, total });
 }
 
 export function Footer({ zoom }: Readonly<{ zoom: CanvasZoom }>): ReactNode {
