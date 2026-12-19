@@ -152,7 +152,7 @@ warn_redundant_casts = true
 enable_error_code = ["ignore-without-code", "truthy-bool", "redundant-expr"]
 
 [[tool.mypy.overrides]]          # untyped third-party packages and sidecar-local imports
-module = ["allauth.*", "constance.*",
+module = ["allauth.*", "brotli", "constance.*",
           "geopy.*", "onnxruntime.*", "onnxruntime_ep_webgpu",
           "pyclipper.*", "pystray.*", "pyvips.*", "tokenizers.*",
           "AppKit", "Foundation", "LocalAuthentication", "objc", "PyObjCTools.*", "WebKit",

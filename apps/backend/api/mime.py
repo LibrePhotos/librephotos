@@ -171,6 +171,7 @@ LIVE_PHOTO_VIDEO_EXTENSIONS = frozenset({".mov", ".mp4"})
 # still as a JPEG, a video in its own container, or MP4 when it has no
 # extension to keep.
 JPEG_EXTENSION = ".jpg"
+JPEG_XL_EXTENSION = ".jxl"
 MP4_EXTENSION = ".mp4"
 STREAM_COPY_MUXERS = {
     ".mp4": "mp4",
