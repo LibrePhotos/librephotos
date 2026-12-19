@@ -22,9 +22,9 @@ The full stack (backend + frontend + db + proxy) runs via Docker Compose from [`
 
 Each app can also be worked on standalone:
 - Backend: see [apps/backend/CONTRIBUTING.md](apps/backend/CONTRIBUTING.md)
-- Frontend: `cd apps/frontend && yarn install && yarn start`
+- Frontend: `cd apps/frontend && bun install && bun run start`
 - Mobile: `npm ci` at the repo root, then `cd apps/mobile && npx expo start` (see [apps/mobile/README.md](apps/mobile/README.md))
-- Docs: `cd apps/docs && yarn install && yarn start`
+- Docs: `cd apps/docs && bun install && bun run start`
 
 ## Pull requests
 

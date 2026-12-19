@@ -2,7 +2,7 @@
 title: "Frontend"
 description: "Development Information regarding LibrePhotos Frontend."
 sidebar_position: 2
-last_modified_at: 2026-12-15
+last_modified_at: 2026-12-19
 ---
 
 The frontend is a [React 18](https://react.dev/) single-page app, written in TypeScript and built
@@ -10,7 +10,7 @@ with [Vite](https://vite.dev/). [Mantine](https://mantine.dev/) provides the UI 
 [TanStack Router](https://tanstack.com/router) handles routing, and
 [TanStack Query](https://tanstack.com/query) handles server state.
 
-The full tech stack, the development commands (`yarn start`, `yarn test`, `yarn build`) and the code
+The full tech stack, the development commands (`bun run start`, `bun run test`, `bun run build`) and the code
 style conventions are documented in
 [apps/frontend/README.md](https://github.com/LibrePhotos/librephotos/blob/dev/apps/frontend/README.md),
 which lives next to the code. Please read that first — this page only covers what it does not:
@@ -18,28 +18,54 @@ debugging, and how the source tree is laid out.
 
 ## ✨ Code Standards
 
-We use ESLint and Prettier to keep our code tidy. Before you commit, run `yarn lint:error` to check
-your changes and `yarn lint:error:fix` to apply the automatic fixes — the ESLint config enforces
-Prettier through the `prettier/prettier` rule, so linting also flags unformatted code. The
-`lint-frontend` CI workflow runs the lint, test and build steps on every pull request that touches
-`apps/frontend` and fails on anything unclean, so nothing un-linted gets merged. Lint and build run
-in one job and the vitest suite in three more, split by file (`yarn test --shard=1/3` runs the first
-locally), so the slowest job takes about three minutes instead of eight. `yarn lint:error` runs ESLint
-with `--concurrency auto`, which cuts the type-aware lint on a 4-core runner from about 90 to 67 seconds.
+<Since version="1.10.0" /> The frontend, its e2e package and this docs site use [Bun](https://bun.com/) for
+every tool: installing, formatting, linting, type checking and the unit tests. Node still runs Vite (the dev
+server and the build) and Docusaurus. The Bun version is pinned in `.bun-version` at the repository root, and the CI
+workflows and the Docker builds install exactly that one from npm. Install the same one with
+`npm install -g bun@<the version in .bun-version>`. Bun 1.5 is the oldest that works: `bun lint` and parts of the
+Vitest API of `bun test` (`vi.hoisted`) are not in 1.4.
 
-The JavaScript workflows share one dependency cache per lockfile: `yarn-frontend-*` (the web app
-and `e2e/`), `yarn-docs-*` and `npm-root-*` (the root `package-lock.json`). Pull requests only
+The JavaScript workflows share one dependency cache per lockfile: `bun-frontend-*` (the web app
+and `e2e/`), `bun-docs-*` and `npm-root-*` (the root `package-lock.json`). Pull requests only
 restore them; `lint-frontend`, `docs` and `mobile` save them on pushes to `dev`, so a pull request
 that changes a lockfile installs the difference instead of storing another copy. The `conventions`
 workflow clones the whole history without file contents (`filter: blob:none`) and fetches the blobs
 of the diff on demand.
 
-`yarn build` does not type-check, so run `yarn typecheck` as well. It runs `tsc --noEmit` over the app
-and `vite.config.ts`. The frontend has zero type errors and no baseline: any error fails it, and so
-does the `typecheck-frontend` CI workflow. Fix the type rather than working around it.
+| Command (in `apps/frontend`) | What it runs |
+| --- | --- |
+| `bun install` | the dependencies in `bun.lock` (CI adds `--frozen-lockfile`) |
+| `bun run format` / `bun run format:check` | `bun fmt`, Prettier-compatible, with `prettier.config.cjs` over the app, `packages/api-client` and `packages/photo-editor`; it sorts the imports itself |
+| `bun run lint:error` / `bun run lint:error:fix` | `bun lint`, which reads `eslint.config.mjs` and reports what ESLint would; the plugins without a native port (`jsx-a11y`, `@tanstack/eslint-plugin-query`, `eslint-comments` and the `ban/*` rules of the config) run from `node_modules` |
+| `bun run typecheck` | `bun check` over `tsconfig.json` and `tsconfig.node.json`; it checks like TypeScript 7 |
+| `bun run knip` | unused files, exports and dependencies |
+| `bun run test` | `bun run test:web` (the app's and `packages/photo-editor`'s tests in jsdom), then `bun run test:api-client` (`packages/api-client`'s in Node), both with `bun test --parallel` |
+
+The linter does not check formatting: `format:check` does, in CI and before you commit. The `lint-frontend` CI
+workflow runs the format, lint, test and build steps on every pull request that touches `apps/frontend` and fails
+on anything unclean, so nothing un-linted gets merged. `bun run build` does not type-check, so run
+`bun run typecheck` as well. The frontend has zero type errors and no baseline: any error fails it, and so does the
+`typecheck-frontend` CI workflow. Fix the type rather than working around it.
+
+Two baselines only shrink: `eslint-size-baseline.json` (files over the size limits) and
+`src/architecture/stylesBaseline.json` (old styling that the styling rules retire). Their tests fail while an entry is
+higher than the file needs; `UPDATE_SIZE_BASELINE=1 bun test eslint.config.test.mjs` and
+`UPDATE_STYLES_BASELINE=1 bun test src/architecture/styles.test.ts` lower them. Neither ever adds an entry.
+
+The tests are written against Vitest's API (`import { describe, it, vi } from "vitest"`), which `bun test`
+provides as a built-in module; the types come from `bun-types/vitest-globals`. Vitest ran them through Vite, so
+`bunfig.toml` preloads `bunTestPreload.ts`, which gives them what Vite gave: `import.meta.glob` (eager, lazy and
+`?raw`), class names from CSS modules, `import.meta.env.MODE` set to `test` (so `i18n.ts` bundles English), the
+app's own React, React Query, zod, i18next and icons for the bare imports of `packages/api-client` and
+`packages/photo-editor`, and no `Worker` global, as in
+a browser test page that has none. `--parallel` gives every test file its own global object and module registry,
+so a module mock or a stubbed global never leaks into the next file.
+Bun looks for `jsdom` from the folder of each test file, so `paths` in `tsconfig.json` points it at the app's copy:
+`packages/photo-editor` has no dependencies of its own, and would otherwise get none, or the older one of the root npm
+workspace.
 
 The repository ships a `husky` pre-commit hook (`apps/frontend/.husky/pre-commit`, which runs
-`lint-staged`), but it is currently inactive in the monorepo: `yarn install` runs the `prepare`
+`lint-staged`), but it is currently inactive in the monorepo: `bun install` runs the `prepare`
 script — `husky` — with the working directory set to `apps/frontend`, which has no `.git` of
 its own, so husky exits without registering the hook. Don't rely on it; lint before you commit.
 
@@ -153,9 +179,9 @@ photos in `deploy/e2e/photos`:
 ```bash
 docker compose -f deploy/compose/docker-compose.e2e.yml up -d --build --wait
 cd apps/frontend/e2e
-yarn install
-yarn playwright install chromium
-yarn test                     # or `yarn test:ui` for the interactive runner
+bun install
+bun x playwright install chromium
+bun run test                  # or `bun run test:ui` for the interactive runner
 docker compose -f ../../../deploy/compose/docker-compose.e2e.yml down -v
 ```
 
@@ -167,7 +193,7 @@ has to be inside the backend's data root), then point the suite at the Vite dev 
 ```powershell
 $env:E2E_BASE_URL = "http://localhost:3000"
 $env:E2E_SCAN_DIR = "C:\librephotos-devdata\data\e2e"
-yarn test
+bun run test
 ```
 
 The setup step sets the admin's scan directory and starts a scan when the account has no photos yet.
@@ -185,7 +211,7 @@ with its locator instead of after the setup's 15-minute budget.
 ### Docs screenshots {#docs-screenshots}
 
 <Since version="1.5.0" /> The same package takes the screenshots of this site and of the release
-posts. `yarn screens` takes every shot listed in `e2e/screens/manifest.ts` in the light and the dark
+posts. `bun run screens` takes every shot listed in `e2e/screens/manifest.ts` in the light and the dark
 theme, at 1600 × 1000 and, for the shots marked `phone`, on a Pixel 7. It writes
 `<id>-<theme>.webp` and `<id>-phone-<theme>.webp` into `apps/docs/static/img/shots/` and
 regenerates `manifest.json` there, which the `<Screenshot id="..." />` component and the release
@@ -193,10 +219,10 @@ check read. It logs in like the smoke suite, so the same variables apply:
 
 ```bash
 cd apps/frontend/e2e
-E2E_BASE_URL=http://localhost:8080 yarn screens
-SHOTS=timeline,lightbox yarn screens   # only these shot ids
-SHOTS_DIR=/tmp/shots yarn screens      # somewhere else, to look before you replace the docs files
-yarn screens:unit                      # the helpers, without a running LibrePhotos
+E2E_BASE_URL=http://localhost:8080 bun run screens
+SHOTS=timeline,lightbox bun run screens   # only these shot ids
+SHOTS_DIR=/tmp/shots bun run screens      # somewhere else, to look before you replace the docs files
+bun run screens:unit                      # the helpers, without a running LibrePhotos
 ```
 
 - Each shot waits for its screen, for the pictures and map tiles in view, and for the page to stop
@@ -225,7 +251,7 @@ Commit only shots made inside the Playwright Linux container (`mcr.microsoft.com
 version of `@playwright/test` in `e2e/package.json`): fonts and rendering differ between operating
 systems, so shots from your machine would change every image. The `screenshots` workflow does that:
 started by hand on a branch (default `dev`) with the shot ids to take, it builds and starts the e2e
-stack with the sidebar showing the latest release, runs `yarn screens` in that container, uploads the
+stack with the sidebar showing the latest release, runs the screens run in that container, uploads the
 shots as an artifact, and opens a PR "docs: refresh screenshots" with the files that changed (none
 changed, no PR). A PR opened by a workflow starts no checks: close and reopen it to run them.
 
@@ -246,7 +272,7 @@ runs in development builds.
 Set `VITE_APP_WDYR` to the literal string `true` — any other value (`True`, `1`, unset) leaves it
 off. Where you set it depends on how you run the frontend:
 
-- **Local dev server** (`yarn start`) — add `VITE_APP_WDYR=true` to `apps/frontend/.env.development`.
+- **Local dev server** (`bun run start`) — add `VITE_APP_WDYR=true` to `apps/frontend/.env.development`.
 - **Docker dev stack** — add `VITE_APP_WDYR=true` to `deploy/compose/.env`, then recreate the
   container so it picks up the new environment:
 
@@ -274,7 +300,7 @@ Everything below is relative to
   require a logged-in user, routes under `public` do not, and `__root.tsx` is the shell they all
   render into. `routeTree.gen.ts` is generated from this folder by the TanStack Router plugin —
   never edit it by hand.
-  <Since version="1.8.0" /> It is committed exactly as the plugin writes it and Prettier skips it,
+  <Since version="1.8.0" /> It is committed exactly as the plugin writes it and `bun fmt` skips it (`.prettierignore`),
   so running the tests or the dev server no longer leaves it changed.
 - Pages should be split up into React components, which you can find in
   [components](https://github.com/LibrePhotos/librephotos/tree/dev/apps/frontend/src/components),
@@ -310,7 +336,7 @@ Everything below is relative to
   fallback (`index.tsx` awaits `i18nReady`), so no raw keys flash. A small script that the build adds
   to `index.html` (`localePreload.ts`, a Vite plugin) preloads both chunks before the app's JavaScript
   runs, from the `lng` query parameter, the saved `i18nextLng` or the browser's first language, so
-  neither waits for the main bundle. Under vitest (`MODE` "test") `i18n.ts` still passes English as a
+  neither waits for the main bundle. Under `bun test` (`MODE` "test") `i18n.ts` still passes English as a
   bundled resource, so component tests read it synchronously; the build drops that branch. To offer it in the Profile language picker, give it an entry in
   `components/settings/languageOptions.ts`; `src/i18n.test.ts` fails
   until it is there. <Since version="1.7.0" /> The UI language is detected

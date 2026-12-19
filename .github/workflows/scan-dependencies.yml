@@ -4,7 +4,6 @@ on:
   pull_request:
     paths:
       - '**/package-lock.json'
-      - '**/yarn.lock'
       - '**/bun.lock'
       - '**/Cargo.lock'
       - '**/requirements*.txt'
@@ -14,7 +13,6 @@ on:
     branches: [dev]
     paths:
       - '**/package-lock.json'
-      - '**/yarn.lock'
       - '**/bun.lock'
       - '**/Cargo.lock'
       - '**/requirements*.txt'

@@ -17,7 +17,7 @@ describe("check-changed plan", () => {
     const path = "packages/photo-editor/src/state/session.ts";
     assert.deepEqual(areas([path]), ["web", "conventions"]);
     const commands = plan([path], { base: "origin/dev" }).map((step) => step.command.join(" "));
-    assert.ok(commands.includes(`yarn vitest related --run --passWithNoTests ../../${path}`));
+    assert.ok(commands.includes("bun test --parallel --pass-with-no-tests --changed=origin/dev ./ ../../packages/photo-editor/src"));
   });
 
   it("runs the backend's static checks, its infra tests and the changed test modules", () => {
@@ -45,9 +45,10 @@ describe("check-changed plan", () => {
   it("runs only the web tests related to the changed sources unless --full", () => {
     const paths = ["packages/api-client/src/endpoints/index.ts", "apps/frontend/src/locales/en/translation.json"];
     const commands = (options) => plan(paths, { base: "origin/dev", ...options }).filter((step) => step.area === "web").map((step) => step.command.join(" "));
-    assert.ok(commands().includes("yarn vitest related --run --passWithNoTests ../../packages/api-client/src/endpoints/index.ts"));
-    assert.ok(!commands().includes("yarn test"));
-    assert.ok(commands({ full: true }).includes("yarn test"));
+    assert.ok(commands().includes("bun test --parallel --pass-with-no-tests --changed=origin/dev ./ ../../packages/photo-editor/src"));
+    assert.ok(commands().includes("bun test --parallel --pass-with-no-tests --environment=node --changed=origin/dev ../../packages/api-client/src"));
+    assert.ok(!commands().includes("bun run test"));
+    assert.ok(commands({ full: true }).includes("bun run test"));
   });
 
   it("typechecks mobile for a shared package change and runs its whole check for a mobile change", () => {
@@ -61,7 +62,7 @@ describe("check-changed plan", () => {
   it("builds the docs only with --full", () => {
     const docs = (options) => plan(["apps/docs/docs/index.md"], { base: "origin/dev", ...options }).filter((step) => step.area === "docs").map((step) => step.command.join(" "));
     assert.deepEqual(docs(), ["node scripts/check-translation.mjs"]);
-    assert.deepEqual(docs({ full: true }), ["node scripts/check-translation.mjs", "yarn build"]);
+    assert.deepEqual(docs({ full: true }), ["node scripts/check-translation.mjs", "bun run build"]);
   });
 
   it("diffs the conventions check against the given base", () => {

@@ -7,7 +7,7 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": ["node", "bun-types"]
   },
-  "include": ["vite.config.ts", "localePreload.ts"]
+  "include": ["vite.config.ts", "localePreload.ts", "bunTestPreload.ts"]
 }

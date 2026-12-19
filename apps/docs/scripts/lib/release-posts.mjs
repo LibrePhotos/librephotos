@@ -218,7 +218,6 @@ function unlistedShotFileErrors(shots, files) {
 /**
  * Problems of static/img/shots: every manifest entry needs alt text and a light and a dark file
  * (and the phone pair when it has `phone`), and every `*-light.webp`/`*-dark.webp` needs an entry.
- * The screens run (apps/frontend/e2e, `yarn screens`) writes the files and the manifest.
  */
 export function shotsErrors(shotsDir = SHOTS_DIR) {
   if (!fs.existsSync(shotsDir)) {

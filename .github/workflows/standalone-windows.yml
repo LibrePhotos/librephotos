@@ -206,8 +206,10 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 26
-          cache: yarn
-          cache-dependency-path: apps/frontend/yarn.lock
+      - name: install bun
+        working-directory: .
+        shell: bash
+        run: npm install -g "bun@$(cat .bun-version)"
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"

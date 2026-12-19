@@ -50,7 +50,7 @@ If you need help, feel free to ask questions on our [Discord server](https://dis
 
 ## Documentation
 
-The documentation site is built with [Docusaurus](https://docusaurus.io/) and lives in [`apps/docs/`](https://github.com/LibrePhotos/librephotos/tree/dev/apps/docs) in the main repository. Improving it is as simple as opening a pull request against that folder — the pages under `apps/docs/docs/` are plain Markdown. To preview your changes locally, run `cd apps/docs && yarn install && yarn start`.
+The documentation site is built with [Docusaurus](https://docusaurus.io/) and lives in [`apps/docs/`](https://github.com/LibrePhotos/librephotos/tree/dev/apps/docs) in the main repository. Improving it is as simple as opening a pull request against that folder — the pages under `apps/docs/docs/` are plain Markdown. To preview your changes locally, run `cd apps/docs && bun install && bun run start`.
 
 ## Translations
 
@@ -58,7 +58,7 @@ Translations are contributed through [Weblate](https://hosted.weblate.org/engage
 
 ### The documentation in other languages {#docs-languages}
 
-This site is also in German, at [`/de/`](pathname:///de/). Its pages are pull requests, not Weblate: a German page is a copy of the English Markdown file under `apps/docs/i18n/de/docusaurus-plugin-content-docs/current/`, with the same path, where only the words change. Heading ids (`{#upload-photos}`), links, code, components and front matter keys stay as they are. `node scripts/check-translation.mjs` in `apps/docs` checks that, and CI runs it. A page that has no German file yet shows the English one with a short note. The `development/` pages stay English. Every new heading in an English page needs an explicit id: `yarn write-heading-ids docs/<file>.md` adds it. Details: `apps/docs/README.md`.
+This site is also in German, at [`/de/`](pathname:///de/). Its pages are pull requests, not Weblate: a German page is a copy of the English Markdown file under `apps/docs/i18n/de/docusaurus-plugin-content-docs/current/`, with the same path, where only the words change. Heading ids (`{#upload-photos}`), links, code, components and front matter keys stay as they are. `node scripts/check-translation.mjs` in `apps/docs` checks that, and CI runs it. A page that has no German file yet shows the English one with a short note. The `development/` pages stay English. Every new heading in an English page needs an explicit id: `bun run write-heading-ids docs/<file>.md` adds it. Details: `apps/docs/README.md`.
 
 ### What's new in other languages {#whats-new-languages}
 

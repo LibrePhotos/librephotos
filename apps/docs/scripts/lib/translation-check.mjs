@@ -250,7 +250,7 @@ export function headingsWithoutId(text) {
   return prose.split("\n").flatMap((line, i) => {
     const heading = /^(#{2,6})\s+(.*?)\s*$/.exec(line);
     return heading && !/\{#[^}\s]+\}$/.test(heading[2])
-      ? [`line ${offset + i + 1}: heading "${heading[2]}" needs an explicit {#id} (yarn write-heading-ids)`]
+      ? [`line ${offset + i + 1}: heading "${heading[2]}" needs an explicit {#id} (bun run write-heading-ids)`]
       : [];
   });
 }

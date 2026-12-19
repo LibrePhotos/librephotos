@@ -8,6 +8,7 @@ on:
     paths:
       - 'apps/backend/**'
       - 'apps/frontend/**'
+      - '.bun-version'
       - 'packages/api-client/**'
       - 'packages/photo-editor/**'
       - 'deploy/docker/unified/**'

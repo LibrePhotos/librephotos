@@ -1,16 +1,6 @@
 import { defineConfig } from "@playwright/test";
 import { STORAGE_STATE } from "./playwright.config";
 
-/**
- * The screens run (`yarn screens`): takes the docs and release screenshots listed in
- * screens/manifest.ts against a running LibrePhotos (E2E_BASE_URL, default the e2e stack on
- * http://localhost:8080), in light and dark, and writes them with manifest.json into
- * apps/docs/static/img/shots/. `yarn test` (playwright.config.ts) never runs these.
- *
- * Projects: "setup" logs in (tests/auth.setup.ts, shared with the smoke suite), "screens" takes the
- * shots, "docs-manifest" writes manifest.json after them, and "unit" tests the helpers without a
- * running LibrePhotos (`yarn screens:unit`).
- */
 const isCI = !!process.env.CI;
 
 export default defineConfig({

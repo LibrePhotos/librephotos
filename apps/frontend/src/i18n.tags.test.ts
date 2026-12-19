@@ -9,7 +9,6 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import tagsEn from "./locales/en/tags.json";
 
-// `yarn test` runs from apps/frontend.
 const TAGS_TXT = resolve("..", "backend", "service", "tags", "tags.txt");
 
 /**

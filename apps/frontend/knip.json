@@ -2,13 +2,14 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     "apps/frontend": {
-      "entry": ["src/routes/**/*.{ts,tsx}"],
+      "entry": ["src/routes/**/*.{ts,tsx}", "src/**/*.test.{ts,tsx}", "*.test.{ts,mjs}", "prettier.config.cjs"],
       "project": ["src/**/*.{ts,tsx}", "*.{ts,mjs,cjs}"],
       "ignore": ["e2e/**"],
-      "ignoreDependencies": ["lint-staged"]
+      "ignoreDependencies": ["jsdom", "lint-staged", "vitest"],
+      "ignoreBinaries": ["lint"]
     },
     "packages/photo-editor": {
-      "entry": [],
+      "entry": ["src/**/*.test.{ts,tsx}"],
       "project": ["src/**/*.{ts,tsx}"],
       "ignoreDependencies": ["@librephotos/api-client", "@tabler/icons-react", "@types/react", "i18next", "react-i18next", "vitest", "zod"]
     }

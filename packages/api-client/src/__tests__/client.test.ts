@@ -972,7 +972,7 @@ describe("createApiClient bodies and response types", () => {
       () => new Response("log line", { status: 200, headers: { "content-type": "text/plain" } })
     );
     const blob = await api.getBlob("/serverlogs");
-    expect(blob.type).toBe("text/plain");
+    expect(blob.type.split(";")[0]).toBe("text/plain");
     expect(await blob.text()).toBe("log line");
     const [url, init] = defined(fetchMock.mock.calls[0]);
     expect(url).toBe("/api/serverlogs");

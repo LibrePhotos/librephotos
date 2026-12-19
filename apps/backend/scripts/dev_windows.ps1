@@ -2,7 +2,7 @@
 .SYNOPSIS
     Run the native Windows dev stack: exif sidecar (:8010) + run_workers + uvicorn (:8000).
     Needs a venv from requirements.txt (.venv or .venv-win); see
-    CLAUDE.md. Frontend: VITE_BACKEND_URL in apps/frontend/.env.development, `yarn start`.
+    CLAUDE.md. Frontend: VITE_BACKEND_URL in apps/frontend/.env.development, `bun run start`.
 .EXAMPLE
     ./scripts/dev_windows.ps1 -DataDir C:\librephotos-devdata
     ./scripts/dev_windows.ps1 -Only workers

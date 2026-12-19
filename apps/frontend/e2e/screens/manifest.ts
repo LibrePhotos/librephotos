@@ -1,11 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { Lightbox, TimelinePage } from "../tests/pages";
 
-/**
- * One screenshot of the docs and release posts. The screens run (`yarn screens`) takes each in
- * light and dark, on desktop and (with `phone`) on a phone, and writes
- * apps/docs/static/img/shots/<id>-<theme>.webp plus manifest.json from this list.
- */
 export type ShotSpec = {
   /** File name and docs id, kebab-case: `<Screenshot id="..." />` and a highlight's `shot:`. */
   id: string;

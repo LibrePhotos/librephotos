@@ -186,7 +186,7 @@ def backend_check_problems(workflow: dict[object, object]) -> list[str]:
 class WebImageDetectionTest(SimpleTestCase):
     frontend = (
         "FROM node:24-slim as builder\n"
-        "RUN yarn run build\n"
+        "RUN bun run build\n"
         "FROM golang:1.27-alpine AS static-file-server\n"
         "ARG STATIC_FILE_SERVER_VERSION=v1.8.12\n"
         "RUN CGO_ENABLED=0 go install \\\n"

@@ -655,7 +655,7 @@ describe("apiClient response types", () => {
 
     // Not toBeInstanceOf(Blob): undici's Blob and jsdom's are different classes.
     expect(typeof blob).toBe("object");
-    expect(blob.type).toBe("text/plain");
+    expect(blob.type.split(";")[0]).toBe("text/plain");
     expect(await readBlobText(blob)).toBe("log line");
   });
 
