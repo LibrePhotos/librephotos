@@ -17,8 +17,8 @@
     "test": "bun run test:web && bun run test:api-client",
     "test:web": "bun test --parallel ./ ../../packages/photo-editor/src",
     "test:api-client": "bun test --parallel --environment=node ../../packages/api-client/src",
-    "test:watch": "bun test --watch",
-    "test:coverage": "bun test --parallel --coverage",
+    "test:watch": "bun test --watch ./ ../../packages/photo-editor/src",
+    "test:coverage": "bun test --parallel --coverage ./ ../../packages/photo-editor/src",
     "prepare": "husky"
   },
   "lint-staged": {

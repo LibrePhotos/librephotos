@@ -75,6 +75,11 @@ jobs:
         working-directory: .
         shell: bash
         run: npm install -g "bun@$(cat .bun-version)"
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-frontend-${{ runner.os }}-${{ hashFiles('apps/frontend/bun.lock', 'apps/frontend/e2e/bun.lock') }}
+          restore-keys: bun-frontend-${{ runner.os }}-
       - working-directory: apps/frontend
         run: |
           bun install --frozen-lockfile
