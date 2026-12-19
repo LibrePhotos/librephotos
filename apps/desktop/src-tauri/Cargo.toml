@@ -24,7 +24,7 @@ percent-encoding = "2"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp", "tiff", "bmp"] }
 jxl-oxide = { version = "0.12", features = ["image"] }
 kamadak-exif = "0.6"
-flashraw = "0.3.1"
+flashraw = "0.7.0"
 fast_image_resize = "6"
 jpeg-encoder = { version = "0.7", features = ["simd"] }
 png = "0.18"
