@@ -17,13 +17,26 @@
 (*             without an upload when the hash is the uploaded one         *)
 (*             (Remember), skips what the server has, uploads the rest,    *)
 (*             and stores the hash it sent or found (local_asset.          *)
-(*             uploaded_hash).                                             *)
+(*             uploaded_hash); what it sent is also the hash from then on. *)
 (*   Share     the user shares the photo to LibrePhotos after it was       *)
 (*             deleted on the server: enqueueSharedUploads queues it and   *)
 (*             forgets the uploaded hash (ShareForgets).                   *)
 (*                                                                         *)
 (* Remember FALSE is the code before: only the queue row and the mirror    *)
 (* say what was backed up.                                                 *)
+(*                                                                         *)
+(* ServerFirst: the server has the photo before the phone backs it up, so  *)
+(* the phone never queues it.                                              *)
+(*   Pull      with RemembersServer, a photo row the mirror gains          *)
+(*             (upsertRemotePhotosSql) or loses to a tombstone             *)
+(*             (applyPhotosPage) stores its hash as the uploaded hash of   *)
+(*             the phone's photo with that hash, so Send settles a queued  *)
+(*             one without an upload. A row a new server lacks is swept,   *)
+(*             not tombstoned, and marks nothing.                          *)
+(*   linked    the hashes the phone could tie to the server: it sent      *)
+(*             them, found them there, or had them hashed while the        *)
+(*             mirror held them. A photo the server deletes before the     *)
+(*             phone could tell it was there is new to the phone.          *)
 (*                                                                         *)
 (* Video: the photo is a video. The hash pass leaves its md5 to the upload *)
 (* (runHashPass parks it as on_upload, like an iCloud original, with       *)
@@ -39,17 +52,17 @@
 EXTENDS Integers
 
 CONSTANTS Remember, ShareForgets, ICloud, MaxVer, MaxTouches, MaxToggles,
-          Video, DefersVideos, Recheck, MaxReinstalls
+          Video, DefersVideos, Recheck, MaxReinstalls, ServerFirst, RemembersServer
 
 NoHash == -1
 
 VARIABLES ver, stamp, seenStamp, hash, deferred, queue, uploaded, server, mirror,
-          removed, selected, toggles, cameBack, instance, seenInstance
+          removed, selected, toggles, cameBack, instance, seenInstance, linked
 
 vars == <<ver, stamp, seenStamp, hash, deferred, queue, uploaded, server, mirror,
-          removed, selected, toggles, cameBack, instance, seenInstance>>
+          removed, selected, toggles, cameBack, instance, seenInstance, linked>>
 
-Db == <<instance, seenInstance>>
+Db == <<instance, seenInstance, linked>>
 
 Vers == 0..MaxVer
 
@@ -61,13 +74,14 @@ TypeOK ==
   /\ server \subseteq Vers /\ mirror \subseteq Vers /\ removed \subseteq Vers
   /\ selected \in BOOLEAN /\ toggles \in 0..MaxToggles /\ cameBack \in BOOLEAN
   /\ instance \in 0..MaxReinstalls /\ seenInstance \in 0..MaxReinstalls
+  /\ linked \subseteq Vers
 
 Init ==
   /\ ver = 0 /\ stamp = 0 /\ seenStamp = -1
   /\ hash = NoHash /\ deferred = FALSE /\ queue = "none" /\ uploaded = NoHash
-  /\ server = {} /\ mirror = {} /\ removed = {}
+  /\ server = (IF ServerFirst THEN {0} ELSE {}) /\ mirror = {} /\ removed = {}
   /\ selected = TRUE /\ toggles = 0 /\ cameBack = FALSE
-  /\ instance = 0 /\ seenInstance = 0
+  /\ instance = 0 /\ seenInstance = 0 /\ linked = {}
 
 Touch ==
   /\ stamp - ver < MaxTouches
@@ -90,7 +104,9 @@ Hash ==
   /\ Unhashed /\ ~ICloud /\ ~Video
   /\ hash' = ver
   /\ queue' = IF queue = "done" /\ ver \notin mirror /\ ~(Remember /\ uploaded = ver) THEN "none" ELSE queue
-  /\ UNCHANGED <<ver, stamp, seenStamp, deferred, uploaded, server, mirror, removed, selected, toggles, cameBack>> /\ UNCHANGED Db
+  /\ linked' = IF ver \in mirror THEN linked \cup {ver} ELSE linked
+  /\ UNCHANGED <<ver, stamp, seenStamp, deferred, uploaded, server, mirror, removed, selected, toggles, cameBack>>
+  /\ UNCHANGED <<instance, seenInstance>>
 
 Defer ==
   /\ Unhashed /\ (ICloud \/ (Video /\ DefersVideos))
@@ -118,11 +134,13 @@ Send ==
          found == h \in server
          sent == IF unchanged \/ found THEN h ELSE ver
      IN /\ queue' = "done"
-        /\ hash' = h /\ deferred' = FALSE
+        /\ hash' = sent /\ deferred' = FALSE
         /\ uploaded' = IF unchanged THEN uploaded ELSE sent
         /\ server' = IF unchanged THEN server ELSE server \cup {sent}
-        /\ cameBack' = (cameBack \/ (~unchanged /\ ~found /\ sent \in removed))
-  /\ UNCHANGED <<ver, stamp, seenStamp, mirror, removed, selected, toggles>> /\ UNCHANGED Db
+        /\ cameBack' = (cameBack \/ (~unchanged /\ ~found /\ sent \in removed \cap linked))
+        /\ linked' = linked \cup {sent}
+  /\ UNCHANGED <<ver, stamp, seenStamp, mirror, removed, selected, toggles>>
+  /\ UNCHANGED <<instance, seenInstance>>
 
 \* An explicit request, so the deletion before it no longer counts.
 Share ==
@@ -141,18 +159,24 @@ DeleteThere ==
 Reinstall ==
   /\ instance < MaxReinstalls
   /\ instance' = instance + 1 /\ server' = {} /\ removed' = {}
-  /\ UNCHANGED <<ver, stamp, seenStamp, hash, deferred, queue, uploaded, mirror, selected, toggles, cameBack, seenInstance>>
+  /\ UNCHANGED <<ver, stamp, seenStamp, hash, deferred, queue, uploaded, mirror, selected, toggles, cameBack, seenInstance, linked>>
 
 Integrity ==
   /\ seenInstance # instance
   /\ seenInstance' = instance
   /\ queue' = IF Recheck /\ queue = "done" THEN "none" ELSE queue
   /\ uploaded' = IF Recheck THEN NoHash ELSE uploaded
-  /\ UNCHANGED <<ver, stamp, seenStamp, hash, deferred, server, mirror, removed, selected, toggles, cameBack, instance>>
+  /\ UNCHANGED <<ver, stamp, seenStamp, hash, deferred, server, mirror, removed, selected, toggles, cameBack, instance, linked>>
 
 Pull ==
   /\ mirror # server /\ mirror' = server
-  /\ UNCHANGED <<ver, stamp, seenStamp, hash, deferred, queue, uploaded, server, removed, selected, toggles, cameBack>> /\ UNCHANGED Db
+  /\ LET gained == server \ mirror
+         tombstoned == (mirror \ server) \cap removed
+         marks == RemembersServer /\ hash \in gained \cup tombstoned
+     IN /\ uploaded' = IF marks THEN hash ELSE uploaded
+        /\ linked' = IF hash \in gained THEN linked \cup {hash} ELSE linked
+  /\ UNCHANGED <<ver, stamp, seenStamp, hash, deferred, queue, server, removed, selected, toggles, cameBack>>
+  /\ UNCHANGED <<instance, seenInstance>>
 
 Phone == Scan \/ Hash \/ Defer \/ Enqueue \/ Send
 Next == Touch \/ Edit \/ Phone \/ Toggle \/ Share \/ DeleteThere \/ Pull \/ Reinstall \/ Integrity
@@ -161,7 +185,7 @@ Spec == Init /\ [][Next]_vars /\ WF_vars(Scan) /\ WF_vars(Hash) /\ WF_vars(Defer
         /\ WF_vars(Enqueue) /\ WF_vars(Send) /\ WF_vars(Pull) /\ WF_vars(Integrity)
 
 \* A photo deleted on the server comes back only if it was edited or shared
-\* since.
+\* since, or the phone could not tell it was there.
 StaysDeleted == ~cameBack
 
 \* The latest edit of a selected photo reaches the server, or had, and a

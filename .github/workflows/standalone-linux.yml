@@ -1,0 +1,295 @@
+name: standalone-linux
+
+on:
+  release:
+    types: [created]
+  pull_request:
+    paths: &paths
+      - 'apps/backend/requirements.txt'
+      - 'apps/backend/requirements.nodeps.txt'
+      - 'apps/backend/requirements.standalone.txt'
+      - 'apps/backend/scripts/build_standalone.py'
+      - 'apps/backend/scripts/smoke_standalone.py'
+      - 'apps/backend/scripts/smoke_installer.py'
+      - 'apps/backend/scripts/smoke_linux.py'
+      - 'apps/backend/scripts/smoke_home_network.py'
+      - 'apps/backend/linux/**'
+      - 'apps/backend/librephotos_standalone.py'
+      - 'apps/backend/librephotos/standalone.py'
+      - 'apps/backend/librephotos/first_start.py'
+      - 'apps/backend/librephotos/instance_lock.py'
+      - 'apps/backend/app_texts/**'
+      - 'apps/backend/librephotos/app_texts.py'
+      - 'apps/backend/librephotos/autostart.py'
+      - 'apps/backend/librephotos/ways_to_open.py'
+      - 'apps/backend/librephotos/file_manager.py'
+      - 'apps/backend/librephotos/startup_page.py'
+      - 'apps/backend/librephotos/web_port.py'
+      - 'apps/backend/librephotos/home_network.py'
+      - 'apps/backend/librephotos/quit_signals.py'
+      - 'apps/backend/librephotos/updater.py'
+      - 'apps/backend/librephotos/tray.py'
+      - 'apps/backend/librephotos/linux_desktop.py'
+      - 'apps/backend/librephotos/linux_tray.py'
+      - 'apps/backend/librephotos/release_layout.py'
+      - 'apps/backend/librephotos/settings/standalone.py'
+      - 'apps/backend/api/updates/**'
+      - '.github/workflows/standalone-linux.yml'
+  push:
+    branches: [dev]
+    paths: *paths
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and attach the Linux app to; dispatch from that tag (leave empty for an artifact only)"
+        required: false
+      version:
+        description: "Numeric X.Y.Z stamped into the app; left at 0.0.0, a tag that is X.Y.Z is used instead"
+        required: false
+        default: "0.0.0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: standalone-linux-${{ inputs.tag || github.event.release.tag_name || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  INSTALL_SCRIPT: install-linux.sh
+
+jobs:
+  frontend:
+    if: github.event_name != 'release' || (!github.event.release.prerelease && !github.event.release.draft)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ (inputs.tag && format('refs/tags/{0}', inputs.tag)) || '' }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: install bun
+        working-directory: .
+        shell: bash
+        run: npm install -g "bun@$(cat .bun-version)"
+      - working-directory: apps/frontend
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-frontend
+          path: apps/frontend/dist
+          if-no-files-found: error
+
+  build:
+    needs: frontend
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: x64
+            runner: ubuntu-26.04
+          - architecture: arm64
+            runner: ubuntu-26.04-arm
+    runs-on: ${{ matrix.runner }}
+    container: ubuntu:22.04
+    timeout-minutes: 300
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      INPUT_VERSION: ${{ inputs.version || github.event.release.tag_name || '0.0.0' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Resolve the version
+        run: |
+          VERSION="$INPUT_VERSION"
+          if [ "$VERSION" = "0.0.0" ] && [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            VERSION="$TAG"
+          fi
+          if [ -n "$TAG" ] && [ "$VERSION" != "$TAG" ]; then
+            echo "::error::A release build is stamped with its tag, but version is $VERSION and tag is $TAG"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Install the compiler
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl gcc g++ git llvm perl \
+            libssl3 libffi8 libsqlite3-0 liblzma5 libbz2-1.0 libreadline8 zlib1g
+          ln -s "$(command -v llvm-strip)" /usr/local/bin/strip
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ (inputs.tag && format('refs/tags/{0}', inputs.tag)) || '' }}
+      - name: Set up the Python built for Ubuntu 22.04
+        uses: actions/setup-python@v7
+        env:
+          AGENT_TOOLSDIRECTORY: /opt/python-for-ubuntu-22.04
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-frontend
+          path: apps/frontend/dist
+      - name: Install the backend and the build tools
+        working-directory: apps/backend
+        run: |
+          python -m pip install -U pip wheel
+          pip install -r requirements.txt -r requirements.standalone.txt
+          pip install --no-deps -r requirements.nodeps.txt
+          python -c "import ffmpeg_bin, exiftool_bin, jeepney; print('build dependencies import')"
+      - name: Build
+        working-directory: apps/backend
+        env:
+          CCFLAGS: ${{ github.event_name == 'pull_request' && '-O0' || '' }}
+        run: |
+          python scripts/build_standalone.py --skip-frontend --zip --no-cache --version "$VERSION" \
+            --report "$GITHUB_WORKSPACE/nuitka-report.xml"
+      - name: Upload the compilation report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuitka-report-linux-${{ matrix.architecture }}
+          path: nuitka-report.xml
+          if-no-files-found: warn
+      - name: Check the checksums
+        working-directory: apps/backend/build/standalone
+        run: sha256sum -c SHA256SUMS-linux-${{ matrix.architecture }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: librephotos-linux-${{ matrix.architecture }}
+          path: |
+            apps/backend/build/standalone/librephotos-*linux-${{ matrix.architecture }}.zip
+            apps/backend/build/standalone/SHA256SUMS-linux-${{ matrix.architecture }}
+          if-no-files-found: error
+          compression-level: 0
+
+  smoke:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: x64
+            runner: ubuntu-26.04
+          - architecture: arm64
+            runner: ubuntu-26.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Install what the smoke test needs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends dbus-daemon desktop-file-utils shellcheck
+          python -m pip install psutil==7.2.2 requests==2.34.2 jeepney==0.9.0 asgiref==3.13.0 uvicorn==0.56.0
+          shellcheck apps/backend/linux/*.sh
+      - name: Open the port for other devices next to this computer's own
+        working-directory: apps/backend
+        run: python scripts/smoke_home_network.py
+      - uses: actions/download-artifact@v8
+        with:
+          name: librephotos-linux-${{ matrix.architecture }}
+          path: release
+      - name: Install, update, start at login, quit and uninstall
+        working-directory: apps/backend
+        env:
+          DISPLAY: ":99"
+        run: |
+          dbus-run-session -- python scripts/smoke_linux.py \
+            "$GITHUB_WORKSPACE/release/librephotos-linux-${{ matrix.architecture }}.zip" \
+            --work-dir "$RUNNER_TEMP/librephotos-linux-smoke"
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: linux-smoke-logs-${{ matrix.architecture }}
+          path: |
+            ${{ runner.temp }}/librephotos-linux-smoke/logs
+            ${{ runner.temp }}/librephotos-linux-smoke/home/.local/share/LibrePhotos/logs
+          include-hidden-files: true
+          if-no-files-found: warn
+
+  distributions:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:22.04', 'debian:12', 'fedora:44', 'opensuse/tumbleweed', 'archlinux']
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: librephotos-linux-x64
+          path: release
+      - name: Install and start it
+        run: |
+          docker run --rm -v "$PWD/release:/release:ro" -v "$PWD/apps/backend/linux:/linux:ro" \
+            '${{ matrix.image }}' sh /linux/check_distribution.sh
+
+  release:
+    needs: [build, smoke, distributions]
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: refs/tags/${{ inputs.tag || github.event.release.tag_name }}
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: librephotos-linux-*
+          path: release
+          merge-multiple: true
+      - name: Attach to the release
+        working-directory: release
+        run: |
+          cp ../apps/backend/linux/install.sh "$INSTALL_SCRIPT"
+          ls -l
+          for checksums in SHA256SUMS-linux-*; do
+            sha256sum -c "$checksums"
+          done
+          gh release upload "$TAG" ./*.zip SHA256SUMS-linux-* "$INSTALL_SCRIPT"
+
+  failure-alert:
+    needs: [frontend, build, smoke, distributions, release]
+    if: failure() && (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.tag != ''))
+    runs-on: ubuntu-26.04
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open an issue about the failure
+        run: |
+          title="Linux build failed for $TAG"
+          body="The [standalone-linux run]($RUN_URL) for $TAG failed, so $TAG has no Linux download yet. Windows, macOS and Docker are not affected. Fix the build, then re-run the failed jobs or dispatch the workflow from the tag with tag=$TAG."
+          existing=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
+            --jq ".[] | select(.title == \"$title\") | .number" | head -n 1)
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "Failed again: $RUN_URL"
+            exit 0
+          fi
+          gh issue create --title "$title" --body "$body"

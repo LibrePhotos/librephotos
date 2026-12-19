@@ -292,6 +292,8 @@ DETAIL_FIELDS: FieldRules = {
     "image_hash": (ALWAYS, None),
     "image_path": (NEVER, []),
     "rating": (NEVER, 0),
+    "color_label": (NEVER, "none"),
+    "pick": (NEVER, "none"),
     "hidden": (ALWAYS, None),
     "public": (NEVER, False),
     "removed": (ALWAYS, None),
@@ -322,6 +324,7 @@ DETAIL_FIELDS: FieldRules = {
     "ocr": (NEVER, None),
     # The edit's version and size: the recipient sees the edited picture.
     "edit": (NEVER, None),
+    "trim": (NEVER, None),
     "turn_state": (NEVER, None),
     "local_orientation": (ALWAYS, None),
     "original_mime_type": (ALWAYS, None),

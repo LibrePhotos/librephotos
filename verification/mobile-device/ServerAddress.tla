@@ -78,7 +78,9 @@ BootDone ==
   /\ status' = IF tokens # None /\ mem # None THEN "in" ELSE "out"
   /\ UNCHANGED <<stored, proc, mem, login, sign, pass, writing, counts, seen>>
 
-\* The login screen sends the credentials to the typed address.
+\* The login screen sends the credentials to the typed address. The form starts
+\* with the address the app holds (mem) and writes nothing until it is sent, and
+\* its show-password switch stores nothing, so any s can still be typed.
 Submit(s) ==
   /\ proc = "open" /\ status = "out" /\ sign = "none" /\ logins < MaxLogins
   /\ logins' = logins + 1 /\ login' = s /\ sign' = "asked"

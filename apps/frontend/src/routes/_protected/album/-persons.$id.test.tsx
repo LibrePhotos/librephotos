@@ -61,11 +61,6 @@ vi.mock("../../../components/photolist/PhotoListView", () => ({
     return null;
   },
 }));
-vi.mock("../../../components/photolist/useMediaTypeFilter", () => ({ useMediaTypeFilter: () => "all" }));
-vi.mock("../../../components/photolist/mediaTypeFilter", () => ({
-  validateMediaSearch: () => ({}),
-  mediaTypeToBulkQuery: () => ({}),
-}));
 
 const anna: Person = {
   id: "5",
@@ -76,6 +71,7 @@ const anna: Person = {
   face_url: "/media/faces/1.jpg",
   group_ids: [],
   birth_date: null,
+  hidden: false,
 };
 
 beforeAll(async () => {
@@ -113,7 +109,8 @@ describe("the person page", () => {
     if (!React.isValidElement<{ person: Person }>(menu)) throw new Error("no person menu");
     expect(menu.props.person).toBe(anna);
     expect(props.emptyStateConfig).toBeUndefined();
-    expect(props.mediaType).toBe("all");
+    expect(props.mediaType).toBeUndefined();
+    expect(props.photosetQuery).toEqual({ person: 5 });
   });
 
   it('leaves the title empty while the person loads, not "Loading"', async () => {

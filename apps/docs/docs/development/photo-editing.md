@@ -6,12 +6,12 @@ sidebar_position: 4
 
 Photo edits are non-destructive: the original file is never written. An edit is a small JSON **edit recipe** stored next to the photo. Two renderers turn a recipe into pixels and have to agree:
 
-- the **preview** in the browser, WebGL2 shaders in `apps/frontend/src/components/editor/engine`;
+- the **preview** in the browser, WebGL2 shaders in `packages/photo-editor/src/engine`;
 - the **rendition** on the server, numpy in `apps/backend/api/editing`, which writes the edited file the rest of the app shows (thumbnails, lightbox, downloads, shares, mobile).
 
 This page is the contract between the two. A change to a formula here changes both renderers and the golden values in the same pull request. The stage order follows [LightCraft](https://github.com/storytold/lightcraft)'s develop pipeline (geometry, scene-linear, tone map, colour, display); the formulas are our own and much simpler.
 
-Backend paths are relative to `apps/backend`, frontend paths to `apps/frontend`.
+Backend paths are relative to `apps/backend`, frontend paths to `apps/frontend`. The editor itself (recipe, history, preview and panels) is the package `packages/photo-editor`; see [The photo editor package](#editor-package).
 
 ## Edit recipe
 
@@ -484,9 +484,10 @@ then         the payload, to the end of the file
 
 ## Agreement between the renderers
 
-- The light table, the tone curve table, the hue table and the white balance values are computed by plain functions on both sides (`api/editing/tables.py`, `src/components/editor/engine/tables.ts`). `api/editing/testdata/goldens.json` holds their values for a set of recipes; the backend suite fails when the file is stale and the frontend suite fails when its tables differ from it by more than `1e-4`.
+- The light table, the tone curve table, the hue table and the white balance values are computed by plain functions on both sides (`api/editing/tables.py`, `packages/photo-editor/src/engine/tables.ts`). `api/editing/testdata/goldens.json` holds their values for a set of recipes; the backend suite fails when the file is stale and the frontend suite fails when its tables differ from it by more than `1e-4`.
 - The same file holds per-pixel cases (input colour, recipe, expected output) for stage 4 and for the vignette and the grain, checked by the backend suite and by the editor's browser test.
 - Per-pixel stages agree within 2/255. The spatial stages (noise reduction, planes, sharpening) use the same definitions on different resampling code and are only compared by eye.
+- <Since version="1.9.0" /> The desktop app has a third renderer, in Rust (`apps/desktop/src-tauri/src/editing/`), for showing and exporting edited files. It follows the server's numpy and OpenCV code step by step, and `cargo test editing` checks it against `goldens.json` (within `2e-4`) and against whole pictures rendered by the server (see [Render golden file](#render-golden-file)).
 
 ### Golden file
 
@@ -505,3 +506,21 @@ then         the payload, to the end of the file
 In a stage 4 case, `recipe` is the sparse recipe, `light` the light table at `table_indices` (a list of 65 numbers), `curve` the tone curve table there (65 `[r, g, b]`) and `hue` the hue table at `hue_degrees` (72 `[dh, ds, dl, bw]`). A table that is the identity (`light`, `curve`) or all zero (`hue`) for that recipe is `null`. Each of its `runs` is `{source_max, wb: {k, gain, M}, e}`, where `e` lists, in the order of that `source_max`'s `pixel_inputs`, the `[r, g, b]` stage 4 produces. Geometry, noise reduction and sharpening have no golden values, being spatial.
 
 In a finish case each run is `{width, height, e}`: the output size (`Wout`, `Hout`, which the vignette's aspect and the grain cells depend on) and, in the order of `finish_points`, the colour after the vignette and then the grain (`Ye` of the grain taken after the vignette), each applied only when its `amount` is not 0.
+
+### Render golden file {#render-golden-file}
+
+<Since version="1.9.0" /> `api/editing/testdata/render_goldens.json` holds whole pictures rendered by the server from one small made-up source, for recipes that use the geometry and the spatial stages. `api/tests/editing/test_render_goldens.py` fails when the server no longer renders them; the desktop app's `editing::goldens` test renders the same cases. To write the file again after an intended change, run `UPDATE_RENDER_GOLDENS=1 python manage.py test api.tests.editing.test_render_goldens`.
+
+The desktop test allows a difference of 2 of 255 in one value. Most cases are equal. Sharpened and reduced pictures differ in a few values, because OpenCV resizes and blurs in single precision with vector instructions and the Rust code adds in another order.
+
+When the pipeline changes, raise `PIPELINE_VERSION` in `apps/desktop/src-tauri/src/editing/mod.rs` too: it is part of the desktop app's cache key, so pictures rendered by the old code are not shown again.
+
+## The photo editor package {#editor-package}
+
+<Since version="1.9.0" /> The editor is TypeScript source in `packages/photo-editor/src`, compiled by the app that embeds it through a Vite alias and the same mapping under `paths` in `tsconfig.json`, like `packages/api-client`. It holds everything that is the same in every app: the recipe and its history (`state/`), the WebGL preview (`engine/`, `canvas/`), the panels and the workspace (`shell/EditorWorkspace.tsx`). Import a module by its path, such as `@librephotos/photo-editor/engine/canEdit`.
+
+What differs per app comes from one module that the app supplies under the name `@librephotos/photo-editor-host`: the controls (buttons, sliders, dialogs, menus), the messages, the storage for the mode and the copied look, the request for the edit source, and the two hooks `useEditorPersistence` (save, revert) and `useEditorLeaveGuard` (leaving with unsaved changes). The web app's is `apps/frontend/src/components/editor/photoEditorHost.ts`, the desktop app's `apps/desktop/src/editor/photoEditorHost.ts`. TypeScript checks it against what the package uses, so a missing or different export fails the app's type check. The package never imports `@mantine/*` or another app's files.
+
+The app must also define the CSS variables that the package's styles use, because a missing one fails without a message: `--app-scrim-black-30`, `--app-scrim-black-50`, `--app-scrim-black-60`, `--app-scrim-black-75`, `--app-scrim-white-35`, `--app-scrim-white-90` and `--app-channel-blue`. <Since version="1.9.0" /> `font/interfaceFont.css` in the package defines the [interface font](./contribution/frontend/index.md#interface-font) of both apps.
+
+The package has no dependencies of its own: its bare imports (`react`, `zod`, `react-i18next`, `i18next`, `@tabler/icons-react`) resolve to the embedding app's copies. The web app's suite runs its tests (`bun run test:web ../../packages/photo-editor` in `apps/frontend`), its ESLint config and its type check. The text keys (`editor.*`) live in the embedding app's locale files.

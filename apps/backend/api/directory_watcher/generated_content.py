@@ -12,7 +12,7 @@ from api.models import Photo
 from api.models.album_thing import set_photo_album_things
 from api.models.photo_caption import PhotoCaption
 from api.models.photo_ocr import PhotoOcr
-from api.models.photo_search import PhotoSearch
+from api.models.photo_search import rebuild_search_text
 from api.search.semantic import OPENCLIP, TAG_THING_TYPE
 
 # The keys of ``PhotoCaption.captions_json`` a model wrote: the generated
@@ -60,19 +60,6 @@ def _discard_text(photo: Photo) -> None:
     photo.ocr_failures = 0
 
 
-def _rebuild_search_row(photo: Photo) -> None:
-    """Index the photo again from what is left, as the tag and caption jobs do.
-
-    Read from the database, so the captions and faces discarded above are
-    gone from it too.
-    """
-    fresh = Photo.objects.get(pk=photo.pk)
-    search, _ = PhotoSearch.objects.get_or_create(photo=fresh)
-    search.photo = fresh
-    search.recreate_search_captions()
-    search.save()
-
-
 def discard_generated_content(photo: Photo) -> None:
     """Drop the things, generated caption, search embedding and text of ``photo``.
 
@@ -84,4 +71,4 @@ def discard_generated_content(photo: Photo) -> None:
     set_photo_album_things(photo, [], TAG_THING_TYPE)
     _discard_search_embedding(photo)
     _discard_text(photo)
-    _rebuild_search_row(photo)
+    rebuild_search_text(photo.pk)

@@ -15,8 +15,8 @@ oder deinem eigenen Server. LibrePhotos lädt sie nirgendwo hoch und braucht kei
 
 1. Finde heraus, welches Programm du brauchst. [**Welches Programm brauche ich?**](/download) stellt zwei oder drei
    kurze Fragen und gibt dir den passenden Download.
-2. Installiere es: [LibrePhotos für Windows](installation/windows-standalone.md) oder [LibrePhotos für
-   Mac](installation/macos.md). Jede Seite führt dich Schritt für Schritt hindurch.
+2. Installiere es: LibrePhotos für [Windows](installation/windows-standalone.md),
+   [Mac](installation/macos.md) oder [Linux](installation/linux.md). Jede Seite führt dich Schritt für Schritt hindurch.
 3. <Since version="1.8.0" /> Öffne LibrePhotos und beantworte drei kurze Fragen. Danach zeigt
    [Erste Schritte](user-guide/first-steps.md), wie es weitergeht.
 

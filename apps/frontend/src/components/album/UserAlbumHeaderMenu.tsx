@@ -21,6 +21,7 @@ import {
 import { ICON_SIZE } from "../../uiConstants";
 import { DisabledReason } from "../common/DisabledReason";
 import { AlbumCoverPickerModal } from "../modals/AlbumCoverPickerModal";
+import { useAlbumNewPhotoBook } from "../photobooks/AlbumNewPhotoBook";
 import { HeaderActionsMenu } from "../photolist/HeaderActionsMenu";
 import type { AlbumUpload } from "../upload/useAlbumUpload";
 import { AlbumCollectionsModal } from "./AlbumCollectionsModal";
@@ -53,6 +54,7 @@ export function UserAlbumHeaderMenu({ album, upload, photos }: Props) {
   const toggleLocked = useToggleUserAlbumLockedMutation();
   const setCover = useSetUserAlbumCoverMutation();
   const albumId = String(album.id);
+  const newPhotoBook = useAlbumNewPhotoBook(album.title, photos, albumId);
 
   const closeAndFocus = (close: () => void) => () => {
     close();
@@ -88,6 +90,8 @@ export function UserAlbumHeaderMenu({ album, upload, photos }: Props) {
           {t(album.locked ? "useralbum.unlockAlbum" : "useralbum.lockAlbum")}
         </Menu.Item>
         <Menu.Divider />
+        {newPhotoBook.item}
+        <Menu.Divider />
         <Menu.Item color="red" leftSection={<IconTrash size={ICON_SIZE.menu} />} onClick={remove.open}>
           {t("useralbum.deletealbum")}
         </Menu.Item>
@@ -115,6 +119,7 @@ export function UserAlbumHeaderMenu({ album, upload, photos }: Props) {
         albumTitle={album.title}
         collectionIds={album.collection_ids}
       />
+      {newPhotoBook.dialog}
       <DeleteUserAlbumModal
         opened={deleteOpened}
         onClose={closeAndFocus(remove.close)}

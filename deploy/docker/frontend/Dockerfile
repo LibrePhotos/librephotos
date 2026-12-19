@@ -3,7 +3,8 @@
 FROM node:26-slim as builder
 
 RUN npm config set fetch-retry-maxtimeout 60000
-RUN npm install -g bun@1.4.5-canary.20261206.1
+COPY .bun-version /tmp/.bun-version
+RUN npm install -g "bun@$(cat /tmp/.bun-version)"
 
 # Mirror the repo layout: the frontend compiles the shared API client from
 # ../../packages/api-client (vite.config.ts / tsconfig.json aliases).
@@ -16,6 +17,7 @@ RUN bun install --frozen-lockfile
 
 # Copy the rest of the source
 COPY packages/api-client/ /usr/src/app/packages/api-client/
+COPY packages/photo-editor/ /usr/src/app/packages/photo-editor/
 COPY apps/frontend/ ./
 
 ARG GIT_HASH=unknown

@@ -41,6 +41,9 @@ const JOB_TYPE_KEYS: Partial<Record<number, ParseKeys>> = {
   36: "jobs.type.repair_turned_faces",
   37: "jobs.type.make_thumbhashes",
   38: "jobs.type.remove_small_thumbnails",
+  39: "jobs.type.embed_nature_photos",
+  40: "jobs.type.measure_faces",
+  41: "jobs.type.export_movie",
 };
 
 /**

@@ -20,6 +20,7 @@ import { SsoSettingsGroup } from "./SsoSettings";
 import { StartWithComputerSetting } from "./StartWithComputerSetting";
 import { TrashRetentionSetting } from "./TrashRetentionSetting";
 import { UpdateCheckSetting } from "./UpdateCheckSetting";
+import { UpdateCountSetting } from "./UpdateCountSetting";
 import { useSiteSettingDraft } from "./useSiteSettingDraft";
 
 /** What an option's label says about it, after the product name; translated at render time. */
@@ -79,17 +80,12 @@ const CAPTIONING_MODELS: ModelOption[] = [
 const OCR_MODELS: ModelOption[] = [
   { value: "none", label: "" },
   { value: "ppocrv6_tiny", label: "PP-OCRv6 Tiny", hint: "fastest" },
-  { value: "ppocrv6_small", label: "PP-OCRv6 Small" },
+  { value: "ppocrv6_small", label: "PP-OCRv6 Small", hint: "default" },
   { value: "ppocrv6_medium", label: "PP-OCRv6 Medium", hint: "most_accurate" },
 ];
 
 const OCR_DISABLED = "none";
 
-/**
- * The backend ships "None" as the default and treats the value case insensitively, so map
- * anything that means "off" onto the single lowercase value the Select knows about. Without
- * this the Select would render empty for a server that never had OCR configured.
- */
 function normalizeOcrModel(model: string | null | undefined) {
   if (!model || model.trim().toLowerCase() === OCR_DISABLED) {
     return OCR_DISABLED;
@@ -229,6 +225,7 @@ function SiteSettingsForm({ settings }: Readonly<{ settings: SiteSettingsValues 
           <LibraryWatchSetting />
           <StartWithComputerSetting />
           <UpdateCheckSetting />
+          <UpdateCountSetting />
           <ParallelWorkersSetting />
           <NoticeSiteSettings />
           <SsoSettingsGroup />
@@ -335,7 +332,7 @@ function SiteSettingsForm({ settings }: Readonly<{ settings: SiteSettingsValues 
                 value={ocrModel.value}
                 onChange={model => {
                   const value = normalizeOcrModel(model);
-                  if (value === OCR_DISABLED) {
+                  if (value === OCR_DISABLED || normalizeOcrModel(settings.ocr_model) !== OCR_DISABLED) {
                     void ocrModel.commit(value);
                     return;
                   }

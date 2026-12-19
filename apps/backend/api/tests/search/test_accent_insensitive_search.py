@@ -13,7 +13,7 @@ from rest_framework.test import APIClient, APIRequestFactory
 
 from api.faces.labels import recreate_search_captions
 from api.models import PhotoSearch
-from api.models.photo_search import fold
+from api.models.photo_search import fold, place_label
 from api.search.filters import SemanticSearchFilter, build_folded_search_q
 from api.tests.utils import (
     create_test_face,
@@ -63,9 +63,10 @@ class SearchFoldedColumnTest(TestCase):
         self.user = create_test_user(semantic_search_topk=0)
         self.photo = create_test_photo(owner=self.user)
 
-    def test_update_search_location_folds_the_location(self):
+    def test_a_place_label_folds_into_the_search_text(self):
         search = PhotoSearch(photo=self.photo, search_captions="Café")
-        search.update_search_location({"address": "Zürich, Schweiz"})
+        search.search_location = place_label({"address": "Zürich, Schweiz"})
+        search.refresh_search_folded()
         self.assertEqual(search.search_folded, "cafe zurich, schweiz")
 
     def test_recreate_search_captions_folds_the_captions(self):
@@ -80,7 +81,8 @@ class SearchFoldedColumnTest(TestCase):
 
     def test_empty_row_folds_to_empty(self):
         search = PhotoSearch(photo=self.photo)
-        search.update_search_location(None)
+        search.search_location = place_label(None)
+        search.refresh_search_folded()
         self.assertEqual(search.search_folded, "")
 
     def test_bulk_face_relabel_writes_the_folded_column(self):

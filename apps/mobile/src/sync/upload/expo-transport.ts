@@ -11,7 +11,7 @@
  * both views; the cookie is still sent alongside so this client keeps working
  * against a server that has not been updated yet.
  */
-import { File, Paths, type FileHandle } from "expo-file-system";
+import { File, FileMode, Paths, type FileHandle } from "expo-file-system";
 import * as FileSystem from "expo-file-system/legacy";
 import * as MediaLibrary from "expo-media-library/legacy";
 import { ForeignAnswerError, markNetworkFailure } from "@librephotos/api-client";
@@ -30,7 +30,7 @@ import {
   type UploadTransport,
 } from "./transport";
 
-const COMPLETE_LIMIT_MS = 10 * 60_000;
+export const COMPLETE_LIMIT_MS = 10 * 60_000;
 export const UPLOAD_CHUNK_BYTES = 1_000_000;
 const MAX_RESTARTS = 3;
 const CHANGED = "the file changed while it was being uploaded";
@@ -247,7 +247,7 @@ export function createExpoUploadTransport(deps: TransportDeps): UploadTransport 
       const parts = partFilesFor(input.assetId);
       const { part } = parts;
       removeParts(parts);
-      const reader = new SourceReader(source.open(), input.md5 == null);
+      const reader = new SourceReader(source.open(FileMode.ReadOnly), input.md5 == null);
       try {
         let uploadId = input.resume?.uploadId ?? "";
         let offset = uploadId ? Math.min(Math.max(input.resume?.offset ?? 0, 0), size) : 0;

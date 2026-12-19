@@ -1,6 +1,6 @@
 # scanning
 
-TLA+ models of the scan: grouping exact copies into Photos, the lock order of grouping against a permanent delete, the missing-files check, a library drive that comes back under another letter, a scan while another drive has the letter of the library, the watch that lets new photos appear by themselves, the sidecar watchdog lease, the repair that merges a RAW photo into its JPEG, and the check of the files' contents.
+TLA+ models of the scan: grouping exact copies into Photos, the lock order of grouping against a permanent delete, the missing-files check, a library drive that comes back under another letter, a scan while another drive has the letter of the library, the watch that lets new photos appear by themselves, the sidecar watchdog lease, the repair that merges a RAW photo into its JPEG and how it walks the RAW photos, and the check of the files' contents.
 
 Run one model from this folder:
 
@@ -391,10 +391,60 @@ Promise: the repair of file variants never takes away what the user gave a photo
 | RawMergeAlways | "none" | all gifts | mutation (the code before 1.8.0) | NothingLost |
 | RawMergeForgets | "locked" | one of two | mutation (a gift the job does not look for) | NothingLost |
 
-`Known` is what `_has_what_the_jpeg_lacks` looks for: states, rating, corrected category and position, caption, keywords, turn, albums and their covers, event covers, people's covers, tags, named faces, shares, links, comments, hearts, edits, manual stacks, reviewed duplicates and pending moves. `test_every_field_and_relation_of_a_photo_is_known_here` (`api/tests/jobs/test_repair_keeps_what_the_user_gave.py`) lists every field and relation of `Photo` as a gift, or as one that the file or a job gives again, and fails for a new one.
+`Known` is what `_has_what_the_jpeg_lacks` looks for: states, rating, colour label and pick, corrected category and position, caption, keywords, turn, albums and their covers, event covers, people's covers, tags, named faces, shares, links, comments, hearts, edits, manual stacks, reviewed duplicates and pending moves. `test_every_field_and_relation_of_a_photo_is_known_here` (`api/tests/jobs/test_repair_keeps_what_the_user_gave.py`) lists every field and relation of `Photo` as a gift, or as one that the file or a job gives again, and fails for a new one.
 
 - Fixed in 1.8.0: the repair runs after every scan, and merged every pair. A RAW photo the user had put into an album, tagged, rated or edited lost all of it, and one in the trash came back as part of the JPEG's photo.
 - An insert that points at the RAW photo (an album, a tag) takes a `KEY SHARE` lock on its row, which waits for the repair's `FOR UPDATE` and then fails on the deleted row, so `Give` and `Merge` are one step each.
+
+## RepairWalk
+
+Promise: the repair of file variants holds at most one chunk of photos in memory (`Light`), its progress moves with the photos it has done (`Follows`), and never passes its target (`Bounded`), while scans add photos and the user changes or deletes them.
+
+| Action | Backend |
+|---|---|
+| `Born(p)`, `Promote(p)`, `Remove(p)` | a scan or upload that adds a RAW photo, a scan that attaches an image, a delete |
+| `Start` | `apps/backend/api/directory_watcher/repair_jobs.py` `repair_ungrouped_file_variants`: the ids of the RAW photos, `update_progress(target=...)` |
+| `Read` | `_light_raw_photos`: the chunk of `RAW_CHUNK` ids, only the photos still with a RAW main file, without `HEAVY_PHOTO_COLUMNS` |
+| `Visit(p)` | `_promote_image_main_file` or `_merge_raw_into_jpeg_photo` (RawMerge) |
+| `Count` | `update_progress(current=...)` after each chunk |
+
+| Config | Walk | Kind | Expected |
+|---|---|---|---|
+| RepairWalk | "ids" | current code | ok |
+| RepairWalkWhole | "whole" | mutation (the code before 1.9.0) | Light |
+| RepairWalkSilent | "silent" | mutation (the progress stays at 0) | Follows |
+| RepairWalkCursor | "cursor" | mutation (`.iterator()` over the live table) | Bounded |
+
+- Fixed in 1.9.0 (#3477): the job loaded every RAW photo of the user, with its embeddings and EXIF, and a library with 30,000 to 40,000 RAW photos took the worker over its 1500 MB limit three times. The progress stayed at 0 until the end.
+- A list of ids, not `.iterator()`: the merge deletes rows of the table it walks, and SQLite gives no isolation between the cursor and those writes.
+
+## LivePhotoPair
+
+Promise: the two halves of a Live Photo end as one photo (`OnePhoto`), and a video that only shares its name with a photo ends as an item of its own (`TwoItems`), for every user of the folder, whatever the order of uploads, scans and repairs, and after a failure. No promise needs a later scan, so they hold for a library that only gets uploads.
+
+| Action | Backend |
+|---|---|
+| `UploadStill`, `Look`, `Place` | `apps/backend/api/directory_watcher/file_handlers.py` `create_new_image`; `Look` is `_adopt_as_variant` with `live_photos.moves_with`, `Place` the attached file or `_photo_for_file` |
+| `Scan`, `ScanBlind` | `handle_file_group`: `live_photos.split_group`, `group_files_into_photo` for each part (`_released_from_siblings`), then `settle`. A video whose file cannot be read stays where it is (`is_joined`) and is looked at again |
+| `Start`, `Repair` | `apps/backend/api/directory_watcher/repair_jobs.py` `repair_live_photos`, from the job after every scan and from the upload follow-ups: `_show_hidden_videos` and `_join_live_photos`, which merges with the locks of RawMerge |
+| `Settled` | `live_photos.settle`: `File.motion_checked` is one mark for all users, so it needs the photos of all of them to be right. It locks the file's row |
+| `Fail` | a file that cannot be read, an error or a worker that dies. `_released_from_siblings` is one transaction, so the video stays in its photo |
+
+| Config | Differs in | Kind | Expected |
+|---|---|---|---|
+| LivePhotoPair | - | current code | ok |
+| LivePhotoPairFailed | Live = FALSE, Old = TRUE, Settle = always | mutation: A video that could not be shown is marked as looked at | TwoItems |
+| LivePhotoPairFilm | Live = FALSE | current code | ok |
+| LivePhotoPairFilmOld | Live = FALSE, Old = TRUE | current code on an older library | ok |
+| LivePhotoPairFirstUser | Live = FALSE, Old = TRUE, Settle = one | mutation: The first user whose video is shown marks the file for all: it stays hidden for the others | TwoItems |
+| LivePhotoPairMarked | Settle = always | mutation: The scan marks a video as looked at that its own photo still holds too: the repair never joins the two | OnePhoto |
+| LivePhotoPairName | Live = FALSE, Rule = name | mutation: Every video with the name of a photo belongs to it (the code before 1.9.0) | TwoItems |
+| LivePhotoPairNoRepair | Repairs = FALSE | mutation: Nothing joins a video that came before its photo (the code before 1.9.0) | OnePhoto |
+| LivePhotoPairOld | Old = TRUE | current code on an older library | ok |
+| LivePhotoPairOrphan | Live = FALSE, Old = TRUE, Atomic = FALSE | mutation: The video leaves the photo before it has one of its own: a failure in between leaves it in no photo | TwoItems |
+| LivePhotoPairSplit | Unmarks = FALSE | mutation: A scan that cannot read the video leaves the mark another user's scan set: this user's two halves stay apart | OnePhoto |
+
+- What the merge keeps of the user's is RawMerge: a video in an album its photo is not in stays a photo of its own.
 
 ## ContentCheck
 

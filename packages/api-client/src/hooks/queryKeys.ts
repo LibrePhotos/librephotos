@@ -6,6 +6,7 @@ import type {
   GalleryFilter,
   JobListParams,
   MetadataValueField,
+  PersonMergeSuggestionsFilter,
   Photoset,
   ReviewStatus,
   SearchSort,
@@ -218,6 +219,7 @@ export const photoKeys = {
     [...photoRoot, "renamePreview", selection, pattern] as const,
   /** A photo's edit (recipe, history, rendition state), by the photo's id. */
   edit: (photoId: string) => [...photoRoot, "edit", photoId] as const,
+  trim: (photoId: string) => [...photoRoot, "trim", photoId] as const,
 };
 
 // The album lists and pickers. An album's photos are a grid: photoGridKeys.
@@ -235,6 +237,8 @@ export const albumKeys = {
   peopleAlbums: () => [...albumRoot, "people"] as const,
   /** The people list as the server sends it. */
   peopleAlbumsRaw: () => [...albumKeys.peopleAlbums(), "raw"] as const,
+  peopleList: (filter: { visibility: string; minPhotos?: number }) =>
+    [...albumKeys.peopleAlbums(), "list", filter.visibility, filter.minPhotos ?? 0] as const,
   /** Who one person is shared with (#668), under the people list. */
   personSharing: (id: number) => [...albumKeys.peopleAlbums(), "sharing", id] as const,
   /** The photos of a shared person that wait for review (#668). */
@@ -245,6 +249,9 @@ export const albumKeys = {
   personRaw: (id: number) => [...albumKeys.person(id), "raw"] as const,
   /** The user's groups of people (#1126), under the people list so a person change refreshes the counts. */
   personGroups: () => [...albumKeys.peopleAlbums(), "groups"] as const,
+  personMergeSuggestionLists: () => [...albumKeys.peopleAlbums(), "mergeSuggestions"] as const,
+  personMergeSuggestions: (people: PersonMergeSuggestionsFilter) =>
+    [...albumKeys.personMergeSuggestionLists(), people] as const,
   locationClusters: () => [...albumRoot, "locationClusters"] as const,
   /** Where my photos were taken, for the Places map (#343). */
   mapPoints: () => [...albumRoot, "mapPoints"] as const,
@@ -413,6 +420,23 @@ export const memoryKeys = {
   list: (size?: number) => [...memoryRoot, { size }] as const,
 };
 
+const movieRoot = ["movies"] as const;
+
+export const movieKeys = {
+  all: movieRoot,
+  list: () => [...movieRoot, "list"] as const,
+  detail: (movieId: string) => [...movieRoot, "detail", movieId] as const,
+  media: (photoIds: readonly string[]) => [...movieRoot, "media", ...photoIds] as const,
+};
+
+const photoBookRoot = ["photoBooks"] as const;
+
+export const photoBookKeys = {
+  all: photoBookRoot,
+  list: () => [...photoBookRoot, "list"] as const,
+  detail: (bookId: string) => [...photoBookRoot, "detail", bookId] as const,
+};
+
 // Search results are a grid: photoGridKeys.search.
 const searchRoot = ["search"] as const;
 
@@ -510,6 +534,8 @@ export const tagKeys = {
   all: tagRoot,
   list: () => [...tagRoot, "list"] as const,
   photo: (photoId: string) => [...tagRoot, "photo", photoId] as const,
+  smart: (tagId: string) => [...tagRoot, "smart", tagId] as const,
+  suggestions: (tagId: string) => [...tagRoot, "smart", tagId, "suggestions"] as const,
 };
 
 const galleryRoot = ["gallery"] as const;

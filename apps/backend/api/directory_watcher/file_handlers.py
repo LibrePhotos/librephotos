@@ -10,7 +10,7 @@ import datetime
 import logging
 import os
 import tempfile
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
 from functools import partial
 from typing import NamedTuple
 from uuid import UUID
@@ -30,6 +30,13 @@ from api.directory_watcher.file_grouping import (
     select_main_file,
 )
 from api.directory_watcher.generated_content import discard_generated_content
+from api.directory_watcher.live_photos import (
+    is_joined,
+    moves_with,
+    release_from_sibling,
+    settle,
+    split_group,
+)
 from api.directory_watcher.other_drives import swapped_meanwhile
 from api.directory_watcher.utils import (
     count_left_library,
@@ -42,12 +49,12 @@ from api.duplicates.perceptual_hash import (
     calculate_hash_from_thumbnail,
     calculate_perceptual_hash,
 )
-from api.editing import renditions
+from api.editing import renditions, trims
 from api.editing.thumbnail_source import shows_edit
 from api.faces.people import lock_people_and_faces
 from api.metadata import edits, photo_reader, takeout
 from api.metadata.datetime_rules import CaptureTime
-from api.metadata.photo_datetime import extract_date_time
+from api.metadata.photo_datetime import dated_by_file_time, extract_date_time
 from api.metadata.reader import MetadataReadError
 from api.models import File, LongRunningJob, Person, Photo, Thumbnail, User
 from api.models.file import (
@@ -57,7 +64,7 @@ from api.models.file import (
 )
 from api.models.person import recount_people
 from api.models.photo import CategorySource, PhotoQuerySet
-from api.models.photo_search import PhotoSearch
+from api.models.photo_search import rebuild_search_text
 from api.photos import indexed_mtimes
 from api.photos.file_removal import remove_file, remove_files_named_after
 from api.photos.media_files import (
@@ -80,6 +87,7 @@ from api.stacks.live_photo import (
 )
 from api.thumbnails import render
 from api.thumbnails.render import render_big_thumbnail_to
+from api.thumbnails.unreadable import undecodable
 from api.video import color, transcode_cache
 
 logger = logging.getLogger(__name__)
@@ -135,8 +143,13 @@ def _rendered_perceptual_hash(
                 path, rendered, local_orientation, legacy, height=height
             )
             return calculate_perceptual_hash(rendered)
-    except Exception:
-        logger.exception("could not render %s to compare it with the index", path)
+    except Exception as error:
+        if undecodable(error):
+            logger.warning(
+                "could not render %s to compare it with the index: %s", path, error
+            )
+        else:
+            logger.exception("could not render %s to compare it with the index", path)
         return None
 
 
@@ -391,7 +404,8 @@ def rekey_replaced_file(user: User, path: str, hash_value: str) -> Reindexed | N
         return None
 
     for photo in Photo.objects.filter(pk__in=rekeyed.rebuild):
-        if not renditions.render_again(photo):
+        follow = trims.cut_again if photo.video else renditions.render_again
+        if not follow(photo):
             _regenerate_thumbnails(photo)
 
     if verdict == NEW_PICTURE and rekeyed.main_photo:
@@ -657,6 +671,7 @@ def group_files_into_photo(
     files: list[File],
     job_id: UUID | str,
     walked: WalkedLibrary | None = None,
+    apart: bool = False,
 ) -> Photo | None:
     """
     Phase 2: Group a list of related files into a single Photo.
@@ -692,6 +707,8 @@ def group_files_into_photo(
         return None
 
     group = partial(_photo_for_group, user, files, main_file, job_id, walked)
+    if apart:
+        group = partial(_released_from_siblings, user, files, group)
     try:
         grouped = group()
     except IntegrityError:
@@ -709,6 +726,22 @@ def group_files_into_photo(
         "job %s: Created Photo %s with %s file(s)", job_id, photo.image_hash, len(files)
     )
     return photo
+
+
+@transaction.atomic
+def _released_from_siblings(
+    user: User, files: list[File], group: Callable[[], _Grouped]
+) -> _Grouped:
+    holders = Photo.objects.owned_by(user).filter(
+        Q(main_file__in=files) | Q(files__in=files)
+    )
+    rows = Photo.objects.filter(pk__in=holders.values("pk")).order_by("pk")
+    list(rows.select_for_update().values_list("pk"))
+    was_hidden = any([release_from_sibling(user, file) for file in files])
+    grouped = group()
+    if was_hidden:
+        Photo.objects.filter(pk=grouped.photo.pk).update(hidden=True)
+    return grouped
 
 
 def _group_photo(
@@ -835,7 +868,7 @@ def _adopt_as_variant(user: User, path: str) -> Photo | None:
 
     if is_video(path):
         photo = find_matching_image_for_video(path, user)
-        if photo:
+        if photo and photo.main_file and moves_with(path, photo.main_file.path):
             return _attach_file_variant(
                 user, path, photo, "Live Photo video", keep_image=True
             )
@@ -948,7 +981,7 @@ def apply_device_timestamp_fallback(
     except Photo.DoesNotExist:
         return photo
     # Only fill a gap; never override a date the file actually carried.
-    if photo.exif_timestamp is not None:
+    if photo.exif_timestamp is not None and not dated_by_file_time(photo):
         return photo
     photo.timestamp = device_time.local_time
     # The UTC offset the device stated with it (#2768), kept with the date.
@@ -1159,54 +1192,64 @@ def _handle_media_group(
         left = walked is not None and bool(left_library(user, walked))
         if left:
             return
-        start = datetime.datetime.now()
-        observed = _observe_media(file_paths)
-
-        files = _collect_file_records(user, file_paths)
-        if not files:
-            error = _no_files_error(job_id, file_paths)
-            return
-
-        try:
-            photo = group_files_into_photo(user, files, job_id, walked)
-        except LeftLibraryError:
-            left = True
-            return
-
-        if not photo:
-            error = f"Could not create photo for files: {file_paths}"
-            logger.warning("job %s: %s", job_id, error)
-            return
-
-        elapsed = (datetime.datetime.now() - start).total_seconds()
-        logger.info(
-            "job %s: created photo with %s files, elapsed: %s",
-            job_id,
-            len(files),
-            elapsed,
-        )
-
-        if _only_copies(file_paths, files) and photo.metadata_read_at is not None:
-            # Exact copies of a photo already read: nothing about it changed (#2417).
-            logger.info(
-                "job %s: only copies of photo %s, not re-processing",
-                job_id,
-                photo.image_hash,
-            )
-            return
-
-        # Process the photo (thumbnails, EXIF, etc.) using main_file
-        if photo.main_file:
-            _process_photo(
-                photo, photo.main_file.path, job_id, start, rebuild_thumbnails
-            )
-            _record_read(observed)
+        split = split_group(file_paths, partial(is_joined, user))
+        work = GroupWork(rebuild_thumbnails, walked, apart=len(split.groups) > 1)
+        for paths in split.groups:
+            try:
+                failed = handle_photo_files(user, paths, job_id, work)
+            except LeftLibraryError:
+                left = True
+                return
+            error = error or failed
+        settle(split.verdicts)
 
     except Exception as e:
         _log_file_group_failure(job_id, file_paths, e)
         error = _describe_failure(", ".join(file_paths), e)
     finally:
         _count_group(job_id, file_paths, error, left)
+
+
+class GroupWork(NamedTuple):
+    rebuild_thumbnails: bool = False
+    walked: WalkedLibrary | None = None
+    apart: bool = False
+
+
+def handle_photo_files(
+    user: User,
+    paths: list[str],
+    job_id: UUID | str,
+    work: GroupWork,
+) -> str | None:
+    start = datetime.datetime.now()
+    observed = _observe_media(paths)
+    files = _collect_file_records(user, paths)
+    if not files:
+        return _no_files_error(job_id, paths)
+    photo = group_files_into_photo(user, files, job_id, work.walked, work.apart)
+    if not photo:
+        error = f"Could not create photo for files: {paths}"
+        logger.warning("job %s: %s", job_id, error)
+        return error
+
+    elapsed = (datetime.datetime.now() - start).total_seconds()
+    logger.info(
+        "job %s: created photo with %s files, elapsed: %s", job_id, len(files), elapsed
+    )
+    if _only_copies(paths, files) and photo.metadata_read_at is not None:
+        logger.info(
+            "job %s: only copies of photo %s, not re-processing",
+            job_id,
+            photo.image_hash,
+        )
+        return None
+    if photo.main_file:
+        _process_photo(
+            photo, photo.main_file.path, job_id, start, work.rebuild_thumbnails
+        )
+        _record_read(observed)
+    return None
 
 
 def _no_files_error(job_id: UUID | str, file_paths: list[str]) -> str | None:
@@ -1414,9 +1457,7 @@ def _process_photo(
     elapsed = (datetime.datetime.now() - start).total_seconds()
     logger.debug("job %s: get dominant color: %s, elapsed: %s", job_id, path, elapsed)
 
-    search_instance, created = PhotoSearch.objects.get_or_create(photo=photo)
-    search_instance.recreate_search_captions()
-    search_instance.save()
+    rebuild_search_text(photo.pk, create=True)
     elapsed = (datetime.datetime.now() - start).total_seconds()
     logger.debug(
         "job %s: search caption recreated: %s, elapsed: %s", job_id, path, elapsed

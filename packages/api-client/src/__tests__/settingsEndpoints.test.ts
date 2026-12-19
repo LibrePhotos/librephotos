@@ -137,6 +137,15 @@ describe("trash retention preview (admin)", () => {
   });
 });
 
+describe("nature pack (admin)", () => {
+  it("posts the removal and reads how many embeddings went", async () => {
+    const { client, requests } = fakeServer({ removed: 1150 });
+    await expect(endpoints.removeNaturePack(client)).resolves.toEqual({ removed: 1150 });
+    expect(defined(requests[0]).url).toBe("https://demo.example.com/api/sitesettings/nature-pack/remove/");
+    expect(defined(requests[0]).method).toBe("POST");
+  });
+});
+
 describe("time zones", () => {
   it("decodes the list the view sends as a JSON string", async () => {
     const { client, requests } = fakeServer(JSON.stringify(["Europe/Berlin", "UTC"]));

@@ -14,6 +14,7 @@ export type SelectableItem = {
    * timeline knows; server-only grids leave it unset). "Save to phone" skips it.
    */
   localUri?: string | null;
+  ownerId?: number;
 };
 
 export type SelectionState = {
@@ -27,6 +28,7 @@ export type SelectionAction =
   | { type: "toggle"; item: SelectableItem }
   /** Toggle a group (a day section): select all if any missing, else clear them. */
   | { type: "toggleGroup"; items: SelectableItem[] }
+  | { type: "selectAll"; items: readonly SelectableItem[] }
   | { type: "clear" };
 
 export const emptySelection: SelectionState = { active: false, selected: {} };
@@ -58,6 +60,8 @@ export function selectionReducer(state: SelectionState, action: SelectionAction)
       }
       return normalize(next);
     }
+    case "selectAll":
+      return normalize(Object.fromEntries(action.items.map((i) => [i.key, i])));
     case "clear":
       return emptySelection;
   }

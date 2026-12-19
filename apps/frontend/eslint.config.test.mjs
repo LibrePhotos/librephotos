@@ -49,6 +49,7 @@ const planted = {
   "date-parse": `const plantedInstant = DateTime.fromISO(value);`,
   "date-set-locale": `const plantedLabel = plantedInstant.setLocale("de").toFormat("D");`,
   "date-constructor": `const plantedDate = new Date(value);`,
+  "i18n-language-tag": `const plantedFormat = new Intl.NumberFormat(i18n.language);`,
   "unknown-person-literal": `const plantedName = person.name === "Unknown - Other";`,
   "tooltip-disabled-control": `const plantedTooltip = <Tooltip label="Why"><Button disabled>Go</Button></Tooltip>;`,
   "menu-item-disabled": `const plantedMenuItem = <Menu.Item disabled={true}>Go</Menu.Item>;`,

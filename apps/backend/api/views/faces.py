@@ -38,6 +38,7 @@ from api.faces.drawn_faces import (
     PixelBox,
     find_face_in_box,
 )
+from api.faces.geometry import relative_size
 from api.faces.labels import (
     PersonGoneError,
     RelabelResult,
@@ -53,6 +54,7 @@ from api.faces.photo_faces import (
     save_detected_face,
 )
 from api.faces.picture import lock_picture, picture_of
+from api.faces.recognition import FaceModelMissingError
 from api.faces.similarity import similarity_ranks
 from api.faces.twins import twin_faces
 from api.jobs.payload import Queueable
@@ -612,6 +614,10 @@ class AddFaceView(APIView):
                 big_thumbnail.crop((left, top, right, bottom)),
                 box,
                 found.encoding if found is not None else None,
+                det_score=found.det_score if found is not None else None,
+                relative_size=relative_size(
+                    box, big_thumbnail.width, big_thumbnail.height
+                ),
             )
         with transaction.atomic():
             lock_account(user)
@@ -774,6 +780,8 @@ def _encode_drawn_face(face: Face) -> None:
         photo_faces.generate_face_encoding(face)
     except photo_faces.NoFaceInRegionError:
         logger.info("Manually added face %s: the face model sees no face", face.id)
+    except FaceModelMissingError as error:
+        logger.warning("Manually added face %s not encoded: %s", face.id, error)
     except Exception:
         logger.exception(
             "Could not encode manually added face %s; "

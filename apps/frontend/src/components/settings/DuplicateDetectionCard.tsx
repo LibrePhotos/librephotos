@@ -2,7 +2,7 @@ import { User } from "@librephotos/api-client";
 import { Flex, Group, Radio, Switch, Title } from "@mantine/core";
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { SettingsCard } from "./SettingsCard";
+import { SettingsPart } from "./SettingsPart";
 import { SectionLink } from "./SettingsSection";
 import type { UserSettingsCardProps } from "./userSettingsCard";
 
@@ -12,8 +12,8 @@ export function DuplicateDetectionCard({ user, onChange }: UserSettingsCardProps
   const { t } = useTranslation();
 
   return (
-    <SettingsCard>
-      <Title order={4} mb={16}>
+    <SettingsPart>
+      <Title order={5} mb={16}>
         {t("usersettings.photos.duplicates")}
         <SectionLink />
       </Title>
@@ -40,6 +40,6 @@ export function DuplicateDetectionCard({ user, onChange }: UserSettingsCardProps
           onChange={event => onChange({ duplicate_clear_existing: event.currentTarget.checked })}
         />
       </Flex>
-    </SettingsCard>
+    </SettingsPart>
   );
 }

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { ViewerSlide } from "@librephotos/local-db";
 import type { SlideSource } from "./originalSource";
 import { ResolutionChip } from "./ResolutionChip";
@@ -22,6 +23,7 @@ type Props = {
   actionBar: ViewerActionBarProps | null;
   /** The active slide's source and, when zoomed into its original, how its load is going. */
   zoom: { source: SlideSource | null; load: OriginalLoad; zoomed: boolean; onRetry: () => void };
+  topActions?: ReactNode;
   onClose: () => void;
   onToggleInfo: () => void;
   onSelectSlide: (index: number) => void;
@@ -44,6 +46,7 @@ export function ViewerChromeLayer(props: Props) {
         subtitle={props.subtitle}
         topInset={insets.top}
         infoOpen={sheetOpen}
+        actions={props.topActions}
         onClose={props.onClose}
         onToggleInfo={props.onToggleInfo}
       />

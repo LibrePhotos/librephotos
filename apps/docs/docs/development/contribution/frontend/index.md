@@ -2,7 +2,7 @@
 title: "Frontend"
 description: "Development Information regarding LibrePhotos Frontend."
 sidebar_position: 2
-last_modified_at: 2026-12-07
+last_modified_at: 2026-12-19
 ---
 
 The frontend is a [React 18](https://react.dev/) single-page app, written in TypeScript and built
@@ -18,21 +18,28 @@ debugging, and how the source tree is laid out.
 
 ## ✨ Code Standards
 
-<Since version="1.8.0" /> The frontend, its e2e package and this docs site use [Bun](https://bun.com/) for
+<Since version="1.10.0" /> The frontend, its e2e package and this docs site use [Bun](https://bun.com/) for
 every tool: installing, formatting, linting, type checking and the unit tests. Node still runs Vite (the dev
-server and the build) and Docusaurus. The Bun version is pinned in `.bun-version` at the repository root as an npm
-version of the `bun` package, and the CI workflows and the Docker builds install exactly that one from npm. Install
-the same one with `npm install -g bun@<the version in .bun-version>`. Until Bun 1.4.6 is released it names a canary
-build, because `bun lint` and the Vitest API of `bun test` (`vi.hoisted`, `vi.stubGlobal`, ...) are not in 1.4.5.
+server and the build) and Docusaurus. The Bun version is pinned in `.bun-version` at the repository root, and the CI
+workflows and the Docker builds install exactly that one from npm. Install the same one with
+`npm install -g bun@<the version in .bun-version>`. Bun 1.5 is the oldest that works: `bun lint` and parts of the
+Vitest API of `bun test` (`vi.hoisted`) are not in 1.4.
+
+The JavaScript workflows share one dependency cache per lockfile: `bun-frontend-*` (the web app
+and `e2e/`), `bun-docs-*` and `npm-root-*` (the root `package-lock.json`). Pull requests only
+restore them; `lint-frontend`, `docs` and `mobile` save them on pushes to `dev`, so a pull request
+that changes a lockfile installs the difference instead of storing another copy. The `conventions`
+workflow clones the whole history without file contents (`filter: blob:none`) and fetches the blobs
+of the diff on demand.
 
 | Command (in `apps/frontend`) | What it runs |
 | --- | --- |
 | `bun install` | the dependencies in `bun.lock` (CI adds `--frozen-lockfile`) |
-| `bun run format` / `bun run format:check` | `bun fmt`, Prettier-compatible, with `prettier.config.cjs` over the app and `packages/api-client`; it sorts the imports itself |
+| `bun run format` / `bun run format:check` | `bun fmt`, Prettier-compatible, with `prettier.config.cjs` over the app, `packages/api-client` and `packages/photo-editor`; it sorts the imports itself |
 | `bun run lint:error` / `bun run lint:error:fix` | `bun lint`, which reads `eslint.config.mjs` and reports what ESLint would; the plugins without a native port (`jsx-a11y`, `@tanstack/eslint-plugin-query`, `eslint-comments` and the `ban/*` rules of the config) run from `node_modules` |
 | `bun run typecheck` | `bun check` over `tsconfig.json` and `tsconfig.node.json`; it checks like TypeScript 7 |
 | `bun run knip` | unused files, exports and dependencies |
-| `bun run test` | `bun test --parallel`: the app's tests in jsdom, then `packages/api-client`'s in Node |
+| `bun run test` | `bun run test:web` (the app's and `packages/photo-editor`'s tests in jsdom), then `bun run test:api-client` (`packages/api-client`'s in Node), both with `bun test --parallel` |
 
 The linter does not check formatting: `format:check` does, in CI and before you commit. The `lint-frontend` CI
 workflow runs the format, lint, test and build steps on every pull request that touches `apps/frontend` and fails
@@ -40,13 +47,22 @@ on anything unclean, so nothing un-linted gets merged. `bun run build` does not 
 `bun run typecheck` as well. The frontend has zero type errors and no baseline: any error fails it, and so does the
 `typecheck-frontend` CI workflow. Fix the type rather than working around it.
 
+Two baselines only shrink: `eslint-size-baseline.json` (files over the size limits) and
+`src/architecture/stylesBaseline.json` (old styling that the styling rules retire). Their tests fail while an entry is
+higher than the file needs; `UPDATE_SIZE_BASELINE=1 bun test eslint.config.test.mjs` and
+`UPDATE_STYLES_BASELINE=1 bun test src/architecture/styles.test.ts` lower them. Neither ever adds an entry.
+
 The tests are written against Vitest's API (`import { describe, it, vi } from "vitest"`), which `bun test`
 provides as a built-in module; the types come from `bun-types/vitest-globals`. Vitest ran them through Vite, so
 `bunfig.toml` preloads `bunTestPreload.ts`, which gives them what Vite gave: `import.meta.glob` (eager, lazy and
 `?raw`), class names from CSS modules, `import.meta.env.MODE` set to `test` (so `i18n.ts` bundles English), the
-app's own React, React Query and zod for the bare imports of `packages/api-client`, and no `Worker` global, as in
+app's own React, React Query, zod, i18next and icons for the bare imports of `packages/api-client` and
+`packages/photo-editor`, and no `Worker` global, as in
 a browser test page that has none. `--parallel` gives every test file its own global object and module registry,
 so a module mock or a stubbed global never leaks into the next file.
+Bun looks for `jsdom` from the folder of each test file, so `paths` in `tsconfig.json` points it at the app's copy:
+`packages/photo-editor` has no dependencies of its own, and would otherwise get none, or the older one of the root npm
+workspace.
 
 The repository ships a `husky` pre-commit hook (`apps/frontend/.husky/pre-commit`, which runs
 `lint-staged`), but it is currently inactive in the monorepo: `bun install` runs the `prepare`
@@ -81,6 +97,53 @@ really is not a role, such as the histogram's red, green and blue channels or th
 Their props leave out `radius`, `shadow` and `withBorder`, so a page cannot restyle one. A new kind of surface is a
 new component in that folder.
 
+## The interface font {#interface-font}
+
+<Since version="1.9.0" /> `packages/photo-editor/src/font/interfaceFont.css` defines `--lp-font-family`, the one list of
+fonts behind all text in the web app, the desktop app, the photo editor in both, and this site. The web app's theme sets
+`fontFamily` to it, and Mantine passes that on to headings, inputs and buttons.
+
+| System | Font | Reached through |
+| --- | --- | --- |
+| macOS, iOS | San Francisco | `-apple-system`, `BlinkMacSystemFont` |
+| Windows | Segoe UI | `"Segoe UI"` |
+| Android, ChromeOS, Linux with Roboto installed | Roboto | `Roboto` |
+| every other Linux | Inter 4.1 | the `woff2` files next to the stylesheet |
+
+Up to 1.8.0 the list went from Roboto straight to Helvetica. Linux has no font of that name, but fontconfig answers with
+a metric alias: Nimbus Sans (`fonts-urw-base35`, which Ghostscript and CUPS bring to nearly every desktop) or Liberation
+Sans. `fc-match Helvetica` shows which. `system-ui` would not help: it is the desktop's own font, which is DejaVu Sans on
+a plain system, and on a Chinese or Japanese Windows it changes the font of the text that Segoe UI has no letters for.
+
+- **Files.** Five subsets of the variable font, 112 KB together: Latin (23 KB), Latin Extended with Vietnamese,
+  Cyrillic, Greek, and arrows and maths signs. A browser only downloads a subset when the list reaches Inter and the page
+  has a character of its `unicode-range`, so Windows, Mac and Android download none, and an English page on Linux
+  downloads the Latin one. The ranges hold only characters Segoe UI has too, because a character missing from the system
+  font would otherwise be drawn with Inter on Windows. They come from the server itself, which the proxy's
+  `font-src 'self'` allows; `?no-inline` keeps Vite from turning the smallest one into a `data:` address, which it does not.
+- **Loading.** `font-display: fallback` hides text for at most 0.1 seconds, and a font that arrives after more than about
+  3 seconds is used from the next page load on, so text does not jump under the reader.
+- **Size.** `size-adjust: 94%`: at the same `font-size`, Inter is 7 to 8% wider than Segoe UI and its lower-case letters
+  are taller, so a row of tabs that fits on Windows would wrap on Linux.
+- **Weights.** 400 to 700, without italics (the few italic words are slanted by the browser). Contextual alternates are
+  left out: they would turn `3x4` in a file name into `3×4`.
+- **Hinting.** Inter has no hinting instructions, so FreeType would guess some and push letters off their spacing on
+  desktops that ask for medium or full hinting. The build script adds a program that tells it to keep the shapes.
+- **Other scripts.** Chinese, Japanese, Korean, Arabic, Hebrew, Hindi, Tamil and the rest go past Inter to `sans-serif`,
+  the system's choice for the language.
+- **A new version or another character.** Edit the `unicode-range`s if needed, then run
+  `python tools/interface-font/build.py InterVariable.ttf` with the file from an
+  [Inter release](https://github.com/rsms/inter/releases) (`pip install fonttools brotli`). It writes the files the
+  stylesheet names. Keep the version in `INTERFACE_FONT` (`apps/desktop/scripts/notices/generate.mjs`) and
+  `apps/frontend/public/THIRD-PARTY-NOTICES.txt` in step.
+- **License.** Inter is under the SIL Open Font License 1.1. Its text is `LICENSE.txt` next to the files, in the web app's
+  `THIRD-PARTY-NOTICES.txt` (so in every Docker image and in LibrePhotos for Windows and Mac, under `frontend_build`), and in the
+  desktop app's notices.
+
+The start-up page of the server (`apps/backend/librephotos/startup_page.py`) is one HTML document that has to work before
+the web app does, so it brings no font and ends its list with `system-ui`, the desktop's own font on Linux. A second list
+of system fonts anywhere else fails the `fonts` rule of the [conventions check](../conventions.md#one-interface-font).
+
 ## Settings page {#settings-page}
 
 <Since version="1.8.0" /> The user's settings (`components/settings/Settings.tsx`) are five areas, each a `SettingsArea`. An area shows
@@ -90,6 +153,17 @@ what an ordinary person changes. Everything else goes into its `advanced` part, 
 - **Deep links**: give the card a `SettingsSection` with an id from `sectionIds.ts` and list the id in the area's `sections`. `useAdvancedPart` opens the part when the address points at one of them. Ids are never renamed, people have saved links to them.
 - **Search**: add the card to `components/spotlight/settingsActions.ts`, with the same section.
 - **"Different from the standard"**: add the field to `UserSettingDefaultsSerializer` (`GET /api/user-setting-defaults/`), to `UserSettingDefaults` in the API client and to `changedSettings.ts`. The server's model defaults are the only list of standards, so the line cannot disagree with them.
+
+## Numbers and lists in the UI language {#ui-language-tags}
+
+i18next names some languages with an underscore (`pt_BR`, `nb_NO`, `zh_Hans`, `zh_Hant`), and `Intl` throws a
+`RangeError` on such a code, so `new Intl.NumberFormat(i18n.language)` broke the support dialog and the People page
+for those languages. Hand `Intl` and the format helpers the UI language as a BCP 47 tag instead: `useFormatLocale()`
+in a component, `i18nResolvedLanguage()` elsewhere. Both go through `intlLocale` in `src/util/formatCount.ts`, which
+turns `zh_Hans` into `zh-Hans` and gives English for a code `Intl` rejects. The ESLint ban `i18n-language-tag` flags
+`i18n.language` and `i18n.resolvedLanguage` outside the few places that need the i18next code itself (the language
+picker, translation lookups, the search request). Dates need nothing: luxon's default locale is set from the same tag
+in `src/i18n.ts`.
 
 ## 🧪 End-to-end tests {#end-to-end-tests}
 
@@ -157,10 +231,12 @@ bun run screens:unit                      # the helpers, without a running Libre
   kept or wrote it, and how much changed.
 - Shots are WebP at quality 80, or at 70 or 60 when that is what it takes to fit the budget: a
   desktop shot over 200 KB or a phone shot over 120 KB even at 60 fails its test.
+- <Since version="1.9.0" /> A shot of a screen the app no longer has gets `retired: true`: its files stay for the
+  release post that shows them, and no run takes it again.
 - The browser clock and the Memories strip are fixed to `SHOTS_DAY` (default `2026-05-12`), so the
   memories are the same in every run.
 - The e2e stack has the eight sample photos and no machine learning, so it has no faces, places or
-  events: take `timeline`, `lightbox`, `timeline-filter` and `category-badge` there. The committed
+  events: take `timeline`, `lightbox` and `category-badge` there. The committed
   landing page shots come from a bigger sample library.
 - <Since version="1.8.0" /> Every shot gets the same Storage card: `openShot` in `screens.spec.ts` answers
   `/api/storagestats/` with `STORAGE` (120 GB of 500 GB used), so no shot shows the disk of the machine
@@ -290,8 +366,9 @@ Everything below is relative to
   `components/map/ThemedMap.tsx` (every map renders through it). Vite loads a lazy chunk's CSS before
   the chunk runs, and after `@mantine/core/styles.css`, so the order Mantine asks for holds and nothing
   renders unstyled. `index.tsx` keeps only the core styles and the app's colour variables.
-- <Since version="1.7.0" /> Touch, pen and mouse gestures go through `hooks/useViewerGestures.ts`
-  (`trackViewerGestures` in `hooks/viewerGestures.ts`). It reads pointer events on one element and
+- <Since version="1.7.0" /> Touch, pen and mouse gestures go through `useViewerGestures` in
+  `packages/photo-editor/src/canvas/`
+  (`trackViewerGestures` in `viewerGestures.ts`). It reads pointer events on one element and
   reports a drag (locked to the axis it started on, with the velocity of its last 100 ms), a pinch
   (scale and the fingers' midpoint), the wheel (in pixels; return true to keep the page from scrolling)
   and a double tap. A pointer that starts inside `[data-own-gesture]` is left to that element (the
@@ -300,8 +377,57 @@ Everything below is relative to
   `lightboxView.ts`) lays the previous, current and next photo side by side and moves them with
   `--lb-swipe-x`. It zooms and pans the current one with `--lb-x`, `--lb-y` and `--lb-scale`, written
   to the element while a gesture runs and kept in React state (`useLightboxZoom`) only when it ends, so
-  a gesture never re-renders per frame. The photo editor's canvas (`editor/canvas/useStageGestures.ts`)
+  a gesture never re-renders per frame. The photo editor's canvas (`packages/photo-editor/src/canvas/useStageGestures.ts`)
   uses the same hook.
+
+### The video editor {#video-editor}
+
+<Since version="1.10.0" /> The video editor lives in `components/videoeditor/` and `components/movies/`;
+the server side and the movie document are described in [Video editing](../../video-editing.md).
+
+- `videoeditor/playback` plays the video (`createTrimPlayer`): a `<video>` element moved between the
+  layouts with a callback ref, with `time` and `state` stores that components read through `useStore`,
+  so the playhead and the time move without a React render per frame. It switches to the converted
+  copy (`?transcode=1`) when the browser cannot play the original.
+- `videoeditor/shared` holds the pieces both editors draw with: `Filmstrip` (frames read with
+  mediabunny, which reads MP4 and QuickTime files), `Waveform` and
+  `useSourcePeaks`, `sharedMediaReader` (also `keyframeAtOrBefore`, which gives the start of a fast
+  cut), and the `--app-video-*` colour roles in `theme/colors.css`.
+- `videoeditor/trim` is the trim editor, a lazy chunk (`LazyTrimEditor`) that the lightbox's Edit button
+  opens for a video. Its range history is a reducer (`trimState.ts`); `useTrimPersistence` saves with
+  `base_version` and asks on a 409 like the photo editor, the steps
+  `verification/metadata/EditorBaseVersion.tla` models. It plays the original with `?untrimmed=1`,
+  so the handles can go back out over what was cut away.
+- `MediaDisplay` adds the edit's version to a trimmed video's address (`mediaVersion`), so the viewer
+  swaps to the cut when the details say it is ready, and shows *Cutting the video* while it is pending.
+- `components/movies` is the Movies page, its cards and **New movie** (`useNewMovie`: capture-time
+  order, a title from the dates, then `/movies/$id`).
+
+### The photo book editor {#photo-book-editor}
+
+<Since version="1.10.0" /> The photo book editor lives in `components/photobook/`, the list and the
+**New photo book** dialog in `components/photobooks/`; the document, the API and the PDF are described
+in [Photo books](../../photo-books.md).
+
+- `photobook/layout` holds the page sizes, spreads, the layouts for one to six photos, `fillBook`
+  (a whole book from photos in date order), `photoPlacement` (a photo in its frame, for the screen and
+  the PDF) and snapping. `photobook/document` holds the operations on the document; each returns a
+  new document, or the same object when nothing changes, so the history skips a step that did nothing.
+- `photobook/text` holds the bundled fonts (`loadBookFonts`) and `layoutText`, which breaks text into
+  lines from the browser's own measurements; the canvas and the PDF draw the same lines.
+- `photobook/editor` is the editor's state: `useBookEditor` with the video editor's history (a drag
+  is `begin`, `preview`, `end`, one undo step), the selection and the autosave, which saves with
+  `base_version` like a movie.
+- `photobook/canvas` draws pages as DOM: `PageView` and `SpreadView` are the static views the page
+  strip, the panels and the Photo books list use, the stage adds the gestures. `photobook/panels`,
+  `photobook/toolbar` and `photobook/workspace` are the rail's panels, the toolbar for the selection
+  and the editor's frame.
+- `photobook/pdf` writes the PDF in the browser without a library (`exportBook`), one page at a time,
+  with the full-size pictures from `GET /api/photo-books/pictures/<photo_id>/`.
+- `components/photobooks` is the Photo books page and its cards, **Make photo book** in an album's
+  menu and **New photo book** for a selection (`bookPhotos`: the user's own photos, no videos), and the
+  dialog, which runs `fillBook` on every change to show the page count, then loads the fonts, fits the
+  text heights (`fitTextHeights`) and creates the book. The dialog is its own chunk.
 
 ### Token refresh and the end of a session {#session-end}
 

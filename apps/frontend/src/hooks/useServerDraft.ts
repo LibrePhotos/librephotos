@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useRef } from "react";
+import { notification } from "../service/notifications";
 import { plainDataEqual } from "../util/helpers";
 import { SAVE_TIMEOUT_MS, settleWithin } from "../util/settleWithin";
 
@@ -16,6 +17,8 @@ export type DraftState<T> =
 
 /** What a settled save leaves: the server's value, or the draft to fix and save again. */
 type Outcome = "saved" | "reverted" | "kept";
+
+type SaveOutcome = "saved" | "refused" | "timedOut";
 
 export type DraftAction<T> =
   | { type: "edit"; draft: T; server: T }
@@ -59,13 +62,17 @@ type Options<T> = Readonly<{
   isEqual?: (a: T, b: T) => boolean;
   /** A refused save keeps the draft to fix (a form with a Save button) instead of showing the server's value. */
   keepOnFailure?: boolean;
+  refreshAfterTimeout?: () => unknown;
 }>;
 
 /**
  * Edits `server` through `draftReducer`. `commit` saves the draft (or the value given), and skips
  * the request when nothing changed; it resolves whether the value is stored.
  */
-export function useServerDraft<T>(server: T, { save, rebase, isEqual = Object.is, keepOnFailure = false }: Options<T>) {
+export function useServerDraft<T>(
+  server: T,
+  { save, rebase, isEqual = Object.is, keepOnFailure = false, refreshAfterTimeout }: Options<T>
+) {
   const [state, dispatch] = useReducer(draftReducer<T>, CLEAN);
   const lastSeq = useRef(0);
   const inFlight = useRef(0);
@@ -86,9 +93,17 @@ export function useServerDraft<T>(server: T, { save, rebase, isEqual = Object.is
     dispatch({ type: "save", draft: next, seq, server });
     inFlight.current += 1;
     const run = queue.current.then(async () => {
-      const stored = await settleWithin(save(next, known.current), SAVE_TIMEOUT_MS, false);
-      if (stored) known.current = next;
-      return stored;
+      const answer = save(next, known.current).then(
+        (saved): SaveOutcome => (saved ? "saved" : "refused"),
+        (): SaveOutcome => "refused"
+      );
+      const outcome = await settleWithin(answer, SAVE_TIMEOUT_MS, "timedOut");
+      if (outcome === "timedOut") {
+        notification.saveUnconfirmed();
+        void refreshAfterTimeout?.();
+      }
+      if (outcome === "saved") known.current = next;
+      return outcome === "saved";
     });
     queue.current = run;
     const saved = await run;

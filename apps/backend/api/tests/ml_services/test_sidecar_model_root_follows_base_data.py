@@ -145,6 +145,33 @@ class SidecarModelRootFollowsBaseDataTest(SimpleTestCase):
             os.path.join(DOCKER_MODELS_ROOT, "ocr", "ppocrv6_small"),
         )
 
+    def test_nature_model_dir(self):
+        module = _load_fresh("nature/bioclip/bioclip.py", {"BASE_DATA": self.base_data})
+        expected = os.path.join(self.models_root, "bioclip2_nature")
+        self.assertEqual(module.MODEL_DIR, expected)
+        self.assertEqual(module.VISUAL_PATH, os.path.join(expected, "visual_int8.onnx"))
+        self.assertEqual(
+            module.PREPROCESS_PATH, os.path.join(expected, "preprocess.json")
+        )
+
+    def test_nature_loads_what_the_downloader_writes(self):
+        from api.runtime.ml_models import ML_MODELS
+
+        module = _load_fresh("nature/bioclip/bioclip.py", {"BASE_DATA": self.base_data})
+        model = next(m for m in ML_MODELS if m["name"] == module.MODEL_NAME)
+        targets = [model["target-dir"]] + [
+            extra["target"] for extra in model.get("additional_files", [])
+        ]
+        paths = {os.path.join(self.models_root, *t.split("/")) for t in targets}
+        self.assertIn(module.VISUAL_PATH, paths)
+        self.assertIn(module.PREPROCESS_PATH, paths)
+
+    def test_nature_defaults_to_docker_layout(self):
+        module = _load_fresh("nature/bioclip/bioclip.py", {})
+        self.assertEqual(
+            module.MODEL_DIR, os.path.join(DOCKER_MODELS_ROOT, "bioclip2_nature")
+        )
+
     def test_thumbnail_media_root(self):
         # Where the RAW thumbnail sidecar is allowed to write.
         module = _load_fresh("thumbnail/main.py", {"BASE_DATA": self.base_data})

@@ -2,6 +2,7 @@ import type { LocalAssetEdits } from "@librephotos/local-db";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createLiveStore } from "../db/live";
 import type { FileEntry } from "../ipc";
+import { sameLocation } from "./bulkEdits";
 import { errorText, useImageInfo } from "../lib/infoCache";
 import {
   applyEdit,
@@ -27,7 +28,8 @@ function reflects(value: Editable, edit: PhotoEdit): boolean {
     (edit.rating === undefined || edit.rating === value.rating) &&
     (edit.caption === undefined || edit.caption.trim() === value.caption.trim()) &&
     (edit.keywords === undefined || sameList(edit.keywords.filter(k => k.trim() !== ""), value.keywords)) &&
-    (edit.takenAt === undefined || edit.takenAt === value.takenAt)
+    (edit.takenAt === undefined || edit.takenAt === value.takenAt) &&
+    (edit.location === undefined || sameLocation(edit.location, value.location))
   );
 }
 
@@ -41,6 +43,15 @@ function useLocal(path: string | null): Local | null {
   }, [path]);
   return localStore.use(`edits:${path ?? ""}`, ["local_asset", "app_meta"], load)[0];
 }
+
+export type EditValue = Pick<Editable, "rating" | "favorite" | "favoriteMin" | "caption" | "keywords" | "takenAt">;
+
+export type EditControls = {
+  value: EditValue | null;
+  save(edit: PhotoEdit): Promise<unknown>;
+  toggleFavorite(): void;
+  setRating(rating: number): void;
+};
 
 export type EditableState = {
   value: Editable | null;
@@ -62,7 +73,6 @@ export function useEditable(file: FileEntry | null, handlers: EditHandlers): Edi
   const [saving, setSaving] = useState(false);
   const handlersRef = useRef(handlers);
   handlersRef.current = handlers;
-  const chain = useRef<Promise<unknown>>(Promise.resolve());
 
   const base =
     file && info.status === "ready" && local
@@ -86,8 +96,8 @@ export function useEditable(file: FileEntry | null, handlers: EditHandlers): Edi
   }, [fresh, caughtUp, pending, saving]);
 
   const save = useCallback(
-    (edit: PhotoEdit): Promise<SaveResult | null> => {
-      if (!file) return Promise.resolve(null);
+    async (edit: PhotoEdit): Promise<SaveResult | null> => {
+      if (!file) return null;
       const target = file;
       const keywordsBefore = valueRef.current?.keywords ?? null;
       setPending(p => ({
@@ -96,22 +106,18 @@ export function useEditable(file: FileEntry | null, handlers: EditHandlers): Edi
         settled: false,
       }));
       setSaving(true);
-      const run = chain.current.then(async () => {
-        try {
-          const result = await savePhotoEdit(target, edit, keywordsBefore);
-          setPending(p => (p && p.path === target.path ? { ...p, settled: true } : p));
-          handlersRef.current.onSaved(target, result, edit);
-          return result;
-        } catch (err) {
-          setPending(p => (p && p.path === target.path ? null : p));
-          handlersRef.current.onError(target, errorText(err));
-          return null;
-        } finally {
-          setSaving(false);
-        }
-      });
-      chain.current = run.catch(() => undefined);
-      return run;
+      try {
+        const result = await savePhotoEdit(target, edit, keywordsBefore);
+        setPending(p => (p && p.path === target.path ? { ...p, settled: true } : p));
+        handlersRef.current.onSaved(target, result, edit);
+        return result;
+      } catch (err) {
+        setPending(p => (p && p.path === target.path ? null : p));
+        handlersRef.current.onError(target, errorText(err));
+        return null;
+      } finally {
+        setSaving(false);
+      }
     },
     [file],
   );

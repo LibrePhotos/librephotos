@@ -13,9 +13,20 @@ from django.db import transaction
 from api.faces.labels import PersonGoneError, index_missing_photos, relabel_faces
 from api.faces.people import lock_faces_of
 from api.models.cluster import Cluster
+from api.models.different_people import different_partners, move_different_people
 from api.models.face import Face
 from api.models.person import Person, recount_people
 from api.models.user import User
+
+MERGE_ATTEMPTS = 3
+
+
+class MergeRaceError(Exception):
+    pass
+
+
+class _PartnersChangedError(Exception):
+    pass
 
 
 @dataclass(frozen=True)
@@ -37,12 +48,17 @@ def merge_people(user: User, source: Person, target: Person) -> MergeResult:
     """
     if source.pk == target.pk:
         raise ValueError("A person cannot be merged into themselves")
+    for _ in range(MERGE_ATTEMPTS):
+        try:
+            return _merge_once(user, source, target)
+        except _PartnersChangedError:
+            continue
+    raise MergeRaceError
+
+
+def _merge_once(user: User, source: Person, target: Person) -> MergeResult:
     with transaction.atomic():
-        if (
-            len(Person.objects.filter(pk__in=[source.pk, target.pk]).lock_for_update())
-            < 2
-        ):
-            raise PersonGoneError
+        partners = _lock_merged_people(user, source, target)
         lock_faces_of([source.pk])
         result = relabel_faces(
             user,
@@ -62,6 +78,7 @@ def merge_people(user: User, source: Person, target: Person) -> MergeResult:
         )
         _move_suggestions(user, source, target)
         move_rejections(user, source, target)
+        move_different_people(user, target, partners)
         recount_people([target.pk])
         Cluster.objects.owned_by(user).filter(person=source).update(person=target)
         # The merged person's groups too (#1126): both are the user's people,
@@ -76,6 +93,19 @@ def merge_people(user: User, source: Person, target: Person) -> MergeResult:
         photo_count=len(photos),
         write_queued=result.write_queued or late.write_queued,
     )
+
+
+def _lock_merged_people(user: User, source: Person, target: Person) -> set[int]:
+    partners = different_partners(user, source)
+    locked = Person.objects.filter(
+        pk__in=[source.pk, target.pk, *partners]
+    ).lock_for_update()
+    if not {source.pk, target.pk} <= locked:
+        raise PersonGoneError
+    current = different_partners(user, source)
+    if not current <= locked:
+        raise _PartnersChangedError
+    return current
 
 
 def _move_suggestions(user: User, source: Person, target: Person) -> None:

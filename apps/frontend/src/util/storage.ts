@@ -23,12 +23,17 @@ export const STORAGE_KEYS = {
   facesGuideRead: "lp:faces.guideRead.v1",
   facesTabScrollPositions: "lp:faces.tabScrollPositions.v1",
   lightboxWallDisplay: "lp:lightbox.wallDisplay.v1",
+  movieFailedExportsClosed: "lp:movies.failedExportsClosed.v1",
+  photoBookAlbums: "lp:photoBooks.albums.v1",
+  photoBookNewChoices: "lp:photoBooks.newChoices.v1",
+  photoBookPdfChoices: "lp:photoBooks.pdfChoices.v1",
   // How tall the user made the Places map (#343)
   placesMapHeight: "lp:places.mapHeight.v1",
   placesMapMode: "lp:places.mapMode.v1",
   photoSortSearch: "lp:photoSort.search.v1",
   photoSortVideos: "lp:photoSort.videos.v1",
   recentlyTaggedPeople: "lp:people.recentlyTagged.v1",
+  recentSearches: "lp:search.recent.v1",
   setupGoal: "lp:setup.goal.v1",
   // The pages the user pinned to the sidebar (components/menubars/pinnedDestinations.ts)
   sidebarPinned: "lp:sidebar.pinned.v1",

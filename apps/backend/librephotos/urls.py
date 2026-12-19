@@ -26,6 +26,7 @@ from django.contrib import admin
 from django.http import HttpRequest, HttpResponse
 from django.urls import include, path, re_path
 from django.views.generic import TemplateView
+from drf_spectacular.utils import extend_schema
 from rest_framework import routers, serializers
 from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.request import Request
@@ -40,9 +41,13 @@ from rest_framework_simplejwt.views import (
 )
 
 from api.accounts.cookies import clear_auth_cookies, set_auth_cookies
+from api.accounts.renewal import (
+    RefreshAnswerSerializer,
+    RenewingRefreshSerializer,
+    SignInEndingSerializer,
+)
 from api.accounts.throttling import SignInRateThrottle, TokenRefreshRateThrottle
 from api.accounts.tokens import (
-    PasswordCheckedRefreshSerializer,
     remember_me_days,
     remembered_max_age,
     session_token_for,
@@ -73,11 +78,13 @@ from api.views import (
     library_shares,
     media,
     memories,
+    movies,
     own_computer,
     parallel_workers,
     password_reset,
     person_groups,
     person_sharing,
+    photo_books,
     photo_dates,
     photo_drive,
     photo_edits,
@@ -86,6 +93,7 @@ from api.views import (
     photo_moves,
     photo_renames,
     photo_rights,
+    photo_trims,
     photos,
     places_map,
     processing_status,
@@ -130,6 +138,13 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         " REFRESH_TOKEN_DAYS, and auth cookies that outlive the browser session."
         " Ignored when REMEMBER_ME_DAYS is 0.",
     )
+    renewable = serializers.BooleanField(
+        required=False,
+        default=False,
+        write_only=True,
+        help_text="For an app that keeps the refresh token: the sign-in may be"
+        " renewed with rotate on /api/auth/token/refresh/.",
+    )
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, str]:
         # TokenObtainSerializer.validate checks the credentials and sets self.user
@@ -141,7 +156,9 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         assert user is not None
         assert isinstance(user, User)
         remember = bool(attrs.get("remember_me")) and remember_me_days() > 0
-        refresh = session_token_for(user, remember)
+        refresh = session_token_for(
+            user, remember, renewable=bool(attrs.get("renewable"))
+        )
         return {"refresh": str(refresh), "access": str(refresh.access_token)}
 
 
@@ -163,20 +180,25 @@ class CustomTokenObtainPairView(TokenObtainPairView):
 
 
 class CustomTokenRefreshView(TokenRefreshView):
-    serializer_class = PasswordCheckedRefreshSerializer
+    serializer_class = RenewingRefreshSerializer
     throttle_classes = (TokenRefreshRateThrottle,)
 
     def get_permissions(self) -> list[BasePermission]:
         # Anyone: the refresh token in the body is the credential.
         return [AllowAny()]
 
+    @extend_schema(request=RenewingRefreshSerializer, responses=RefreshAnswerSerializer)
     def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         response = super().post(request, *args, **kwargs)
         # The access token carries the sign-in's remember_until claim, so a
         # remembered session keeps its persistent jwt cookie on every refresh.
         access = response.data["access"]
         set_auth_cookies(
-            response, request, access=access, max_age=remembered_max_age(access)
+            response,
+            request,
+            access=access,
+            refresh=response.data.get("refresh"),
+            max_age=remembered_max_age(access),
         )
         return response
 
@@ -191,6 +213,8 @@ class LogoutView(TokenBlacklistView):
     simplejwt cannot blacklist access tokens, so a copy of it stays valid until
     it expires (``ACCESS_TOKEN_LIFETIME``).
     """
+
+    serializer_class = SignInEndingSerializer
 
     def get_permissions(self) -> list[BasePermission]:
         # Anyone: the refresh token in the body is the credential.
@@ -527,6 +551,10 @@ urlpatterns = [
         "api/sitesettings/trash-retention-preview/",
         site_settings.TrashRetentionPreviewView.as_view(),
     ),
+    path(
+        "api/sitesettings/nature-pack/remove/",
+        site_settings.RemoveNaturePackView.as_view(),
+    ),
     path("api/gallery/", gallery.GalleryView.as_view()),
     path("api/gallery/preview/", gallery.GalleryPreviewView.as_view()),
     re_path(r"^api/email-config/test/?$", email_config.EmailTestView.as_view()),
@@ -552,6 +580,8 @@ urlpatterns = [
     re_path(r"^api/photosedit/favorite/?$", photos.SetPhotosFavorite.as_view()),
     re_path(r"^api/photosedit/rating/?$", photos.SetPhotosRating.as_view()),
     path("api/photosedit/restore-ratings/", photos.RestorePhotoRatings.as_view()),
+    path("api/photosedit/color-label/", photos.SetPhotosColorLabel.as_view()),
+    path("api/photosedit/pick/", photos.SetPhotosPick.as_view()),
     re_path(r"^api/photosedit/hide/?$", photos.SetPhotosHidden.as_view()),
     path("api/photosedit/archive/", photos.SetPhotosArchived.as_view()),
     re_path(r"^api/photosedit/makepublic/?$", photos.SetPhotosPublic.as_view()),
@@ -781,6 +811,24 @@ urlpatterns = [
     ),
     # A photo's non-destructive edit (apps/docs/docs/development/photo-editing.md)
     path("api/photos/<uuid:photo_id>/edit/", photo_edits.PhotoEditView.as_view()),
+    path("api/photos/<uuid:photo_id>/trim/", photo_trims.PhotoTrimView.as_view()),
+    path("api/movies/", movies.MoviesView.as_view()),
+    path("api/movies/media/", movies.MovieMediaView.as_view()),
+    path("api/movies/<uuid:movie_id>/", movies.MovieView.as_view()),
+    path("api/movies/<uuid:movie_id>/duplicate/", movies.MovieDuplicateView.as_view()),
+    path("api/movies/<uuid:movie_id>/music/", movies.MovieMusicView.as_view()),
+    path("api/movies/<uuid:movie_id>/export/", movies.MovieExportView.as_view()),
+    path("api/photo-books/", photo_books.PhotoBooksView.as_view()),
+    path("api/photo-books/photos/", photo_books.PhotoBookPhotosView.as_view()),
+    path(
+        "api/photo-books/pictures/<uuid:photo_id>/",
+        photo_books.PhotoBookPictureView.as_view(),
+    ),
+    path("api/photo-books/<uuid:book_id>/", photo_books.PhotoBookView.as_view()),
+    path(
+        "api/photo-books/<uuid:book_id>/duplicate/",
+        photo_books.PhotoBookDuplicateView.as_view(),
+    ),
     path(
         "api/photos/<uuid:photo_id>/show-in-folder/",
         desktop_app.ShowInFolderView.as_view(),
@@ -853,6 +901,11 @@ urlpatterns = [
     # sso_finish is the JWT bridge it lands on; sso/config feeds the login screen.
     re_path(r"^api/auth/sso/finish/?$", sso.sso_finish),
     re_path(r"^api/auth/sso/config/?$", sso.SSOConfigView.as_view()),
+    path("api/auth/sso/mobile/token/", sso.MobileSSOTokenView.as_view()),
+    path(
+        "api/auth/sso/mobile/start/<str:provider_id>/",
+        sso.MobileSSOStartView.as_view(),
+    ),
     # These two shadow allauth's own oidc login/callback views (same paths) so the
     # flow runs against LibrePhotosOIDCAdapter, which knows the public callback
     # URL. Deliberately listed before the allauth include: URL resolution takes
@@ -959,13 +1012,15 @@ if getattr(settings, "SERVE_FRONTEND", False):
     # Serve frontend assets and manifest directly
     from django.views.static import serve as static_serve
 
+    from librephotos.frontend_assets import serve_frontend_asset
+
     frontend_build_path = os.path.join(
         os.path.dirname(settings.BASE_DIR), "frontend_build"
     )
     urlpatterns += [
         re_path(
             r"^assets/(?P<path>.*)$",
-            static_serve,
+            serve_frontend_asset,
             {"document_root": os.path.join(frontend_build_path, "assets")},
         ),
         re_path(
@@ -975,7 +1030,7 @@ if getattr(settings, "SERVE_FRONTEND", False):
         ),
         path(
             "closed-page.js",
-            static_serve,
+            serve_frontend_asset,
             {"path": "closed-page.js", "document_root": frontend_build_path},
         ),
         re_path(

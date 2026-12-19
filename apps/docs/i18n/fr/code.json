@@ -1,0 +1,1528 @@
+{
+  "download.title": {
+    "message": "Télécharger : quel programme me faut-il ?"
+  },
+  "download.description": {
+    "message": "LibrePhotos pour Windows, Mac et Linux, LibrePhotos Viewer, le téléphone et Docker comparés. Répondez à deux ou trois questions courtes et obtenez le bon téléchargement pour votre ordinateur."
+  },
+  "download.heading": {
+    "message": "Quel programme me faut-il ?"
+  },
+  "download.lead": {
+    "message": "Deux ou trois questions courtes, puis vous obtenez le bon téléchargement."
+  },
+  "download.together": {
+    "message": "Comment les programmes vont ensemble"
+  },
+  "download.overview": {
+    "message": "Tous les programmes en un coup d’œil"
+  },
+  "home.hero.eyebrow": {
+    "message": "Auto-hébergé · Open source · Licence MIT"
+  },
+  "home.hero.title": {
+    "message": "La photothèque qui reste sur votre machine."
+  },
+  "home.hero.lead": {
+    "message": "LibrePhotos analyse les dossiers que vous avez déjà, y trouve les visages, les lieux et les événements, et rend tout cherchable. Rien n’est envoyé à un tiers. Pas une photo, pas un octet de métadonnées."
+  },
+  "home.hero.get": {
+    "message": "Obtenir LibrePhotos"
+  },
+  "home.hero.demo": {
+    "message": "Essayer la démo"
+  },
+  "home.hero.goals": {
+    "message": "Ou commencez par ce que vous voulez faire :"
+  },
+  "home.hero.note": {
+    "message": "Pour Windows, Mac et les serveurs avec {docker}. Indépendant et financé par celles et ceux qui l’utilisent : le {sponsoring} le garde ainsi."
+  },
+  "home.hero.docker": {
+    "message": "Docker, Unraid et Kubernetes"
+  },
+  "home.hero.sponsoring": {
+    "message": "parrainage"
+  },
+  "home.tour.title": {
+    "message": "Un petit tour"
+  },
+  "home.tour.lead": {
+    "message": "Une bibliothèque d’exemple. Les captures d’écran suivent le thème dans lequel vous lisez."
+  },
+  "home.tour.credits": {
+    "message": "Photos d’exemple d’Unsplash et d’autres sources, voir les {credits}."
+  },
+  "home.tour.credits.link": {
+    "message": "crédits"
+  },
+  "home.start.install": {
+    "message": "Installer"
+  },
+  "home.start.install.body": {
+    "message": "Deux ou trois questions courtes, et vous avez le bon programme pour votre ordinateur."
+  },
+  "home.start.install.cta": {
+    "message": "Quel programme me faut-il ?"
+  },
+  "home.start.firstSteps": {
+    "message": "Premiers pas"
+  },
+  "home.start.firstSteps.body": {
+    "message": "Indiquez à LibrePhotos où sont vos photos, lancez la première analyse et créez des comptes pour le reste du foyer."
+  },
+  "home.start.firstSteps.cta": {
+    "message": "Après la première connexion"
+  },
+  "home.start.contribute": {
+    "message": "Contribuer"
+  },
+  "home.start.contribute.body": {
+    "message": "Mettez en place un environnement de développement, découvrez comment le backend et le frontend s’articulent, et envoyez une pull request."
+  },
+  "home.start.contribute.cta": {
+    "message": "Environnement de développement"
+  },
+  "home.start.title": {
+    "message": "Commencer ici"
+  },
+  "home.start.lead": {
+    "message": "Trois portes vers la documentation, selon ce que vous cherchez."
+  },
+  "home.tools.libvips": {
+    "message": "conversion d’images"
+  },
+  "home.tools.ffmpeg": {
+    "message": "vidéo"
+  },
+  "home.tools.exiftool": {
+    "message": "métadonnées"
+  },
+  "home.tools.insightface": {
+    "message": "détection des visages"
+  },
+  "home.tools.openclip": {
+    "message": "tags et recherche sémantique"
+  },
+  "home.tools.lfm2vl": {
+    "message": "légendes"
+  },
+  "home.tools.onnxruntime": {
+    "message": "exécute les modèles"
+  },
+  "home.tools.nominatim": {
+    "message": "géocodage inversé"
+  },
+  "home.community.github": {
+    "message": "Code source, issues et pull requests."
+  },
+  "home.community.discord": {
+    "message": "Posez vos questions et discutez avec d’autres utilisateurs."
+  },
+  "home.community.releaseNotes": {
+    "message": "Notes de version"
+  },
+  "home.community.releaseNotes.body": {
+    "message": "Ce qui a changé dans chaque version."
+  },
+  "home.community.weblate": {
+    "message": "Traduisez l’interface dans votre langue."
+  },
+  "home.tools.title": {
+    "message": "Construit sur des outils libres"
+  },
+  "home.community.title": {
+    "message": "Participer"
+  },
+  "home.title": {
+    "message": "Gestion de photos auto-hébergée"
+  },
+  "home.description": {
+    "message": "LibrePhotos est un service de gestion de photos auto-hébergé et open source. Visages, lieux, événements et recherche sémantique, avec chaque photo et chaque octet de métadonnées sur votre propre machine."
+  },
+  "roadmap.filter.all": {
+    "message": "Tout"
+  },
+  "roadmap.filter.feature": {
+    "message": "Fonctionnalités"
+  },
+  "roadmap.filter.install": {
+    "message": "Façons d’installer"
+  },
+  "roadmap.track.feature": {
+    "message": "Fonctionnalité"
+  },
+  "roadmap.track.install": {
+    "message": "Installation"
+  },
+  "roadmap.status.inProgress": {
+    "message": "En cours"
+  },
+  "roadmap.status.beta": {
+    "message": "Bêta"
+  },
+  "roadmap.status.planned": {
+    "message": "Prévu"
+  },
+  "roadmap.next.title": {
+    "message": "À venir"
+  },
+  "roadmap.shipped.title": {
+    "message": "Livré"
+  },
+  "roadmap.link.issue": {
+    "message": "Issue n° {number}"
+  },
+  "roadmap.link.pr": {
+    "message": "Pull request n° {number}"
+  },
+  "roadmap.link.docs": {
+    "message": "Comment ça marche"
+  },
+  "roadmap.next.lead": {
+    "message": "Pas de dates, seulement où en est chaque élément. Chaque élément renvoie à l’issue, à la pull request ou à la documentation où le travail se fait."
+  },
+  "roadmap.next.done": {
+    "message": "Terminé, dans la prochaine version"
+  },
+  "roadmap.next.done.lead": {
+    "message": "Fusionné et documenté. Vous les recevrez avec la prochaine mise à jour."
+  },
+  "roadmap.next.readDocs": {
+    "message": "Lire la documentation"
+  },
+  "roadmap.planned.title": {
+    "message": "En cours et prévu"
+  },
+  "roadmap.planned.lead": {
+    "message": "En construction, en test, ou décidé et en attente."
+  },
+  "roadmap.shipped.lead": {
+    "message": "Les étapes de chaque version, la plus récente en premier. La version ouvre ses notes de version, le titre la partie de la documentation qui l’explique."
+  },
+  "roadmap.filter.label": {
+    "message": "Afficher"
+  },
+  "roadmap.facts.latest": {
+    "message": "Dernière version"
+  },
+  "roadmap.facts.milestones": {
+    "message": "Étapes livrées"
+  },
+  "roadmap.title": {
+    "message": "Feuille de route"
+  },
+  "roadmap.description": {
+    "message": "Ce que LibrePhotos a livré, version après version, et ce qui vient ensuite : nouvelles fonctionnalités et nouvelles façons de l’installer, de Docker à l’application Windows, la visionneuse de bureau et les boutiques d’applications."
+  },
+  "roadmap.eyebrow": {
+    "message": "Feuille de route"
+  },
+  "roadmap.heading": {
+    "message": "Ce que LibrePhotos fait aujourd’hui, et ce qui vient ensuite."
+  },
+  "roadmap.lead": {
+    "message": "Les fonctionnalités et les nouvelles façons d’obtenir LibrePhotos, de Docker et du conteneur unique à l’application Windows, la visionneuse de bureau et les boutiques d’applications. Ce qui est livré vient des notes de version ; ce qui vient ensuite renvoie au travail lui-même."
+  },
+  "roadmap.help.title": {
+    "message": "Aidez à décider de la suite"
+  },
+  "roadmap.help.lead": {
+    "message": "Ajoutez un pouce levé aux issues que vous voulez le plus, ou ouvrez-en une pour ce qui manque. Les notes de version disent quand chaque élément arrive."
+  },
+  "roadmap.help.issues": {
+    "message": "Issues ouvertes"
+  },
+  "roadmap.help.releaseNotes": {
+    "message": "Notes de version"
+  },
+  "viewer.installingIt": {
+    "message": "L’installer"
+  },
+  "viewer.shot.timeline": {
+    "message": "La bibliothèque de LibrePhotos Viewer en mode sombre : une barre latérale avec Photos, Dossiers, LibrePhotos et Paramètres, un champ de recherche en haut et une chronologie de photos groupées par jour, les plus récentes en premier"
+  },
+  "viewer.shot.raw": {
+    "message": "Une photo RAW Nikon NEF de lacets sur un col de montagne, ouverte dans la visionneuse avec le panneau Infos qui montre la légende, une note de cinq étoiles, l’appareil NIKON D750 avec 50 mm, f/1.8 et 1/640 s, le fichier sidecar XMP qui reçoit les modifications, et des mots-clés"
+  },
+  "viewer.shot.info": {
+    "message": "Une photo d’un renard roux dans la visionneuse avec le panneau Infos ouvert : légende, note, date de prise de vue, détails du fichier, dossier, À côté de la photo (fichier sidecar XMP) avec le nom du fichier sidecar red-fox.jpg.xmp, et les mots-clés fox, wildlife et animals"
+  },
+  "viewer.shot.search": {
+    "message": "La bibliothèque cherchée avec le mot nature : 11 photos trouvées sur cet ordinateur, groupées par jour, dont une marquée RAW"
+  },
+  "viewer.shot.zoom": {
+    "message": "La photo du renard roux agrandie à 100 pour cent, qui montre chaque poil de sa fourrure, avec la bande des autres photos du dossier en bas"
+  },
+  "viewer.storeCta": {
+    "message": "Obtenir sur le Microsoft Store"
+  },
+  "viewer.features.more": {
+    "message": "Comment ça marche"
+  },
+  "viewer.hero.eyebrow.linux": {
+    "message": "Windows, macOS et Linux · Gratuit · Open source"
+  },
+  "viewer.hero.eyebrow": {
+    "message": "Windows et macOS · Gratuit · Open source"
+  },
+  "viewer.hero.title": {
+    "message": "LibrePhotos Viewer, la visionneuse de photos pour vos propres dossiers."
+  },
+  "viewer.hero.lead": {
+    "message": "Ouvrez les photos RAW d’appareil, HEIC, AVIF et JPEG XL, notez-les et ajoutez des légendes dans des fichiers sidecar XMP que d’autres applications photo lisent, et parcourez vos dossiers sous forme de chronologie avec recherche. Pas de compte, pas d’importation, pas de cloud."
+  },
+  "viewer.hero.downloads": {
+    "message": "Tous les téléchargements"
+  },
+  "viewer.hero.note": {
+    "message": "Un aperçu de l’application de bureau LibrePhotos. {since} Fonctionne seule, et avec votre {server} si vous en avez un."
+  },
+  "viewer.hero.note.server": {
+    "message": "serveur LibrePhotos"
+  },
+  "viewer.feature.raw.title": {
+    "message": "RAW d’appareil, avec son propre décodeur"
+  },
+  "viewer.feature.raw.body": {
+    "message": "Les fichiers RAW de Canon, Nikon, Sony, Fujifilm, Olympus, Panasonic, Pentax, Samsung, DNG et d’autres s’ouvrent comme n’importe quelle image, sans pack de codecs à installer."
+  },
+  "viewer.feature.raw.point1": {
+    "message": "La visionneuse affiche l’aperçu que l’appareil a stocké dans le fichier, et développe elle-même les données du capteur quand vous zoomez."
+  },
+  "viewer.feature.raw.point2": {
+    "message": "Le panneau Infos indique l’appareil, l’objectif et l’exposition, et d’autres valeurs du fichier comme la balance des blancs."
+  },
+  "viewer.feature.raw.point3": {
+    "message": "JPEG XL a aussi son propre décodeur. HEIC, HEIF et AVIF s’ouvrent avec les codecs d’image de Windows ou de macOS."
+  },
+  "viewer.feature.sidecars.title": {
+    "message": "Des modifications que d’autres applications photo peuvent lire"
+  },
+  "viewer.feature.sidecars.body": {
+    "message": "Marquez des favoris, notez avec des étoiles et changez la légende, les mots-clés et la date de prise de vue. Par défaut, le fichier de l’image n’est jamais modifié."
+  },
+  "viewer.feature.sidecars.point1": {
+    "message": "Les modifications vont dans un fichier sidecar XMP à côté de l’image, le fichier que lisent LibrePhotos, digiKam et darktable. Un fichier sidecar de Lightroom déjà présent est mis à jour."
+  },
+  "viewer.feature.sidecars.point2": {
+    "message": "Tout le reste d’un fichier sidecar existant, comme les réglages d’autres applications, est conservé."
+  },
+  "viewer.feature.sidecars.point3": {
+    "message": "Vous pouvez aussi écrire dans les fichiers JPEG sans les recompresser, ou garder les modifications dans l’application seulement."
+  },
+  "viewer.feature.timeline.title": {
+    "message": "Une chronologie de vos propres dossiers, avec recherche"
+  },
+  "viewer.feature.timeline.body": {
+    "message": "Ajoutez les dossiers que vous avez déjà. Rien n’est copié ni déplacé : la bibliothèque montre leurs images et vidéos, les plus récentes en premier, groupées par jour, et suit quand vous ajoutez, modifiez, renommez ou supprimez des fichiers."
+  },
+  "viewer.feature.timeline.point1": {
+    "message": "Cherchez par nom de fichier, dossier, date, appareil, objectif, format, légende ou mot-clé, par exemple mars 2023 canon."
+  },
+  "viewer.feature.timeline.point2": {
+    "message": "Chaque mot doit correspondre, donc quelques mots suffisent pour affiner vite."
+  },
+  "viewer.feature.timeline.point3": {
+    "message": "Cliquez sur une image pour l’ouvrir, et parcourez la même liste avec les flèches du clavier."
+  },
+  "viewer.feature.viewing.title": {
+    "message": "Fait pour parcourir un dossier"
+  },
+  "viewer.feature.viewing.body": {
+    "message": "Double-cliquez sur une image dans l’Explorateur ou le Finder et la visionneuse l’ouvre avec le reste de son dossier dans une bande en bas."
+  },
+  "viewer.feature.viewing.point1": {
+    "message": "Zoomez avec la molette, ajustez à la fenêtre avec 0 et voyez chaque pixel à 100 % avec 1. Les images de plus de 24 mégapixels sont dessinées par tuiles, pour que le zoom reste fluide."
+  },
+  "viewer.feature.viewing.point2": {
+    "message": "Faites pivoter les fichiers JPEG et TIFF par leur balise d’orientation, sans les recompresser."
+  },
+  "viewer.feature.viewing.point3": {
+    "message": "Diaporama, plein écran, copie dans le presse-papiers, et Suppr déplace le fichier dans la Corbeille."
+  },
+  "viewer.features.title": {
+    "message": "Ce qu’elle fait"
+  },
+  "viewer.features.lead": {
+    "message": "Une visionneuse pour les images d’un appareil photo, une bibliothèque des dossiers où elles se trouvent, et des modifications qui restent dans des fichiers standard au lieu de la base de données d’une seule application."
+  },
+  "viewer.features.shotNote": {
+    "message": "Les captures d’écran montrent une bibliothèque de démonstration avec des photos d’exemple."
+  },
+  "viewer.server.eyebrow": {
+    "message": "Facultatif"
+  },
+  "viewer.server.title": {
+    "message": "Fonctionne avec votre serveur LibrePhotos"
+  },
+  "viewer.server.lead": {
+    "message": "L’application fonctionne sans serveur. Si vous faites tourner {librephotos} chez vous, connectez-vous et la visionneuse en fait plus."
+  },
+  "viewer.server.backup": {
+    "message": "Sauvegarder vos dossiers de bibliothèque"
+  },
+  "viewer.server.backup.body": {
+    "message": "Chaque image et vidéo que le serveur n’a pas encore est envoyée, puis les nouvelles au fur et à mesure. Les images sont reconnues par leur contenu, donc celles déjà sur le serveur sont ignorées."
+  },
+  "viewer.server.found": {
+    "message": "Voir ce que le serveur a trouvé"
+  },
+  "viewer.server.found.body": {
+    "message": "Pour une image sur le serveur, le panneau Infos montre les personnes dessus, ses albums, le nom du lieu et les objets que le serveur a trouvés."
+  },
+  "viewer.server.search": {
+    "message": "Chercher des deux côtés"
+  },
+  "viewer.server.search.body": {
+    "message": "La recherche du serveur tourne à côté de la recherche locale et trouve des personnes, des objets, des lieux et des légendes. Choisissez Tout, Cet ordinateur ou LibrePhotos."
+  },
+  "viewer.server.edits": {
+    "message": "Les modifications arrivent sur le serveur"
+  },
+  "viewer.server.edits.body": {
+    "message": "Les notes, légendes, mots-clés et dates que vous changez sont aussi envoyés au serveur. Les changements faits hors ligne attendent et sont envoyés quand il répond de nouveau."
+  },
+  "viewer.server.more": {
+    "message": "Connecter un serveur et sauvegarder"
+  },
+  "viewer.privacy.title": {
+    "message": "Vos images restent sur votre ordinateur"
+  },
+  "viewer.privacy.lead": {
+    "message": "Il n’y a rien à créer comme compte. L’application lit vos images là où elles sont et ne va en ligne que pour les deux choses que vous activez vous-même."
+  },
+  "viewer.privacy.fact1": {
+    "message": "Pas de télémétrie, pas de statistiques d’usage, pas de publicité et pas de compte chez nous."
+  },
+  "viewer.privacy.fact2": {
+    "message": "Vos images, votre bibliothèque et vos modifications restent sur votre ordinateur."
+  },
+  "viewer.privacy.fact3": {
+    "message": "Elle se connecte seulement à un serveur LibrePhotos sur lequel vous vous connectez, et à OpenStreetMap quand vous activez la carte dans les Paramètres."
+  },
+  "viewer.privacy.fact4": {
+    "message": "Le projet LibrePhotos ne reçoit aucune donnée de l’application."
+  },
+  "viewer.privacy.more": {
+    "message": "Lire la politique de confidentialité"
+  },
+  "viewer.formats.photos": {
+    "message": "Photos"
+  },
+  "viewer.formats.photos.note": {
+    "message": "Ouvertes directement."
+  },
+  "viewer.formats.raw": {
+    "message": "RAW d’appareil"
+  },
+  "viewer.formats.raw.items": {
+    "message": "CR2, CR3, NEF, ARW, RAF, ORF, RW2, PEF, SRW, DNG et d’autres"
+  },
+  "viewer.formats.raw.note": {
+    "message": "Décodés par le décodeur RAW de l’application."
+  },
+  "viewer.formats.jxl.note": {
+    "message": "Décodé par le décodeur de l’application."
+  },
+  "viewer.formats.heic": {
+    "message": "HEIC, HEIF et AVIF"
+  },
+  "viewer.formats.heic.note": {
+    "message": "Avec les codecs du système. Sous Windows, HEIC a besoin des extensions d’image HEIF et des extensions vidéo HEVC, et AVIF de l’extension vidéo AV1, depuis le Microsoft Store. Sur un Mac, AVIF demande macOS 13 ou plus récent."
+  },
+  "viewer.formats.videos": {
+    "message": "Vidéos"
+  },
+  "viewer.formats.videos.note": {
+    "message": "Lues dans la visionneuse."
+  },
+  "viewer.formats.title": {
+    "message": "Formats pris en charge"
+  },
+  "viewer.formats.lead": {
+    "message": "La liste complète, avec chaque marque d’appareil, se trouve dans {guide}."
+  },
+  "viewer.formats.lead.link": {
+    "message": "Voir les images"
+  },
+  "viewer.download.store.body": {
+    "message": "Windows 10 et 11. Windows l’installe et la met à jour, sans droits d’administrateur."
+  },
+  "viewer.download.windows": {
+    "message": "Programme d’installation Windows"
+  },
+  "viewer.download.windows.body": {
+    "message": "Windows 10 ou 11 en 64 bits, depuis GitHub. Le programme d’installation n’est pas encore signé, donc Windows peut vous demander de confirmer avec Informations complémentaires et Exécuter quand même."
+  },
+  "viewer.download.windows.cta": {
+    "message": "Télécharger le programme d’installation"
+  },
+  "viewer.download.mac": {
+    "message": "Image disque pour Mac"
+  },
+  "viewer.download.mac.body": {
+    "message": "macOS 12 ou plus récent, Apple silicon et Intel, depuis GitHub. L’application est signée et Apple l’a vérifiée (notarisée), donc macOS demande une seule fois si vous voulez ouvrir une application venue d’internet."
+  },
+  "viewer.download.mac.cta": {
+    "message": "Télécharger pour Mac"
+  },
+  "viewer.download.packages": {
+    "message": "Paquets Linux"
+  },
+  "viewer.download.packages.body": {
+    "message": "Un .deb pour Ubuntu, Debian et Linux Mint, un .rpm pour Fedora et openSUSE, et une AppImage pour les autres systèmes, depuis GitHub. Pour les processeurs Intel et AMD."
+  },
+  "viewer.download.packages.cta": {
+    "message": "Choisir votre paquet"
+  },
+  "viewer.download.title": {
+    "message": "Télécharger"
+  },
+  "viewer.download.lead": {
+    "message": "Gratuite et open source sous licence MIT. Le programme d’installation et l’image disque sont joints à chaque version de LibrePhotos à partir de {since}. {installing} donne les étapes et les sommes de contrôle."
+  },
+  "viewer.download.englishOnly": {
+    "message": "L’application existe en anglais, en allemand et en français. Sans serveur LibrePhotos, elle ne cherche pas selon ce qu’on voit sur une image, comme un chien, une plage ou une personne."
+  },
+  "viewer.download.source": {
+    "message": "Pour compiler l’application vous-même, voir {development} et le {source}."
+  },
+  "viewer.download.source.development": {
+    "message": "Développement : application de bureau"
+  },
+  "viewer.download.source.code": {
+    "message": "code source"
+  },
+  "viewer.faq.server": {
+    "message": "Ai-je besoin d’un serveur LibrePhotos ?"
+  },
+  "viewer.faq.server.answer": {
+    "message": "Pas pour regarder, modifier les détails ni chercher par nom de fichier, dossier, date, appareil, légende et mot-clé. Il en faut un pour chercher selon ce qu’on voit sur une image ou qui s’y trouve, et pour la sauvegarde."
+  },
+  "viewer.faq.copy": {
+    "message": "Est-ce qu’elle copie ou déplace mes images ?"
+  },
+  "viewer.faq.copy.answer": {
+    "message": "Non. La bibliothèque lit vos dossiers là où ils sont, et retirer un dossier de la bibliothèque ne touche pas aux fichiers. Par défaut, vos modifications vont dans un petit fichier sidecar à côté de chaque image, et l’image elle-même n’est pas modifiée."
+  },
+  "viewer.faq.pixels": {
+    "message": "Peut-elle modifier les pixels, par exemple recadrer ou corriger l’exposition ?"
+  },
+  "viewer.faq.pixels.answer": {
+    "message": "Non. Elle change les détails d’une image : favori, note, légende, mots-clés et date de prise de vue. Le seul changement sur l’image elle-même est la rotation : les fichiers JPEG et TIFF par leur balise d’orientation, les fichiers PNG et BMP réenregistrés sans perte. Les vidéos ne peuvent pas encore être modifiées."
+  },
+  "viewer.faq.default": {
+    "message": "Va-t-elle devenir ma visionneuse de photos par défaut ?"
+  },
+  "viewer.faq.default.answer": {
+    "message": "Seulement si vous le choisissez. L’installation ne change jamais l’application qui ouvre vos images. Sous Windows, choisissez {setDefault} dans le menu de la visionneuse ; sur un Mac, utilisez {getInfo} dans le Finder. {installing} donne les étapes."
+  },
+  "viewer.faq.default.setDefault": {
+    "message": "Set as default photo viewer (définir comme visionneuse par défaut)"
+  },
+  "viewer.faq.default.getInfo": {
+    "message": "Lire les informations"
+  },
+  "viewer.faq.heic": {
+    "message": "Pourquoi une image HEIC ou AVIF ne s’ouvre-t-elle pas sous Windows ?"
+  },
+  "viewer.faq.heic.answer": {
+    "message": "L’application les affiche avec les codecs d’image de Windows. HEIC a besoin des extensions d’image HEIF et des extensions vidéo HEVC, et AVIF de l’extension vidéo AV1, toutes depuis le Microsoft Store. Beaucoup de PC les ont déjà."
+  },
+  "viewer.faq.finished": {
+    "message": "Est-elle terminée ?"
+  },
+  "viewer.faq.finished.answer": {
+    "message": "C’est un aperçu : ce qu’elle fait et son apparence peuvent encore changer. Vos modifications sont dans des fichiers sidecar XMP standard, donc d’autres applications peuvent les lire, quoi qu’il arrive à celle-ci."
+  },
+  "viewer.faq.cost": {
+    "message": "Combien ça coûte ?"
+  },
+  "viewer.faq.cost.answer": {
+    "message": "Rien. C’est un logiciel libre et gratuit sous licence MIT, sans abonnement et sans publicité. LibrePhotos est indépendant et financé par celles et ceux qui l’utilisent ; parrainer le projet le garde ainsi."
+  },
+  "viewer.faq.title": {
+    "message": "Questions"
+  },
+  "viewer.faq.lead": {
+    "message": "D’autres réponses se trouvent dans le {guide}."
+  },
+  "viewer.faq.lead.link": {
+    "message": "guide de l’application de bureau"
+  },
+  "viewer.title": {
+    "message": "LibrePhotos Viewer pour Windows et Mac"
+  },
+  "viewer.description": {
+    "message": "LibrePhotos Viewer est une visionneuse et bibliothèque d’images gratuite et open source pour Windows et macOS. RAW d’appareil avec son propre décodeur, HEIC et AVIF, fichiers sidecar XMP que digiKam et darktable lisent, une chronologie de vos propres dossiers et la recherche. Pas de compte, pas d’importation, pas de cloud."
+  },
+  "docs.englishOnly.development": {
+    "message": "Cette partie s’adresse aux développeurs et n’existe qu’en anglais."
+  },
+  "englishOnly.blog": {
+    "message": "Le blog n’existe qu’en anglais."
+  },
+  "docs.englishOnly.untranslated": {
+    "message": "Cette page n’est pas encore traduite. Voici la version anglaise."
+  },
+  "sponsor.maintainer": {
+    "message": "Mainteneur de LibrePhotos et de {uhuru}"
+  },
+  "sponsor.eyebrow": {
+    "message": "Soutenir le projet"
+  },
+  "sponsor.title": {
+    "message": "Indépendant, et financé par celles et ceux qui l’utilisent."
+  },
+  "sponsor.lead.who": {
+    "message": "Bonjour, je suis Niaz. Depuis 2025, j’ai écrit plus de la moitié de tout ce qui est entré dans LibrePhotos, et j’ai publié chaque version depuis la 1.0. Il n’y a ni investisseurs ni publicité derrière, et rien ne vend vos données : LibrePhotos est payé par celles et ceux qui l’utilisent, et ne répond qu’à eux."
+  },
+  "sponsor.lead.why": {
+    "message": "Le parrainage paie mon temps sur les versions, le matériel sur lequel les modèles sont testés et les serveurs derrière la démo et cette documentation. Si LibrePhotos remplace pour vous un abonnement cloud, y consacrer une partie de cette somme le garde indépendant."
+  },
+  "sponsor.fact.mit": {
+    "message": "licence libre, pour toujours"
+  },
+  "sponsor.fact.trackers": {
+    "message": "publicité, traceur ou donnée vendue"
+  },
+  "sponsor.fact.investors": {
+    "message": "investisseur"
+  },
+  "sponsor.github": {
+    "message": "Me parrainer sur GitHub"
+  },
+  "sponsor.github.body": {
+    "message": "Chaque mois, à partir de quelques euros. Votre nom figure dans les notes de version."
+  },
+  "sponsor.paypal": {
+    "message": "Faire un don avec PayPal"
+  },
+  "sponsor.paypal.body": {
+    "message": "Un merci ponctuel, sans compte GitHub."
+  },
+  "sponsor.contribute": {
+    "message": "Contribuer du code ou des traductions"
+  },
+  "sponsor.contribute.body": {
+    "message": "Chaque pull request et chaque texte traduit sur Weblate aide tout autant."
+  },
+  "tour.lightbox.label": {
+    "message": "Détails de la photo"
+  },
+  "tour.lightbox.title": {
+    "message": "Ce que LibrePhotos sait d’une photo"
+  },
+  "tour.lightbox.body": {
+    "message": "Ouvrez une photo et la barre latérale indique les personnes dessus, où elle a été prise, les réglages de l’appareil, les tags attribués par le modèle et une légende générée."
+  },
+  "tour.faces.label": {
+    "message": "Visages"
+  },
+  "tour.faces.title": {
+    "message": "Les personnes, triées pour vous"
+  },
+  "tour.faces.body": {
+    "message": "Les visages sont détectés et regroupés sans rien faire. Vous nommez une personne une fois, confirmez ou refusez les suggestions, et le reste se fait seul."
+  },
+  "tour.places.label": {
+    "message": "Lieux"
+  },
+  "tour.places.title": {
+    "message": "Vos photos sur une carte"
+  },
+  "tour.places.body": {
+    "message": "Les coordonnées GPS deviennent des noms de lieux grâce au géocodage inversé. Parcourez par pays, ville ou quartier, ou cliquez directement sur la carte."
+  },
+  "tour.events.label": {
+    "message": "Événements"
+  },
+  "tour.events.title": {
+    "message": "Des albums qui se font tout seuls"
+  },
+  "tour.events.body": {
+    "message": "Les sorties deviennent des albums nommés d’après le moment et le lieu, comme « Samedi à Lisbonne », avec les personnes qui étaient là."
+  },
+  "tour.label": {
+    "message": "Visite guidée"
+  },
+  "whatsNew.label": {
+    "message": "Nouveau dans {release}"
+  },
+  "whatsNew.admins": {
+    "message": "Pour les administrateurs"
+  },
+  "whatsNew.readNotes": {
+    "message": "Lire les notes de version {release} →"
+  },
+  "whatsNew.allReleases": {
+    "message": "Toutes les versions"
+  },
+  "since.released": {
+    "message": "Nouveau dans {version}"
+  },
+  "since.unreleased": {
+    "message": "Pas encore publié (arrive après {latest})"
+  },
+  "download.computer.windows": {
+    "message": "PC Windows"
+  },
+  "download.computer.mac": {
+    "message": "Mac"
+  },
+  "download.computer.linux": {
+    "message": "Linux"
+  },
+  "download.computer.docker": {
+    "message": "Un NAS ou un serveur"
+  },
+  "download.computer.docker.sub": {
+    "message": "Je connais Docker."
+  },
+  "download.chip.apple": {
+    "message": "Apple"
+  },
+  "download.chip.apple.sub": {
+    "message": "Il est écrit Apple M1, M2 ou un chiffre plus élevé."
+  },
+  "download.chip.intel": {
+    "message": "Intel"
+  },
+  "download.chip.intel.sub": {
+    "message": "Il est écrit Intel."
+  },
+  "download.computer.onPhone": {
+    "message": "LibrePhotos fonctionne sur un ordinateur, pas sur un téléphone ou une tablette. Choisissez celui que vous avez à la maison."
+  },
+  "download.computer.recognised.windows": {
+    "message": "Vous êtes sur un PC Windows en ce moment, il est donc déjà choisi."
+  },
+  "download.computer.recognised.mac": {
+    "message": "Vous êtes sur un Mac en ce moment, il est donc déjà choisi."
+  },
+  "download.computer.recognised.linux": {
+    "message": "Vous êtes sur Linux en ce moment, il est donc déjà choisi."
+  },
+  "download.result.next": {
+    "message": "Ce qui se passe ensuite :"
+  },
+  "download.result.onPhone": {
+    "message": "Vous êtes sur un téléphone ou une tablette. Ouvrez cette page sur votre ordinateur pour y télécharger le programme."
+  },
+  "download.noScript": {
+    "message": "Ces questions ont besoin de JavaScript. L’aperçu plus bas dit la même chose sans JavaScript."
+  },
+  "download.goal": {
+    "message": "Que voulez-vous faire ?"
+  },
+  "download.computer": {
+    "message": "Quel ordinateur voulez-vous utiliser ?"
+  },
+  "download.chip": {
+    "message": "Quelle puce a votre Mac ?"
+  },
+  "download.chip.hint": {
+    "message": "Cliquez sur la pomme en haut à gauche de l’écran, puis sur À propos de ce Mac."
+  },
+  "download.diagram.browser": {
+    "message": "Navigateur"
+  },
+  "download.diagram.browser.body": {
+    "message": "Ici, vous cherchez et regardez vos photos."
+  },
+  "download.diagram.phone": {
+    "message": "Téléphone"
+  },
+  "download.diagram.phone.body": {
+    "message": "Dans le navigateur du téléphone. L’application LibrePhotos arrive plus tard."
+  },
+  "download.diagram.viewer.body": {
+    "message": "Un programme pour regarder des images. Il fonctionne aussi seul."
+  },
+  "download.diagram.alt": {
+    "message": "LibrePhotos tourne sur un ordinateur à la maison, à côté de vos photos. Le navigateur et le téléphone s’y connectent. LibrePhotos Viewer peut aussi s’y connecter, mais fonctionne aussi seul."
+  },
+  "download.diagram.server.body": {
+    "message": "Tourne sur un ordinateur à la maison, à côté de vos photos, et les rend cherchables."
+  },
+  "download.diagram.caption": {
+    "message": "Un ordinateur garde vos photos et y cherche. Les autres ne font que les montrer. Le Viewer est facultatif."
+  },
+  "download.goal.find": {
+    "message": "Retrouver mes photos"
+  },
+  "download.goal.find.sub": {
+    "message": "Tapez chien ou plage, et voyez les photos qui le montrent."
+  },
+  "download.goal.look": {
+    "message": "Juste regarder mes images"
+  },
+  "download.goal.look.sub": {
+    "message": "Parcourez vos dossiers sur cet ordinateur et donnez des étoiles."
+  },
+  "download.goal.share": {
+    "message": "Les voir sur mon téléphone ou en famille"
+  },
+  "download.goal.share.sub": {
+    "message": "Chacun à la maison ouvre les photos dans son navigateur."
+  },
+  "download.overview.same": {
+    "message": "Comme pour LibrePhotos"
+  },
+  "download.overview.server.purpose": {
+    "message": "Retrouve vos photos et les montre dans le navigateur."
+  },
+  "download.overview.server.finds": {
+    "message": "Ce qu’on voit sur une image, les lieux, les dates et les noms de fichiers. Les personnes aussi, une fois que vous leur avez donné un nom."
+  },
+  "download.overview.server.runsOn": {
+    "message": "Windows 10 et 11 (64 bits), et les Mac avec une puce Apple et macOS 14 ou plus récent. Là, il s’appelle LibrePhotos Server. Linux à partir de la version 1.9.0."
+  },
+  "download.overview.server.language": {
+    "message": "Anglais, allemand, français et bien d’autres"
+  },
+  "download.action.windows": {
+    "message": "Télécharger pour Windows"
+  },
+  "download.overview.server.mac": {
+    "message": "Télécharger pour Mac (puce Apple)"
+  },
+  "download.overview.server.linux": {
+    "message": "Guide pour Linux"
+  },
+  "download.overview.viewer.purpose": {
+    "message": "Ouvre les images sur cet ordinateur, sans rien d’autre."
+  },
+  "download.overview.viewer.finds": {
+    "message": "Noms de fichiers, dossiers, dates, appareils et mots-clés. Pas ce qu’on voit sur une image."
+  },
+  "download.overview.viewer.runsOn": {
+    "message": "Windows 10 et 11 (64 bits), et tous les Mac avec macOS 12 ou plus récent, aussi avec une puce Intel"
+  },
+  "download.overview.viewer.language": {
+    "message": "Anglais, allemand et français"
+  },
+  "download.action.store": {
+    "message": "Obtenir sur le Microsoft Store"
+  },
+  "download.action.mac": {
+    "message": "Télécharger pour Mac"
+  },
+  "download.link.viewer": {
+    "message": "En savoir plus sur le Viewer"
+  },
+  "download.overview.phone": {
+    "message": "Sur le téléphone"
+  },
+  "download.overview.phone.purpose": {
+    "message": "Montre les photos de votre ordinateur LibrePhotos. Il vous faut d’abord LibrePhotos."
+  },
+  "download.overview.phone.runsOn": {
+    "message": "Le navigateur de tout téléphone. L’application LibrePhotos n’est pas encore publiée."
+  },
+  "download.link.phone": {
+    "message": "Les applications pour téléphone qui marchent aujourd’hui"
+  },
+  "download.link.docker": {
+    "message": "LibrePhotos avec Docker"
+  },
+  "download.overview.docker.purpose": {
+    "message": "LibrePhotos sur un ordinateur toujours allumé, pour les personnes qui connaissent Docker."
+  },
+  "download.overview.docker.runsOn": {
+    "message": "NAS, Linux et tout ce qui fait tourner Docker, aussi les Mac avec une puce Intel"
+  },
+  "download.action.docker": {
+    "message": "Ouvrir le guide Docker"
+  },
+  "download.overview.finds": {
+    "message": "Cherche"
+  },
+  "download.overview.runsOn": {
+    "message": "Fonctionne sur"
+  },
+  "download.overview.language": {
+    "message": "Langue"
+  },
+  "download.result.youNeed": {
+    "message": "Il vous faut"
+  },
+  "download.result.find.body": {
+    "message": "Il retrouve vos photos selon ce qu’on y voit, comme un chien ou la plage. Vos photos restent sur votre ordinateur."
+  },
+  "download.result.share.body": {
+    "message": "Il tourne sur votre ordinateur. Votre téléphone et votre famille ouvrent les photos dans leur navigateur, à la maison, sur le même Wi-Fi."
+  },
+  "download.result.share.switchedOn": {
+    "message": "Votre ordinateur doit être allumé pendant que les autres regardent les photos."
+  },
+  "download.result.share.noApp": {
+    "message": "L’application LibrePhotos pour téléphone n’est pas encore publiée. Utilisez le navigateur du téléphone."
+  },
+  "download.result.serverWindows.title": {
+    "message": "LibrePhotos pour Windows"
+  },
+  "download.result.serverWindows.requirement": {
+    "message": "Gratuit. Pour Windows 10 et 11, 64 bits."
+  },
+  "download.result.serverWindows.next": {
+    "message": "Ouvrez le fichier téléchargé et suivez les étapes. LibrePhotos s’ouvre ensuite dans sa propre fenêtre."
+  },
+  "download.result.serverWindows.warning": {
+    "message": "Windows peut dire qu’il a protégé votre PC. Cliquez sur Informations complémentaires, puis sur Exécuter quand même."
+  },
+  "download.link.stepByStep": {
+    "message": "Étape par étape"
+  },
+  "download.result.serverMac.title": {
+    "message": "LibrePhotos Server pour Mac"
+  },
+  "download.result.serverMac.requirement": {
+    "message": "Gratuit. Pour les Mac avec une puce Apple et macOS 14 ou plus récent."
+  },
+  "download.result.serverMac.next": {
+    "message": "Ouvrez le fichier téléchargé, faites glisser LibrePhotos Server sur Applications et lancez-le à partir de là. LibrePhotos s’ouvre ensuite dans sa propre fenêtre."
+  },
+  "download.result.serverLinux.title": {
+    "message": "LibrePhotos pour Linux"
+  },
+  "download.action.linux": {
+    "message": "Installer sur Linux"
+  },
+  "download.result.serverLinux.requirement": {
+    "message": "Gratuit. Pour Ubuntu 22.04, Debian 12, Fedora 36 et d’autres systèmes de cet âge ou plus récents."
+  },
+  "download.result.serverLinux.next": {
+    "message": "Le guide donne une seule commande pour le terminal. LibrePhotos s’ouvre ensuite dans votre navigateur et se trouve dans le menu de vos applications."
+  },
+  "download.result.share.next": {
+    "message": "Installez-le, puis laissez entrer vos autres appareils. Cette étape est encore un peu technique ; le guide la montre."
+  },
+  "download.link.otherDevices": {
+    "message": "Laisser entrer d’autres appareils"
+  },
+  "download.result.viewer.body": {
+    "message": "Il ouvre vos images et montre vos dossiers par date. Il existe en anglais, en allemand et en français. Il n’y trouve pas un chien ou la plage."
+  },
+  "download.result.viewerWindows.requirement": {
+    "message": "Gratuit. Pour Windows 10 et 11, 64 bits."
+  },
+  "download.result.viewerWindows.next": {
+    "message": "Le Microsoft Store s’ouvre. Installez-y le Viewer, et Windows le tient à jour."
+  },
+  "download.result.viewerMac.requirement": {
+    "message": "Gratuit. Pour tous les Mac avec macOS 12 ou plus récent."
+  },
+  "download.result.viewerMac.next": {
+    "message": "Ouvrez le fichier téléchargé, faites glisser LibrePhotos Viewer sur Applications et lancez-le à partir de là."
+  },
+  "download.action.viewerLinux": {
+    "message": "Choisir un paquet"
+  },
+  "download.result.viewerLinux.requirement": {
+    "message": "Gratuit. Pour Linux sur les ordinateurs Intel et AMD 64 bits."
+  },
+  "download.result.viewerLinux.next": {
+    "message": "Prenez le .deb pour Ubuntu et Debian, le .rpm pour Fedora, ou l’AppImage pour tous les autres systèmes."
+  },
+  "download.result.intelFind.eyebrow": {
+    "message": "Ce qui marche sur votre Mac"
+  },
+  "download.result.intelFind.title": {
+    "message": "LibrePhotos Viewer, avec une limite"
+  },
+  "download.result.intelFind.body": {
+    "message": "Le programme qui trouve un chien ou la plage ne tourne pas sur les Mac avec une puce Intel. Le Viewer, si. Il trouve les images par nom de fichier, dossier, date et mot-clé, et existe en anglais, en allemand et en français."
+  },
+  "download.result.intelFind.note": {
+    "message": "Pour chercher selon ce qu’on voit sur une image, il vous faut LibrePhotos sur un PC Windows ou un Mac avec une puce Apple. Si vous connaissez Docker, il tourne aussi sur votre Mac."
+  },
+  "download.result.intelShare.eyebrow": {
+    "message": "Pas sur un Mac avec une puce Intel"
+  },
+  "download.result.intelShare.title": {
+    "message": "LibrePhotos a besoin d’un autre ordinateur"
+  },
+  "download.result.intelShare.body": {
+    "message": "Le programme qui montre vos photos sur d’autres appareils n’y tourne pas. Il tourne sur un PC Windows, un Mac avec une puce Apple ou un NAS."
+  },
+  "download.action.otherComputer": {
+    "message": "Choisir un autre ordinateur"
+  },
+  "download.result.intelShare.next": {
+    "message": "Choisissez l’ordinateur sur lequel LibrePhotos doit tourner, et vous obtenez le téléchargement pour celui-ci."
+  },
+  "download.result.intelShare.note": {
+    "message": "Si vous connaissez Docker, LibrePhotos tourne aussi sur votre Mac."
+  },
+  "download.result.docker.body": {
+    "message": "Il tourne sur votre NAS ou votre serveur. Vous l’ouvrez dans le navigateur de n’importe quel ordinateur, tablette ou téléphone à la maison."
+  },
+  "download.result.docker.requirement": {
+    "message": "Gratuit. Pour Linux, Unraid, Kubernetes et tout ce qui fait tourner Docker."
+  },
+  "download.result.docker.next": {
+    "message": "Copiez la commande ou le fichier Compose du guide, indiquez votre dossier de photos et lancez-le."
+  },
+  "download.result.dockerLook.body": {
+    "message": "Le Viewer est un programme pour votre propre ordinateur. Avec un NAS ou un serveur, vous regardez vos images dans le navigateur, avec LibrePhotos."
+  },
+  "useCases.notFor.phones": {
+    "message": "Les foyers qui vivent sur leur téléphone"
+  },
+  "useCases.notFor.phones.body": {
+    "message": "Si ce qu’il vous faut avant tout est une sauvegarde automatique de chaque téléphone de la famille, LibrePhotos n’a pas encore d’application publiée à lui pour cela."
+  },
+  "useCases.notFor.phones.detail": {
+    "message": "L’application officielle n’est pas publiée, et l’application tierce UhuruPhotos pour Android est en bêta. Voir {mobile}."
+  },
+  "useCases.notFor.phones.detail.link": {
+    "message": "Applications mobiles"
+  },
+  "useCases.notFor.organisations": {
+    "message": "Écoles, rédactions et entreprises"
+  },
+  "useCases.notFor.organisations.body": {
+    "message": "Les organisations qui ont besoin de plusieurs rédacteurs sur une même collection, de rôles au-delà d’administrateur et utilisateur, d’une connexion à deux facteurs ou de quotas de stockage ne les trouveront pas aujourd’hui."
+  },
+  "useCases.notFor.organisations.detail": {
+    "message": "Chaque photo a un seul propriétaire ({issue}). L’archive d’une association gérée depuis un compte partagé peut fonctionner ; voir la {archivists}."
+  },
+  "useCases.notFor.organisations.detail.link": {
+    "message": "page des archivistes"
+  },
+  "useCases.notFor.e2e": {
+    "message": "Chiffrement de bout en bout"
+  },
+  "useCases.notFor.e2e.body": {
+    "message": "Le serveur lit vos photos pour créer les miniatures, trouver les visages et y chercher, donc la personne qui gère le serveur peut les voir."
+  },
+  "useCases.notFor.e2e.detail": {
+    "message": "LibrePhotos n’a pas de chiffrement de bout en bout. Faites-le tourner sur du matériel de confiance."
+  },
+  "useCases.title": {
+    "message": "Pour qui"
+  },
+  "useCases.description": {
+    "message": "Pour qui est LibrePhotos : photographes, archivistes et généalogistes, familles et auto-hébergeurs. Ce qu’il fait aujourd’hui pour chaque groupe, et pour qui il n’est pas encore fait."
+  },
+  "useCases.eyebrow": {
+    "message": "Pour qui"
+  },
+  "useCases.heading": {
+    "message": "Pour qui est LibrePhotos, et ce qu’il fait pour eux aujourd’hui."
+  },
+  "useCases.lead": {
+    "message": "LibrePhotos est un serveur photo auto-hébergé pour la bibliothèque que vous avez déjà. Ces pages le regardent du point de vue de quatre types de personnes qui l’utilisent, avec les problèmes qu’elles apportent, les fonctionnalités qui y répondent et ce qu’il ne fait pas encore."
+  },
+  "useCases.groupCta": {
+    "message": "LibrePhotos pour les {group}"
+  },
+  "useCases.notFor.title": {
+    "message": "Pour qui il n’est pas encore fait"
+  },
+  "useCases.notFor.lead": {
+    "message": "Le dire maintenant vous évite une migration plus tard. Chacun de ces points peut changer ; le suivi des issues et les notes de version diront quand."
+  },
+  "useCases.unsure.title": {
+    "message": "Pas encore sûr ?"
+  },
+  "useCases.unsure.lead": {
+    "message": "La comparaison des fonctionnalités place LibrePhotos à côté de quinze autres applications photo, fonctionnalité par fonctionnalité, avec ce qui manque à chacune."
+  },
+  "useCases.unsure.compare": {
+    "message": "Comparer les fonctionnalités"
+  },
+  "useCases.unsure.install": {
+    "message": "Installer LibrePhotos"
+  },
+  "useCases.photographers.name": {
+    "message": "Photographes"
+  },
+  "useCases.photographers.audience": {
+    "message": "photographes"
+  },
+  "useCases.photographers.summary": {
+    "message": "Les photographes amateurs et semi-pros qui shootent en RAW, notent et ajoutent des mots-clés dans digiKam, darktable ou Lightroom, et veulent la bibliothèque sur leur propre serveur."
+  },
+  "useCases.photographers.point1": {
+    "message": "Les paires RAW+JPEG affichées comme une seule photo"
+  },
+  "useCases.photographers.point2": {
+    "message": "Notes, mots-clés et légendes lus dans les fichiers sidecar XMP, et réécrits si vous le choisissez"
+  },
+  "useCases.photographers.point3": {
+    "message": "Recherche par appareil, objectif, ouverture, ISO et focale"
+  },
+  "useCases.archivists.name": {
+    "message": "Archivistes et généalogistes"
+  },
+  "useCases.archivists.audience": {
+    "message": "archivistes et généalogistes"
+  },
+  "useCases.archivists.summary": {
+    "message": "Les personnes qui gardent une archive familiale, une collection d’histoire locale ou les photos d’une association, et ont besoin que les fichiers restent où ils sont et que le savoir reste dans les fichiers."
+  },
+  "useCases.archivists.point1": {
+    "message": "Dossiers indexés sur place, rien n’est réorganisé"
+  },
+  "useCases.archivists.point2": {
+    "message": "Dates, légendes, lieux, droits et visages nommés en XMP standard"
+  },
+  "useCases.archivists.point3": {
+    "message": "Visages, lieux et texte des documents numérisés rendus cherchables"
+  },
+  "useCases.families.name": {
+    "message": "Familles"
+  },
+  "useCases.families.audience": {
+    "message": "familles"
+  },
+  "useCases.families.summary": {
+    "message": "Les foyers qui veulent un seul endroit à la maison pour les photos de tous, avec un compte pour chaque personne et un partage qu’ils décident eux-mêmes."
+  },
+  "useCases.families.point1": {
+    "message": "Un compte et une bibliothèque pour chaque personne"
+  },
+  "useCases.families.point2": {
+    "message": "Partager entre vous un album, une personne ou toute une bibliothèque"
+  },
+  "useCases.families.point3": {
+    "message": "Visages, lieux, événements et souvenirs créés pour vous"
+  },
+  "useCases.selfHosters.name": {
+    "message": "Auto-hébergeurs et homelab"
+  },
+  "useCases.selfHosters.audience": {
+    "message": "auto-hébergeurs et homelab"
+  },
+  "useCases.selfHosters.summary": {
+    "message": "Les personnes qui font tourner leurs propres services et veulent un serveur photo qui garde les photos, les visages et la recherche sur leur propre matériel."
+  },
+  "useCases.selfHosters.point1": {
+    "message": "L’apprentissage automatique tourne sur votre serveur, les noms de lieux hors ligne par défaut"
+  },
+  "useCases.selfHosters.point2": {
+    "message": "Docker, Kubernetes, Unraid ou un programme Windows ; SQLite ou PostgreSQL"
+  },
+  "useCases.selfHosters.point3": {
+    "message": "Authentification unique avec OpenID Connect, une API REST et des commandes de gestion"
+  },
+  "useCase.nav.problems": {
+    "message": "Problèmes et réponses"
+  },
+  "useCase.nav.day": {
+    "message": "Une journée avec LibrePhotos"
+  },
+  "useCase.nav.notYet": {
+    "message": "Pas encore"
+  },
+  "useCase.nav.start": {
+    "message": "Commencer"
+  },
+  "useCase.nav.faq": {
+    "message": "FAQ"
+  },
+  "useCase.eyebrow": {
+    "message": "Pour qui"
+  },
+  "useCase.hero.start": {
+    "message": "Commencer"
+  },
+  "useCase.hero.helps": {
+    "message": "Comment il aide"
+  },
+  "useCase.nav.label": {
+    "message": "Sur cette page"
+  },
+  "useCase.problems.title": {
+    "message": "Ça vous dit quelque chose ?"
+  },
+  "useCase.day.title": {
+    "message": "Une journée avec LibrePhotos"
+  },
+  "useCase.gaps.title": {
+    "message": "Ce que LibrePhotos ne fait pas encore pour vous"
+  },
+  "useCase.start.title": {
+    "message": "Commencer"
+  },
+  "useCase.faq.title": {
+    "message": "Questions"
+  },
+  "useCase.others.title": {
+    "message": "Autres usages"
+  },
+  "useCase.others.all": {
+    "message": "Tous les usages"
+  },
+  "useCase.credits": {
+    "message": "Les captures d’écran montrent une bibliothèque d’exemple. Photos d’exemple d’Unsplash et d’autres sources, voir les {credits}."
+  },
+  "useCase.credits.link": {
+    "message": "crédits"
+  },
+  "theme.ErrorPageContent.title": {
+    "message": "Cette page a planté.",
+    "description": "The title of the fallback page when the page crashed"
+  },
+  "theme.BackToTopButton.buttonAriaLabel": {
+    "message": "Retour au début de la page",
+    "description": "The ARIA label for the back to top button"
+  },
+  "theme.blog.archive.title": {
+    "message": "Archive",
+    "description": "The page & hero title of the blog archive page"
+  },
+  "theme.blog.archive.description": {
+    "message": "Archive",
+    "description": "The page & hero description of the blog archive page"
+  },
+  "theme.blog.paginator.navAriaLabel": {
+    "message": "Pagination de la liste des articles du blog",
+    "description": "The ARIA label for the blog pagination"
+  },
+  "theme.blog.paginator.newerEntries": {
+    "message": "Nouvelles entrées",
+    "description": "The label used to navigate to the newer blog posts page (previous page)"
+  },
+  "theme.blog.paginator.olderEntries": {
+    "message": "Anciennes entrées",
+    "description": "The label used to navigate to the older blog posts page (next page)"
+  },
+  "theme.blog.post.paginator.navAriaLabel": {
+    "message": "Pagination des articles du blog",
+    "description": "The ARIA label for the blog posts pagination"
+  },
+  "theme.blog.post.paginator.newerPost": {
+    "message": "Article plus récent",
+    "description": "The blog post button label to navigate to the newer/previous post"
+  },
+  "theme.blog.post.paginator.olderPost": {
+    "message": "Article plus ancien",
+    "description": "The blog post button label to navigate to the older/next post"
+  },
+  "theme.tags.tagsPageLink": {
+    "message": "Voir tous les tags",
+    "description": "The label of the link targeting the tag list page"
+  },
+  "theme.colorToggle.ariaLabel.mode.system": {
+    "message": "mode système",
+    "description": "The name for the system color mode"
+  },
+  "theme.colorToggle.ariaLabel.mode.light": {
+    "message": "mode clair",
+    "description": "The name for the light color mode"
+  },
+  "theme.colorToggle.ariaLabel.mode.dark": {
+    "message": "mode sombre",
+    "description": "The name for the dark color mode"
+  },
+  "theme.colorToggle.ariaLabel": {
+    "message": "Basculer entre le mode sombre et clair (actuellement {mode})",
+    "description": "The ARIA label for the color mode toggle"
+  },
+  "theme.docs.breadcrumbs.navAriaLabel": {
+    "message": "Fil d'Ariane",
+    "description": "The ARIA label for the breadcrumbs"
+  },
+  "theme.docs.paginator.navAriaLabel": {
+    "message": "Pages de documentation",
+    "description": "The ARIA label for the docs pagination"
+  },
+  "theme.docs.paginator.previous": {
+    "message": "Précédent",
+    "description": "The label used to navigate to the previous doc"
+  },
+  "theme.docs.paginator.next": {
+    "message": "Suivant",
+    "description": "The label used to navigate to the next doc"
+  },
+  "theme.docs.tagDocListPageTitle.nDocsTagged": {
+    "message": "Un document tagué|{count} documents tagués",
+    "description": "Pluralized label for \"{count} docs tagged\". Use as much plural forms (separated by \"|\") as your language support (see https://www.unicode.org/cldr/cldr-aux/charts/34/supplemental/language_plural_rules.html)"
+  },
+  "theme.docs.tagDocListPageTitle": {
+    "message": "{nDocsTagged} avec \"{tagName}\"",
+    "description": "The title of the page for a docs tag"
+  },
+  "theme.docs.versionBadge.label": {
+    "message": "Version: {versionLabel}"
+  },
+  "theme.docs.versions.unreleasedVersionLabel": {
+    "message": "Ceci est la documentation de la prochaine version {versionLabel} de {siteTitle}.",
+    "description": "The label used to tell the user that he's browsing an unreleased doc version"
+  },
+  "theme.docs.versions.unmaintainedVersionLabel": {
+    "message": "Ceci est la documentation de {siteTitle} {versionLabel}, qui n'est plus activement maintenue.",
+    "description": "The label used to tell the user that he's browsing an unmaintained doc version"
+  },
+  "theme.docs.versions.latestVersionSuggestionLabel": {
+    "message": "Pour une documentation à jour, consultez la {latestVersionLink} ({versionLabel}).",
+    "description": "The label used to tell the user to check the latest version"
+  },
+  "theme.docs.versions.latestVersionLinkLabel": {
+    "message": "dernière version",
+    "description": "The label used for the latest version suggestion link label"
+  },
+  "theme.common.editThisPage": {
+    "message": "Modifier cette page",
+    "description": "The link label to edit the current page"
+  },
+  "theme.common.headingLinkTitle": {
+    "message": "Lien direct vers {heading}",
+    "description": "Title for link to heading"
+  },
+  "theme.lastUpdated.atDate": {
+    "message": " le {date}",
+    "description": "The words used to describe on which date a page has been last updated"
+  },
+  "theme.lastUpdated.byUser": {
+    "message": " par {user}",
+    "description": "The words used to describe by who the page has been last updated"
+  },
+  "theme.lastUpdated.lastUpdatedAtBy": {
+    "message": "Dernière mise à jour{atDate}{byUser}",
+    "description": "The sentence used to display when a page has been last updated, and by who"
+  },
+  "theme.navbar.mobileVersionsDropdown.label": {
+    "message": "Versions",
+    "description": "The label for the navbar versions dropdown on mobile view"
+  },
+  "theme.NotFound.title": {
+    "message": "Page introuvable",
+    "description": "The title of the 404 page"
+  },
+  "theme.tags.tagsListLabel": {
+    "message": "Tags :",
+    "description": "The label alongside a tag list"
+  },
+  "theme.admonition.caution": {
+    "message": "attention",
+    "description": "The default label used for the Caution admonition (:::caution)"
+  },
+  "theme.admonition.danger": {
+    "message": "danger",
+    "description": "The default label used for the Danger admonition (:::danger)"
+  },
+  "theme.admonition.info": {
+    "message": "info",
+    "description": "The default label used for the Info admonition (:::info)"
+  },
+  "theme.admonition.note": {
+    "message": "remarque",
+    "description": "The default label used for the Note admonition (:::note)"
+  },
+  "theme.admonition.tip": {
+    "message": "astuce",
+    "description": "The default label used for the Tip admonition (:::tip)"
+  },
+  "theme.admonition.warning": {
+    "message": "attention",
+    "description": "The default label used for the Warning admonition (:::warning)"
+  },
+  "theme.AnnouncementBar.closeButtonAriaLabel": {
+    "message": "Fermer",
+    "description": "The ARIA label for close button of announcement bar"
+  },
+  "theme.blog.sidebar.navAriaLabel": {
+    "message": "Navigation article de blog récent",
+    "description": "The ARIA label for recent posts in the blog sidebar"
+  },
+  "theme.DocSidebarItem.expandCategoryAriaLabel": {
+    "message": "Développer la catégorie '{label}' de la barre latérale",
+    "description": "The ARIA label to expand the sidebar category"
+  },
+  "theme.DocSidebarItem.collapseCategoryAriaLabel": {
+    "message": "Réduire la catégorie '{label}' de la barre latérale",
+    "description": "The ARIA label to collapse the sidebar category"
+  },
+  "theme.IconExternalLink.ariaLabel": {
+    "message": "(s'ouvre dans un nouvel onglet)",
+    "description": "The ARIA label for the external link icon"
+  },
+  "theme.NavBar.navAriaLabel": {
+    "message": "Principal",
+    "description": "The ARIA label for the main navigation"
+  },
+  "theme.navbar.mobileLanguageDropdown.label": {
+    "message": "Langues",
+    "description": "The label for the mobile language switcher dropdown"
+  },
+  "theme.NotFound.p1": {
+    "message": "Nous n'avons pas trouvé ce que vous recherchez.",
+    "description": "The first paragraph of the 404 page"
+  },
+  "theme.NotFound.p2": {
+    "message": "Veuillez contacter le propriétaire du site qui vous a lié à l'URL d'origine et leur faire savoir que leur lien est cassé.",
+    "description": "The 2nd paragraph of the 404 page"
+  },
+  "theme.TOCCollapsible.toggleButtonLabel": {
+    "message": "Sur cette page",
+    "description": "The label used by the button on the collapsible TOC component"
+  },
+  "theme.blog.post.readMore": {
+    "message": "Lire plus",
+    "description": "The label used in blog post item excerpts to link to full blog posts"
+  },
+  "theme.blog.post.readMoreLabel": {
+    "message": "En savoir plus sur {title}",
+    "description": "The ARIA label for the link to full blog posts from excerpts"
+  },
+  "theme.blog.post.readingTime.plurals": {
+    "message": "Une minute de lecture|{readingTime} minutes de lecture",
+    "description": "Pluralized label for \"{readingTime} min read\". Use as much plural forms (separated by \"|\") as your language support (see https://www.unicode.org/cldr/cldr-aux/charts/34/supplemental/language_plural_rules.html)"
+  },
+  "theme.CodeBlock.copy": {
+    "message": "Copier",
+    "description": "The copy button label on code blocks"
+  },
+  "theme.CodeBlock.copied": {
+    "message": "Copié",
+    "description": "The copied button label on code blocks"
+  },
+  "theme.CodeBlock.copyButtonAriaLabel": {
+    "message": "Copier le code",
+    "description": "The ARIA label for copy code blocks button"
+  },
+  "theme.CodeBlock.wordWrapToggle": {
+    "message": "Activer/désactiver le retour à la ligne",
+    "description": "The title attribute for toggle word wrapping button of code block lines"
+  },
+  "theme.docs.breadcrumbs.home": {
+    "message": "Page d'accueil",
+    "description": "The ARIA label for the home page in the breadcrumbs"
+  },
+  "theme.docs.sidebar.navAriaLabel": {
+    "message": "Barre latérale de la documentation",
+    "description": "The ARIA label for the sidebar navigation"
+  },
+  "theme.docs.sidebar.collapseButtonTitle": {
+    "message": "Réduire le menu latéral",
+    "description": "The title attribute for collapse button of doc sidebar"
+  },
+  "theme.docs.sidebar.collapseButtonAriaLabel": {
+    "message": "Réduire le menu latéral",
+    "description": "The title attribute for collapse button of doc sidebar"
+  },
+  "theme.docs.sidebar.closeSidebarButtonAriaLabel": {
+    "message": "Fermer la barre de navigation",
+    "description": "The ARIA label for close button of mobile sidebar"
+  },
+  "theme.navbar.mobileSidebarSecondaryMenu.backButtonLabel": {
+    "message": "← Retour au menu principal",
+    "description": "The label of the back button to return to main menu, inside the mobile navbar sidebar secondary menu (notably used to display the docs sidebar)"
+  },
+  "theme.docs.sidebar.toggleSidebarButtonAriaLabel": {
+    "message": "Ouvrir/fermer la barre de navigation",
+    "description": "The ARIA label for hamburger menu button of mobile navigation"
+  },
+  "theme.navbar.mobileDropdown.collapseButton.expandAriaLabel": {
+    "message": "Déplier le menu",
+    "description": "The ARIA label of the button to expand the mobile dropdown navbar item"
+  },
+  "theme.navbar.mobileDropdown.collapseButton.collapseAriaLabel": {
+    "message": "Replier le menu",
+    "description": "The ARIA label of the button to collapse the mobile dropdown navbar item"
+  },
+  "theme.docs.sidebar.expandButtonTitle": {
+    "message": "Déplier le menu latéral",
+    "description": "The ARIA label and title attribute for expand button of doc sidebar"
+  },
+  "theme.docs.sidebar.expandButtonAriaLabel": {
+    "message": "Déplier le menu latéral",
+    "description": "The ARIA label and title attribute for expand button of doc sidebar"
+  },
+  "theme.SearchPage.existingResultsTitle": {
+    "message": "Résultats de recherche pour « {query} »",
+    "description": "The search page title for non-empty query"
+  },
+  "theme.SearchPage.emptyResultsTitle": {
+    "message": "Rechercher dans la documentation",
+    "description": "The search page title for empty query"
+  },
+  "theme.SearchPage.searchContext.everywhere": {
+    "message": "Partout"
+  },
+  "theme.SearchPage.documentsFound.plurals": {
+    "message": "1 document trouvé|{count} documents trouvés",
+    "description": "Pluralized label for \"{count} documents found\". Use as much plural forms (separated by \"|\") as your language support (see https://www.unicode.org/cldr/cldr-aux/charts/34/supplemental/language_plural_rules.html)"
+  },
+  "theme.SearchPage.noResultsText": {
+    "message": "Aucun document trouvé",
+    "description": "The paragraph for empty search result"
+  },
+  "theme.SearchBar.noResultsText": {
+    "message": "Aucun résultat"
+  },
+  "theme.SearchBar.seeAllOutsideContext": {
+    "message": "Voir tous les résultats hors de « {context} »"
+  },
+  "theme.SearchBar.searchInContext": {
+    "message": "Voir tous les résultats dans « {context} »"
+  },
+  "theme.SearchBar.seeAll": {
+    "message": "Voir tous les résultats"
+  },
+  "theme.SearchBar.label": {
+    "message": "Rechercher",
+    "description": "The ARIA label and placeholder for search button"
+  },
+  "theme.blog.post.plurals": {
+    "message": "Un article|{count} articles",
+    "description": "Pluralized label for \"{count} posts\". Use as much plural forms (separated by \"|\") as your language support (see https://www.unicode.org/cldr/cldr-aux/charts/34/supplemental/language_plural_rules.html)"
+  },
+  "theme.blog.tagTitle": {
+    "message": "{nPosts} tagués avec « {tagName} »",
+    "description": "The title of the page for a blog tag"
+  },
+  "theme.blog.author.pageTitle": {
+    "message": "{authorName} - {nPosts}",
+    "description": "The title of the page for a blog author"
+  },
+  "theme.blog.authorsList.pageTitle": {
+    "message": "Auteurs",
+    "description": "The title of the authors page"
+  },
+  "theme.blog.authorsList.viewAll": {
+    "message": "Voir tous les auteurs",
+    "description": "The label of the link targeting the blog authors page"
+  },
+  "theme.blog.author.noPosts": {
+    "message": "Cet auteur n'a encore écrit aucun article.",
+    "description": "The text for authors with 0 blog post"
+  },
+  "theme.contentVisibility.unlistedBanner.title": {
+    "message": "Page non répertoriée",
+    "description": "The unlisted content banner title"
+  },
+  "theme.contentVisibility.unlistedBanner.message": {
+    "message": "Cette page n'est pas répertoriée. Les moteurs de recherche ne l'indexeront pas, et seuls les utilisateurs ayant un lien direct peuvent y accéder.",
+    "description": "The unlisted content banner message"
+  },
+  "theme.contentVisibility.draftBanner.title": {
+    "message": "Brouillon",
+    "description": "The draft content banner title"
+  },
+  "theme.contentVisibility.draftBanner.message": {
+    "message": "Cette page est un brouillon. Elle n'est visible qu'en développement et sera exclue de la version de production.",
+    "description": "The draft content banner message"
+  },
+  "theme.docs.DocCard.categoryDescription.plurals": {
+    "message": "1 élément|{count} éléments",
+    "description": "The default description for a category card in the generated index about how many items this category includes"
+  },
+  "theme.ErrorPageContent.tryAgain": {
+    "message": "Réessayer",
+    "description": "The label of the button to try again rendering when the React error boundary captures an error"
+  },
+  "theme.common.skipToMainContent": {
+    "message": "Aller au contenu principal",
+    "description": "The skip to content label used for accessibility, allowing to rapidly navigate to main content with keyboard tab/enter navigation"
+  },
+  "theme.tags.tagsPageTitle": {
+    "message": "Tags",
+    "description": "The title of the tag list page"
+  }
+}

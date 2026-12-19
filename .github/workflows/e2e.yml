@@ -14,6 +14,7 @@ on:
     paths:
       - "apps/frontend/**"
       - "packages/api-client/**"
+      - "packages/photo-editor/**"
       - "deploy/compose/docker-compose.e2e.yml"
       - "deploy/e2e/**"
       - "deploy/docker/proxy/**"
@@ -21,6 +22,7 @@ on:
       - "deploy/docker/backend/Dockerfile"
       - "deploy/docker/backend/entrypoint.sh"
       - ".github/workflows/e2e.yml"
+      - ".bun-version"
 
 permissions:
   contents: read
@@ -45,16 +47,16 @@ jobs:
       - name: Build the e2e stack
         run: docker compose build
 
-      - name: Start the e2e stack
+      - name: Start the e2e stack as the newest release in releases.json
         id: stack
         # --wait returns once the backend and proxy report healthy. The backend
         # entrypoint then queues the scan of deploy/e2e/photos; the suite's setup
         # step waits for the photos.
-        env:
-          # Run as a release, so whatsnew.spec.ts has a What's new card to show (#2305).
-          # Keep it one of the releases in apps/frontend/src/components/whatsnew/releases.json.
-          IMAGE_TAG: "1.4.0"
-        run: docker compose up -d --wait --wait-timeout 600
+        run: |
+          IMAGE_TAG=$(jq -er '.releases[0].release' apps/frontend/src/components/whatsnew/releases.json)
+          export IMAGE_TAG
+          echo "Running as $IMAGE_TAG"
+          docker compose up -d --wait --wait-timeout 600
 
       - uses: actions/setup-node@v7
         with:
@@ -63,11 +65,11 @@ jobs:
         working-directory: .
         shell: bash
         run: npm install -g "bun@$(cat .bun-version)"
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
         with:
           path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('apps/frontend/e2e/bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-
+          key: bun-frontend-${{ runner.os }}-${{ hashFiles('apps/frontend/bun.lock', 'apps/frontend/e2e/bun.lock') }}
+          restore-keys: bun-frontend-${{ runner.os }}-
 
       - name: Install Playwright
         working-directory: apps/frontend/e2e

@@ -8,7 +8,7 @@ on:
       # api/tests/infra checks these too (compose keys, images, entrypoints, the
       # environment-variables page, workflow pins); a change there alone must run it.
       - 'deploy/**'
-      - 'apps/docs/docs/installation/environment-variables.md'
+      - 'apps/docs/docs/installation/**'
       - '.github/workflows/**'
   pull_request:
     paths:
@@ -16,23 +16,27 @@ on:
       # api/tests/infra checks these too (compose keys, images, entrypoints, the
       # environment-variables page, workflow pins); a change there alone must run it.
       - 'deploy/**'
-      - 'apps/docs/docs/installation/environment-variables.md'
+      - 'apps/docs/docs/installation/**'
       - '.github/workflows/**'
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   django:
-    name: django (Python ${{ matrix.python }})
+    name: django (Python ${{ matrix.python }}, shard ${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
-    # Measured on ubuntu-latest: ~5.5 min to install, ~2 min for the suite.
     # 30 leaves room for a slow runner without letting a hang burn an hour.
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         python: ["3.14"]
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -93,7 +97,7 @@ jobs:
         # but still in, openapi-baseline.txt. Once per run, in the 3.14 job:
         # the schema does not depend on the interpreter. Runs even when the
         # checks above failed, so a stale schema reports with them.
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.python == '3.14' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.python == '3.14' && matrix.shard == 1 }}
         working-directory: apps/backend
         run: |
           . .venv/bin/activate
@@ -112,28 +116,28 @@ jobs:
           SECRET_KEY: test-secret-key
           DJANGO_SETTINGS_MODULE: librephotos.settings.test_sqlite
           PYTHON_VERSION: ${{ matrix.python }}
+          TEST_SHARD: ${{ matrix.shard }}/2
         run: |
           . .venv/bin/activate
           if [ "$PYTHON_VERSION" != "3.14" ]; then export NO_COVERAGE=1; fi
-          python manage.py test api.tests nextcloud
+          python manage.py test --parallel auto --durations 30 api.tests nextcloud
 
-      - name: Coverage gate (fail_under in apps/backend/.coveragerc)
-        # Reads the data file the test step saved; no tests run here. Exits
-        # non-zero when the total is below fail_under. The step is skipped when
-        # the tests fail, since there is then no data file to report on, and in
-        # every job but 3.14, which alone measures coverage.
+      - name: Upload the coverage of this shard
         if: ${{ matrix.python == '3.14' }}
-        working-directory: apps/backend
-        run: |
-          . .venv/bin/activate
-          coverage report
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-${{ matrix.shard }}
+          path: apps/backend/.coverage
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Type check (no new errors vs mypy-baseline.txt)
         # Runs even when tests failed, so type errors and test failures report
         # together; skipped only when the install itself failed. Once per run,
         # in the 3.14 job: the result does not depend on the interpreter, since
         # [tool.mypy] pins python_version.
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.python == '3.14' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.python == '3.14' && matrix.shard == 2 }}
         working-directory: apps/backend
         env:
           BASE_LOGS: /tmp/librephotos/logs
@@ -147,6 +151,29 @@ jobs:
             BASE="--base-ref origin/$GITHUB_BASE_REF"
           fi
           python scripts/typecheck.py $BASE
+
+  coverage:
+    name: coverage gate
+    needs: django
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: coverage-*
+          path: apps/backend/coverage-shards
+      - name: Coverage gate (fail_under in apps/backend/.coveragerc)
+        working-directory: apps/backend
+        run: |
+          pip install "$(grep '^coverage==' requirements.dev.txt)"
+          coverage combine coverage-shards/*/.coverage
+          coverage report
 
   task-queue-postgres:
     name: task queue and recent migrations on PostgreSQL
@@ -179,7 +206,7 @@ jobs:
           python -m venv .venv
           . .venv/bin/activate
           bash scripts/setup_test_env.sh
-      - name: Claims, leases, chains, the django-q import, the upload folder lock, duplicate resolves, tag counts, album likes, permanent deletes, caption writes, photo move claims, person names, photo edit races, person locks, face scans, usernames, site settings, schedules, rolling deploys, model downloads and undone ratings on PostgreSQL
+      - name: Claims, leases, chains, the django-q import, the upload folder lock, duplicate resolves, tag counts, album likes, permanent deletes, caption writes, search text rebuilds, photo move claims, person names, photo edit races, person locks, face scans, usernames, site settings, schedules, rolling deploys, model downloads and undone ratings on PostgreSQL
         working-directory: apps/backend
         env:
           BASE_LOGS: /tmp/librephotos/logs
@@ -194,7 +221,7 @@ jobs:
           NO_COVERAGE: "1"
         run: |
           . .venv/bin/activate
-          python manage.py test api.tests.jobs.test_task_queue_store api.tests.jobs.test_task_queue_processes api.tests.jobs.test_legacy_task_import api.tests.uploads.test_upload_folder_lock_postgres api.tests.uploads.test_upload_count_postgres api.tests.metadata.test_rescan_after_rating_write_back api.tests.duplicates.test_resolve_concurrent_postgres api.tests.duplicates.test_resolve_keeps_a_copy api.tests.albums.test_album_like_postgres api.tests.metadata.test_tag_count_postgres api.tests.photos.test_trash_races_postgres api.tests.metadata.test_caption_lock_postgres api.tests.photos.test_move_claims api.tests.photos.test_move_races api.tests.scanning.test_group_files_lock_postgres api.tests.faces.test_person_unique_name api.tests.editing.test_edit_races_postgres api.tests.faces.test_person_locks_postgres api.tests.faces.test_person_races api.tests.faces.test_face_races_postgres api.tests.users_and_auth.test_library_folders_lock_postgres api.tests.sharing_and_public.test_copies_forget_postgres api.tests.sharing_and_public.test_public_link_revoke_postgres api.tests.sharing_and_public.test_photo_share_tombstone_postgres api.tests.photos.test_rotate_races_postgres api.tests.scanning.test_stale_enrichment_postgres api.tests.error_reports.test_repeat_races_postgres api.tests.jobs.test_upgrade_start_postgres api.tests.users_and_auth.test_username_case api.tests.stats.test_without_parallel_workers api.tests.scanning.test_file_path_uniqueness api.tests.photos.test_library_trash_postgres api.tests.photos.test_derived_file_cleanup api.tests.photos.test_outside_library api.tests.scanning.test_rekey_thumbnails api.tests.jobs.test_rolling_deploy_tasks api.tests.ml_services.test_model_download_interruptions api.tests.infra.test_settings_races api.tests.metadata.test_restore_ratings_postgres api.tests.sharing_and_public.test_share_write_races_postgres api.tests.stacks.test_stack_races_postgres api.tests.users_and_auth.test_delete_accounts_in_a_row api.tests.migrations.test_migration_0263_one_photo_per_main_file api.tests.migrations.test_migration_0272_photo_shares_main_file api.tests.photos.test_photo_links_postgres api.tests.infra.test_encrypted_fields api.tests.users_and_auth.test_requests_while_account_deleted api.tests.photos.test_purge_select_all_count
+          python manage.py test --parallel auto --durations 10 api.tests.jobs.test_task_queue_store api.tests.jobs.test_task_queue_processes api.tests.jobs.test_legacy_task_import api.tests.uploads.test_upload_folder_lock_postgres api.tests.uploads.test_upload_count_postgres api.tests.metadata.test_rescan_after_rating_write_back api.tests.duplicates.test_resolve_concurrent_postgres api.tests.duplicates.test_resolve_keeps_a_copy api.tests.albums.test_album_like_postgres api.tests.metadata.test_tag_count_postgres api.tests.photos.test_trash_races_postgres api.tests.metadata.test_caption_lock_postgres api.tests.search.test_search_rebuild_lock_postgres api.tests.photos.test_move_claims api.tests.photos.test_move_races api.tests.scanning.test_group_files_lock_postgres api.tests.faces.test_person_unique_name api.tests.editing.test_edit_races_postgres api.tests.faces.test_person_locks_postgres api.tests.faces.test_person_races api.tests.faces.test_face_races_postgres api.tests.users_and_auth.test_library_folders_lock_postgres api.tests.sharing_and_public.test_copies_forget_postgres api.tests.sharing_and_public.test_public_link_revoke_postgres api.tests.sharing_and_public.test_photo_share_tombstone_postgres api.tests.photos.test_rotate_races_postgres api.tests.scanning.test_stale_enrichment_postgres api.tests.error_reports.test_repeat_races_postgres api.tests.jobs.test_upgrade_start_postgres api.tests.users_and_auth.test_username_case api.tests.stats.test_without_parallel_workers api.tests.scanning.test_file_path_uniqueness api.tests.photos.test_library_trash_postgres api.tests.photos.test_derived_file_cleanup api.tests.photos.test_outside_library api.tests.scanning.test_rekey_thumbnails api.tests.jobs.test_rolling_deploy_tasks api.tests.ml_services.test_model_download_interruptions api.tests.infra.test_settings_races api.tests.metadata.test_restore_ratings_postgres api.tests.sharing_and_public.test_share_write_races_postgres api.tests.stacks.test_stack_races_postgres api.tests.users_and_auth.test_delete_accounts_in_a_row api.tests.migrations.test_migration_0263_one_photo_per_main_file api.tests.migrations.test_migration_0272_photo_shares_main_file api.tests.photos.test_photo_links_postgres api.tests.infra.test_encrypted_fields api.tests.users_and_auth.test_requests_while_account_deleted api.tests.photos.test_purge_select_all_count
       - name: The migrations since the last release, on PostgreSQL
         working-directory: apps/backend
         env:

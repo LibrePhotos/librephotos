@@ -1,7 +1,8 @@
-import { Stack, Text, Title, UnstyledButton } from "@mantine/core";
-import { IconChevronDown } from "@tabler/icons-react";
-import React, { useId, type ReactNode } from "react";
+import { Button, Stack, Text, Title, UnstyledButton } from "@mantine/core";
+import { IconChevronDown, IconChevronUp } from "@tabler/icons-react";
+import React, { useId, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { useFormatLocale } from "../../hooks/useFormatLocale";
 import { ICON_SIZE } from "../../uiConstants";
 import { listWords } from "../../util/listWords";
 import classes from "./SettingsArea.module.css";
@@ -24,19 +25,63 @@ type Props = Readonly<{
 }>;
 
 function ChangedSettings({ labels }: Readonly<{ labels: readonly string[] }>) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const locale = useFormatLocale();
   if (labels.length === 0) return null;
   return (
     <Text size="sm" fw={500} c="bright" component="span" display="block">
-      {t("usersettings.changed", { settings: listWords(labels, i18n.language) })}
+      {t("usersettings.changed", { settings: listWords(labels, locale) })}
     </Text>
   );
 }
 
-export function SettingsArea({ id, title, children, advanced }: Props) {
+function Advanced({ sections, about, changed, children }: AdvancedPart) {
   const { t } = useTranslation();
   const partId = useId();
-  const { opened, toggle } = useAdvancedPart(advanced?.sections ?? []);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const { opened, toggle } = useAdvancedPart(sections);
+  const hide = () => {
+    toggle();
+    toggleRef.current?.focus();
+  };
+  return (
+    <>
+      <UnstyledButton
+        ref={toggleRef}
+        className={classes.toggle}
+        onClick={toggle}
+        aria-expanded={opened}
+        aria-controls={opened ? partId : undefined}
+      >
+        <IconChevronDown size={ICON_SIZE.inline} className={classes.chevron} data-open={opened || undefined} />
+        <span>
+          <Text size="sm" fw={600} component="span" display="block">
+            {t("usersettings.advanced")}
+          </Text>
+          <Text size="sm" c="dimmed" component="span" display="block">
+            {about}
+          </Text>
+          <ChangedSettings labels={changed} />
+        </span>
+      </UnstyledButton>
+      {opened && (
+        <div id={partId} className={classes.advanced}>
+          {children}
+          <Button
+            variant="default"
+            className={classes.hide}
+            leftSection={<IconChevronUp size={ICON_SIZE.inline} />}
+            onClick={hide}
+          >
+            {t("usersettings.hideadvanced")}
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function SettingsArea({ id, title, children, advanced }: Props) {
   return (
     <SettingsSection id={id}>
       <SettingsCard>
@@ -47,27 +92,8 @@ export function SettingsArea({ id, title, children, advanced }: Props) {
         <Stack gap="md" align="flex-start">
           {children}
         </Stack>
-        {advanced && (
-          <UnstyledButton
-            className={classes.toggle}
-            onClick={toggle}
-            aria-expanded={opened}
-            aria-controls={opened ? partId : undefined}
-          >
-            <IconChevronDown size={ICON_SIZE.inline} className={classes.chevron} data-open={opened || undefined} />
-            <span>
-              <Text size="sm" fw={600} component="span" display="block">
-                {t("usersettings.advanced")}
-              </Text>
-              <Text size="sm" c="dimmed" component="span" display="block">
-                {advanced.about}
-              </Text>
-              <ChangedSettings labels={advanced.changed} />
-            </span>
-          </UnstyledButton>
-        )}
+        {advanced && <Advanced {...advanced} />}
       </SettingsCard>
-      {advanced && opened && <Stack id={partId}>{advanced.children}</Stack>}
     </SettingsSection>
   );
 }

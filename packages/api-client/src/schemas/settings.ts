@@ -8,6 +8,7 @@ const SiteFeatureState = z.object({
   locked: z.boolean(),
   // Whether the model it runs on is on disk; null for a feature that needs no model.
   model_ready: z.boolean().nullable(),
+  download_size: z.number().nullable().optional(),
 });
 
 /** The feature switches, by feature. Staff only. */
@@ -22,6 +23,7 @@ export const SiteFeatures = z.object({
   video_previews: SiteFeatureState.optional(),
   // Faces in a video's later frames, not only its first (#2761). Optional: older backends do not have the switch.
   face_detection_in_videos: SiteFeatureState.optional(),
+  nature_pack: SiteFeatureState.optional(),
 });
 export type SiteFeatures = z.infer<typeof SiteFeatures>;
 export type SiteFeatureName = keyof SiteFeatures;
@@ -128,6 +130,8 @@ export const SiteSettings = z.object({
   // The daily update check's switch (#2311), staff only; its state is GET /updates/. A 400
   // `update_check_locked` when UPDATE_CHECK=false in the server environment refuses to turn it on.
   update_check: z.boolean().optional(),
+  update_check_count: z.boolean().optional(),
+  update_check_count_locked: z.boolean().optional(),
   // Whether users see the What's new card once after an update (#2305). Sent to everyone; older
   // backends lack it, and have no place to remember that a user closed the card either.
   whats_new_enabled: z.boolean().optional(),
@@ -172,6 +176,7 @@ export type SiteSettingsUpdate = Partial<
     | "public_url_configured"
     | "error_reporting_own_server"
     | "error_reporting_maintainers"
+    | "update_check_count_locked"
   > & {
     [K in SiteFeatureName as `${K}_enabled`]: boolean;
   }
@@ -187,6 +192,9 @@ export const TrashRetentionPreview = z.object({
   user_count: z.number(),
 });
 export type TrashRetentionPreview = z.infer<typeof TrashRetentionPreview>;
+
+export const RemovedNaturePack = z.object({ removed: z.number() });
+export type RemovedNaturePack = z.infer<typeof RemovedNaturePack>;
 
 /** GET /api/timezones/: every time zone name the date-time rules accept. */
 export const Timezones = z.string().array();

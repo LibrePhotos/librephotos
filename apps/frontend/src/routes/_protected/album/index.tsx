@@ -1,10 +1,12 @@
+import { useMoviesQuery, usePhotoBooksQuery } from "@librephotos/api-client";
 import { Skeleton, Stack, Text } from "@mantine/core";
-import { IconFolder, IconSettingsAutomation, IconTag, IconTags } from "@tabler/icons-react";
+import { IconBook, IconFolder, IconMovie, IconSettingsAutomation, IconTag, IconTags } from "@tabler/icons-react";
 import { createFileRoute } from "@tanstack/react-router";
 import clsx from "clsx";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import {
+  shownPeople,
   useAllFolderSubfolders,
   useFetchAutoAlbumsQuery,
   useFetchPeopleAlbumsQuery,
@@ -21,8 +23,10 @@ import { DeleteUserAlbumModal, RenameUserAlbumModal } from "../../../components/
 import { useUserAlbumDialogs } from "../../../components/album/useUserAlbumDialogs";
 import { ErrorState } from "../../../components/common/ErrorState";
 import { useListFailure } from "../../../components/common/useListFailure";
+import { moviePreview } from "../../../components/movies/moviePreview";
 import { PageBody } from "../../../components/PageBody";
 import { PageHeader } from "../../../components/PageHeader";
+import { photoBookPreview } from "../../../components/photobooks/photoBookPreview";
 import { ModalAlbumShare } from "../../../components/sharing/ModalAlbumShare";
 import { useEventTitle } from "../../../hooks/useEventTitle";
 
@@ -52,6 +56,8 @@ function AlbumExplore() {
   const foldersFailure = useListFailure(foldersQuery);
   const { data: autoAlbums, isLoading: isLoadingAuto } = useFetchAutoAlbumsQuery();
   const { data: tags, isLoading: isLoadingTags } = useFetchTagsQuery();
+  const { data: movies, isLoading: isLoadingMovies } = useMoviesQuery();
+  const { data: photoBooks, isLoading: isLoadingPhotoBooks } = usePhotoBooksQuery();
 
   // Transform albums to AlbumPreview format
   const thingsPreview = (thingsAlbums ?? []).map(album => ({
@@ -90,6 +96,9 @@ function AlbumExplore() {
     isVideo: album.photos?.video,
     linkTo: `/album/events/${album.id}`,
   }));
+
+  const moviesPreview = (movies ?? []).map(moviePreview);
+  const photoBooksPreview = (photoBooks ?? []).map(photoBookPreview);
 
   return (
     <>
@@ -144,15 +153,18 @@ function AlbumExplore() {
           </div>
 
           {/* People: the People page's portrait cards, in one row */}
-          <HubPeopleRow people={peopleAlbums} isLoading={isLoadingPeople} error={peopleFailure} />
+          <HubPeopleRow
+            people={peopleAlbums && shownPeople(peopleAlbums)}
+            isLoading={isLoadingPeople}
+            error={peopleFailure}
+          />
 
-          {/* Category cards: five of them, so one row on large screens, in My Albums' grid */}
           <div className={classes.section}>
             <AlbumSectionHeading
-              title={t("explore.collections")} // The five cards below
-              summary={t("explore.collectionCount", { count: 5 })}
+              title={t("explore.collections")}
+              summary={t("explore.collectionCount", { count: 7 })}
             />
-            <div className={classes.hubGrid}>
+            <div className={clsx(classes.hubGrid, classes.hubCollections)}>
               <AlbumSection
                 title={t("sidemenu.things")}
                 icon={<IconTags size={20} stroke={1.5} />}
@@ -193,6 +205,26 @@ function AlbumExplore() {
                 error={foldersFailure}
                 count={folders.length}
                 countLabel={t("explore.folderCount", { count: folders.length })}
+                variant="card"
+              />
+              <AlbumSection
+                title={t("movies.title")}
+                icon={<IconMovie size={20} stroke={1.5} />}
+                albums={moviesPreview}
+                viewAllLink="/movies"
+                isLoading={isLoadingMovies}
+                count={movies?.length}
+                countLabel={t("movies.count", { count: movies?.length ?? 0 })}
+                variant="card"
+              />
+              <AlbumSection
+                title={t("photoBooks.title")}
+                icon={<IconBook size={20} stroke={1.5} />}
+                albums={photoBooksPreview}
+                viewAllLink="/photo-books"
+                isLoading={isLoadingPhotoBooks}
+                count={photoBooks?.length}
+                countLabel={t("photoBooks.count", { count: photoBooks?.length ?? 0 })}
                 variant="card"
               />
             </div>

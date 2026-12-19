@@ -2,7 +2,7 @@ import { fireEvent, waitFor, type RenderResult } from "@testing-library/react-na
 import { sql } from "drizzle-orm";
 import { PhotoViewerScreen } from "./PhotoViewerScreen";
 import { useSettingsStore } from "@/stores/settings";
-import { jsonResponse, makeMockClient, renderWithDb, settleDb } from "@/test/test-utils";
+import { jsonResponse, makeMockClient, mockRouter, renderWithDb, settleDb } from "@/test/test-utils";
 import {
   createTestDb,
   insertLocalAlbum,
@@ -151,6 +151,7 @@ describe("PhotoViewerScreen", () => {
   let t: TestDb;
   beforeEach(async () => {
     useSettingsStore.setState({ serverUrl: "https://test.local" });
+    useAuthStore.setState({ userId: 1 });
     globalThis.__mockSearchParams = { id: "hashA" };
     t = createTestDb();
     await seedRemotePhotos(t.db, [
@@ -260,7 +261,7 @@ describe("PhotoViewerScreen", () => {
       expect(utils.getByText("ƒ / 1.8 · 1/250 · 24 mm · ISO400")).toBeTruthy();
       expect(utils.getByText("IMG_0001.JPG")).toBeTruthy();
       expect(utils.getByText("4032 × 3024 · 12.2 MP")).toBeTruthy();
-      expect(utils.getByText("2.4 MB")).toBeTruthy();
+      expect(utils.getByText("2.5 MB")).toBeTruthy();
       expect(utils.getByTestId("viewer-person-7")).toBeTruthy();
       expect(utils.getByTestId("viewer-similar-hashB")).toBeTruthy();
       // Scene labels come from the same payload and route into search.
@@ -287,6 +288,7 @@ describe("PhotoViewerScreen", () => {
       );
       await t.db.run(sql`INSERT INTO user_album_photo (album_id, photo_id, ordering) VALUES (3, ${PHOTO_ID}, 0)`);
       globalThis.__mockNetworkConnected = false;
+      useAuthStore.setState({ userId: 1 });
 
       const utils = await renderWithDb(<PhotoViewerScreen />, t.db);
       await openSheet(utils);
@@ -353,6 +355,66 @@ describe("PhotoViewerScreen", () => {
       fireEvent.press(utils.getByTestId("viewer-person-7"));
       await settleDb();
       await waitFor(() => expect(utils.getByTestId("viewer-face-overlay")).toBeTruthy());
+    });
+
+    function faceClient(sent: { url: string; body: unknown }[], detailLoads: { count: number }) {
+      return makeMockClient(async (url, init) => {
+        if (init?.method === "POST") sent.push({ url: url.replace("https://test.local/api", ""), body: JSON.parse(String(init.body)) });
+        if (url.endsWith("/labelfaces")) return jsonResponse({ status: true, results: [], updated: [], not_updated: [] });
+        if (url.endsWith("/deletefaces")) return jsonResponse({ status: true, deleted_ids: [7], results: [], deleted: [], not_deleted: [] });
+        if (url.includes("/photos/hashA/")) {
+          detailLoads.count += 1;
+          return jsonResponse(PHOTO_DETAIL);
+        }
+        return jsonResponse({}, 404);
+      });
+    }
+
+    it("gives a face to another person and reloads the photo's people", async () => {
+      const sent: { url: string; body: unknown }[] = [];
+      const detailLoads = { count: 0 };
+      const utils = await renderWithDb(<PhotoViewerScreen />, t.db, faceClient(sent, detailLoads));
+      await openSheet(utils);
+      await waitFor(() => expect(utils.getByTestId("viewer-person-reassign-7")).toBeTruthy());
+      const loadsBefore = detailLoads.count;
+
+      fireEvent.press(utils.getByTestId("viewer-person-reassign-7"));
+      await settleDb();
+      fireEvent.changeText(utils.getByTestId("assign-name-input"), "Grace");
+      await settleDb();
+      fireEvent.press(utils.getByTestId("assign-name-create"));
+      await settleDb();
+
+      await waitFor(() => expect(sent).toEqual([{ url: "/labelfaces", body: { face_ids: [7], person_name: "Grace" } }]));
+      await waitFor(() => expect(detailLoads.count).toBeGreaterThan(loadsBefore));
+    });
+
+    it("removes a face from the photo after confirming", async () => {
+      const sent: { url: string; body: unknown }[] = [];
+      const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+      const utils = await renderWithDb(<PhotoViewerScreen />, t.db, faceClient(sent, { count: 0 }));
+      await openSheet(utils);
+      await waitFor(() => expect(utils.getByTestId("viewer-person-remove-7")).toBeTruthy());
+
+      fireEvent.press(utils.getByTestId("viewer-person-remove-7"));
+      await settleDb();
+      expect(alert.mock.lastCall?.[0]).toBe("Remove the face of Ada?");
+      expect(sent).toEqual([]);
+      pressAlertButton(alert, "Remove face");
+      await settleDb();
+
+      await waitFor(() => expect(sent).toEqual([{ url: "/deletefaces", body: { face_ids: [7] } }]));
+      alert.mockRestore();
+    });
+
+    it("keeps changing and removing faces off while offline", async () => {
+      globalThis.__mockNetworkConnected = false;
+      await putPhotoDetail(t.db, PHOTO_ID, JSON.stringify(PHOTO_DETAIL), Date.now());
+      const utils = await renderWithDb(<PhotoViewerScreen />, t.db, faceClient([], { count: 0 }));
+      await openSheet(utils);
+      await waitFor(() => expect(utils.getByTestId("viewer-person-remove-7")).toBeTruthy());
+      expect(utils.getByTestId("viewer-person-remove-7").props.accessibilityState).toHaveProperty("disabled", true);
+      expect(utils.getByTestId("viewer-person-reassign-7").props.accessibilityState).toHaveProperty("disabled", true);
     });
   });
 
@@ -558,6 +620,34 @@ describe("PhotoViewerScreen", () => {
       expect(utils.queryByTestId("viewer-more-sheet")).toBeNull();
     });
 
+    it("opens a search for similar photos from the more sheet", async () => {
+      const router = mockRouter();
+      router.push.mockClear();
+      const utils = await renderWithDb(<PhotoViewerScreen />, t.db);
+      fireEvent.press(utils.getByTestId("viewer-more"));
+      await settleDb();
+      fireEvent.press(utils.getByTestId("viewer-menu-find-similar"));
+      await settleDb();
+      expect(router.push).toHaveBeenCalledWith(`/(tabs)/search?similar_to=${PHOTO_ID}`);
+    });
+
+    it("offers a photo link only for the user's own photo", async () => {
+      useAuthStore.setState({ userId: 1 });
+      const own = await renderWithDb(<PhotoViewerScreen />, t.db, onlineClient());
+      fireEvent.press(own.getByTestId("viewer-more"));
+      await settleDb();
+      expect(own.getByTestId("viewer-menu-photo-link")).toBeTruthy();
+      own.unmount();
+
+      useAuthStore.setState({ userId: 2 });
+      const theirs = await renderWithDb(<PhotoViewerScreen />, t.db, onlineClient());
+      fireEvent.press(theirs.getByTestId("viewer-more"));
+      await settleDb();
+      expect(theirs.getByTestId("viewer-more-sheet")).toBeTruthy();
+      expect(theirs.queryByTestId("viewer-menu-photo-link")).toBeNull();
+      useAuthStore.setState({ userId: null });
+    });
+
     it("rates from the more sheet", async () => {
       const utils = await renderWithDb(<PhotoViewerScreen />, t.db);
       fireEvent.press(utils.getByTestId("viewer-more"));
@@ -686,9 +776,9 @@ describe("PhotoViewerScreen", () => {
       });
       try {
         const utils = await renderWithDb(<PhotoViewerScreen />, t.db, client);
-        fireEvent.press(utils.getByTestId("viewer-edit"));
-        await settleDb();
-        fireEvent.press(utils.getByTestId("viewer-menu-location"));
+        await openSheet(utils);
+        await waitFor(() => expect(utils.getByTestId("viewer-location-edit")).toBeTruthy());
+        fireEvent.press(utils.getByTestId("viewer-location-edit"));
         await settleDb();
         fireEvent.press(utils.getByTestId("viewer-location-remove"));
         await settleDb();

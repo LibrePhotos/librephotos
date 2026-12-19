@@ -1,0 +1,150 @@
+.row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 0 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.compact {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100vw - 24px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.name {
+  flex: none;
+  margin-right: 8px;
+  white-space: nowrap;
+}
+
+.grow {
+  flex: 1;
+  min-width: 8px;
+}
+
+.separator {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 6px;
+  background: var(--mantine-color-default-border);
+}
+
+.button {
+  flex: none;
+  font-weight: 600;
+}
+
+.icon {
+  flex: none;
+}
+
+.target {
+  display: inline-flex;
+  flex: none;
+}
+
+.counter {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 30px;
+  padding: 0 4px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 16px;
+}
+
+.count {
+  padding: 0 4px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.chip {
+  flex: none;
+  cursor: default;
+  text-transform: none;
+}
+
+.swatch {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--mantine-color-body);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--mantine-color-dimmed);
+}
+
+.fontSelect {
+  flex: none;
+}
+
+.fontInput {
+  font-size: 15px;
+}
+
+.fontOption {
+  font-size: 16px;
+}
+
+.sizeInput {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.captions {
+  padding: 4px 0;
+}
+
+.captionRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.captionRow input:disabled + * {
+  border: 1px solid var(--mantine-color-default-border);
+  background-color: light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-5));
+}
+
+.captionIcon {
+  flex: none;
+  color: var(--mantine-color-dimmed);
+}
+
+.menu {
+  min-width: 200px;
+}
+
+.compact .icon {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+}
+
+.compact .counter {
+  height: 44px;
+}
+
+.compact .fontInput,
+.compact .sizeInput {
+  height: 44px;
+  min-height: 44px;
+}
+
+@media (pointer: coarse) {
+  .touchSliders :global(.mantine-Slider-thumb) {
+    width: 24px;
+    height: 24px;
+  }
+}

@@ -148,7 +148,7 @@ const USE_CASE: UseCase = {
       ),
       links: [
         { label: "Copyright and licenses", to: "/docs/user-guide/rights" },
-        { label: "Public links", to: "/docs/user-guide/sharing#public-album-sharing-via-link" },
+        { label: "Public links", to: "/docs/user-guide/public-links#public-album-sharing-via-link" },
       ],
     },
   ],

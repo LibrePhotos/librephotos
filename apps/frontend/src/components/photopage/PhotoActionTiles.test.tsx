@@ -3,7 +3,7 @@
  * actions, Download straight to the original or through a menu of formats,
  * and More with the rest of the lightbox's toolbar.
  */
-import type { Photo } from "@librephotos/api-client";
+import type { ColorLabel, Photo, Pick } from "@librephotos/api-client";
 import { MantineProvider } from "@mantine/core";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -25,7 +25,7 @@ const stubs = vi.hoisted(() => {
   return { album, move, rename, saved };
 });
 
-vi.mock("../editor/engine/canEdit", () => ({ canEdit: () => true }));
+vi.mock("@librephotos/photo-editor/engine/canEdit", () => ({ canEdit: () => true }));
 vi.mock("../editor/LazyPhotoEditor", () => ({
   photoEditor: { prefetch: () => {} },
   LazyPhotoEditor: ({ photo, onClose }: { photo: Photo; onClose: () => void }) => (
@@ -80,10 +80,16 @@ function makeActions(overrides: Partial<PhotoActions> = {}): PhotoActions {
     canRate: false,
     rating: 0,
     setRating: vi.fn<(rating: number) => void>(),
+    canLabel: false,
+    colorLabel: "none",
+    pick: "none",
+    toggleColorLabel: vi.fn<(label: ColorLabel) => void>(),
+    setPick: vi.fn<(pick: Pick) => void>(),
     isHidden: false,
     toggleHidden: vi.fn<() => void>(),
     isArchived: false,
     toggleArchived: vi.fn<() => void>(),
+    showsSharing: true,
     isShared: false,
     sharingPhotoId: null,
     openShareLink: vi.fn<() => void>(),
@@ -169,6 +175,12 @@ describe("photo action tiles", () => {
     const album = defined(stubs.album.at(-1));
     expect(album.isOpen).toBe(true);
     expect(album.selection).toEqual({ kind: "some", items: [{ id: "p1", image_hash: "h1", type: "image" }] });
+  });
+
+  it("leaves Share out where it leads nowhere", async () => {
+    const { container } = await renderTiles({ actions: makeActions({ showsSharing: false }) });
+    expect(container.textContent).not.toContain("photopage.tiles.share");
+    expect(container.textContent).toContain("photopage.tiles.download");
   });
 
   it("downloads the original straight away when the photo has one file", async () => {

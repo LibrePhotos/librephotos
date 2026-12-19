@@ -355,6 +355,25 @@ describe("people", () => {
     expect(defined(plain.requests[0]).url).toBe("https://demo.example.com/api/persons/");
   });
 
+  it("narrows the people list by visibility and photo count", async () => {
+    const { client, requests } = fakeServer(page([{ ...person, hidden: true }]));
+    const people = await endpoints.fetchPeopleAlbums(client, { visibility: "hidden", minPhotos: 3 });
+    expect(defined(requests[0]).url).toBe("https://demo.example.com/api/persons/?visibility=hidden&min_photos=3");
+    expect(people.map(row => row.hidden)).toEqual([true]);
+  });
+
+  it("hides people in one request", async () => {
+    const { client, requests } = fakeServer({ people: 2 });
+    await expect(endpoints.setPeopleHidden(client, ["5", 6], true)).resolves.toEqual({ people: 2 });
+    expect(requests.map(({ url, method, body }) => ({ url, method, body }))).toEqual([
+      {
+        url: "https://demo.example.com/api/persons/hidden/",
+        method: "POST",
+        body: { person_ids: [5, 6], hidden: true },
+      },
+    ]);
+  });
+
   it("renames, sets the cover and deletes a person", async () => {
     const { client, requests } = fakeServer(person);
     await expect(endpoints.renamePerson(client, "5", "Ann")).resolves.toMatchObject({ id: 5, name: "Ann" });

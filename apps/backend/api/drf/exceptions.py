@@ -154,3 +154,38 @@ class NameConflict(Conflict):
     def __init__(self, message: str, count: int) -> None:
         super().__init__(message)
         self.entry_fields = {"count": str(count)}
+
+
+class MovieMovedOn(Conflict):
+    default_detail = "The movie was saved again."
+    default_code = "movie_moved_on"
+
+    def __init__(self, message: str, version: int) -> None:
+        super().__init__(message)
+        self.entry_fields = {"version": str(version)}
+
+
+class PhotoBookMovedOn(Conflict):
+    default_detail = "The photo book was saved again."
+    default_code = "photo_book_moved_on"
+
+    def __init__(self, message: str, version: int) -> None:
+        super().__init__(message)
+        self.entry_fields = {"version": str(version)}
+
+
+class ExportRunning(Conflict):
+    default_detail = "The movie is being exported."
+    default_code = "export_running"
+
+
+class ClipsMissing(APIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_detail = "Some clips are not in the library any more."
+    default_code = "clips_missing"
+
+    def __init__(self, clip_ids: list[str]) -> None:
+        super().__init__(
+            f"These clips are not in the library any more: {', '.join(clip_ids)}."
+        )
+        self.entry_fields = {"clip_ids": ",".join(clip_ids)}

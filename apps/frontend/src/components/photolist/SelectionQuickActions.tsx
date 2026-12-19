@@ -13,7 +13,7 @@ type Props = Readonly<{
   /** The selected photos, read when an action runs. */
   selection: () => PhotoSelection;
   onDownload: () => void;
-  onShare: () => void;
+  onShare?: () => void;
   /** Called after a request was sent, to end the selection. */
   onDone: () => void;
 }>;
@@ -58,9 +58,11 @@ export function SelectionQuickActions({ disabledReason, selection, onDownload, o
       >
         <IconStar {...icon} />
       </QuickAction>
-      <QuickAction label={t("selectionactions.sharing")} disabledReason={disabledReason} onClick={onShare}>
-        <IconShare {...icon} />
-      </QuickAction>
+      {onShare && (
+        <QuickAction label={t("selectionactions.sharing")} disabledReason={disabledReason} onClick={onShare}>
+          <IconShare {...icon} />
+        </QuickAction>
+      )}
       <QuickAction label={t("selectionactions.download")} disabledReason={disabledReason} onClick={onDownload}>
         <IconDownload {...icon} />
       </QuickAction>

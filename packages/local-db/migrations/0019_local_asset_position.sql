@@ -1,0 +1,1 @@
+CREATE INDEX `idx_local_asset_position` ON `local_asset` (`latitude`,`longitude`) WHERE latitude IS NOT NULL;

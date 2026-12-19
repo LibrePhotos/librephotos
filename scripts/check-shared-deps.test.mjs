@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import {
   collect,
   findLocalDbProblems,
+  findPhotoEditorProblems,
   findProblems,
   satisfies,
   parseBunLock,
@@ -189,5 +190,21 @@ describe("findLocalDbProblems", () => {
     const facts = agreeingLocalDb();
     facts.nested = ["apps/mobile/node_modules/drizzle-orm"];
     assert.match(findLocalDbProblems(facts).join("\n"), /second copy/);
+  });
+});
+
+describe("findPhotoEditorProblems", () => {
+  it("passes on the repository as it is", () => {
+    const facts = collect(repoRoot).photoEditor;
+    assert.ok(Object.keys(facts.peers).includes("react"));
+    assert.deepEqual(findPhotoEditorProblems(facts), []);
+  });
+
+  it("fails when an app's copy is outside the package's peer range, or missing", () => {
+    const facts = { peers: { react: "^19.2.0" }, installed: { web: { react: "18.3.1" }, desktop: {} } };
+    assert.deepEqual(findPhotoEditorProblems(facts), [
+      "web: react 18.3.1 does not satisfy the packages/photo-editor peer range ^19.2.0",
+      "desktop: react is not installed (no lockfile entry)",
+    ]);
   });
 });

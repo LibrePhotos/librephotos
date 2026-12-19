@@ -122,7 +122,7 @@ describe("PhotoViewerScreen zooming into the original", () => {
     expect(utils.getByText("Loading original")).toBeTruthy();
 
     act(() => image().onProgress?.({ loaded: 1024 * 1024, total: 4 * 1024 * 1024 }));
-    expect(utils.getByText("Loading original · 1 MB of 4 MB")).toBeTruthy();
+    expect(utils.getByText("Loading original · 1.05 MB of 4.19 MB")).toBeTruthy();
 
     act(() => image().onLoad?.(loadEvent(4032, 3024)));
     expect(utils.getByText("Original · 4032 × 3024")).toBeTruthy();

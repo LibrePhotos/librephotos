@@ -12,11 +12,13 @@ import {
   createAlbum,
   addPhotosToAlbum,
   deleteAlbum,
+  renameAlbum,
   setAlbumCover,
   archivePhotos,
   captionPhoto,
 } from "@/mutations/actions";
 import {
+  deleteOutboxRow,
   discardParkedOutbox,
   enqueueOutbox,
   outboxSummary,
@@ -27,7 +29,7 @@ import {
   MAX_BACKOFF_MS,
   INFLIGHT_STALE_MS,
 } from "@/mutations/outbox";
-import { drainOutbox, reconcileTempAlbum, type OutboxExecutor } from "../outbox/replay";
+import { drainOutbox, reconcileTempAlbum, reconcileTempAlbumSql, type OutboxExecutor } from "../outbox/replay";
 import { syncAll } from "../orchestrator";
 import { FakeSource, emptyStore, photoItem, refusal, userAlbumItem } from "./fake-source";
 
@@ -555,6 +557,38 @@ describe("temp-id reconciliation", () => {
     await reconcileTempAlbum(t.db, tempId, 77);
     const add = await t.db.get<{ payload: string }>(sql`SELECT payload FROM outbox WHERE kind = 'album_add'`);
     expect(JSON.parse(add.payload)).toHaveProperty("albumId", 77);
+  });
+
+  it("a create whose settle fails keeps its row, the temp album and every queued edit on the temp id", async () => {
+    const { tempId } = await createAlbum(t.db, { title: "New", photoIds: ["pa"], ownerId: 1 });
+    await addPhotosToAlbum(t.db, { albumId: tempId, title: "New", photoIds: ["pa"], imageHashes: ["hA"] });
+    const create = await t.db.get<{ id: number }>(sql`SELECT id FROM outbox WHERE kind = 'album_create'`);
+    await t.db.run(
+      sql`CREATE TRIGGER killed BEFORE DELETE ON outbox WHEN old.kind = 'album_create' BEGIN SELECT RAISE(ABORT, 'killed'); END`
+    );
+    await expect(deleteOutboxRow(t.db, create.id, 1000, reconcileTempAlbumSql(tempId, 42))).rejects.toThrow("killed");
+    expect(rawCount(t, `SELECT COUNT(*) AS c FROM user_album WHERE id = ${tempId}`)).toBe(1);
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM user_album WHERE id = 42")).toBe(0);
+    const add = await t.db.get<{ payload: string }>(sql`SELECT payload FROM outbox WHERE kind = 'album_add'`);
+    expect(JSON.parse(add.payload)).toHaveProperty("albumId", tempId);
+  });
+
+  it("a refused create drops the edits queued on its temp album with it, in one toast", async () => {
+    const { tempId } = await createAlbum(t.db, { title: "New", photoIds: ["pa"], ownerId: 1 });
+    await addPhotosToAlbum(t.db, { albumId: tempId, title: "New", photoIds: ["pa"], imageHashes: ["hA"] });
+    await renameAlbum(t.db, { albumId: tempId, title: "Renamed" });
+    await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: true });
+    const toasts: unknown[] = [];
+    const exec = makeExecutor({
+      albumCreate: async () => {
+        throw refusal(400, "/albums/user/edit/", "bad request");
+      },
+    });
+    const res = await drainOutbox(t.db, exec, { onToast: (x) => toasts.push(x) });
+    expect(res).toMatchObject({ replayed: 1, dropped: 1, remaining: 0 });
+    expect(toasts).toHaveLength(1);
+    expect(exec.calls).toEqual(["favorite"]);
+    expect(rawCount(t, `SELECT COUNT(*) AS c FROM user_album WHERE id = ${tempId}`)).toBe(0);
   });
 
   it("an album created and deleted offline is deleted under its server id", async () => {

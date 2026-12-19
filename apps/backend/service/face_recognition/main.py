@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from http import HTTPStatus
 
 import numpy as np
 import numpy.typing as npt
@@ -15,7 +16,11 @@ from service._common import (
     serve_forever,
 )
 from service._web import ResponseReturnValue
-from service.face_recognition.face_analysis import Face, FaceAnalysis
+from service.face_recognition.face_analysis import (
+    Face,
+    FaceAnalysis,
+    FaceModelPackMissingError,
+)
 from service.onnx_session import active_device
 
 face_analysis_models: dict[str, FaceAnalysis] = {}
@@ -128,6 +133,11 @@ def _find_best_face_match(
     return matches
 
 
+def _model_missing(error: FaceModelPackMissingError) -> ResponseReturnValue:
+    log.warning("%s", error)
+    return {"error": error_text(error)}, HTTPStatus.FAILED_DEPENDENCY
+
+
 @app.route("/face-encodings", methods=["POST"])
 def create_face_encodings() -> ResponseReturnValue:
     source, face_locations, model_name = json_fields(
@@ -142,6 +152,8 @@ def create_face_encodings() -> ResponseReturnValue:
         face_encodings_list = [
             None if face is None else face.embedding.tolist() for face in matched_faces
         ]
+    except FaceModelPackMissingError as exc:
+        return _model_missing(exc)
     except Exception as exc:
         log.error("error creating face_encodings for %s: %r", source, exc)
         return {"error": error_text(exc)}, 500
@@ -173,12 +185,19 @@ def create_face_locations() -> ResponseReturnValue:
         # the embeddings back saves a /face-encodings call per face, each of
         # which ran detection and recognition over the whole picture again.
         face_encodings = [face.embedding.tolist() for face in faces]
+        det_scores = [float(face.det_score) for face in faces]
+    except FaceModelPackMissingError as exc:
+        return _model_missing(exc)
     except Exception as exc:
         log.error("error creating face_locations for %s: %r", source, exc)
         return {"error": error_text(exc)}, 500
 
     log.info("created face_location=%s", face_locations)
-    return {"face_locations": face_locations, "encodings": face_encodings}, 200
+    return {
+        "face_locations": face_locations,
+        "encodings": face_encodings,
+        "det_scores": det_scores,
+    }, 200
 
 
 def serve() -> None:

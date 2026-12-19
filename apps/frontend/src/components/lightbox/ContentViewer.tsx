@@ -27,10 +27,10 @@ import { liveTextBlocks, mainSlide } from "./lightboxSlide";
 import { LightboxStage } from "./LightboxStage";
 import { MediaDisplay } from "./MediaDisplay";
 import { NeighbourMedia } from "./NeighbourMedia";
-import { photoActionHotkeys } from "./photoActionHotkeys";
+import { usePhotoActionHotkeys } from "./photoActionHotkeys";
 import { useEditorJustClosed } from "./photoEditorLauncher";
 import { Sidebar } from "./Sidebar";
-import { SlideshowQrOverlay } from "./SlideshowQrOverlay";
+import { SlideshowOverlays } from "./SlideshowOverlays";
 import { ThumbnailNavigation } from "./ThumbnailNavigation";
 import { useAfterTrashToggle } from "./useAfterTrashToggle";
 import { useViewerMode } from "./useViewerMode";
@@ -181,7 +181,7 @@ export function ContentViewer({
     [PANORAMA_KEY, panorama.toggle],
     ["i", () => setLightBoxSidebarShow(prev => !prev)], // Toggle info panel
     // F, 0-5, H, P and D act on the photo through the toolbar.
-    ...photoActionHotkeys(commands, !!photoDetails && !isPublic),
+    ...usePhotoActionHotkeys(commands, !!photoDetails && !isPublic),
     ["g", toggleFullscreen], // Toggle fullscreen mode
     ["s", slideshow.toggleSlideshow], // Toggle slideshow mode
     ["t", () => hasOcrText && toggleOcrText()], // Toggle live text selection
@@ -308,7 +308,7 @@ export function ContentViewer({
                     onMoveNextRequest={onMoveNextRequest}
                     isPublic={isPublic}
                   />
-                  <SlideshowQrOverlay wall={wallDisplay} photo={qrPhoto} />
+                  <SlideshowOverlays wall={wallDisplay} photo={qrPhoto} details={photoDetails} />
                 </div>
                 {footer && <div className={classes.footer}>{footer}</div>}
               </div>

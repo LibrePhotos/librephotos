@@ -186,15 +186,50 @@ class PersonMergeTest(TestCase):
         self.assertEqual(theirs.pk, Face.objects.get(pk=their_face.pk).person_id)
         self.assertTrue(Person.objects.filter(pk=self.bob.pk).exists())
 
-    def test_a_cluster_or_the_unknown_person_cannot_be_merged(self) -> None:
-        for kind in (Person.KIND_CLUSTER, Person.KIND_UNKNOWN):
-            other = create_test_person(
-                name=f"Not named {kind}", kind=kind, cluster_owner=self.user
+    def test_the_unknown_person_cannot_be_merged(self) -> None:
+        other = create_test_person(
+            name="Unknown - Other", kind=Person.KIND_UNKNOWN, cluster_owner=self.user
+        )
+
+        self.assertEqual(404, self._merge(self.robert, other).status_code)
+        self.assertEqual(404, self._merge(other, self.bob).status_code)
+        self.assertTrue(Person.objects.filter(pk=other.pk).exists())
+
+    def test_a_cluster_merges_into_a_named_person_as_suggestions(self) -> None:
+        cluster_person = create_test_person(
+            name="Unknown 7", kind=Person.KIND_CLUSTER, cluster_owner=self.user
+        )
+        suggested = create_test_face(photo=self.photo2, cluster_person=cluster_person)
+
+        response = self._merge(self.robert, cluster_person)
+
+        self.assertEqual(200, response.status_code, response.content)
+        moved = Face.objects.get(pk=suggested.pk)
+        self.assertEqual(self.robert.pk, moved.cluster_person_id)
+        self.assertIsNone(moved.person_id)
+        self.assertFalse(Person.objects.filter(pk=cluster_person.pk).exists())
+
+    def test_a_cluster_merges_into_another_cluster(self) -> None:
+        first, second = (
+            create_test_person(
+                name=f"Unknown {n}", kind=Person.KIND_CLUSTER, cluster_owner=self.user
             )
-            with self.subTest(kind=kind):
-                self.assertEqual(404, self._merge(self.robert, other).status_code)
-                self.assertEqual(404, self._merge(other, self.bob).status_code)
-                self.assertTrue(Person.objects.filter(pk=other.pk).exists())
+            for n in (1, 2)
+        )
+
+        self.assertEqual(200, self._merge(first, second).status_code)
+        self.assertFalse(Person.objects.filter(pk=second.pk).exists())
+
+    def test_a_named_person_cannot_be_merged_into_a_cluster(self) -> None:
+        cluster_person = create_test_person(
+            name="Unknown 7", kind=Person.KIND_CLUSTER, cluster_owner=self.user
+        )
+
+        response = self._merge(cluster_person, self.bob)
+
+        self.assertEqual(400, response.status_code)
+        self.assertEqual("named_into_unnamed", response.json()["errors"][0]["code"])
+        self.assertTrue(Person.objects.filter(pk=self.bob.pk).exists())
 
     def test_an_unknown_id_is_not_found(self) -> None:
         self.assertEqual(404, self._merge(self.robert, 987654).status_code)

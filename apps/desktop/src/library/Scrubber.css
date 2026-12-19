@@ -1,0 +1,91 @@
+.scrubber {
+  position: absolute;
+  top: 8px;
+  right: 0;
+  bottom: 8px;
+  z-index: 4;
+  width: 36px;
+  cursor: pointer;
+  user-select: none;
+  opacity: 0;
+  transition: opacity var(--lp-duration-slow) var(--lp-ease);
+}
+.scrubber[data-visible] {
+  opacity: 1;
+  touch-action: none;
+}
+.scrubber-track {
+  position: absolute;
+  top: 0;
+  right: 15px;
+  bottom: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--lp-color-track);
+}
+.scrubber-thumb {
+  position: absolute;
+  right: 11px;
+  width: 11px;
+  height: 36px;
+  border-radius: var(--lp-radius-round);
+  background: var(--lp-color-primary);
+  box-shadow: var(--lp-shadow-xs);
+  transition:
+    width var(--lp-duration-fast) var(--lp-ease),
+    right var(--lp-duration-fast) var(--lp-ease);
+}
+.scrubber[data-active] .scrubber-thumb {
+  right: 10px;
+  width: 13px;
+}
+.scrubber-hover {
+  position: absolute;
+  right: 9px;
+  width: 15px;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: var(--lp-color-text);
+  pointer-events: none;
+}
+.scrubber-marker {
+  position: absolute;
+  right: 40px;
+  transform: translateY(-50%);
+  padding: 1px 7px;
+  border: 0;
+  border-radius: var(--lp-radius-round);
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--lp-color-dimmed);
+  background: var(--lp-color-raised);
+  cursor: pointer;
+}
+.scrubber-marker:hover {
+  color: var(--lp-color-text);
+}
+.scrubber-bubble {
+  position: absolute;
+  right: 40px;
+  z-index: 1;
+  transform: translateY(-50%);
+  padding: 4px 12px;
+  border: 1px solid var(--lp-color-border);
+  border-radius: var(--lp-radius-round);
+  font-size: var(--lp-font-size-sm);
+  font-weight: var(--lp-font-weight-medium);
+  white-space: nowrap;
+  color: var(--lp-color-text);
+  background: var(--lp-color-body);
+  box-shadow: var(--lp-shadow-xs);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scrubber,
+  .scrubber-thumb {
+    transition: none;
+  }
+}

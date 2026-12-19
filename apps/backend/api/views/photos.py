@@ -12,6 +12,7 @@ from drf_spectacular.utils import (
     OpenApiResponse,
     OpenApiTypes,
     extend_schema,
+    extend_schema_view,
 )
 from rest_framework import filters, mixins, status, viewsets
 from rest_framework.decorators import action
@@ -69,16 +70,16 @@ from api.models.photo_caption import PhotoCaption
 from api.models.tag import refresh_tag_photo_counts, tag_ids_for_photos
 from api.photos.files import free_for_main, remove_photos
 from api.photos.photo_keys import PhotoKeys
-from api.photos.selection import not_in_own_album_q
 from api.photos.trash_snapshot import digest_of, one_read, snapshot_of, trashed_by
 from api.photos.turn_state import TurnMovedOnError, current_turn
 from api.runtime.features import feature_enabled
 from api.runtime.ml_models import (
+    ask_for_captioning_model,
     captioning_model_exists,
     captioning_model_selected,
     start_model_download,
 )
-from api.search.metadata_filter import no_location_q
+from api.search.metadata_filter import no_location_q, not_in_own_album_q
 from api.serializers.album_user import (
     AlbumUserListSerializer,
     with_album_user_list_relations,
@@ -104,9 +105,11 @@ from api.serializers.photos import (
     SetMainFileResponse,
     SetPhotosArchivedRequest,
     SetPhotosCategoryRequest,
+    SetPhotosColorLabelRequest,
     SetPhotosDeletedRequest,
     SetPhotosFavoriteRequest,
     SetPhotosHiddenRequest,
+    SetPhotosPickRequest,
     SetPhotosPublicRequest,
     SetPhotosRatingRequest,
     SetPhotosSharedRequest,
@@ -424,14 +427,12 @@ class BulkPhotoMutationView(APIView):
         requested = keys.keys
         updated_hashes = [h for h in requested if h in changing]
         not_updated_hashes = [h for h in requested if h in found - changing]
-        undo = self.undo_fields(user, value, keys, differing)
-
-        if updated_hashes:
-            self.apply(
-                user,
-                Photo.objects.owned_by(user).filter(PhotoKeys(updated_hashes).q()),
-                value,
-            )
+        ratings = self.change(
+            user,
+            Photo.objects.owned_by(user).filter(PhotoKeys(updated_hashes).q()),
+            value,
+            keys,
+        )
 
         for missing_hash in set(requested) - found:
             logger.warning(
@@ -455,13 +456,14 @@ class BulkPhotoMutationView(APIView):
                 # Released clients (UhuruPhotos) require the key that held
                 # the changed photos before 1.2.0.
                 "results": [],
-                **undo,
+                **ratings,
             }
         )
 
-    def undo_fields(
-        self, user: User, value: object, keys: PhotoKeys, photos: QuerySet[Photo]
+    def change(
+        self, user: User, photos: QuerySet[Photo], value: object, keys: PhotoKeys
     ) -> dict[str, object]:
+        self.apply(user, photos, value)
         return {}
 
 
@@ -481,17 +483,7 @@ class SetPhotosDeleted(BulkPhotoMutationView):
         return trash_photos(photos) if value else restore_photos(photos)
 
 
-class RatingMutationView(BulkPhotoMutationView):
-    """A bulk mutation that sets ``rating``: through ``edits.set_rating``,
-    which records the edit history and writes the rating to disk."""
-
-    def apply(self, user: User, photos: QuerySet[Photo], value: object) -> int:
-        rating = self.new_values(user, value)["rating"]
-        assert isinstance(rating, int)
-        return edits.set_rating(photos, rating, user)
-
-
-class SetPhotosFavorite(RatingMutationView):
+class SetPhotosFavorite(BulkPhotoMutationView):
     serializer_class = SetPhotosFavoriteRequest
     value_field = "favorite"
     flag_name = "favorite"
@@ -503,21 +495,34 @@ class SetPhotosFavorite(RatingMutationView):
             return Q(rating__lt=user.favorite_min_rating)
         return Q(rating__gte=user.favorite_min_rating)
 
-    def new_values(self, user: User, value: object) -> dict[str, object]:
-        return {"rating": user.favorite_min_rating if value else 0}
+    def apply(self, user: User, photos: QuerySet[Photo], value: object) -> int:
+        return len(edits.set_favorite(photos, bool(value), user))
 
-    def undo_fields(
-        self, user: User, value: object, keys: PhotoKeys, photos: QuerySet[Photo]
+    def change(
+        self, user: User, photos: QuerySet[Photo], value: object, keys: PhotoKeys
     ) -> dict[str, object]:
-        return {
-            "new_rating": self.new_values(user, value)["rating"],
-            "previous_ratings": {
-                keys.key_of(pk, image_hash): rating
-                for pk, image_hash, rating in photos.values_list(
-                    "pk", "image_hash", "rating"
-                )
-            },
+        changes = {
+            change.photo_id: change
+            for change in edits.set_favorite(photos, bool(value), user)
         }
+        previous_ratings = {}
+        new_ratings = {}
+        named = Photo.objects.owned_by(user).filter(keys.q())
+        for pk, image_hash, rating in named.values_list("pk", "image_hash", "rating"):
+            key = keys.key_of(pk, image_hash)
+            if pk in changes:
+                previous_ratings[key] = changes[pk].old
+                new_ratings[key] = changes[pk].new
+            else:
+                new_ratings[key] = rating
+        answer: dict[str, object] = {
+            "previous_ratings": previous_ratings,
+            "new_ratings": new_ratings,
+        }
+        given = {change.new for change in changes.values()}
+        if len(given) == 1:
+            answer["new_rating"] = given.pop()
+        return answer
 
 
 class RestorePhotoRatings(APIView):
@@ -535,11 +540,14 @@ class RestorePhotoRatings(APIView):
             pk: keys.key_of(pk, image_hash)
             for pk, image_hash in owned.filter(keys.q()).values_list("pk", "image_hash")
         }
+        new_ratings = data.get("new_ratings")
+        if new_ratings is None:
+            new_ratings = dict.fromkeys(data["ratings"], data["rated_as"])
         restored = edits.restore_ratings(
             owned,
             {pk: data["ratings"][key] for pk, key in key_of.items()},
             user,
-            rated_as=data["rated_as"],
+            rated_as={pk: new_ratings[key] for pk, key in key_of.items()},
         )
         return Response(
             {
@@ -553,15 +561,13 @@ class RestorePhotoRatings(APIView):
         )
 
 
-class SetPhotosRating(RatingMutationView):
-    """Give photos a star rating from 0 (none) to 5.
-
-    The mobile app's star row sets any rating, which ``favorite`` (the
-    favorite threshold or 0) cannot express, and ``PATCH /photos/edit/``
-    ignores ``rating`` on purpose. Takes ``image_hashes`` only: no client
-    rates a whole query at once.
-    """
-
+@extend_schema_view(
+    post=extend_schema(
+        description="Give photos a star rating from 0 (none) to 5. Takes "
+        "image_hashes only, not select_all.",
+    )
+)
+class SetPhotosRating(BulkPhotoMutationView):
     serializer_class = SetPhotosRatingRequest
     value_field = "rating"
     flag_name = "rating"
@@ -574,8 +580,33 @@ class SetPhotosRating(RatingMutationView):
     def differs(self, user: User, value: object) -> Q:
         return ~Q(rating=value)
 
-    def new_values(self, user: User, value: object) -> dict[str, object]:
-        return {"rating": value}
+    def apply(self, user: User, photos: QuerySet[Photo], value: object) -> int:
+        assert isinstance(value, int)
+        return edits.set_rating(photos, value, user)
+
+
+class SetPhotosLabel(BulkPhotoMutationView):
+    past_tense = {True: "labelled", False: "labelled"}
+    select_all_only_changed = True
+
+    def differs(self, user: User, value: object) -> Q:
+        return ~Q(**{self.value_field: value})
+
+    def apply(self, user: User, photos: QuerySet[Photo], value: object) -> int:
+        assert isinstance(value, str)
+        return edits.set_label(photos, self.value_field, value, user)
+
+
+class SetPhotosColorLabel(SetPhotosLabel):
+    serializer_class = SetPhotosColorLabelRequest
+    value_field = edits.COLOR_LABEL
+    flag_name = "color label"
+
+
+class SetPhotosPick(SetPhotosLabel):
+    serializer_class = SetPhotosPickRequest
+    value_field = edits.PICK
+    flag_name = "pick"
 
 
 class SetPhotosHidden(BulkPhotoMutationView):
@@ -1074,6 +1105,7 @@ class GeneratePhotoCaption(APIView):
             # The captioner is fetched with the other models, but a fresh
             # install (or a model switch) can be asked for a caption before
             # the download ran. Start it and tell the client to try again.
+            ask_for_captioning_model()
             start_model_download(request_user(request))
             raise ServiceUnavailable(
                 "The captioning model is being downloaded. Try again in a few minutes.",

@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it. AppWindowMac and AppWindowWindows at 59552164b plus the PR that added them.
+Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; UpdateCheckOptOut at 2f717a650 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it, its shutdown cancellation at 403458d0c plus the PR that added it. ReportRelease at 36c95c9c7 plus the PR that added it (and the tracker's `feat/triage-tags-resolve-in-release` branch of derneuere/librephotos-errors). AppWindowMac and AppWindowWindows at 59552164b plus the PR that added them; AppWindowMacPasswords at 75a8ff86c plus the PR that added it. SelfInstall at 75a8ff86c plus the PR that added it. PortShare, LinuxTray and LinuxInstall at ce5c6bb01 plus the PR that added them. FolderSwap at 9053731a4 plus the PR that added the waits.
 
 ## BackupPrune
 
@@ -53,7 +53,7 @@ Promise (`apps/backend/api/error_reports/store.py` `save_event`, `background.py`
 
 ## ReportNoise
 
-Promises (`apps/backend/api/error_reports/capture.py` `_drop_noise`, `api/runtime/ml_models.py` `_try_download`, `api/views/sso.py` `_oidc_view`; docs `user-guide/error-reporting.md`, `user-guide/settings/single-sign-on.md`): a failure of the environment (the database host gone while Django connects, a model server that never answers, a sign-in provider that cannot be reached) never becomes an error report (`NoEnvironmentReport`); the user still learns why: the job fails with its message, the login page says the provider cannot be reached (`SaysWhy`); a failed query and an error page from the model server are still reported (`CodeErrorsReported`).
+Promises (`apps/backend/api/error_reports/capture.py` `_drop_noise`, `api/runtime/ml_models.py` `_try_download`, `api/views/sso.py` `_oidc_view`; docs `user-guide/error-reporting.md`, `user-guide/settings/single-sign-on.md`): a failure of the environment (the database host gone while Django connects, a model server that never answers, a sign-in provider that cannot be reached, a response uvicorn ends because it still streams when the server stops) never becomes an error report (`NoEnvironmentReport`); the user still learns why: the job fails with its message, the login page says the provider cannot be reached (`SaysWhy`); a failed query, an error page from the model server and any other error uvicorn logs for a request are still reported (`CodeErrorsReported`).
 
 | Action | Code |
 |---|---|
@@ -63,11 +63,13 @@ Promises (`apps/backend/api/error_reports/capture.py` `_drop_noise`, `api/runtim
 | `Exhausted` | the last try failed: `_try_download` records the failure for the job's message; with `ExhaustedAsWarning` it logs a warning |
 | `HttpError` | the model server answers with an error status: logged with `logger.exception` |
 | `SsoLogin` | `openid_config` raises `requests.ConnectionError` or `requests.Timeout`; with `SsoRedirect` the view answers a redirect to `/login?sso_error=provider_unreachable` (any other `requests.RequestException`, an error answer of the provider, goes to `provider_error`, also with a warning) |
+| `ShutdownCut` | uvicorn stops while a response still streams to a viewer that stopped reading (a paused video): after `--timeout-graceful-shutdown` it logs "Cancel N running task(s), timeout graceful shutdown exceeded" and the request's `CancelledError` on `uvicorn.error`; `librephotos/asgi.py` `Middleware` logs a warning naming the request |
+| `ServerError` | any other error `uvicorn.error` logs for a request |
 | `Report` | the Sentry SDK hands an ERROR record to `_drop_noise` |
 
 Left out: a model download that stops because the disk is full (`ENOSPC`). It is not retried, and since 1.8.0 `_try_download` logs it as a warning too.
 
-Constants: `Attempts`, `FilterConnect` (drop an `OperationalError` raised in `get_new_connection`, anywhere in the exception chain), `FilterAllOperational` (drop every `OperationalError`), `ExhaustedAsWarning`, `SsoRedirect`.
+Constants: `Attempts`, `FilterConnect` (drop an `OperationalError` raised in `get_new_connection`, anywhere in the exception chain), `FilterAllOperational` (drop every `OperationalError`), `ExhaustedAsWarning`, `SsoRedirect`, `FilterShutdown` (drop `uvicorn.error`'s cancellation message and a `CancelledError` it logs), `FilterServerLogger` (drop every `uvicorn.error` record).
 
 | Config | Kind | Expected | Finding |
 |---|---|---|---|
@@ -76,6 +78,32 @@ Constants: `Attempts`, `FilterConnect` (drop an `OperationalError` raised in `ge
 | ReportNoiseSsoError | mutation: no redirect, a server error | SaysWhy | |
 | ReportNoiseExhaustedError | mutation: an exhausted download logged as an error | NoEnvironmentReport | |
 | ReportNoiseDropsQueries | mutation: every `OperationalError` dropped | liveness | |
+| ReportNoiseShutdownReported | the code before 1.9.0: the shutdown cancellation reported | NoEnvironmentReport | |
+| ReportNoiseDropsServerErrors | mutation: every `uvicorn.error` record dropped | liveness | |
+
+## ReportRelease
+
+Promises (`apps/backend/api/error_reports/store.py` `save_event`, `facts.py` `release`, and the maintainers' tracker `src/db/store.ts` `saveOne` in derneuere/librephotos-errors; docs `user-guide/error-reporting.md`): a resolved issue reopens only on a build its resolve leaves out (`NoStaleReopen`); a fix that works, resolved in the release that ships it, is not reopened by the releases before it (`FixedReleaseQuiet`); a fix that did not help is noticed, also when the server updates within a day of the last report (`FailedFixNoticed`).
+
+| Action | Code |
+|---|---|
+| `Error` | the server raises the error; `save_event` counts it on a report of the last day, which with `PerReleaseRepeat` must have the same release, or makes a new report that `share_new_report` sends |
+| `Expire` | a day passes (`REPEAT_WINDOW`) |
+| `Update` | the server runs a newer build: a release, or a dev build (`dev+<commit>`) |
+| `Deliver` | the tracker ingests one sent event: records when it first saw the release, then decides whether a resolved issue reopens |
+| `Resolve` | a maintainer resolves the issue in the next release (newer than the newest release seen, `inNextRelease` and a plain resolve) or in a release not out yet (`inRelease`, inclusive) |
+
+Left out: plain `dev` and versions that do not parse, which never reopen; several servers. A dev build from before the fix that reports for the first time after the resolve reopens the issue once: the tracker orders dev builds by when it first saw them, not by their commits, so the promises speak of releases and of dev builds as the tracker saw them.
+
+Constants: `Builds` (in the order they were made), `DevBuilds`, `FixedFrom` (the first build with the fix), `FixWorks`, `MaxTick` (bounds the resolves), `PerReleaseRepeat`, `ReleaseAwareReopen`. Bounds: builds 1 to 4 with dev builds 2 and 3, the fix from 3 (release 4 ships it), two resolves.
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| ReportRelease | code, the fix did not help | ok | |
+| ReportReleaseFixed | code, the fix works | ok | |
+| ReportReleaseBefore | the code before 1.9.0 | FixedReleaseQuiet | |
+| ReportReleaseSharedRepeat | mutation: a repeat of any release | liveness | |
+| ReportReleaseReopenOnAny | mutation: the tracker reopens on any event | NoStaleReopen | |
 
 ## InstanceLock
 
@@ -119,12 +147,52 @@ Promise (`apps/backend/api/updates/stage.py` `stage_release`): a later try never
 
 ## FolderSwap
 
-Promise (`apps/backend/librephotos/updater.py` `apply_swap`): once nothing runs the swap any more, starting LibrePhotos starts a release (`StartsARelease`). Actions `R0` to `R2` are the renames, `Kill` ends the finisher between them, `UserStarts` starts the program folder's binary; with `Recover` a launcher outside the folder renames `librephotos-old` back first.
+Promises (`apps/backend/librephotos/updater.py` `apply_swap`, `rename_when_free`): once nothing runs the swap any more, starting LibrePhotos starts a release (`StartsARelease`); a file held in the folders for a moment (a virus scanner, a process still closing) does not fail the update (`UpdatesDespiteLock`); after the swap gives up, the release that ran before runs again (`GaveUpRunsOld`).
+
+| Action | Code |
+|---|---|
+| `Rename` | one attempt of `rename_when_free` in `apply_swap`'s loop: a `PermissionError` waits `RENAME_PAUSE_SECONDS` and tries again, the last of `Tries` attempts raises |
+| `Undo` | `apply_swap`'s `except` branch: each rename done is reversed through `rename_when_free` (`UndoTries` attempts), one that still fails is logged and the next one is tried |
+| `Launch` | `launch_release(request.old_dir)`: the new release after the swap, the old one after `_swap_or_restore` caught the failure |
+| `Lock` | something holds a file in the folders: the next 1 to `LockLen` attempts fail |
+| `Kill` | the finisher ends between two steps (logging off, a shutdown, a crash) |
+| `UserStarts` | the user starts the program folder's binary; with `Recover` a launcher outside the folder renames `librephotos-old` back first |
+
+Bounds: one hold; `Tries` stands for `RENAME_TRIES` (21 attempts, 10 seconds) at 3. Left out: errors other than `PermissionError`, which fail at once (the unit tests check that).
 
 | Config | Kind | Expected | Finding |
 |---|---|---|---|
 | FolderSwapCode | code | StartsARelease | 5 (open) |
 | FolderSwapFixed | model of the proposed fix | ok | |
+| FolderSwapLock | code, a hold shorter than the wait | ok | |
+| FolderSwapLockLong | code, a hold the undo outlasts | ok | |
+| FolderSwapLockOutlasts | code, a hold longer than both waits | StartsARelease | 5 (open) |
+| FolderSwapLockBrokenNoRetry | mutation: each rename tried once (the code before 1.9.0) | UpdatesDespiteLock | |
+| FolderSwapLockLongBrokenNoUndoRetry | mutation: the undo tried once | GaveUpRunsOld | |
+
+## SelfInstall
+
+Promises (`apps/backend/librephotos/self_install.py`; docs `installation/macos.md`): opened on its disk image, LibrePhotos puts itself into Applications without ever leaving a half-copied app there (`NeverHalf`), never moves the older LibrePhotos away while it runs (`OldIsClosed`) and keeps it as the way back (`OldIsKept`); wherever it is stopped, there is a LibrePhotos to open, in Applications or on the disk image (`SomethingToOpen`); the installed copy is opened once, also when macOS runs it from a read-only place (`OpensOnce`).
+
+| Action | Code |
+|---|---|
+| `Decide` | `_choose`: `next_step` with `instance_lock.acquire` |
+| `Agree` | `Place.ask`: a click on Install or Replace |
+| `CopyStarts`, `CopyEnds` | `copy_checked`: `ditto` into `<app>-installing`, `xattr -dr`, then `codesign --verify` |
+| `MoveOld`, `MoveNew` | `swap_in`: `updater.apply_swap`, or one rename |
+| `OpenNew` | `open_installed`: the lock is released, `open -n -a` with `LIBREPHOTOS_JUST_INSTALLED` |
+| `Eject` | `macos_app.eject_after_exit` |
+| `Kill`, `Again` | the program ends between two steps; the app on the disk image is opened again |
+| `StartOld`, `QuitOld` | the older LibrePhotos is opened (it needs the lock) and quit |
+
+Left out: an undone rename (`apply_swap` undoes its own), and an older LibrePhotos running with another data folder, which holds another lock and is found by `processes_in`. Bounds: 2 kills.
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| SelfInstallFirst, SelfInstallReplace | code | ok | |
+| SelfInstallBrokenNoLock | mutation: the lock is not held | OldIsClosed | |
+| SelfInstallBrokenInPlace | mutation: copied straight into place | NeverHalf | |
+| SelfInstallBrokenNoMark | mutation: opened without the mark | OpensOnce | |
 
 ## SecretKey
 
@@ -188,6 +256,23 @@ The row starts missing, empty or holding something that is not an id. `Checkers`
 |---|---|---|---|
 | UpdateCheckId | code | ok | |
 | UpdateCheckIdBroken | the obvious plain write | SentIsStored | |
+
+## UpdateCheckOptOut
+
+Promise (`apps/backend/api/updates/check.py` `update_check_counts`, `fetch_counted`; docs `installation/environment-variables.md`): a check that starts while **Count this server** is off sends no id to stats.librephotos.app (`OffSendsNoId`), and one that starts while it is on counts the server (`OnCounts`).
+
+| Action | Code |
+|---|---|
+| `Flip` | the **Count this server** switch posts `update_check_count`; the site settings view writes `UPDATE_CHECK_COUNT` |
+| `Read` | `update_check_counts()` reads `config.UPDATE_CHECK_COUNT`, constance's database row, on every check |
+| `Send` | stats.librephotos.app with the id, or github.com without it |
+
+The switch starts on (the constance default). `Cached` is the mutation: a copy of the switch each worker keeps from its start.
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| UpdateCheckOptOut | code | ok | |
+| UpdateCheckOptOutBroken | a per-worker copy of the switch | OffSendsNoId | |
 
 ## SwitchCache
 
@@ -277,6 +362,44 @@ The save writes and then looks for a job, the job ends and then reads the settin
 | ModelPickBrokenCachedSwitch | mutation: the worker answers from its copy of the switches | liveness PickArrives | |
 
 A model that cannot be fetched counts as tried: the job fails, and the next save or scan tries again. The model's own check inside `download_model` is part of the pass that picked it.
+
+## CaptionModelOnDemand
+
+Promise (`apps/backend/api/runtime/ml_models.py` `ask_for_captioning_model`): the captioning model is fetched only once somebody asked for a caption (`NotUnasked`), and then it arrives without asking again (`CaptionArrives`), also when Download Models is running for another model at that moment.
+
+| Action | Code |
+|---|---|
+| `Want`, `Start` | `GeneratePhotoCaption.post`, `GenerateCaptionsView` and `_start_captions` (`api/jobs/processing_status.py`): `ask_for_captioning_model` commits `CAPTIONS_ASKED_FOR`, then the download is queued unless one is |
+| `OtherNeed` | a scan or a save of the site settings finds another model missing |
+| `Begin`, `Pass`, `Finish`, `Recheck` | `download_models`, see [ModelPick](#modelpick); `_is_model_selected` reads the wish |
+
+A server that has the model when it is updated (`hadIt`) keeps it complete without a wish.
+
+| Config | Kind | Expected |
+|---|---|---|
+| CaptionModelOnDemand | code | ok |
+| CaptionModelOnDemandStartFirst | mutation: the download is queued before the wish is stored | liveness CaptionArrives |
+| CaptionModelOnDemandAlways | the code before 1.9.0: every server fetches it | NotUnasked |
+
+## TextModelRetry
+
+Promise (`apps/backend/api/directory_watcher/processing_jobs.py` `ocr_has_work`): on a server that cannot download the text recognition model, tags, search and faces never wait for it (`OthersGoOn`) and a failed download is not repeated by every scan (`QuietAfterAFailure`). Once the server reaches the internet or somebody puts the model in place, the text is read (`TextArrives`).
+
+| Action | Code |
+|---|---|
+| `Scan` | `_queue_followup_jobs` in `apps/backend/api/directory_watcher/scan_jobs.py`; an upload asks `ocr_has_work` as well |
+| `Tag` | the other jobs of the scan, behind `missing_models_prerequisites`, which leaves this model out |
+| `Download` | `download_models`, then `generate_ocr` |
+| `ByHand`, `Connect` | an admin copies the model, the internet comes back |
+
+`Pause` counts scans, `MODEL_DOWNLOAD_PAUSE` in `apps/backend/api/runtime/ml_models.py` is a time. Left out: **Extract** started by hand, which always tries the download.
+
+| Config | Kind | Expected |
+|---|---|---|
+| TextModelRetry | code | ok |
+| TextModelRetryEveryScan | mutation: the last failure is not looked at | QuietAfterAFailure |
+| TextModelRetryNever | mutation: the pause has no end | liveness TextArrives |
+| TextModelRetryOneChain | mutation: one chain for every model | OthersGoOn |
 
 ## SetupResume
 
@@ -390,6 +513,29 @@ Constants: `Route` (`"from17"`, `"from16"` through 1.7.0, `"skip17"` from 1.6.0 
 - 1.8.0 has to keep reading django-cryptography's format (`EncryptedFieldFormatBrokenNoLegacyRead`): a 1.7.0 container that still runs after the migration writes that format again, and nothing converts it later. A release that drops the old reader has to convert again first. Migration 0277 also imports that reader.
 - Left out: a Fernet token under a key in `SECRET_KEY_FALLBACKS` stays under that key (0277 converts only django-cryptography's format), as every other value Django signs with a fallback does; and a value no key decrypts, which stops the migration with the command that empties it (`api/tests/infra/test_encrypted_fields.py`).
 
+## UndecryptableField
+
+Promises (`apps/backend/api/models/encrypted_fields.py` `_from_database`, `_to_database`): loading a row whose stored secret `SECRET_KEY` does not decrypt never fails, so sign-in and lists keep working after the key changed (`LoadsNeverFail`); until someone enters a new value, the stored secret stays the one saved, so starting with the key it was saved with brings it back (`NoSilentLoss`). One stored value, two keys.
+
+| Action | Code |
+|---|---|
+| `ChangeKey` | LibrePhotos restarts with another `SECRET_KEY` (a lost `secret.key`, a new `SECRET_KEY` variable) or the old one again |
+| `Load` | `from_db_value` -> `_from_database`: the plaintext, or for a value no key decrypts an empty `UndecryptableText` holding the stored bytes and one warning per field (`_warn_undecryptable`) |
+| `Save` | a save that does not assign the field: `_to_database` writes an `UndecryptableText`'s stored bytes back, anything else encrypted under `SECRET_KEY` |
+| `Drop` | the request or task ends without saving |
+| `Assign` | a new value entered and saved |
+
+| Configuration | Kind | Expected |
+|---|---|---|
+| UndecryptableField | code | ok |
+| UndecryptableFieldBefore | mutation: loading raises (the code before 1.9.0) | LoadsNeverFail |
+| UndecryptableFieldBrokenSavesEmpty | mutation: the empty value is encrypted again on save | NoSilentLoss |
+
+- `EmailConfig.is_configured` is False while its secret is an `UndecryptableText`, so no mail is sent with an empty password; `email_is_configured` logs the warning it logged before for the `BadSignature`. Likewise `nextcloud.server_address.connect` raises `AppPasswordUndecryptable` before contacting Nextcloud, and the scan job fails with that message as a warning. Both only refuse to use the value; neither writes it, so no step of the model changes.
+- Left out: a full save that races an `Assign` (Django's usual last-save-wins for every field) and migration 0277, which reads the column itself and still stops on such a value (`EncryptedFieldFormat`).
+
+Last confirmed against the code at 403458d0c plus the PR that added it.
+
 ## SidecarSupervisor
 
 Promise (`apps/backend/api/runtime/supervisor.py`): one process serves a sidecar's port however many were started (`OneServes`), and once nobody switches, clicks or crashes any more, the sidecar runs when its feature is on and no process of it is left when it is off (`FollowsSwitch`).
@@ -472,7 +618,7 @@ Promises (`apps/backend/librephotos/web_port.py`, `standalone.py` `run_server`):
 
 ## StartFailure
 
-Promises (`apps/backend/librephotos/standalone.py` `end_failed_start`, `Startup`; `startup_page.py`): an open start-up page ends in the app or in a clear state, also when the process dies (`PageEnds`); a click on LibrePhotos shows it or starts it, whatever the last start did (`ClickEnds`), and never two at a time (`OneAtATime`); the page does not say that LibrePhotos is closed while it runs (`NoFalseAlarm`), and a page in front says why a start failed (`SaysWhy`).
+Promises (`apps/backend/librephotos/standalone.py` `end_failed_start`, `Startup`; `startup_page.py`): an open start-up page ends in the app or in a clear state, also when the process dies (`PageEnds`); a click on LibrePhotos shows it or starts it, whatever the last start did (`ClickEnds`), and never two at a time (`OneAtATime`); the page does not say that LibrePhotos is closed while it runs (`NoFalseAlarm`), and a page in front says why a start failed (`SaysWhy`). How the page looks (its styles and fonts) is not modelled: no step reads it.
 
 | Action | Code |
 |---|---|
@@ -569,7 +715,7 @@ Promise (`apps/backend/api/updates/install.py` `Installer._begin`, `api/updates/
 
 ## QuitSignal
 
-Promises (`apps/backend/librephotos/macos_app.py` `quit_on_signal`, `standalone.py` `Startup`): SIGTERM quits (`QuitHappens`), and a click on the app at the same moment never leaves the menu bar hanging (`NotStuck`, `MenuBarAnswers`).
+Promises (`apps/backend/librephotos/quit_signals.py` `quit_on_signal`, `standalone.py` `Startup`): SIGTERM quits (`QuitHappens`), and a click on the app at the same moment never leaves the menu bar hanging (`NotStuck`, `MenuBarAnswers`).
 
 | Action | Code |
 |---|---|
@@ -581,6 +727,63 @@ Promises (`apps/backend/librephotos/macos_app.py` `quit_on_signal`, `standalone.
 |---|---|---|
 | QuitSignal | code | ok |
 | QuitSignalBrokenHandlerQuits | mutation: the Python handler quits too; CI's Mac hung on it | NotStuck |
+
+## PortShare
+
+Promises (`apps/backend/librephotos/web_port.py` `listen`, `Claim.hold_own_address`; `home_network.py` `HomeNetwork`), on Linux: letting other devices in never fails because this computer's own address holds the port (`OthersGetIn`), and two LibrePhotos never hold the same port (`OneProgramPerPort`).
+
+| Action | Code |
+|---|---|
+| `Claim` | `web_port.listen` without `SO_REUSEPORT`, the next port when somebody has this one |
+| `Hold` | `Claim.hold_own_address` sets `SO_REUSEPORT` on the socket that has the port |
+| `Open`, `Close` | `HomeNetwork.open` binds `0.0.0.0` with `SO_REUSEPORT`; `HomeNetwork.close` |
+| `Quit` | the program ends |
+
+Constants: 2 programs, 2 ports, `MaxOpens` = 3, `ShareClaim`, `ShareHeld`. Left out: a program of somebody else that shares a port too; Linux only lets sockets of the same user share one.
+
+| Config | Kind | Expected |
+|---|---|---|
+| PortShare | code | ok |
+| PortShareBrokenClaim | mutation: the claim shares the port already | OneProgramPerPort |
+| PortShareBrokenNotHeld | mutation: the claimed socket never shares it | OthersGetIn |
+
+## LinuxTray
+
+Promises (`apps/backend/librephotos/linux_tray.py` `Icon`): a panel that starts or restarts at any moment gets the icon (`IconShows`), and Quit ends the icon's loop (`QuitEnds`).
+
+| Action | Code |
+|---|---|
+| `Connect`, `First`, `Second` | `Icon.run` opens the connection, `Icon._introduce` sends `AddMatch`, then `RegisterStatusNotifierItem` |
+| `Check`, `Interrupted`, `Appeared` | the `while` of `Icon.run`, `ReceiveStopped`, `Icon._handle` on `NameOwnerChanged` |
+| `PanelStarts`, `PanelEnds` | the owner of `org.kde.StatusNotifierWatcher` comes and goes |
+| `StopSets`, `StopReads`, `StopInterrupts` | `Icon.stop` on another thread |
+
+Constants: `MaxPanels` = 2, `ListenFirst`, `Interrupts`. Left out: what the menu sends and gets, a bus that goes away (`ConnectionError` ends the loop).
+
+| Config | Kind | Expected |
+|---|---|---|
+| LinuxTray | code | ok |
+| LinuxTrayBrokenRegisterFirst | mutation: registers before it listens | IconShows |
+| LinuxTrayBrokenOnlyFlag | mutation: stop sets only its flag | QuitEnds |
+
+## LinuxInstall
+
+Promises (`apps/backend/linux/install.sh`): whatever interrupts an installation, a whole release stays on the disk (`AlwaysARelease`); after Ctrl+C or a logout it is the program folder (`SignalKeepsProgram`); an installation that ends has the new release, with its checksum checked (`DoneIsNew`).
+
+| Action | Code |
+|---|---|
+| `Run`, `Download`, `CheckSum` | `main`: the script starts, possibly again, downloads and checks |
+| `Clear`, `Aside`, `Place` | `put_in_place`: remove `librephotos-old`, rename the program to it, rename the new one into place |
+| `Signal` | Ctrl+C, a closed terminal, a failed command: the `EXIT` trap runs `clean_up` |
+| `Cut` | the power goes or `kill -9`: nothing runs |
+
+Constants: `MaxRuns` = 3, `PutsBack`, `KeepsWithoutProgram`. After `Cut` between `Aside` and `Place` there is no program folder until the script runs again. Updating in the app is [FolderSwap](#folderswap).
+
+| Config | Kind | Expected |
+|---|---|---|
+| LinuxInstall | code | ok |
+| LinuxInstallBrokenNoPutBack | mutation: `clean_up` does not put the old release back | SignalKeepsProgram |
+| LinuxInstallBrokenClears | mutation: `librephotos-old` is removed although there is no program folder | AlwaysARelease |
 
 ## AppWindowMac
 
@@ -603,6 +806,26 @@ Constants: `MaxOpens` clicks; `Reuse` (`present` shows the window it has), `EndG
 | AppWindowMac | code | ok |
 | AppWindowMacBrokenNoReuse | mutation `Reuse = FALSE`: each Open makes a window | OneWindow |
 | AppWindowMacBrokenNoEndGuard | mutation `EndGuard = FALSE`: an Open clicked just before Quit opens the window again | QuitLeavesNoWindow |
+
+## AppWindowMacPasswords
+
+Promises (`apps/backend/librephotos/macos_window.py` `CocoaScreen.passwords_wanted`, `open_passwords`): the key in a password field asks macOS for its Passwords list only while the window is in front with a LibrePhotos page (`NeverStray`); a double click asks once (`OneAtATime`); every press is answered, so the key works again (`KeyWorksAgain`).
+
+| Action | Code |
+|---|---|
+| `Press` | the page's message: `passwords_wanted` sets `passwords_due` and starts `AppHelper.callLater` |
+| `Fire` | `open_passwords` after `PASSWORDS_DELAY`: clears `passwords_due`, looks at the window again, sends the command |
+| `ListCloses` | a login was picked or the list was closed; macOS owns the list |
+| `Leave`, `Return` | another app, another window, Cmd+W or Quit takes the front, and gives it back |
+| `Navigate` | the window goes to another origin, or back |
+
+Constants: `MaxPresses` presses; `Guard` (`passwords_due`), `Recheck` (the conditions in `open_passwords`). Left out: what macOS fills in, which LibrePhotos never sees before the field has it.
+
+| Config | Kind | Expected |
+|---|---|---|
+| AppWindowMacPasswords | code | ok |
+| AppWindowMacPasswordsBrokenNoGuard | mutation `Guard = FALSE`: a double click asks twice | OneAtATime |
+| AppWindowMacPasswordsBrokenNoRecheck | mutation `Recheck = FALSE`: the list opens over another app or page | NeverStray |
 
 ## AppWindowWindows
 
@@ -647,6 +870,8 @@ Constants: `MaxOpens` clicks, `MaxLaunch` browser starts; `RecordAtLaunch`, `Rec
 Email settings are not modelled: each save is one `UPDATE` of the columns it was sent (`save(update_fields=...)` in `api/serializers/email_config.py`), and since 1.8.0 the card sends only the fields the admin changed (`changedSettings` in `apps/frontend/src/components/settings/EmailSettings.tsx`, rebased on the server's values when they change), so two admins saving different fields keep both. Every email reads the row when it is sent (`DynamicEmailBackend`). The other site settings are one row each, written by one `UPDATE` and read from the database on every use; only the feature switches have a copy per process (SwitchCache), and only a setting's first read writes (SettingDefault).
 
 The SQLite backend's query compiler (`apps/backend/librephotos/sqlite_backend/compiler.py`) is not modelled: since 1.8.0 it writes an `IN` list longer than a quarter of SQLite's bound-variable limit as one JSON array read through `json_each`, instead of one variable per value. That changes how the statement is written, not which rows it reads or writes, nor when or in which transaction (`api/tests/infra/test_sqlite_long_in_lists.py` compares a long list with a short one).
+
+How the backend serves its static files is not modelled: since 1.8.0 `production.py` puts WhiteNoise right after `SecurityMiddleware` and serves `STATIC_URL` (`/api/static/`) from `STATIC_ROOT`, which the entrypoint's `collectstatic` fills before uvicorn starts. WhiteNoise only reads those files, and no request writes or orders anything there.
 
 The commands `clear_cache`, `createadmin` and `createuser` are one statement each on data nobody else writes at that moment. The record of a moved standalone install is written once, whole, and read at the next start.
 

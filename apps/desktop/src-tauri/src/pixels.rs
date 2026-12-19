@@ -47,9 +47,13 @@ pub fn fit(w: u32, h: u32, bw: u32, bh: u32) -> (u32, u32) {
 pub const FULL_MAX_PIXELS: u64 = 120_000_000;
 
 pub fn full_box(w: u32, h: u32) -> (u32, u32) {
+    box_within(w, h, FULL_MAX_PIXELS)
+}
+
+pub fn box_within(w: u32, h: u32, most: u64) -> (u32, u32) {
     let px = w as u64 * h as u64;
-    let s = if px > FULL_MAX_PIXELS {
-        (FULL_MAX_PIXELS as f64 / px as f64).sqrt()
+    let s = if px > most {
+        (most as f64 / px as f64).sqrt()
     } else {
         1.0
     };
@@ -145,6 +149,18 @@ impl Pixels {
     }
 
     pub fn encode_jpeg_rust(&self, quality: u8) -> Result<Encoded, String> {
+        self.encode_jpeg_sampled(quality, jpeg_encoder::SamplingFactor::R_4_2_0)
+    }
+
+    pub fn encode_jpeg_full_chroma(&self, quality: u8) -> Result<Encoded, String> {
+        self.encode_jpeg_sampled(quality, jpeg_encoder::SamplingFactor::R_4_4_4)
+    }
+
+    fn encode_jpeg_sampled(
+        &self,
+        quality: u8,
+        sampling: jpeg_encoder::SamplingFactor,
+    ) -> Result<Encoded, String> {
         if self.width > 65535 || self.height > 65535 {
             return Err("image too large for JPEG".into());
         }
@@ -156,7 +172,7 @@ impl Pixels {
         };
         let mut out = Vec::with_capacity(self.data.len() / 8 + 4096);
         let mut enc = jpeg_encoder::Encoder::new(&mut out, quality);
-        enc.set_sampling_factor(jpeg_encoder::SamplingFactor::R_4_2_0);
+        enc.set_sampling_factor(sampling);
         enc.encode(&self.data, self.width as u16, self.height as u16, ct)
             .map_err(|e| e.to_string())?;
         Ok(Encoded {

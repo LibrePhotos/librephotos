@@ -38,7 +38,7 @@ EDITED_ELSEWHERE = "The photo's edit was saved somewhere else since you opened i
 SOURCE_CACHE_CONTROL = "private, no-cache"
 
 
-def _owned_photo(request: Request, photo_id: uuid.UUID) -> Photo:
+def owned_photo(request: Request, photo_id: uuid.UUID) -> Photo:
     photos = Photo.objects.owned_by(request_user(request)).select_related(
         "main_file", "thumbnail"
     )
@@ -74,7 +74,7 @@ class PhotoEditView(APIView):
         responses={200: PhotoEditStateSerializer},
     )
     def get(self, request: Request, photo_id: uuid.UUID) -> Response:
-        return _state(_owned_photo(request, photo_id))
+        return _state(owned_photo(request, photo_id))
 
     @extend_schema(
         operation_id="photo_edit_update",
@@ -97,7 +97,7 @@ class PhotoEditView(APIView):
         },
     )
     def put(self, request: Request, photo_id: uuid.UUID) -> Response:
-        photo = _owned_photo(request, photo_id)
+        photo = owned_photo(request, photo_id)
         data = parse_body(request, PhotoEditUpdateRequest)
         try:
             renditions.save_edit(
@@ -128,7 +128,7 @@ class PhotoEditView(APIView):
         responses={204: None},
     )
     def delete(self, request: Request, photo_id: uuid.UUID) -> Response:
-        renditions.reset_edit(_owned_photo(request, photo_id))
+        renditions.reset_edit(owned_photo(request, photo_id))
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -155,7 +155,7 @@ class PhotoEditSourceView(APIView):
         },
     )
     def get(self, request: Request, photo_id: uuid.UUID) -> HttpResponseBase:
-        photo = _owned_photo(request, photo_id)
+        photo = owned_photo(request, photo_id)
         main_file = photo.main_file
         etag = (
             f'"{main_file.hash if main_file else ""}-{photo.local_orientation}'

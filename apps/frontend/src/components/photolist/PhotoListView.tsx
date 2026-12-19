@@ -16,7 +16,7 @@ import { useAccessToken } from "../../api_client/auth/hooks";
 import { mediaUrl } from "../../api_client/media/mediaUrl";
 import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks";
 import { PAGE_GUTTER_PX, TOP_MENU_HEIGHT } from "../../uiConstants";
-import { formatDateForPhotoGroups, type GroupNote } from "../../util/util";
+import { formatDateForPhotoGroups, isDatedGroup, type GroupNote } from "../../util/util";
 import { whenIdle } from "../common/lazyWithPreload";
 import type { ListFailure } from "../common/useListFailure";
 import { useDemoSite } from "../demo/useDemoSite";
@@ -38,6 +38,7 @@ import { PhotoListSelectionBar } from "./PhotoListSelectionBar";
 import { PhotoListToolbar } from "./PhotoListToolbar";
 import classes from "./PhotoListView.module.css";
 import { isSizeSort } from "./photoSort";
+import type { TimelineShowsSection } from "./TimelineShowsSection";
 import { TopRightOverlay } from "./TopRightOverlay";
 import { usePhotoListAlbumCover } from "./usePhotoListAlbumCover";
 import { usePhotoListClick } from "./usePhotoListClick";
@@ -136,6 +137,8 @@ type Props = Readonly<{
   // the current selection (from the route's `?media` param) — passing it keeps
   // the memoized grid re-rendering when the filter changes.
   mediaType?: MediaType;
+  countsVideos?: boolean;
+  timelineShows?: React.ComponentProps<typeof TimelineShowsSection>;
   // Extra controls for the header's right-hand toolbar, before the display
   // options (the main timeline's Filter button). Shown even when the view is
   // empty, so a filter that matches nothing can always be changed back, and on
@@ -245,8 +248,10 @@ function PhotoListViewComponent({
   photosetQuery,
   trashSnapshot,
   mediaType,
+  countsVideos = false,
   headerActions,
   headerMenu,
+  timelineShows,
   filterBar,
   banner,
   slideshow = false,
@@ -285,6 +290,11 @@ function PhotoListViewComponent({
   const photos = useMemo(
     () => (isDateView && isDateGroupList(photoset) ? formatDateForPhotoGroups(photoset, groupNote) : photoset),
     [isDateView, photoset, groupNote]
+  );
+
+  const numDatedDays = useMemo(
+    () => (isDateView && isDateGroupList(photoset) ? photoset.filter(isDatedGroup).length : undefined),
+    [isDateView, photoset]
   );
 
   const idx2hashRef = useRef(idx2hash);
@@ -341,6 +351,7 @@ function PhotoListViewComponent({
               <DefaultHeader
                 loading={isLoading}
                 numPhotosetItems={photos.length || 0}
+                numDatedDays={numDatedDays}
                 numPhotos={getNumPhotos()}
                 title={title}
                 titleBadge={titleBadge}
@@ -351,7 +362,7 @@ function PhotoListViewComponent({
                 sizeCap={sizeSortCap(sort, getNumPhotos(), sortTotal)}
                 hasEmptyState={!!emptyStateConfig && !isFirstTimeSetup}
                 isPublic={isPublic}
-                countsVideos={mediaType === "videos" || location.pathname.startsWith("/videos")}
+                countsVideos={countsVideos || mediaType === "videos" || location.pathname.startsWith("/videos")}
                 titleOrder={titleOrder}
                 filterHint={mediaType === undefined ? undefined : <MediaTypeHint />}
                 oldestFirst={pageOrSettingOldestFirst(photoOrder, preferences.photoOrder, sort, isDateView)}
@@ -366,6 +377,7 @@ function PhotoListViewComponent({
                       mediaFilter={mediaType !== undefined}
                       preferences={preferences}
                       photoOrder={photoOrder}
+                      timelineShows={timelineShows}
                       selectMode={
                         selectable
                           ? {

@@ -32,3 +32,30 @@
     transition: none;
   }
 }
+
+.advanced {
+  display: flex;
+  flex-direction: column;
+  margin-left: 24px;
+}
+
+.part {
+  margin-top: var(--mantine-spacing-xl);
+  padding-top: var(--mantine-spacing-xl);
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+.advanced > [data-settings-section] {
+  gap: 0;
+}
+
+.hide {
+  align-self: flex-start;
+  margin-top: var(--mantine-spacing-xl);
+}
+
+@media (max-width: 35.99em) {
+  .advanced {
+    margin-left: 0;
+  }
+}

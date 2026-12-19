@@ -1,8 +1,18 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/routes/**/*.{ts,tsx}", "eslint.config.test.mjs", "prettier.config.cjs"],
-  "project": ["src/**/*.{ts,tsx}", "*.{ts,mjs,cjs}"],
-  "ignore": ["e2e/**"],
-  "ignoreDependencies": ["vitest", "jsdom"],
-  "ignoreBinaries": ["lint"]
+  "workspaces": {
+    "apps/frontend": {
+      "entry": ["src/routes/**/*.{ts,tsx}", "eslint.config.test.mjs", "prettier.config.cjs"],
+      "project": ["src/**/*.{ts,tsx}", "*.{ts,mjs,cjs}"],
+      "ignore": ["e2e/**"],
+      "ignoreDependencies": ["jsdom", "lint-staged", "vitest"],
+      "ignoreBinaries": ["lint"]
+    },
+    "packages/photo-editor": {
+      "entry": [],
+      "project": ["src/**/*.{ts,tsx}"],
+      "ignoreDependencies": ["@librephotos/api-client", "@tabler/icons-react", "@types/react", "i18next", "react-i18next", "vitest", "zod"]
+    }
+  },
+  "ignoreWorkspaces": [".", "apps/mobile", "packages/api-client", "packages/local-db"]
 }

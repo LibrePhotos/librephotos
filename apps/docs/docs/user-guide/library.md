@@ -61,15 +61,23 @@ In the **Scan library** row, click **Scan** to scan your configured scan directo
 
 The scan imports images, videos, RAW files and XMP sidecars. Any other file in your folders, such as an editor sidecar (`.pp3`, `.aae`) or `Thumbs.db`, is skipped and does not count as an error. The `.json` files of a Google Takeout export are read for the date, location and description of their photo and are not photos themselves (see [Importing a Google Takeout export](./google-takeout.md)). <Since version="1.4.0" /> Up to 1.3.0 they were skipped too. A file that looks like a photo or video but cannot be read, such as an empty `.jpg` or one whose header is damaged, is still listed in the scan job's errors (see [Job System](./job-system.md)). <Since version="1.7.0" /> An EPS file (`.eps`, Encapsulated PostScript) is skipped like any other file that is not a photo: only [Ghostscript](https://www.ghostscript.com) can draw one, and neither the Docker images nor the Windows app include it. Up to 1.6.0 an EPS file was taken as a photo and then failed its thumbnails on every scan. A server you run from source with Ghostscript on its `PATH` still imports them.
 
-<Since version="1.8.0" /> A Windows Metafile (`.wmf`, `.emf`) is skipped the same way on Linux, where nothing can draw one; the Windows app still imports them. A photo LibrePhotos cannot decode at all, such as one already imported from such a file or a damaged HEIC, gets a warning in the log instead of an error report each time its thumbnail is tried, and so does a thumbnail that cannot be read when faces are looked for or its aspect ratio is measured. Up to 1.7.0 each try saved an error report. A Windows Metafile that 1.7.0 or earlier imported on Linux stays in the library as a tile without a picture: delete it in LibrePhotos, and a later scan does not take it again.
+<Since version="1.8.0" /> A Windows Metafile (`.wmf`, `.emf`) is skipped the same way on Linux, where nothing can draw one; the Windows app still imports them. A photo LibrePhotos cannot decode at all, such as one already imported from such a file or a damaged HEIC, gets a warning in the log instead of an error report each time its thumbnail is tried, and so does a thumbnail that cannot be read when faces are looked for or its aspect ratio is measured. Up to 1.7.0 each try saved an error report. <Since version="1.9.0" /> A RAW file the RAW decoder cannot read (a camera it does not know yet, a damaged file) gets the same warning, naming the decoder's reason, instead of an error report. A Windows Metafile that 1.7.0 or earlier imported on Linux stays in the library as a tile without a picture: delete it in LibrePhotos, and a later scan does not take it again.
 
 <Since version="1.8.0" /> An empty file (0 bytes) is never imported, whatever its extension: one that looks like a photo, a video or a sidecar, such as an empty `.dng`, `.cr3` or `.xmp`, is rejected and listed in the scan job's errors, like an empty `.jpg`. Up to 1.7.0 an empty RAW file or XMP sidecar was imported by its extension alone.
 
+<Since version="1.9.0" /> A QuickTime video (`.mov`) in the classic layout, with its media data first and the movie description at the end and no file type header at the start, as older digital cameras write them, is imported as a video. LibrePhotos follows the file's structure to the movie description, so a damaged file that only has a `.mov` extension, or a QuickTime file with only a sound track, is still not taken for a video. A few bytes or zeros after the movie description, as some cameras and copy tools leave, are allowed. Up to 1.8.0 such a video was not imported: the scan job listed it with the error "No valid files in group".
+
 A **Scan** processes new and changed files, and also every photo whose metadata could not be read last time (for example because the exif service was restarting or timed out): such a photo is listed in the job's errors, and the next scan reads it again, even though the file has not changed. <Since version="1.4.0" /> Up to 1.3.0, only a **Rescan** read those photos again; after the update, the first **Scan** also reads the photos earlier scans left without metadata.
 
-<Since version="1.4.0" /> A folder LibrePhotos is not allowed to read, such as a `lost+found` folder owned by root or a NAS recycle bin, is skipped and the rest of the library is still scanned. The scan then finishes as a partial failure and its job lists the folder with the reason. Because the photos in that folder were not looked at, that scan does not check for [missing photos](./missing-photos.md). If the scan directory itself cannot be read, the scan fails.
-
 To re-process all existing photos, open the dropdown next to **Scan** (the chevron) and choose **Rescan**.
+
+### Folders that are always left out {#system-folders}
+
+<Since version="1.9.0" /> A NAS and Windows make folders of their own in a photo folder: small copies of your photos, a recycle bin, older versions. LibrePhotos never looks into these, whatever **Skip patterns** says: `@eaDir`, `#recycle` and `#snapshot` (Synology), `@Recycle`, `@Recently-Snapshot` and `@__thumb` (QNAP), `$RECYCLE.BIN` and `System Volume Information` (Windows). An admin can leave out more with [Skip patterns](./settings/admin-area.md#site-settings).
+
+### Folders that cannot be read {#unreadable-folders}
+
+<Since version="1.4.0" /> A folder LibrePhotos is not allowed to read, such as a `lost+found` folder owned by root or a NAS recycle bin, is skipped and the rest of the library is still scanned. The scan then finishes as a partial failure and its job lists the folder with the reason. Because the photos in that folder were not looked at, that scan does not check for [missing photos](./missing-photos.md). If the scan directory itself cannot be read, the scan fails.
 
 ### Library folders {#library-folders}
 
@@ -81,7 +89,7 @@ A folder that cannot be read right now, such as one on a disk that is unplugged,
 
 ### Photos on an external drive {#external-drive}
 
-<Since version="1.8.0" /> This is for the [Windows](../installation/windows-standalone.md) and [Mac](../installation/macos.md) program. You can leave the drive with your photos unplugged. You can still look through your photos and search them, see [The drive with your photos is not connected](./viewing-photos.md#drive-not-connected).
+<Since version="1.8.0" /> This is for the [Windows](../installation/windows-standalone.md) and [Mac](../installation/macos.md) program. You can leave the drive with your photos unplugged. You can still look through your photos and search them, see [The drive with your photos is not connected](./photo-viewer.md#drive-not-connected).
 
 **When you plug the drive in**, LibrePhotos notices it after a few seconds and scans it once for new photos. You do not have to click anything. The progress is the one of every scan. It also scans the drive when the program starts and the drive is connected. After a scan it waits five minutes before the next one, so a loose cable does not start one scan after another.
 
@@ -264,7 +272,7 @@ then set the path inside the container in `librephotos.env` and restart with `do
 nextcloudCaBundle=/certs/nextcloud-ca.pem
 ```
 
-**Windows standalone:** save the file anywhere on the PC, for example `C:\LibrePhotos\nextcloud-ca.pem`, and start LibrePhotos from a small `.cmd` file next to `librephotos.exe` that sets the variable (the same way [Using another port](../installation/windows-standalone.md#using-another-port) moves a service):
+**Windows standalone:** save the file anywhere on the PC, for example `C:\LibrePhotos\nextcloud-ca.pem`, and start LibrePhotos from a small `.cmd` file next to `librephotos.exe` that sets the variable (the same way [Using another port](../installation/windows-administrators.md#using-another-port) moves a service):
 
 ```bat
 @echo off
@@ -339,7 +347,7 @@ LibrePhotos runs several background ML services. Administrators can monitor and 
 | **image_captioning** | Image caption generation |
 | **exif** | EXIF metadata extraction |
 | **tags** | Things and semantic-search embeddings (OpenCLIP); always runs, because search needs it |
-| **ocr** | [Text recognition](./text-recognition.md); only started while a Text recognition (OCR) model is selected in Site settings |
+| **ocr** | [Text recognition](./text-recognition.md); not started while the Text recognition (OCR) model in Site settings is **None** |
 
 For each service, you can:
 
@@ -434,6 +442,11 @@ python manage.py rehash_files
 # wrongly ("0" for anything faster than about 1/2000 s, "1/1000" for 1/1250 to
 # 1/2000 s, "5/2" for 2.5 s); only that tag is read (--dry-run only counts)
 python manage.py refresh_exposure_time
+
+# Measure the sharpness and the relative size of the faces found before 1.9.0,
+# from their thumbnails and boxes, without the face service; --user <name> for
+# one library. The Measure Faces upgrade task does it once after the update
+python manage.py measure_faces
 
 # Queue the automatic tasks an update left (the Admin Area's Finish the
 # upgrade card), each once; the Docker image and the Windows app run it at start

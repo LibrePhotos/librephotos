@@ -58,6 +58,15 @@ export const useDeletePersonGroupMutation = (options: MutationErrorOptions = {})
   });
 };
 
+export const useRefreshPersonGroups = (personId: number | string) => {
+  const queryClient = useQueryClient();
+  return async () => {
+    const person = await endpoints.fetchPerson(apiClient, personId);
+    void queryClient.invalidateQueries({ queryKey: albumKeys.peopleAlbums() });
+    return person.group_ids ?? [];
+  };
+};
+
 type SetPersonGroupsParams = { personId: string; groupIds: number[] };
 
 /** Put a person in exactly these groups: the people lists, the counts and the face dashboard follow. */

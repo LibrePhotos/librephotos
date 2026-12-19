@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { useTranslation } from "react-i18next";
@@ -73,6 +73,7 @@ export function ViewerTopBar({
   onClose,
   onToggleInfo,
   infoOpen,
+  actions,
   testID = "viewer-top-bar",
 }: {
   title: string;
@@ -81,6 +82,7 @@ export function ViewerTopBar({
   onClose: () => void;
   onToggleInfo: () => void;
   infoOpen: boolean;
+  actions?: ReactNode;
   testID?: string;
 }) {
   const { t } = useTranslation();
@@ -93,7 +95,8 @@ export function ViewerTopBar({
         left: 0,
         right: 0,
         paddingTop: topInset,
-        paddingHorizontal: 4,
+        paddingLeft: 8,
+        paddingRight: 12,
         paddingBottom: 6,
         flexDirection: "row",
         alignItems: "center",
@@ -103,15 +106,16 @@ export function ViewerTopBar({
     >
       <ChromeButton testID="viewer-close" icon="back" label={t("common.close")} onPress={onClose} />
       <View style={{ flex: 1 }}>
-        <Text numberOfLines={1} style={{ color: ON_SCRIM, fontWeight: "700", fontSize: 15 }}>
+        <Text numberOfLines={1} style={{ color: ON_SCRIM, fontWeight: "600", fontSize: 17 }}>
           {title}
         </Text>
         {subtitle ? (
-          <Text numberOfLines={1} style={{ color: "rgba(255,255,255,0.75)", fontSize: 12 }}>
+          <Text numberOfLines={1} style={{ color: "rgba(255,255,255,0.7)", fontSize: 13 }}>
             {subtitle}
           </Text>
         ) : null}
       </View>
+      {actions}
       <ChromeButton
         testID="viewer-info"
         icon="info"

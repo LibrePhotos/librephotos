@@ -1,10 +1,5 @@
 name: api-client
 
-# packages/api-client is shared by the web app (compiled from source) and the
-# mobile app (npm workspace). Its tooling follows apps/frontend: same
-# TypeScript, ESLint and vitest majors; formatting is checked by
-# lint-frontend.yml (`yarn format:check` covers this package).
-#
 # This job tests the package against the root lockfile, i.e. the mobile app's
 # zod, React and React Query; lint-frontend.yml runs the same tests against the
 # web app's. scripts/check-shared-deps.mjs keeps both inside the peer ranges.
@@ -47,7 +42,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   api-client:
@@ -67,8 +62,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '26'
-          cache: npm
-          cache-dependency-path: package-lock.json
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.npm
+          key: npm-root-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: npm-root-${{ runner.os }}-
       # The package's peer ranges against the zod, React and React Query the web
       # and mobile apps install (no install needed). lint-frontend.yml runs it too.
       - name: shared dependency versions

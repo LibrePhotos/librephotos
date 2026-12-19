@@ -11,11 +11,13 @@ const mockDisk = {
   files: new Map<string, Uint8Array>(),
   modified: new Map<string, number>(),
   sent: [] as Sent[],
+  opened: [] as string[],
   answer: (_req: Sent): Answer => ({ status: 500, body: "" }),
   afterRead: (): void => undefined,
 };
 
 jest.mock("expo-file-system", () => ({
+  FileMode: { ReadOnly: "r" },
   Paths: { cache: "file:///cache" },
   File: class {
     uri: string;
@@ -40,7 +42,8 @@ jest.mock("expo-file-system", () => ({
     delete() {
       mockDisk.files.delete(this.uri);
     }
-    open() {
+    open(mode?: string) {
+      mockDisk.opened.push(`${this.uri} ${mode ?? "rw"}`);
       const bytes = mockDisk.files.get(this.uri) ?? new Uint8Array(0);
       return {
         offset: 0,
@@ -147,6 +150,7 @@ beforeEach(() => {
   mockDisk.files.clear();
   mockDisk.modified.clear();
   mockDisk.sent = [];
+  mockDisk.opened = [];
   mockDisk.answer = (req) => server.handle(req);
   mockDisk.afterRead = () => undefined;
 });
@@ -182,6 +186,12 @@ describe("expo upload transport", () => {
     expect(result).toEqual({ uploadId: "u1", md5: md5Of(bytes) });
     expect(server.md5("u1")).toBe(md5Of(bytes));
     expect([...mockDisk.files.keys()]).toEqual([SOURCE]);
+  });
+
+  it("reads the photo without asking to write it, which Android refuses for another app's photo", async () => {
+    place(fileOf(10));
+    await transport().uploadFile(input());
+    expect(mockDisk.opened).toEqual([`${SOURCE} r`]);
   });
 
   it("resumes from the stored offset and still checksums the whole file", async () => {

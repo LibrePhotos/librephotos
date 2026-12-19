@@ -63,7 +63,7 @@ class FinderTest(SimpleTestCase):
 class NoFileManagerTest(SimpleTestCase):
     def test_another_system_says_so(self):
         with (
-            patch.object(file_manager.sys, "platform", "linux"),
+            patch.object(file_manager.sys, "platform", "freebsd14"),
             self.assertRaises(OSError),
         ):
             file_manager.show_files(["/photos/1.jpg"])

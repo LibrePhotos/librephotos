@@ -31,6 +31,11 @@ class UserSettingDefaultsTest(TestCase):
         self.assertEqual(1, defaults["min_samples"])
         self.assertNotEqual([], json.loads(defaults["datetime_rules"]))
 
+    def test_the_standard_time_zone_is_the_one_a_new_account_gets(self):
+        create_test_user(is_admin=True, default_timezone="Asia/Tokyo")
+
+        self.assertEqual("Asia/Tokyo", self.defaults()["default_timezone"])
+
     def test_signed_in_users_only(self):
         answer = APIClient().get("/api/user-setting-defaults/")
         self.assertEqual(401, answer.status_code)

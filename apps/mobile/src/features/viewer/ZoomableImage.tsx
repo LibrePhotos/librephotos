@@ -38,7 +38,10 @@ export function ZoomableImage({
   width,
   height,
   onTap,
+  onLongPress,
+  onPressOut,
   overlay,
+  overlayInteractive,
   onZoomChange,
   onProgress,
   onLoad,
@@ -56,12 +59,15 @@ export function ZoomableImage({
   width: number;
   height: number;
   onTap?: () => void;
+  onLongPress?: () => void;
+  onPressOut?: () => void;
   /**
    * Decoration drawn in the image's own coordinate space (the face box). It
    * lives inside the transformed container so it tracks pinch and pan instead of
    * drifting off the face the moment the user zooms in.
    */
   overlay?: ReactNode;
+  overlayInteractive?: boolean;
   /** Zoomed in (pinch or double tap) or back at 1x; the viewer loads the original on the first zoom. */
   onZoomChange?: (zoomed: boolean) => void;
   /** expo-image's load events for `source`, for the resolution chip. */
@@ -145,7 +151,7 @@ export function ZoomableImage({
       <Animated.View
         style={[{ width, height, alignItems: "center", justifyContent: "center" }, animatedStyle]}
       >
-        <Pressable onPress={onTap} style={{ width, height }}>
+        <Pressable onPress={onTap} onLongPress={onLongPress} onPressOut={onPressOut} style={{ width, height }}>
           <Image
             testID={testID}
             style={{ width, height }}
@@ -160,7 +166,7 @@ export function ZoomableImage({
             onError={onError}
           />
           {overlay ? (
-            <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width, height }}>
+            <View pointerEvents={overlayInteractive ? "box-none" : "none"} style={{ position: "absolute", left: 0, top: 0, width, height }}>
               {overlay}
             </View>
           ) : null}

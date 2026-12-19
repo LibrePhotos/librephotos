@@ -24,6 +24,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models, transaction
 from django.db.models import QuerySet
 
+from api.models.photo_labels import file_labels_of
 from api.models.photo_license import LICENSE_MAX_LENGTH, PhotoLicense, license_of
 from api.models.tag import link_tags_from_keywords, tag_names
 from api.models.user import User, get_deleted_user
@@ -621,6 +622,7 @@ class PhotoMetadata(models.Model):
         cls._apply_to_photo(photo, values)
         last_file_rating = metadata.file_rating
         took_rating = cls._apply_file_rating(photo, metadata, file_rating_of(values))
+        cls._apply_file_labels(photo, values, commit)
         if commit:
             photo.save(update_fields=_FILE_PHOTO_COLUMNS)
             if took_rating and not cls._save_file_rating(photo):
@@ -672,6 +674,36 @@ class PhotoMetadata(models.Model):
         # is what lets int() below type-check.
         if isinstance(image_number, int | float) and _fits_integer_column(image_number):
             photo.image_sequence_number = int(image_number)
+
+    @staticmethod
+    def _apply_file_labels(
+        photo: Photo, values: Mapping[str, object], commit: bool
+    ) -> None:
+        found = {
+            field: value
+            for field, value in file_labels_of(values).items()
+            if value is not None
+        }
+        if not found:
+            return
+        if not commit:
+            for field in _labels_to_take(photo.pk, found):
+                setattr(photo, field, found[field])
+            return
+        with transaction.atomic():
+            rows = type(photo).objects.filter(pk=photo.pk)
+            current = rows.select_for_update(no_key=True).values(*found).first()
+            if current is None:
+                return
+            taken = {
+                field: found[field]
+                for field in _labels_to_take(photo.pk, found)
+                if current[field] != found[field]
+            }
+            if taken:
+                rows.update(**taken)
+        for field in found:
+            setattr(photo, field, taken.get(field, current[field]))
 
     @staticmethod
     def _apply_file_rating(
@@ -919,6 +951,11 @@ def _fields_edited_by_user(metadata: PhotoMetadata, fields: Iterable[str]) -> se
             break
         edited.add(field_name)
     return edited
+
+
+def _labels_to_take(photo_id: uuid.UUID, found: Mapping[str, str]) -> list[str]:
+    edited = fields_edited_by_user_of([photo_id], found).get(photo_id, set())
+    return [field for field in found if field not in edited]
 
 
 def fields_edited_by_user_of(

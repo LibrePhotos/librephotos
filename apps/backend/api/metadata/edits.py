@@ -45,6 +45,8 @@ from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, tzinfo
 from enum import Enum
+from itertools import batched, groupby
+from operator import itemgetter
 from typing import NamedTuple
 
 from django.db import transaction
@@ -89,6 +91,7 @@ from api.metadata.takeout import takeout_metadata_of
 from api.models.album_place import AlbumPlace, get_album_place
 from api.models.photo import LocationSource, Photo, photo_town
 from api.models.photo_caption import PhotoCaption
+from api.models.photo_labels import UNSET, ColorLabel, Pick, file_labels_of
 from api.models.photo_metadata import (
     IMPORTED_DESCRIPTION_KEY,
     INTEGER_COLUMN,
@@ -100,7 +103,7 @@ from api.models.photo_metadata import (
     file_rating_of,
     text_fields_of,
 )
-from api.models.photo_search import PhotoSearch, place_label
+from api.models.photo_search import place_label, set_search_locations
 from api.models.tag import Tag, sync_tags_from_keywords, tag_names
 from api.models.time_zones import localize, time_zone
 from api.models.user import User
@@ -121,9 +124,17 @@ TEXT_FIELDS = ("title", "copyright", "creator", "license")
 #: file: one ``FIELD_WRITERS`` entry for the three.
 RIGHTS = "rights"
 
+COLOR_LABEL = "color_label"
+PICK = "pick"
+LABELS = "labels"
+LABEL_CHOICES: dict[str, list[str]] = {
+    COLOR_LABEL: ColorLabel.values,
+    PICK: Pick.values,
+}
+
 #: Fields whose MetadataEdit rows the revert endpoint can apply.
 REVERTIBLE_FIELDS = frozenset(
-    {DATE_TAKEN, LOCATION, RATING, CAPTION, KEYWORDS, *TEXT_FIELDS}
+    {DATE_TAKEN, LOCATION, RATING, CAPTION, KEYWORDS, *TEXT_FIELDS, *LABEL_CHOICES}
 )
 
 MAX_RATING = 5
@@ -135,6 +146,17 @@ class Change(NamedTuple):
     photo_id: uuid.UUID
     old: object
     new: object
+
+
+class RatingEdit(NamedTuple):
+    field_name: str
+    old: object
+    new: object
+
+
+type Ratings = Mapping[uuid.UUID, int]
+
+RATINGS_PER_TRANSACTION = 2000
 
 
 def _record(user: User, field_name: str, changes: list[Change]) -> None:
@@ -516,19 +538,8 @@ def _set_search_locations(
     photos: list[Photo], place: Mapping[str, object] | None
 ) -> None:
     """Index the place name of ``photos`` for search ("" without a place)."""
-    label = place_label(dict(place) if place else None)
-    rows = {
-        row.photo_id: row
-        for row in PhotoSearch.objects.filter(photo_id__in=[p.id for p in photos])
-    }
-    missing = [PhotoSearch(photo=photo) for photo in photos if photo.id not in rows]
-    PhotoSearch.objects.bulk_create(missing, batch_size=500)
-    searches = [*rows.values(), *missing]
-    for search in searches:
-        search.search_location = label
-        search.refresh_search_folded()
-    PhotoSearch.objects.bulk_update(
-        searches, ["search_location", "search_folded"], batch_size=500
+    set_search_locations(
+        [photo.id for photo in photos], place_label(dict(place) if place else None)
     )
 
 
@@ -558,74 +569,161 @@ def _join_album_places(photos: list[Photo], place: Mapping[str, object]) -> None
 
 
 def set_rating(photos: QuerySet[Photo], value: int, user: User) -> int:
-    """Give ``photos`` the star rating ``value`` (0 to 5); return the rows set.
+    return len(_rate(photos, lambda rated: dict.fromkeys(rated, value), user))
 
-    One UPDATE for any number of photos; the write to disk is queued as a
-    job (``queue_rating_write``) so it stays off the request. The
-    ids and old ratings are read first: a caller's filter on the old rating
-    no longer matches afterwards.
-    """
-    photo_ids = _store_rating(photos, value, user)
-    if photo_ids:
-        queue_rating_write(user, photo_ids)
-    return len(photo_ids)
+
+def set_favorite(photos: QuerySet[Photo], favorite: bool, user: User) -> list[Change]:
+    threshold = user.favorite_min_rating
+    otherwise = threshold if favorite else 0
+
+    def new_ratings(rated: Ratings) -> Ratings:
+        turning = {
+            photo_id: rating
+            for photo_id, rating in rated.items()
+            if (rating >= threshold) != favorite
+        }
+        earlier = _ratings_across(turning, threshold)
+        return {photo_id: earlier.get(photo_id, otherwise) for photo_id in turning}
+
+    return _rate(photos, new_ratings, user)
 
 
 def restore_ratings(
     photos: QuerySet[Photo],
-    ratings: Mapping[uuid.UUID, int],
+    ratings: Ratings,
     user: User,
     *,
-    rated_as: int,
+    rated_as: Ratings,
 ) -> set[uuid.UUID]:
+    def new_ratings(rated: Ratings) -> Ratings:
+        return {
+            photo_id: ratings[photo_id]
+            for photo_id, rating in rated.items()
+            if rating == rated_as[photo_id]
+        }
+
+    restored = _rate(photos.filter(pk__in=ratings), new_ratings, user)
+    return {change.photo_id for change in restored}
+
+
+def _ratings_across(rated: Ratings, threshold: int) -> dict[uuid.UUID, int]:
+    history = (
+        MetadataEdit.objects.filter(
+            photo_id__in=list(rated), field_name__in=[RATING, REVERT_ALL]
+        )
+        .order_by("photo_id", "-created_at", "-id")
+        .values_list("photo_id", "field_name", "old_value", "new_value")
+    )
+    across = {}
+    for photo_id, rows in groupby(history.iterator(), key=itemgetter(0)):
+        newest_first = (RatingEdit(*row[1:]) for row in rows)
+        earlier = _rating_across(newest_first, rated[photo_id], threshold)
+        if earlier is not None:
+            across[photo_id] = earlier
+    return across
+
+
+def _rating_across(
+    newest_first: Iterable[RatingEdit], rating: int, threshold: int
+) -> int | None:
+    is_favorite = rating >= threshold
+    for edit in newest_first:
+        try:
+            if edit.field_name == REVERT_ALL or _as_rating(edit.new) != rating:
+                return None
+            rating = _as_rating(edit.old)
+        except InvalidEditValueError:
+            return None
+        if (rating >= threshold) != is_favorite:
+            return rating
+    return None
+
+
+def _rate(
+    photos: QuerySet[Photo], new_ratings: Callable[[Ratings], Ratings], user: User
+) -> list[Change]:
+    photo_ids = list(photos.values_list("id", flat=True))
+    changes = [
+        change
+        for batch in batched(photo_ids, RATINGS_PER_TRANSACTION, strict=False)
+        for change in _rate_batch(batch, new_ratings, user)
+    ]
+    queue_rating_write(user, [change.photo_id for change in changes])
+    return changes
+
+
+def _rate_batch(
+    photo_ids: Collection[uuid.UUID],
+    new_ratings: Callable[[Ratings], Ratings],
+    user: User,
+) -> list[Change]:
     with transaction.atomic():
-        still_rated = (
-            photos.filter(pk__in=ratings, rating=rated_as)
+        rated = dict(
+            Photo.objects.filter(pk__in=photo_ids)
             .order_by("pk")
             .select_for_update(no_key=True)
+            .values_list("pk", "rating")
         )
-        ids_by_rating: dict[int, list[uuid.UUID]] = {}
-        for photo_id in still_rated.values_list("pk", flat=True):
-            ids_by_rating.setdefault(ratings[photo_id], []).append(photo_id)
-        restored = [
-            photo_id
-            for rating, photo_ids in ids_by_rating.items()
-            for photo_id in _store_rating(
-                Photo.objects.filter(pk__in=photo_ids), rating, user
-            )
+        new = new_ratings(rated)
+        changes = [
+            Change(photo_id, rated[photo_id], rating)
+            for photo_id, rating in new.items()
         ]
-    queue_rating_write(user, restored)
-    return set(restored)
+        ids_by_rating: dict[int, list[uuid.UUID]] = {}
+        for photo_id, rating in new.items():
+            ids_by_rating.setdefault(rating, []).append(photo_id)
+        for rating, ids in ids_by_rating.items():
+            _store_rating(ids, rating, writes_back=write_target(user) is not None)
+        _record(
+            user, RATING, [change for change in changes if change.old != change.new]
+        )
+    return changes
 
 
-def _store_rating(photos: QuerySet[Photo], value: int, user: User) -> list[uuid.UUID]:
-    before = list(photos.values_list("id", "rating"))
-    if not before:
-        return []
-    photo_ids = [photo_id for photo_id, _ in before]
+def _store_rating(photo_ids: list[uuid.UUID], value: int, *, writes_back: bool) -> None:
     next_edit = F("rating_edits") + 1
-    writes_back = write_target(user) is not None
     written = (
         {}
         if writes_back
         else {"rating_edits_written": rating_written_unless_claimed(next_edit)}
     )
-    with transaction.atomic():
-        if not writes_back:
-            forget_unwritten_file_ratings(photo_ids)
-        Photo.objects.filter(id__in=photo_ids).update(
-            rating=value,
-            rating_edits=next_edit,
-            rating_write_failures=0,
-            last_modified=timezone.now(),
-            **written,
-        )
-    _record(
-        user,
-        RATING,
-        [Change(photo_id, old, value) for photo_id, old in before if old != value],
+    if not writes_back:
+        forget_unwritten_file_ratings(photo_ids)
+    Photo.objects.filter(id__in=photo_ids).update(
+        rating=value,
+        rating_edits=next_edit,
+        rating_write_failures=0,
+        last_modified=timezone.now(),
+        **written,
     )
-    return photo_ids
+
+
+def set_label(photos: QuerySet[Photo], field: str, value: str, user: User) -> int:
+    photo_ids = list(photos.exclude(**{field: value}).values_list("id", flat=True))
+    changes = [
+        change
+        for batch in batched(photo_ids, RATINGS_PER_TRANSACTION, strict=False)
+        for change in _label_batch(batch, field, value, user)
+    ]
+    queue_field_write(user, [change.photo_id for change in changes], LABELS)
+    return len(changes)
+
+
+def _label_batch(
+    photo_ids: Collection[uuid.UUID], field: str, value: str, user: User
+) -> list[Change]:
+    with transaction.atomic():
+        labelled = dict(
+            Photo.objects.filter(pk__in=photo_ids)
+            .exclude(**{field: value})
+            .order_by("pk")
+            .select_for_update(no_key=True)
+            .values_list("pk", field)
+        )
+        Photo.objects.filter(pk__in=labelled).update(**{field: value})
+        changes = [Change(pk, old, value) for pk, old in labelled.items()]
+        _record(user, field, changes)
+    return changes
 
 
 # --------------------------------------------------------------------- caption
@@ -981,6 +1079,10 @@ def revert_to(photo: Photo, field: str, value: object, user: User) -> None:
         set_keywords(photo, _as_keywords(value), user)
     elif field in TEXT_FIELDS:
         set_text_field(photo, field, _as_text(value), user)
+    elif field in LABEL_CHOICES:
+        set_label(
+            Photo.objects.filter(id=photo.id), field, _as_label(field, value), user
+        )
     else:
         raise InvalidEditValueError(f"an edit of '{field}' cannot be reverted")
 
@@ -1013,6 +1115,12 @@ def _as_rating(value: object) -> int:
         if value in INTEGER_COLUMN:
             return value
     raise InvalidEditValueError("not a rating")
+
+
+def _as_label(field: str, value: object) -> str:
+    if isinstance(value, str) and value in LABEL_CHOICES[field]:
+        return value
+    raise InvalidEditValueError(f"not a {field}")
 
 
 def _as_text(value: object) -> str | None:
@@ -1082,6 +1190,8 @@ def _revert_all(
     assert metadata is not None
 
     photo.rating = rating
+    for field, label in file_labels_of(values).items():
+        setattr(photo, field, label or UNSET)
     photo.timestamp = None
     extract_date_time(photo, commit=False)
     photo.save()

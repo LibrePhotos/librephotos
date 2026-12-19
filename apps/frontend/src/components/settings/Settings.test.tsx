@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   user: {} as Record<string, unknown>,
   defaults: undefined as Record<string, unknown> | undefined,
   hash: "",
+  showsSharing: true,
   followers: new Set<Follow>(),
   save: vi.fn<(user: unknown) => Promise<unknown>>(),
 }));
@@ -36,10 +37,12 @@ vi.mock("../../api_client/settings", () => ({
 vi.mock("../../api_client/settings/hooks/useUserSettingDefaultsQuery", () => ({
   useUserSettingDefaultsQuery: () => ({ data: mocks.defaults }),
 }));
+vi.mock("../sharing/useShowsSharing", () => ({ useShowsSharing: () => mocks.showsSharing }));
 vi.mock("./PhotoFolderRow", () => ({ PhotoFolderRow: () => null }));
 vi.mock("../../api_client/user/hooks", () => ({
   useFetchUserSelfDetailsQuery: () => ({ data: mocks.user }),
   useUpdateUserMutation: () => ({ mutateAsync: mocks.save, isPending: false }),
+  useRefreshUserSelfDetails: () => () => Promise.resolve(),
 }));
 vi.mock("./ConfigBurstDetection", () => ({ ConfigBurstDetection: () => null }));
 vi.mock("./ConfigDateTime", () => ({ ConfigDateTime: () => null }));
@@ -77,6 +80,7 @@ beforeEach(async () => {
   mocks.save.mockReset();
   mocks.defaults = undefined;
   mocks.hash = "";
+  mocks.showsSharing = true;
   mocks.user = {
     id: 1,
     username: "admin",
@@ -212,6 +216,28 @@ describe("Settings areas", () => {
     }
   );
 
+  it.each(Object.entries(ADVANCED))("keeps the Advanced part of %s inside the area's card", async (area, sections) => {
+    await open(area);
+
+    const card = part(area).parentElement;
+    for (const id of sections) expect(card?.contains(document.getElementById(id)), id).toBe(true);
+  });
+
+  it.each(Object.keys(ADVANCED))(
+    "closes the Advanced part of %s from its end and returns to the toggle",
+    async area => {
+      await open(area);
+      const hide = [...(document.getElementById(area)?.querySelectorAll("button") ?? [])].find(
+        button => button.textContent === "Hide advanced"
+      );
+
+      await act(async () => hide?.click());
+
+      expect(part(area).getAttribute("aria-expanded")).toBe("false");
+      expect(document.activeElement).toBe(part(area));
+    }
+  );
+
   it("opens no Advanced part for a link to an area", async () => {
     await reopenPage("settings-photos");
     expect(part("settings-photos").getAttribute("aria-expanded")).toBe("false");
@@ -270,8 +296,9 @@ describe("Settings write edits to files (#2281)", () => {
 
   /** The text of the radio option labelled `label`, its description included. */
   function optionText(label: string): string {
-    const labelElement = Array.from(container.querySelectorAll("label")).find(element => element.textContent === label);
-    const root = labelElement?.closest(".mantine-Radio-root");
+    const root = Array.from(container.querySelectorAll(".mantine-Radio-root")).find(
+      element => element.querySelector("label")?.textContent === label
+    );
     if (!root) throw new Error(`no radio option labelled "${label}"`);
     return root.textContent ?? "";
   }
@@ -286,10 +313,10 @@ describe("Settings write edits to files (#2281)", () => {
   it("says what each option writes, from the one list of written fields", () => {
     expect(optionText("Off")).toContain("Your files are never changed.");
     expect(optionText("Save to sidecar")).toContain(
-      "Writes ratings, dates, rotations, captions, tags, locations, and rights to an .xmp file next to the photo. The photo itself is not changed."
+      "Writes ratings, dates, rotations, captions, tags, locations, rights, and labels to an .xmp file next to the photo. The photo itself is not changed."
     );
     expect(optionText("Save to media file")).toContain(
-      "Writes ratings, dates, rotations, captions, tags, locations, and rights into the photo file itself."
+      "Writes ratings, dates, rotations, captions, tags, locations, rights, and labels into the photo file itself."
     );
   });
 
@@ -323,6 +350,14 @@ describe("Settings sharing (#2273)", () => {
       element => element.textContent
     );
 
+  it("goes away where sharing leads nowhere", async () => {
+    expect(document.getElementById("settings-sharing")).not.toBeNull();
+    mocks.showsSharing = false;
+    await renderPage();
+    expect(document.getElementById("settings-sharing")).toBeNull();
+    expect(container.textContent).not.toContain("Sharing");
+  });
+
   it("starts with the switch for the people you share with (#2722)", () => {
     expect(descriptions()).toEqual([
       "The people you share photos with always see the date, the place and the things in a photo. With this they also see the names you gave to people. Faces without a name are never shown.",
@@ -345,9 +380,9 @@ describe("Settings sharing (#2273)", () => {
 });
 
 describe("Settings rating style (#2202)", () => {
-  it("defaults to Favorites and says that removing a favorite clears the star rating", () => {
+  it("defaults to Favorites and says that removing a favorite brings the earlier stars back", () => {
     expect(container.textContent).toContain("How you mark your best photos");
-    expect(container.textContent).toContain("Taking the mark away also clears the stars");
+    expect(container.textContent).toContain("Taking the mark away gives the photo back the stars it had before");
   });
 
   it("describes stars mode once Stars is picked", async () => {

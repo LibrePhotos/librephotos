@@ -61,15 +61,23 @@ Klicke in der Zeile **Bibliothek scannen** auf **Scannen**. Dann durchsucht Libr
 
 Der Scan importiert Bilder, Videos, RAW-Dateien und XMP-Begleitdateien. Andere Dateien in deinen Ordnern, etwa eine Begleitdatei eines Bildbearbeitungsprogramms (`.pp3`, `.aae`) oder `Thumbs.db`, werden übersprungen. Sie gelten nicht als Fehler. Die `.json`-Dateien eines Google-Takeout-Exports werden für Datum, Ort und Beschreibung ihres Fotos gelesen. Sie sind selbst keine Fotos (siehe [Einen Google-Takeout-Export importieren](./google-takeout.md)). <Since version="1.4.0" /> Bis 1.3.0 wurden auch sie übersprungen. Eine Datei, die wie ein Foto oder Video aussieht, aber nicht gelesen werden kann, etwa eine leere `.jpg` oder eine mit beschädigtem Kopfteil, steht weiterhin in den Fehlern des Scan-Jobs (siehe [Job-System](./job-system.md)). <Since version="1.7.0" /> Eine EPS-Datei (`.eps`, Encapsulated PostScript) wird übersprungen wie jede andere Datei, die kein Foto ist. Nur [Ghostscript](https://www.ghostscript.com) kann sie zeichnen, und weder die Docker-Images noch die Windows-App enthalten es. Bis 1.6.0 wurde eine EPS-Datei als Foto genommen und scheiterte bei jedem Scan bei ihren Vorschaubildern. Ein Server, den du aus dem Quellcode mit Ghostscript im `PATH` betreibst, importiert sie weiterhin.
 
-<Since version="1.8.0" /> Eine Windows-Metadatei (`.wmf`, `.emf`) wird unter Linux genauso übersprungen, weil dort nichts sie zeichnen kann; die Windows-App importiert sie weiterhin. Ein Foto, das LibrePhotos gar nicht dekodieren kann, etwa eines, das schon aus einer solchen Datei importiert wurde, oder ein beschädigtes HEIC, erzeugt bei jedem Versuch, sein Vorschaubild zu erstellen, eine Warnung im Protokoll statt eines Fehlerberichts, ebenso ein Vorschaubild, das sich beim Suchen nach Gesichtern oder beim Messen des Seitenverhältnisses nicht lesen lässt. Bis 1.7.0 speicherte jeder Versuch einen Fehlerbericht. Eine Windows-Metadatei, die 1.7.0 oder älter unter Linux importiert hat, bleibt als Kachel ohne Bild in der Bibliothek: Lösche sie in LibrePhotos, und ein späterer Scan nimmt sie nicht wieder auf.
+<Since version="1.8.0" /> Eine Windows-Metadatei (`.wmf`, `.emf`) wird unter Linux genauso übersprungen, weil dort nichts sie zeichnen kann; die Windows-App importiert sie weiterhin. Ein Foto, das LibrePhotos gar nicht dekodieren kann, etwa eines, das schon aus einer solchen Datei importiert wurde, oder ein beschädigtes HEIC, erzeugt bei jedem Versuch, sein Vorschaubild zu erstellen, eine Warnung im Protokoll statt eines Fehlerberichts, ebenso ein Vorschaubild, das sich beim Suchen nach Gesichtern oder beim Messen des Seitenverhältnisses nicht lesen lässt. Bis 1.7.0 speicherte jeder Versuch einen Fehlerbericht. <Since version="1.9.0" /> Eine RAW-Datei, die der RAW-Decoder nicht lesen kann (eine Kamera, die er noch nicht kennt, eine beschädigte Datei), bekommt dieselbe Warnung mit dem Grund des Decoders statt eines Fehlerberichts. Eine Windows-Metadatei, die 1.7.0 oder älter unter Linux importiert hat, bleibt als Kachel ohne Bild in der Bibliothek: Lösche sie in LibrePhotos, und ein späterer Scan nimmt sie nicht wieder auf.
 
 <Since version="1.8.0" /> Eine leere Datei (0 Byte) wird nie importiert, egal welche Endung sie hat. Eine Datei, die wie ein Foto, ein Video oder eine Begleitdatei aussieht, etwa eine leere `.dng`, `.cr3` oder `.xmp`, wird abgelehnt. Sie steht wie eine leere `.jpg` in den Fehlern des Scan-Jobs. Bis 1.7.0 wurde eine leere RAW-Datei oder XMP-Begleitdatei allein wegen ihrer Endung importiert.
 
+<Since version="1.9.0" /> Ein QuickTime-Video (`.mov`) im klassischen Aufbau, mit den Mediendaten zuerst, der Filmbeschreibung am Ende und ohne Dateityp-Kopf am Anfang, wie ältere Digitalkameras es schreiben, wird als Video importiert. LibrePhotos folgt dem Aufbau der Datei bis zur Filmbeschreibung. Eine beschädigte Datei, die nur die Endung `.mov` hat, oder eine QuickTime-Datei mit nur einer Tonspur gilt deshalb weiterhin nicht als Video. Ein paar Bytes oder Nullen nach der Filmbeschreibung, wie manche Kameras und Kopierprogramme sie hinterlassen, sind erlaubt. Bis 1.8.0 wurde ein solches Video nicht importiert: Der Scan-Job führte es mit dem Fehler "No valid files in group" auf.
+
 Ein Scan verarbeitet neue und geänderte Dateien. Außerdem verarbeitet er jedes Foto, dessen Metadaten beim letzten Mal nicht gelesen werden konnten. Das passiert zum Beispiel, wenn der EXIF-Dienst gerade neu startete oder eine Zeitüberschreitung hatte. Ein solches Foto steht in den Fehlern des Jobs. Der nächste Scan liest es erneut, auch wenn sich die Datei nicht geändert hat. <Since version="1.4.0" /> Bis 1.3.0 hat nur ein **Erneutes Scannen** diese Fotos erneut gelesen. Nach dem Update liest der erste Scan auch die Fotos, die frühere Scans ohne Metadaten gelassen haben.
 
-<Since version="1.4.0" /> Ein Ordner, den LibrePhotos nicht lesen darf, etwa ein `lost+found`-Ordner von root oder der Papierkorb eines NAS, wird übersprungen. Der Rest der Bibliothek wird trotzdem gescannt. Der Scan endet dann als teilweiser Fehler, und sein Job nennt den Ordner und den Grund. Weil die Fotos in diesem Ordner nicht angesehen wurden, prüft dieser Scan nicht auf [fehlende Fotos](./missing-photos.md). Kann der Fotoordner selbst nicht gelesen werden, schlägt der Scan fehl.
-
 Um alle vorhandenen Fotos erneut zu verarbeiten, öffne das Auswahlmenü neben **Scannen** (das Dreieck) und wähle **Erneut scannen**.
+
+### Ordner, die immer ausgelassen werden {#system-folders}
+
+<Since version="1.9.0" /> Ein NAS und Windows legen in einem Fotoordner eigene Ordner an: kleine Kopien deiner Fotos, einen Papierkorb, ältere Versionen. LibrePhotos sieht nie in sie hinein, egal was **Ausschlussmuster** sagt: `@eaDir`, `#recycle` und `#snapshot` (Synology), `@Recycle`, `@Recently-Snapshot` und `@__thumb` (QNAP), `$RECYCLE.BIN` und `System Volume Information` (Windows). Ein Admin kann mit den [Ausschlussmustern](./settings/admin-area.md#site-settings) weitere auslassen.
+
+### Ordner, die nicht gelesen werden können {#unreadable-folders}
+
+<Since version="1.4.0" /> Ein Ordner, den LibrePhotos nicht lesen darf, etwa ein `lost+found`-Ordner von root oder der Papierkorb eines NAS, wird übersprungen. Der Rest der Bibliothek wird trotzdem gescannt. Der Scan endet dann als teilweiser Fehler, und sein Job nennt den Ordner und den Grund. Weil die Fotos in diesem Ordner nicht angesehen wurden, prüft dieser Scan nicht auf [fehlende Fotos](./missing-photos.md). Kann der Fotoordner selbst nicht gelesen werden, schlägt der Scan fehl.
 
 ### Bibliotheksordner {#library-folders}
 
@@ -81,7 +89,7 @@ Ein Ordner, der gerade nicht gelesen werden kann, etwa einer auf einer Festplatt
 
 ### Fotos auf einer externen Festplatte {#external-drive}
 
-<Since version="1.8.0" /> Das gilt für das Programm für [Windows](../installation/windows-standalone.md) und [Mac](../installation/macos.md). Du darfst die Festplatte mit deinen Fotos abziehen. Du kannst deine Fotos trotzdem durchsehen und durchsuchen, siehe [Das Laufwerk mit deinen Fotos ist nicht angeschlossen](./viewing-photos.md#drive-not-connected).
+<Since version="1.8.0" /> Das gilt für das Programm für [Windows](../installation/windows-standalone.md) und [Mac](../installation/macos.md). Du darfst die Festplatte mit deinen Fotos abziehen. Du kannst deine Fotos trotzdem durchsehen und durchsuchen, siehe [Das Laufwerk mit deinen Fotos ist nicht angeschlossen](./photo-viewer.md#drive-not-connected).
 
 **Wenn du die Festplatte anschließt**, bemerkt LibrePhotos sie nach wenigen Sekunden und scannt sie einmal nach neuen Fotos. Du musst nichts anklicken. Der Fortschritt ist derselbe wie bei jedem Scan. LibrePhotos scannt die Festplatte auch, wenn das Programm startet und die Festplatte angeschlossen ist. Nach einem Scan wartet es fünf Minuten, bevor der nächste kommt. So startet ein lockeres Kabel nicht Scan um Scan.
 
@@ -264,7 +272,7 @@ Danach setzt du den Pfad im Container in `librephotos.env` und startest mit `doc
 nextcloudCaBundle=/certs/nextcloud-ca.pem
 ```
 
-**Windows-Programm:** Speichere die Datei irgendwo auf dem PC, zum Beispiel unter `C:\LibrePhotos\nextcloud-ca.pem`. Starte LibrePhotos dann über eine kleine `.cmd`-Datei neben `librephotos.exe`, die die Variable setzt. So wie [Einen anderen Port verwenden](../installation/windows-standalone.md#using-another-port) einen Dienst umstellt:
+**Windows-Programm:** Speichere die Datei irgendwo auf dem PC, zum Beispiel unter `C:\LibrePhotos\nextcloud-ca.pem`. Starte LibrePhotos dann über eine kleine `.cmd`-Datei neben `librephotos.exe`, die die Variable setzt. So wie [Einen anderen Port verwenden](../installation/windows-administrators.md#using-another-port) einen Dienst umstellt:
 
 ```bat
 @echo off
@@ -339,7 +347,7 @@ LibrePhotos läuft mit mehreren Hintergrunddiensten für maschinelles Lernen. Ad
 | **image_captioning** | Erstellung von Bildbeschreibungen |
 | **exif** | Auslesen der EXIF-Metadaten |
 | **tags** | Dinge und Sucheinbettungen (OpenCLIP). Er läuft immer, weil die Suche ihn braucht |
-| **ocr** | [Texterkennung](./text-recognition.md). Er startet nur, wenn in den Seiteneinstellungen ein Modell für die Texterkennung (OCR) gewählt ist |
+| **ocr** | [Texterkennung](./text-recognition.md). Er startet nicht, solange das Modell für die Texterkennung (OCR) in den Seiteneinstellungen auf **Keine** steht |
 
 Für jeden Dienst kannst du:
 
@@ -431,6 +439,11 @@ python manage.py rehash_files
 # wrongly ("0" for anything faster than about 1/2000 s, "1/1000" for 1/1250 to
 # 1/2000 s, "5/2" for 2.5 s); only that tag is read (--dry-run only counts)
 python manage.py refresh_exposure_time
+
+# Measure the sharpness and the relative size of the faces found before 1.9.0,
+# from their thumbnails and boxes, without the face service; --user <name> for
+# one library. The Measure Faces upgrade task does it once after the update
+python manage.py measure_faces
 
 # Queue the automatic tasks an update left (the Admin Area's Finish the
 # upgrade card), each once; the Docker image and the Windows app run it at start

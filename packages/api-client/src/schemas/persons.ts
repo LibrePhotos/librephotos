@@ -13,8 +13,15 @@ export const Person = z.object({
   group_ids: z.number().array().optional(),
   /** The birth date, `YYYY-MM-DD`, or null (#2750); only the owner gets it, and servers before it leave it out. */
   birth_date: z.string().nullable().optional(),
+  hidden: z.boolean().optional(),
 });
 export type Person = z.infer<typeof Person>;
+
+export const PersonVisibility = z.enum(["shown", "hidden", "all"]);
+export type PersonVisibility = z.infer<typeof PersonVisibility>;
+
+export const PeopleHiddenResponse = z.object({ people: z.number() });
+export type PeopleHiddenResponse = z.infer<typeof PeopleHiddenResponse>;
 
 export const PersonList = z.array(Person);
 export type PersonList = z.infer<typeof PersonList>;
@@ -58,6 +65,33 @@ export const PersonMergeResponse = z.object({
   write_queued: z.boolean(),
 });
 export type PersonMergeResponse = z.infer<typeof PersonMergeResponse>;
+
+export const PersonKind = z.enum(["USER", "CLUSTER", "UNKNOWN"]);
+export type PersonKind = z.infer<typeof PersonKind>;
+
+export const PersonMergeSuggestionPerson = z.object({
+  id: z.number(),
+  name: z.string(),
+  kind: PersonKind,
+  face_count: z.number(),
+  face_url: z.string(),
+  sample_face_urls: z.string().array(),
+});
+export type PersonMergeSuggestionPerson = z.infer<typeof PersonMergeSuggestionPerson>;
+
+export const PersonMergeSuggestion = z.object({
+  person: PersonMergeSuggestionPerson,
+  other: PersonMergeSuggestionPerson,
+  similarity: z.number(),
+});
+export type PersonMergeSuggestion = z.infer<typeof PersonMergeSuggestion>;
+
+export const PersonMergeSuggestionsResponse = z.object({
+  results: PersonMergeSuggestion.array(),
+});
+export type PersonMergeSuggestionsResponse = z.infer<typeof PersonMergeSuggestionsResponse>;
+
+export type PersonMergeSuggestionsFilter = "named" | "unnamed" | "all";
 
 export type DeletePersonAlbumParams = { id: number; name: string };
 export type SetPersonAlbumCoverParams = { person_id: number; photo: string };

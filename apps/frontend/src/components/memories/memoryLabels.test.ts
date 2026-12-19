@@ -2,7 +2,8 @@ import type { Memory } from "@librephotos/api-client";
 import { MemoryType } from "@librephotos/api-client";
 import { Settings } from "luxon";
 import { afterEach, describe, expect, test } from "vitest";
-import { memoryDayLabel, memoryMonthLabel } from "./memoryLabels";
+import i18n from "../../i18n";
+import { memoryBirthdayLabels, memoryDayLabel, memoryMonthLabel } from "./memoryLabels";
 
 /**
  * The backend deliberately sends no titles -- it has no translations -- so the
@@ -18,6 +19,8 @@ const dayMemory = {
   start_date: "2019-08-22",
   end_date: "2019-08-24",
   location: "",
+  person: null,
+  age: null,
   numberOfItems: 3,
 } satisfies Omit<Memory, "cover" | "items">;
 
@@ -43,6 +46,25 @@ describe("memoryMonthLabel", () => {
     Settings.defaultLocale = "de";
     expect(memoryMonthLabel(monthMemory)).toBe("August 2019");
     expect(memoryMonthLabel({ ...monthMemory, date: "2019-05-03" })).toBe("Mai 2019");
+  });
+});
+
+describe("memoryBirthdayLabels", () => {
+  const birthday = { ...dayMemory, type: MemoryType.BIRTHDAY, person: { id: 7, name: "Emma" }, age: 5 };
+
+  test("names the person and gives the age they turned and the year", async () => {
+    await i18n.changeLanguage("en");
+    expect(memoryBirthdayLabels(i18n.t, birthday)).toEqual({ title: "Emma's birthday", details: "Age 5 · 2019" });
+  });
+
+  test("calls the year of the birth newborn", async () => {
+    await i18n.changeLanguage("en");
+    expect(memoryBirthdayLabels(i18n.t, { ...birthday, age: 0 })?.details).toBe("Newborn · 2019");
+  });
+
+  test("leaves other memories to the other labels", () => {
+    expect(memoryBirthdayLabels(i18n.t, dayMemory)).toBeNull();
+    expect(memoryBirthdayLabels(i18n.t, { ...birthday, person: null })).toBeNull();
   });
 });
 

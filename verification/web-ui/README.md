@@ -3,8 +3,8 @@
 TLA+ models of the web app's UI state over server data: the photo editor's session and leave guard, the drafts of
 values the server stores (`hooks/useServerDraft.ts`), the face dashboard's pending faces, the checklists saved on
 every tick, a trashed photo taken out of a cached day list, the toasts with an Undo, the selection of a photo list
-while the list changes, the photo viewer's slideshow and steps, a photo turned in the viewer, its tags editor, and the
-folder picker while drives come and go.
+while the list changes, the photo viewer's slideshow and steps, a photo turned in the viewer, its tags editor, the text of the search field, the
+folder picker while drives come and go, and the row of memories on the Photos page behind its switch.
 
 Run one model from this folder:
 
@@ -16,8 +16,8 @@ everystate -config <X>.cfg <Spec>.tla
 
 Last confirmed against the code at aacc2621d with the web UI race fixes (fix/race-web-ui) applied; UndoToast,
 UndoOrder, UndoLabel, CategoryUndo, ListSelection and SlideshowStep at ab639ef8a with their fixes applied;
-FolderPicker at d01d7ec55 with the fix of the PR that added it; ViewerSteps at fa7a8c8e7 with the coalesced step
-addresses (fix/web-replacestate-play-abort) applied.
+FolderPicker at d01d7ec55 with the fix of the PR that added it; MemoriesStripSwitch at f6e798e64 with the fix of the PR that added it; ViewerSteps at fa7a8c8e7 with the coalesced step
+addresses (fix/web-replacestate-play-abort) applied; SearchDraft and DraftSeqWholeValue with the PR that added them.
 
 ## FacePending
 
@@ -76,23 +76,36 @@ Every configuration sets the constants to TRUE but the one its mutation names.
 ## ChecklistSave
 
 Promises: once nothing is in flight, the dialog shows what the server stores (`ShownIsStored`), and without a refusal
-every tick the user made is stored (`TicksKept`). The checklists are an album's collections
-(`AlbumCollectionsModal.tsx`) and a person's groups (`PersonGroupsModal.tsx`), both on `album/useChecklistSave.ts`.
+every tick the user made is stored (`TicksKept`; after a timeout, the list the dialog showed then plus the ticks since).
+The checklists are an album's collections (`AlbumCollectionsModal.tsx`) and a person's groups (`PersonGroupsModal.tsx`),
+both on `album/useChecklistSave.ts`.
 
 | Action | Code |
 |---|---|
 | `Tick(c)` | `toggle(id)`: the list on screen changes; with `Fixed` it is sent by `Flush`, otherwise a PUT per tick |
-| `Flush` | `flush()`: one PUT at a time, of the newest list, while it differs from the stored one |
+| `Flush` | `next()` then `send()`: one PUT or read at a time; a PUT of the newest list while it differs from the stored one |
 | `CreateStart`, `CreateDone` | `createAndFile`: `await createCollection.mutateAsync`, then `add(created.id)` to the list as it is then (`Fixed`), or to the list of the render it started in |
 | `Apply(r)`, `Refuse(r)` | the server stores or refuses a PUT; with `Reorder` two PUTs are applied in any order |
 | `Answer(r)` | the answer reaches the dialog: a refusal shows the stored list (`Fixed`) or the list before that tick, with `LatestOnly` only for the newest `mutate()` |
+| `Timeout(r)` | `settleWithin` gives up after 30 seconds (`CanTimeout`): the stored list shows, the warning toast, and with `TimeoutRead` a read of the album or person is due |
+| `LateAnswer(r)`, `Lose(r)` | the timed-out PUT answers after all, which with `LateRead` makes another read due; or its answer never comes (only if the server handled it before the timeout) |
+| `ReadStart`, `ReadServe`, `ReadAnswer` | `read()`: the read goes out in the PUTs' queue, the server answers with its list, which becomes the stored list and, unless a tick came meanwhile (`ReadGuard`) or one not yet sent was on screen when it went out (`UnsentGuard`), the list on screen |
 
-| Config | Reorder | LatestOnly | CreateRace | CanFail | Fixed | Kind | Expected |
-|---|---|---|---|---|---|---|---|
-| ChecklistSave | TRUE | FALSE | TRUE | TRUE | TRUE | current code | ok |
-| ChecklistSaveBothFail | FALSE | TRUE | FALSE | TRUE | FALSE | mutation (the code before 1.8.0) | ShownIsStored |
-| ChecklistSaveReorder | TRUE | TRUE | FALSE | FALSE | FALSE | mutation (the code before 1.8.0) | TicksKept |
-| ChecklistSaveCreate | FALSE | TRUE | TRUE | FALSE | FALSE | mutation (the code before 1.8.0) | TicksKept |
+| Config | Coll | Reorder | LatestOnly | CreateRace | CanFail | Fixed | CanTimeout | TimeoutRead | LateRead | ReadGuard | UnsentGuard | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| ChecklistSave | c1, c2 | TRUE | FALSE | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| ChecklistSaveTimeout | c1 | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| ChecklistSaveNoTimeoutRead | c1 | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | FALSE | FALSE | TRUE | TRUE | mutation (the code before #3385) | ShownIsStored |
+| ChecklistSaveNoLateRead | c1 | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | mutation: read only at the timeout | ShownIsStored |
+| ChecklistSaveNoReadGuard | c1 | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | mutation: the read always replaces the list | TicksKept |
+| ChecklistSaveNoUnsentGuard | c1 | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | mutation: a late answer's read drops a tick not yet sent | TicksKept |
+| ChecklistSaveBothFail | c1, c2 | FALSE | TRUE | FALSE | TRUE | FALSE | FALSE | FALSE | FALSE | FALSE | TRUE | mutation (the code before 1.8.0) | ShownIsStored |
+| ChecklistSaveReorder | c1, c2 | TRUE | TRUE | FALSE | FALSE | FALSE | FALSE | FALSE | FALSE | FALSE | TRUE | mutation (the code before 1.8.0) | TicksKept |
+| ChecklistSaveCreate | c1, c2 | FALSE | TRUE | TRUE | FALSE | FALSE | FALSE | FALSE | FALSE | FALSE | TRUE | mutation (the code before 1.8.0) | TicksKept |
+
+The timeout configurations use one collection: with two the state space grows past what CI checks in minutes. A read
+that fails or itself times out is outside the model: the dialog then keeps the stored list until it is opened again. A
+timed-out PUT whose answer never comes and that the server takes only after the read is the same case.
 
 ## TrashListPatch
 
@@ -153,7 +166,7 @@ was refused or never answers (`AllSettle`).
 | `Rate(r)` | the star row (`useSetPhotosRatingMutation`), in the same line as the favorites |
 | `Undo(i)` | the toast's Undo of change `i`, when its answer named the photo as changed |
 | `Send(i)` | `inTurn` (`api_client/inTurn.ts`): once the request ahead has answered, or `Limit` (30 seconds) after that one was sent |
-| `Apply(i)`, `Refuse(i)` | `SetPhotosFavorite`, `SetPhotosRating` and `RestorePhotoRatings` (`edits.restore_ratings`) in `views/photos.py` |
+| `Apply(i)`, `Refuse(i)` | `SetPhotosFavorite`, `SetPhotosRating` and `RestorePhotoRatings` (`edits.restore_ratings`) in `views/photos.py`; a favorite change gives any rating on the other side of the threshold (`Turned`), as the photo's history says (`metadata/FavoriteToggle`) |
 | `Answer(i)`, `Lose(i)` | the answer reaches the app; the request never reaches the server and never answers |
 | `Tick` | a unit of time: an answer takes less than `Limit` from when its request was sent |
 
@@ -164,6 +177,7 @@ Bounds: 4 requests (3 in UndoOrderWaitEver), stored ratings from -1 (rejected) t
 | UndoOrder | sent | guarded | current code | ok |
 | UndoOrderConcurrent | none | guarded | mutation (the code before 1.8.0) | LastClickWins |
 | UndoOrderOppositeFlag | sent | flag | mutation (the code before 1.8.0) | LastClickWins |
+| UndoOrderOneNumber | sent | number | mutation (the code before 1.9.0 with ratings from the history) | LastClickWins |
 | UndoOrderStarRow | sent | stars | mutation | LastClickWins |
 | UndoOrderOverwrites | sent | always | mutation | NewerKept |
 | UndoOrderWaitQueued | queued | guarded | mutation | LastClickWins |
@@ -172,7 +186,8 @@ Bounds: 4 requests (3 in UndoOrderWaitEver), stored ratings from -1 (rejected) t
 A request that takes longer than 30 seconds and still lands does so after the next one; the model does not take that
 late landing. Nor does it take a change of hidden, archived or public in another tab while an Undo is up: the Undo then
 writes the value from before its own change. For favorites the server compares the rating first, so stars given in
-another tab stay too, unless they are as many as the change gave.
+another tab stay too, unless they are as many as the change gave. Each photo of a selection has its own `gave`: the
+answer's `new_ratings`.
 
 ## UndoLabel
 
@@ -244,17 +259,22 @@ one (`CacheMatchesServer`), and the newest committed value is the one the server
 | `Commit` | `commit()`: skipped when nothing runs and the draft equals the server's value; else a new `seq`, status `saving`, and `save(next, known)` queued behind the saves before it (`OneInFlight`) |
 | `Apply(r)`, `Refuse(r)` | the server stores or refuses request `r`; with `Reorder` in any order the transport delivers them, with `OneInFlight` only once every earlier request has answered (or timed out after 30 s, `settleWithin`). With `DiffPatch` the request carries only what differs from its base, nothing when the draft equals it: the cache at commit time, or with `DiffAtSend` `known`, the value last answered by a save or a fetch when the request is sent |
 | `Answer(r)` | `save()` resolves; `settled(seq)` is ignored unless `seq` is the state's (`SeqGuard`) |
-| `Refetch` | the invalidation each answer starts reads the server again |
+| `Timeout(r)` | `settleWithin` gives up 30 seconds after the save was sent: the save settles as refused, the next one may go, the warning toasts, and with `TimeoutRefetch` `refreshAfterTimeout` reads the server again |
+| `Lose(r)` | the answer of a timed-out request the server handled before the timeout never comes; a request it takes later answers late through `Answer(r)`, which runs the mutation's cache update and invalidation but settles nothing |
+| `Refetch` | the invalidation each answer or timeout starts reads the server again |
 
-| Config | Reorder | SeqGuard | OneInFlight | DiffPatch | DiffAtSend | Kind | Expected |
-|---|---|---|---|---|---|---|---|
-| DraftSeq | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
-| DraftSeqLastWins | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
-| DraftSeqLastWinsConcurrent | TRUE | TRUE | FALSE | FALSE | FALSE | mutation (the code before 1.8.0) | LastDraftWins |
-| DraftSeqNoSeqGuard | TRUE | FALSE | TRUE | FALSE | FALSE | mutation | NewestSettles |
-| DraftSeqDiffPatch | TRUE | TRUE | TRUE | TRUE | FALSE | mutation (a diff against the cache at commit time) | LastDraftWins |
+| Config | Reorder | SeqGuard | OneInFlight | DiffPatch | DiffAtSend | TimeoutRefetch | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|
+| DraftSeq | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| DraftSeqLastWins | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| DraftSeqWholeValue | TRUE | TRUE | TRUE | FALSE | FALSE | TRUE | current code: what the timeline shows (`useTimelineFilter.ts`) is saved as one value | ok |
+| DraftSeqNoTimeoutRefetch | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | mutation (the code before #3385) | CacheMatchesServer |
+| DraftSeqLastWinsConcurrent | TRUE | TRUE | FALSE | FALSE | FALSE | TRUE | mutation (the code before 1.8.0) | LastDraftWins |
+| DraftSeqNoSeqGuard | TRUE | FALSE | TRUE | FALSE | FALSE | TRUE | mutation | NewestSettles |
+| DraftSeqDiffPatch | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | mutation (a diff against the cache at commit time) | LastDraftWins |
 
-A save that has not answered after 30 seconds counts as refused and lets the next one go (`settleWithin`); the request itself is not aborted, so one that still lands later can be applied after a newer one. The model does not take that late landing.
+A save that has not answered after 30 seconds is not aborted: the model lets the server take it later, after a newer
+one, and `CacheMatchesServer` holds because its late answer reads the value again.
 
 ## DraftRebase
 
@@ -264,7 +284,7 @@ value for a field it edited, and the last write elsewhere for every other field.
 | Action | Code |
 |---|---|
 | `Edit(k, v)` | `useUserSettingsDraft` `edit`: the first edit takes the stored profile as the draft's `base` (`draftReducer`) |
-| `Elsewhere(k, v)` | another tab, the mobile app, the photo order or the timeline's default filter PATCHes a field |
+| `Elsewhere(k, v)` | another tab, the mobile app, the photo order or what the timeline shows PATCHes a field |
 | `Save` | "Save changes": with `Rebase` the value shown is `rebaseFields(server, base, draft)` and the PATCH holds only the fields that differ from the stored profile; without it the whole copy |
 
 | Config | Rebase | Kind | Expected |
@@ -371,8 +391,9 @@ few milliseconds between it and the viewer's unmount are not modelled.
 ## EditorSession
 
 Promises: leaving the editor keeps the work unless the user chose Discard (`NoSilentLoss`), and "saved" on screen is
-what the server stores (`NotDirtyMeansStored`). Actions: `session.ts`, `useEditorPersistence.ts`,
-`useEditorLeaveGuard.ts` and `EditorWorkspace.tsx`, named in the spec.
+what the server stores (`NotDirtyMeansStored`). Actions: `session.ts` and `EditorWorkspace.tsx` in
+`packages/photo-editor/src`, `useEditorPersistence.ts` and `useEditorLeaveGuard.ts` in
+`apps/frontend/src/components/editor/shell`, named in the spec.
 
 | Config | Inert | SavedSent | AskWhenDirty | Kind | Expected |
 |---|---|---|---|---|---|
@@ -456,6 +477,50 @@ phone does to the photo's tags while the editor is open (`OnlyTheUsersChanges`).
 | TagDraftLive | "live" | mutation (the code before 1.8.0) | OnlyTheUsersChanges |
 | TagDraftOpening | "opening" | mutation | OnlyTheUsersChanges |
 
+## SearchDraft
+
+Promises (user guide `search.md`, "The search field"): what is typed into the header's search field stays until the
+cross, a picked suggestion or a page with another search term that the field did not open (`TypedTextStays`); with
+nothing typed since, the field shows the search term of the page, also after Back, Forward and a reload
+(`FieldShowsThePage`).
+
+| Action | Code |
+|---|---|
+| `Type(v)` | `HeaderSearch.tsx` `onChange`: `draft.type` |
+| `Submit` | Enter, "Search for …", a recent or example search: `search()` sets the text and navigates with `ownTurn()` in the history entry's state |
+| `Clear` | the cross on a search page: the field is empty, and the page without the words opens |
+| `Pick` | a person, place, thing or album: the field is empty, and its page opens |
+| `Foreign(v)` | a link, the palette or a filter opens a page; its entry has no turn |
+| `Step(d)` | the browser's Back and Forward |
+| `Arrive` | `useSearchDraft` sees the router's new location: `draftReducer` "arrive". The router always renders the newest entry, so a navigation replaced by another one never arrives |
+| `Reload` | the tab loads again: the field starts with the page's term, and the turns go on above every earlier one (`performance.timeOrigin`) |
+
+| Config | OwnRule | Kind | Expected |
+|---|---|---|---|
+| SearchDraft | awaited | current code | ok |
+| SearchDraftNoOwnRule | none | mutation | TypedTextStays |
+| SearchDraftMarked | marked | mutation | FieldShowsThePage |
+| SearchDraftNewer | newer | mutation (the first version of the hook) | FieldShowsThePage |
+
+## MemoriesStripSwitch
+
+Promises: a user who turned off **Show memories above the timeline** gets no row of memories, and no memories
+request, on the Photos page, not even while the profile loads (`OffAsksNothing`); once the page has the stored profile,
+the row is there exactly when the switch is on (`FollowsTheSwitch`).
+
+| Action | Code |
+|---|---|
+| `Save(v)` | Settings "Save changes" PATCHes `show_memories_in_timeline` (`InterfaceCard.tsx`); its merge with other writes is DraftRebase |
+| `Load` | `useCurrentUserSelfDetailsQuery` answers: the first fetch, or the refetch a save starts |
+| `Render` | `TimestampPhotos` in `routes/_protected/index.tsx` passes `<MemoriesStrip />` as the list's banner while `Shown`; a strip that mounts runs `useFetchMemoriesQuery` |
+
+The switch starts on or off. A tab whose profile is older than another tab's save keeps the row until its refetch.
+
+| Config | Eager | Kind | Expected |
+|---|---|---|---|
+| MemoriesStripSwitch | FALSE | current code | ok |
+| MemoriesStripSwitchEager | TRUE | mutation (the PR's first version: shown unless the profile says off) | OffAsksNothing |
+
 ## FolderPicker
 
 Promises: every connected drive ends up among the rows of the folder picker, and no unplugged one stays there, whatever
@@ -483,6 +548,109 @@ Bounds: the home folder, 2 drives that change 3 times (2 in the mutations), any 
 A folder that was listed on a drive that came and went between two looks at the places is still shown as usable; saving
 it says that the drive is not connected. A drive that goes after the save is the scan's business (`library_root_problem`).
 
+## MovieAutosave
+
+The movie editor and the photo book editor share this machine (`videoeditor/persistence/autosave.ts`, `useAutosave.ts`;
+the book wires it in `photobook/editor/useBookEditor.ts` and `bookSaver.ts` against `PUT /api/photo-books/<id>/`, whose
+409 is `photo_book_moved_on`). The model names the movie; the book behaves the same.
+
+Promises: when the movie editor says `saved` and no other tab saved the movie since, the server holds what is on screen
+(`SavedMeansStored`); this tab never overwrites a movie another tab saved unless the user chose to keep this tab's
+version or loaded the stored one first (`NoSilentOverwrite`); one save is in flight at a time (`OneInFlight`).
+
+| Action | Code |
+|---|---|
+| `Edit` | `autosave.ts` `edit(draft)`: `autosaveReducer` `edited` |
+| `Send` | the debounce timer, the retry timer or `flush()` call `send()`, which goes only when `canSend` (nothing in flight, no conflict, something unsaved) |
+| `Accept` | `PUT /api/movies/<id>/` with `base_version` equal to the stored version stores the draft and answers the new version |
+| `Refuse` | the same PUT with another `base_version`: 409 `movie_moved_on` naming the stored version |
+| `Lose`, `LoseAfterStore` | the request or its answer is lost (`outcomeOfError` gives `network`), before or after the server stored it |
+| `Answer` | `send()`'s `then`: `saved` takes the answered version as the new base and marks the revision that was sent as saved; `conflicted` stops autosaving; `failed` waits for the retry |
+| `Other` | another tab saves the movie |
+| `Replace` | the user keeps this tab's version: `replace()` makes the stored version the base and saves again |
+| `Reload` | the user takes the stored version: the editor loads it and calls `reloaded(draft, version)` |
+
+Bounds: 3 edits, 2 saves by another tab, the server's version up to 7.
+
+| Config | SavedTakesLatest | AutoReplace | Kind | Expected |
+|---|---|---|---|---|
+| MovieAutosave | FALSE | FALSE | current code | ok |
+| MovieAutosaveSavedTakesLatest | TRUE | FALSE | mutation | SavedMeansStored |
+| MovieAutosaveAutoReplace | FALSE | TRUE | mutation | NoSilentOverwrite |
+
+A save whose answer is lost after the server stored it leaves the base behind, so the next save gets a 409 against this
+tab's own movie and the editor asks; keeping this tab's version is then right. Not modelled: the title, which is saved
+with the document; the export, which flushes first.
+
+Last confirmed against the code with the PR that added it.
+
+## BookDrafts
+
+The photo book editor holds three kinds of draft that the document does not have yet: the text box being typed in
+(`photobook/canvas/TextEditor.tsx`, `textDraft.ts`), the photo being repositioned (`canvas/useModeCommit.ts`) and a
+slider run (`toolbar/liveRun.ts`, open until 0.7 s after the release). Each registers with
+`photobook/workspace/drafts.ts`; `settleDrafts()` (`useBookViewState.ts`) commits them all with `flushSync`, so the
+document holds them when it returns. Undo (`useBookViewState.ts` `undo`) first calls `drafts.discard()`: the text and
+the crop drop their pending change and that undo ends there; the slider run has no discard and is settled into the
+history, then undone.
+
+Promises: what is on screen when the user leaves the editor is what the autosave sends (`NothingTypedLost`); outside an
+open draft the screen shows the document, also after undo (`ScreenIsDocument`); undo never leaves a committed step out
+of both the undo and the redo list (`UndoKeepsSteps`).
+
+| Action | Code |
+|---|---|
+| `Type` | a key in the text box, a drag of the crop or a slider step: the draft moves on, the document does not |
+| `Commit` | blur, Enter, Esc or a click elsewhere (`textDraftChange`, `useRepositionCommit`); for a run the 0.7 s timer, a pointer press or another key |
+| `Undo` | undo with no draft pending: one step back, the step goes to redo, the text box adjusts its draft to `item.text` |
+| `Drop` | undo with a text or crop pending: `drafts.discard()` drops it, the history is not touched |
+| `Leave` | `BookWorkspace.tsx`: the leave guard's `flush` calls `settleDrafts()` and then `autosave.flush()`; `useDraftsUnload.ts` settles on `beforeunload` |
+| `Unmount` | each draft's effect cleanup commits into a document that is no longer saved |
+
+Bounds: three drafts (a text, a crop, a slider run), 2 changes each.
+
+| Config | SettleFirst | DraftFollows | DropFirst | Registered | Kind | Expected |
+|---|---|---|---|---|---|---|
+| BookDrafts | TRUE | TRUE | TRUE | all | current code | ok |
+| BookDraftsFlushFirst | FALSE | TRUE | TRUE | all | mutation | NothingTypedLost |
+| BookDraftsOwnDraft | TRUE | FALSE | TRUE | all | mutation | ScreenIsDocument |
+| BookDraftsUndoCommits | TRUE | TRUE | FALSE | all | mutation | UndoKeepsSteps |
+| BookDraftsRunUnregistered | TRUE | TRUE | TRUE | text, crop | mutation | NothingTypedLost |
+
+Not modelled: the autosave itself (MovieAutosave), the font fit on open, which takes the fitted document as the saved
+one when nothing else changed (`fitBaseline.ts`), and the drag store, whose live values are only drawn and are
+committed in one `commands.change` on pointer up.
+
+## PdfSaved
+
+The photo book editor's PDF popover (`photobook/export/useDownloadPdf.ts`, `pdfFlow.ts`). After a download it says
+"Saved ... Download again" from the run's state; `shownRun` shows the options instead as soon as the book, its title or
+the choices differ from the source the file was made from, which `start` takes after `settleDrafts()`. Quality, bleed
+and marks are stored in the browser (`StoredPdfChoices`); the part choice is editor state and starts on the whole book.
+
+Promises: "Saved" stands only for the book and choices the file holds (`SavedIsCurrent`); a freshly opened editor
+downloads the whole book until a part is picked (`FreshIsWhole`).
+
+| Action | Code |
+|---|---|
+| `Edit` | any `commands` change or a rename |
+| `Choose` | the part segmented control (`setChoices({ pages })`) |
+| `Start` | `start()`: source from the settled document |
+| `Finish` | the `finish` event carries that source into the `done` state |
+| `Reopen` | the editor unmounts and mounts again: run and part choice are new |
+
+Bounds: 3 edits.
+
+| Config | CheckSource | ForgetPart | Kind | Expected |
+|---|---|---|---|---|
+| PdfSaved | TRUE | TRUE | current code | ok |
+| PdfSavedStale | FALSE | TRUE | mutation | SavedIsCurrent |
+| PdfSavedKeepPart | TRUE | FALSE | mutation | FreshIsWhole |
+
+Not modelled: Cancel and failure, which leave no "Saved"; the stored choices, which are plain values.
+
+Last confirmed against the code with the PR that added it.
+
 ## Needs no model
 
 - **The caption draft** (`Description.tsx`) keeps what is typed and says when the saved caption changed elsewhere.
@@ -496,6 +664,8 @@ it says that the drive is not connected. A drive that goes after the save is the
 - **Adding photos to a tag or album from the selection** only adds.
 - **Display preferences in `localStorage`** are one value per key, and a second tab shows its own until it is loaded
   again.
+- **Recent searches** (`recentSearches.ts`) are read again from `localStorage` right before each write, in one step. Two
+  tabs writing at the same moment lose one entry of a list of five.
 - **Support prompts and the consent table** show what the server answers and store one row per click.
 - **✓ and ✕ under a suggested name in a photo's People section** (`PersonDetailComponent.tsx`) answer one face. Both
   buttons go away at the first click and come back only when the server refuses it, so the face gets one answer and the

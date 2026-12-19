@@ -89,6 +89,8 @@ spec:
           mountPath: /data
         - name: protected-media
           mountPath: /protected_media
+        - name: static-resources
+          mountPath: /code/librephotos/static
         - name: logs
           mountPath: /logs
         - name: cache
@@ -122,6 +124,8 @@ spec:
       - name: protected-media
         persistentVolumeClaim:
           claimName: protected
+      - name: static-resources
+        emptyDir: {}
       - name: logs
         emptyDir: {}
       - name: cache

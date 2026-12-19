@@ -9,10 +9,11 @@ import {
   getBackupConfig,
   getMediaDiffState,
   heldUploadCount,
+  holdUploadForAccess,
   holdUploadForAlbum,
   setBackupConfig,
 } from "@librephotos/local-db";
-import { setMediaAccess } from "@/sync/device/media-store";
+import { getMediaLocation, setMediaAccess, setMediaLocation } from "@/sync/device/media-store";
 import { claimNextJob, enqueueJob, failJob } from "@/sync/jobs/queue";
 import { MAX_JOB_ATTEMPTS } from "@/sync/jobs/types";
 import { useAuthStore } from "@/stores/auth";
@@ -21,6 +22,12 @@ import { defined } from "@/test/defined";
 
 const mockRunBackupNow = jest.fn(async () => undefined);
 jest.mock("@/sync/run", () => ({ runBackupNow: () => mockRunBackupNow() }));
+const mockAskForPhotoAccess = jest.fn(async () => true);
+const mockAskForLocationAccess = jest.fn(async () => true);
+jest.mock("./photoAccess", () => ({
+  askForPhotoAccess: () => mockAskForPhotoAccess(),
+  askForLocationAccess: () => mockAskForLocationAccess(),
+}));
 
 type AlertSpy = jest.SpyInstance<void, Parameters<typeof Alert.alert>>;
 
@@ -87,6 +94,36 @@ describe("BackupScreen", () => {
     await setMediaAccess(t.db, "limited");
     const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
     await waitFor(() => expect(getByTestId("backup-limited-note")).toBeTruthy());
+  });
+
+  it("says when photos are backed up without their location, and asks for it on a tap", async () => {
+    await setMediaAccess(t.db, "all");
+    await setMediaLocation(t.db, false);
+    const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
+    await waitFor(() => expect(getByTestId("backup-location-note")).toBeTruthy());
+
+    await act(async () => {
+      fireEvent.press(getByTestId("backup-location-note"));
+    });
+
+    expect(mockAskForLocationAccess).toHaveBeenCalledTimes(1);
+    expect(await getMediaLocation(t.db)).toBe(true);
+    expect(mockRunBackupNow).toHaveBeenCalled();
+  });
+
+  it("keeps the location note when the location is still not allowed", async () => {
+    mockAskForLocationAccess.mockResolvedValueOnce(false);
+    await setMediaAccess(t.db, "all");
+    await setMediaLocation(t.db, false);
+    const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
+    await waitFor(() => expect(getByTestId("backup-location-note")).toBeTruthy());
+
+    await act(async () => {
+      fireEvent.press(getByTestId("backup-location-note"));
+    });
+
+    expect(await getMediaLocation(t.db)).toBe(false);
+    expect(getByTestId("backup-location-note")).toBeTruthy();
   });
 
   it("excludes an album with one tap, without backing it up on the way", async () => {
@@ -224,9 +261,14 @@ describe("BackupScreen", () => {
     expect(getByTestId("backup-stage").props.children).toContain("3 of 10");
   });
 
-  it("shows an empty-queue message when nothing is queued", async () => {
-    const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
-    await waitFor(() => expect(getByTestId("backup-queue-empty")).toBeTruthy());
+  it("leads with the missing photo access and hides empty cards and a dead Back up now", async () => {
+    const { getByTestId, queryByTestId } = await renderWithDb(<BackupScreen />, t.db);
+    await waitFor(() => expect(getByTestId("backup-stage")).toHaveTextContent("No photo access"));
+    expect(getByTestId("backup-no-access-icon")).toBeTruthy();
+    expect(getByTestId("backup-no-albums")).toHaveTextContent("Albums appear after access");
+    expect(queryByTestId("backup-queue")).toBeNull();
+    expect(queryByTestId("backup-summary")).toBeNull();
+    expect(queryByTestId("backup-now-button")).toBeNull();
   });
 
   it("names the camera-roll scan against the device's real library total", async () => {
@@ -269,6 +311,21 @@ describe("BackupScreen", () => {
     await waitFor(async () => expect(await heldUploadCount(t.db)).toBe(0));
   });
 
+  it("says that a photo waits because the app can no longer read it, not that it failed", async () => {
+    await setMediaAccess(t.db, "limited");
+    await setBackupConfig(t.db, { enabled: true });
+    await insertLocalAsset(t.db, { id: "a1", hash: "h1" });
+    await insertLocalAlbum(t.db, { id: "cam", backupSelection: 1, assetIds: ["a1"] });
+    await enqueueBackups(t.db);
+    await holdUploadForAccess(t.db, "a1", Date.now());
+
+    const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
+    await waitFor(() => {
+      expect(getByTestId("backup-blocker").props.children).toContain("can no longer read");
+    });
+    expect(getByTestId("backup-summary").props.children).toContain("0 failed");
+  });
+
   it("stops saying that a photo waits once its album is no longer excluded", async () => {
     await setMediaAccess(t.db, "all");
     await setBackupConfig(t.db, { enabled: true });
@@ -297,7 +354,15 @@ describe("BackupScreen", () => {
     await waitFor(async () => expect((await getMediaDiffState(t.db)).requests).toBe(2));
   });
 
-  it("blames a stage the queue gave up on, quoting the actual error", async () => {
+  it("offers to allow photo access when there is none, then backs up", async () => {
+    const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
+    await waitFor(() => expect(getByTestId("backup-stage")).toHaveTextContent("No photo access"));
+    fireEvent.press(getByTestId("backup-allow-access"));
+    await waitFor(() => expect(mockAskForPhotoAccess).toHaveBeenCalled());
+    await waitFor(() => expect(mockRunBackupNow).toHaveBeenCalled());
+  });
+
+  it("names a stage the queue gave up on in plain words, and keeps the error a tap away", async () => {
     await setMediaAccess(t.db, "all");
     await setBackupConfig(t.db, { enabled: true });
     await insertLocalAsset(t.db, { id: "a1", hash: "h1" });
@@ -308,7 +373,7 @@ describe("BackupScreen", () => {
 
     const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
     await waitFor(() => {
-      expect(getByTestId("backup-blocker").props.children).toContain("media library denied");
+      expect(getByTestId("backup-blocker")).toHaveTextContent("Backup stopped: No photo access");
       // A dead stage must offer the same way out as a failed upload.
       expect(getByTestId("backup-retry-button")).toBeTruthy();
     });

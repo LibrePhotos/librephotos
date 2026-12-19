@@ -414,6 +414,136 @@ Promise: the tags service only uses embeddings made for its tag list (`Embedding
 
 - Fixed in 1.8.0: after a kill between the two files, and the old tag list put back, the old hash vouched for the new array, and every photo got the tags of another list with as many tags. An array cut short kept the service from tagging until someone deleted it.
 
+## ThumbnailPublishBusy
+
+Promise: a thumbnail another program holds open for a moment (the web server sending it, a virus scanner, the search indexer) delays a publish but does not fail it, the publisher never sleeps while it holds the row locks (on SQLite the write lock every other writer waits for), and a publish that fails leaves all the photo's thumbnails new or all old. On Windows `os.replace` onto or from a file held open without delete sharing fails with WinError 5 or 32 (issue 67 of the error tracker, 1.8.0).
+
+| Action | Backend |
+|---|---|
+| `Early` | a program has a thumbnail open when the publish starts |
+| `Open`, `Close` | another program opens a thumbnail later (`LateOpens` times) and lets it go, after at most `Hold` of the publisher's waits |
+| `WaitFree` | `api/thumbnails/render.py` `publish_thumbnails` -> `_wait_until_free`, before `transaction.atomic()`: `_wait_while_held` renames each staged and published file onto itself, which Windows refuses with WinError 32 only while the file is held; a sleep (0.05, 0.1, 0.2, 0.4, 0.8 s) and another try, `Retries` tries after the first; out of tries, `ThumbnailFileBusyError` before anything is replaced |
+| `Replace` | `_replace_all` -> `_replace`, inside the transaction: `os.replace` of the next file, tried once; a refusal rolls back (WinError 32 as `ThumbnailFileBusyError`, anything else as it is) |
+| `Restore` | `_restore`: the backup of every file already replaced goes back, tried once; a held file ends the publish mixed (`mixed`, logged as an error) |
+
+Constants: `Files` (2: the big thumbnail and the square), `Retries`, `Hold`, `Early`, `LateOpens`, `Probe` (the wait before the transaction), `WaitInLock` (the waits inside it), `Rollback`. Invariants: `TypeOK`, `AllOrNothing`, `NoSleepUnderLock`; properties: `Ends`, `PublishedThroughAShortHold`.
+
+| Config | Changed constants | Kind | Expected |
+|---|---|---|---|
+| ThumbnailPublishBusy | `Retries` 5, `Hold` 5, `Early`, no later opens | current code | ok |
+| ThumbnailPublishBusyLongHolds | `LateOpens` 2 (holds during the publish, and longer than the waits together) | current code, without `PublishedThroughAShortHold` | ok |
+| ThumbnailPublishBusyNoRetry | `Probe`, `WaitInLock` FALSE | mutation (the code up to 1.8.0) | liveness |
+| ThumbnailPublishBusyWaitInLock | `Probe` FALSE, `WaitInLock` TRUE | mutation (the first version of the fix) | NoSleepUnderLock |
+| ThumbnailPublishBusyNoRollback | no early hold, `LateOpens` 1, `Rollback` FALSE | mutation | AllOrNothing |
+
+Left out: the rows `_record_published` writes after the files (see RotateRegen), the time a sleep takes, and which refusal means what: a file opened in the few milliseconds between `_wait_until_free` and the replace fails the publish (a warning for WinError 32; WinError 5, also what a read-only file or a folder without write access gives, is reported), and the next scan renders the photo again.
+
+Last confirmed against the code at the commit that added it (1.9.0). VideoRebuild was compared again when a video whose ffmpeg Windows does not let start became a `VideoToolBlockedError`, logged once as a warning (1.9.0): a subclass of `VideoThumbnailError` raised where the render failed before, so no step changed.
+
+## MovieExport
+
+Promise: an export of a movie is imported into the library at most once, holds the version it was started for, imports nothing once the movie is deleted or the export cancelled, and the state the movie shows is `done` exactly when its video is in the library.
+
+| Action | Backend (`apps/backend/api/movies/`) |
+|---|---|
+| `Save` | `store.py` `save_movie`: `base_version` checked and bumped under the movie's row lock |
+| `Start(j)` | `exports.py` `start_export` / `_queue`: under the row lock no export runs; the snapshot is renamed into `exports/<job id>/`, the job and task are queued, the last export's folder is removed |
+| `Claim(j)` | `export_movie`: the movie pointing at the job and its version, else the orphan job is cancelled; `LongRunningJob.claim`, and the folder of a job that has ended is removed |
+| `Render(j)` | `_finish`, `_render`: a movie whose `export_photo` is set needs nothing more; else `movie.mp4` is rendered from the snapshot |
+| `Import(j)` | `_import`: one transaction holding the movie row, only while the movie exists, points at the job and the job is open; the photo holding the same content is reused |
+| `Finish(j)` | `job.complete`, then the folder is removed |
+| `Stop(j)` | a cancel seen by the render's check, or any failure: the folder is removed and an open job fails |
+| `Kill(j)` | the worker dies; `_settle_job` puts the row back to queued and the task is delivered again |
+| `Cancel` | `cancel_running` (`DELETE .../export/`, a movie's deletion): not once the movie has its `export_photo`; a task taken off the queue has its folder removed |
+| `JobsCancel(j)` | the job list's cancel, `LongRunningJob.cancel` at any time |
+| `Delete` | `store.py` `delete_movie`: cancels, deletes the row and `protected_media/movies/<id>/` |
+
+`Reported` is `export_state`. Constants: `Jobs` (exports in a row), `MaxVersion`, `MaxDeliveries`; `Dedupe`, `Guarded`, `Snapshot`, `PhotoFirst` and `CleanEnded` are TRUE in the code; `JobListCancel` turns on `JobsCancel`, after which a folder can stay until the movie's next export or deletion (`LeftBehindOnlyCurrent`), so `FilesGo` is checked without it.
+
+| Config | Jobs | MaxVersion | MaxDeliveries | Kind | Expected |
+|---|---|---|---|---|---|
+| MovieExport | {1, 2} | 3 | 2 | current code | ok |
+| MovieExportFilesGo | {1, 2} | 3 | 2 | current code, without the job list's cancel | ok |
+| MovieExportNoDedupe | {1, 2} | 3 | 2 | mutation: a retried task renders and imports again | OneImportPerExport |
+| MovieExportUnguarded | {1, 2} | 3 | 2 | mutation: the import does not check the movie row | NoStrayImport |
+| MovieExportLiveDocument | {1, 2} | 3 | 2 | mutation: the task renders the saved document | SnapshotVersion |
+| MovieExportJobFirst | {1, 2} | 3 | 2 | mutation: the state reads the job before the photo | ReportedMatchesLibrary |
+| MovieExportLeftBehind | {1, 2} | 3 | 2 | mutation: an ended job's task and a cancel keep the folder | liveness FilesGo |
+
+Not modelled: the wording of `error` in `Reported` (a failed export keeps one plain sentence: the person's problem from an `ExportProblemError`, else a fixed sentence; it changes no state), the render itself (one task, its ffmpeg children killed on any exit), the music upload (a converted file renamed in under the row lock, the old one removed after commit; converted in the request within 50 s and the `ffmpeg_budget` thread share, a timeout leaving nothing), and the sync events of the import, which are an upload's.
+
+Last confirmed against the code at the commit that added it (1.10.0).
+
+## MovieDate
+
+Promise: an exported movie has a date from the moment its row commits, the export's local time in the owner's time zone with its offset, and the import task and every rescan keep that date; only the person makes it a date set by hand.
+
+| Action | Backend (`apps/backend/api/`) |
+|---|---|
+| `Import` | `movies/exports.py` `_import`: one transaction creates the photo row (`create_new_image`) and dates it from the file (`_date` -> `metadata/photo_datetime.py` `extract_date_time`) before it commits, with `DateInImport`; the import task is queued in it, without a device time |
+| `ImportTask` | `jobs/upload_import.py` `import_uploaded_photo` -> `process_uploaded_photo` -> `_read_metadata` -> `extract_date_time` |
+| `Rescan` | a rescan of the file (`extract_date_time`) or Read dates again (`reapply_date_rules`), at any time after the commit |
+| `SetByHand` | the person sets `Photo.timestamp`, which wins over the rules |
+
+`Read` is what the owner's date rules find in the file: with `WriteKeys` (`movies/ffmpeg_args.py` `encode_movie_args` writes `com.apple.quicktime.creationdate` with the offset, `+use_metadata_tags`) the rule "Local time from the video's QuickTime:CreationDate tag" (id 17) reads the export's local time before the file-name rule (id 3); without it only the UTC `creation_time` is there, read by rule 4 after the file name, so a title with a date (`TitleDated`) wins.
+
+| Config | DateInImport | WriteKeys | TitleDated | Kind | Expected |
+|---|---|---|---|---|---|
+| MovieDate | TRUE | TRUE | TRUE | current code | ok |
+| MovieDateUndatedRow | FALSE | TRUE | TRUE | the code before: the row committed undated | DatedWhenListed |
+| MovieDateNoKeys | TRUE | FALSE | TRUE | mutation: no CreationDate key in the file | ExportDate |
+
+Not modelled: an exif service that cannot be reached during the import (`_date` logs it and the import task dates the row, as before), a user whose saved rule list lacks rule 17 (rule 4 then gives the same time and offset, after the file-name rule), and a person who changes their time zone between the export and a rescan (the key carries the offset, so the date stays).
+
+Last confirmed against the code of the PR that added it.
+
+## MovieDuplicate
+
+Promise: a copy of a movie that says it has music has its own music file, and a duplicate that fails leaves no file behind.
+
+| Action | Backend (`apps/backend/api/movies/`) |
+|---|---|
+| `DLock` | `store.py` `duplicate_movie`: one transaction, the source's row under `select_for_update`, its `music_file` read |
+| `DLink` | `files.link_or_copy` of the music into `protected_media/movies/<copy id>/` under a new name; a file gone meanwhile raises |
+| `DCommit` | `Movie.objects.create` of the copy with that music, and the commit |
+| `DLinkAfter` | only with `CommitFirst`: the link after the commit |
+| `DFail` | any exception before the commit: rollback, and with `Cleanup` `files.remove_path` of the copy's folder |
+| `DCrash` | the process is killed before the commit |
+| `SrcClear` | `set_music` or `clear_music` on the source, under the same row lock; the old file is removed after its commit |
+
+| Config | Cleanup | CommitFirst | Kind | Expected |
+|---|---|---|---|---|
+| MovieDuplicate | TRUE | FALSE | current code | ok |
+| MovieDuplicateNoCleanup | FALSE | FALSE | mutation: a failed duplicate keeps the folder | NoStrayFile |
+| MovieDuplicateCommitFirst | TRUE | TRUE | mutation: the row is committed before the music is linked | CopyMusicOnDisk |
+
+A process killed between the link and the commit leaves the copy's folder without a row (`NoStrayFile` allows it after `DCrash`): nothing removes it, as nothing removes a music upload's part file killed the same way. Not modelled: two duplicates of one movie, which only read the source and write folders of their own.
+
+Last confirmed against the code at the commit that added it (1.10.0).
+
+## PhotoBookSave
+
+Promise: two editors of one photo book never lose a save under each other: a save is stored only over the version it was made from, each stored save gets the next version, and a stale one is answered 409 with the version stored.
+
+| Action | Backend (`apps/backend/api/photo_books/`) |
+|---|---|
+| `Load(c)` | `GET /api/photo-books/<id>/`, or the book a save answers: the editor's `base_version` |
+| `Send(c)` | the editor's autosave sends `{title, document, base_version}` |
+| `Save(c)` | `store.py` `save_book`: one transaction, the row under `select_for_update`, `base_version` compared with `version` (else `PhotoBookMovedOnError(version)`, 409 `photo_book_moved_on`), the photos checked, the document written and `version + 1` |
+| `Check(c)`, `Write(c)` | only without `Locked`: the comparison on a row read outside the lock, the write from that read later |
+| `Reload(c)` | after a 409 the editor loads the book again |
+
+Constants: `Clients` (editors), `MaxVersion`; `Locked` is TRUE in the code.
+
+| Config | Clients | MaxVersion | Kind | Expected |
+|---|---|---|---|---|
+| PhotoBookSave | {c1, c2} | 5 | current code | ok |
+| PhotoBookSaveUnlocked | {c1, c2} | 5 | mutation: the version compared outside the row lock | NoLostUpdate |
+
+Not modelled: `duplicate_book`, which reads the source row once and creates a new one (a save at the same time gives the copy the document before or after it, both stored versions), `delete_book` (a save after it is a 404), and the browser's autosave, which is the editor's model. `check_photos` runs inside the lock and also accepts a photo id the stored document already had, so a photo deleted since the last save does not refuse the next one.
+
+Last confirmed against the code at the commit that added it (1.10.0).
+
 ## Not modelled
 
 - The memory-mapped copies of the ONNX models (`_write_mapped` in `apps/backend/service/onnx_session.py`) are staged in a folder named after the process id and put in place by two renames, the weights and then the model. Two processes write the same bytes; two containers on one data folder can have the same process id and then share the staging folder, which is not covered.
@@ -426,3 +556,34 @@ Promise: the tags service only uses embeddings made for its tag list (`Embedding
 - Deleting a user now queues `forget_similarity_index`, which sends `DELETE /build/` to the similarity sidecar; before 1.8.0 the deleted user's vectors stayed on disk. One request, no interleaving to model.
 
 - Decoding an original through Pillow now shrinks it to the thumbnail's height first and raises `UnreadableImageError` when nothing can decode it (`api/thumbnails/decoding.py`, 1.8.0). Both happen inside one render, before anything is staged or published, so no step of RotateRegen or VideoRebuild changed. A WebP save that libvips refuses raises the same `pyvips.Error` with libvips' detail in its message (`_write_webp`), and a perceptual hash that cannot be made returns None as before, with a traceback unless Pillow could not decode the picture.
+
+- A RAW file LibRaw cannot decode (unsupported, damaged, cut short) now makes the RAW thumbnail service answer 422 instead of 500, and `_request_raw_thumbnail` raises `UnreadableImageError` for it, logged as a warning that names the LibRaw error (1.9.0). The request fails inside one render, before anything is staged or published, as the 500 did, so no step of RotateRegen or VideoRebuild changed; a repair of such a photo's thumbnails ends with the same warning as one of an undecodable JPEG. A file the service cannot open or read (`LibRawIOError` from a missing file, a denied permission or a dropped share) stays a 500 and a reported error, and the rescan's change check (`_rendered_perceptual_hash`) only changes how it logs: it returns None as before.
+
+### SearchTextRebuild
+
+One existing photo receives a caption write, a file-path change and a new
+place. Each writer can see its own uncommitted edit and the other writer's
+committed inputs. This model covers the single search-row lock and its READ
+COMMITTED input reads; it does not model row creation, file-system journalling
+or multi-photo ordering. Every writer locks its rows in photo ID order, so a
+multi-photo write cannot wait on another in a cycle.
+
+| Action | Code |
+| --- | --- |
+| `Begin` | `PhotoCaption.set_captions` or `record_new_paths` stages its source change |
+| `Lock` | `rebuild_search_texts` locks the `PhotoSearch` row |
+| `Read` | `rebuild_search_texts` fetches the current photo, caption, and files |
+| `Commit` | the search-row update and its caller's source write commit together |
+| `Rollback` | an interrupted transaction releases its lock and leaves committed source and index unchanged |
+| `PlaceLock` | `set_search_locations` locks the `PhotoSearch` row (the geocoder's `_update_search_location`, a location edit's `_set_search_locations`) |
+| `PlaceRead` | `set_search_locations` reads the row's captions to fold them with the new place |
+| `PlaceCommit` | the place and its folded text are written; `placed` records the new place |
+| `PlaceRollback` | an interrupted location write releases its lock |
+
+The fixed model keeps the indexed text in step with the committed sources.
+The early-read mutation can let both writers capture the old value of the other
+source, then overwrite the first rebuild with the stale copy. The
+unlocked-location mutation (`LocationLocks = FALSE`, the geocoder's
+`get_or_create` and `save()` did) reads the captions before a caption
+write commits and writes them back after it, so the new caption is no longer
+searchable (#3197).

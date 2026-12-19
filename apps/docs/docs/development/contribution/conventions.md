@@ -1,10 +1,10 @@
 ---
 title: "Conventions"
-description: "Four rules every pull request follows: no comments in new code, every change reflected in the docs, every change to stateful code formally verified, and the web app's translations left to Weblate. How the conventions check enforces them, how to run every check a change needs, and what the agent instructions hold."
+description: "Five rules every pull request follows: no comments in new code, every change reflected in the docs, every change to stateful code formally verified, the web app's translations left to Weblate, and one definition of the interface font. How the conventions check enforces them, how to run every check a change needs, and what the agent instructions hold."
 sidebar_position: 5
 ---
 
-Four rules hold for every pull request, in every app. The `conventions` workflow (`.github/workflows/conventions.yml`) checks them on every pull request, whatever paths it touches, with `scripts/check-conventions.mjs`.
+Five rules hold for every pull request, in every app. The `conventions` workflow (`.github/workflows/conventions.yml`) checks them on every pull request, whatever paths it touches, with `scripts/check-conventions.mjs`.
 
 ## No comments in new code
 
@@ -70,6 +70,10 @@ A pull request that changes stateful code, the paths listed in `verification/sta
 
 <Since version="1.8.0" /> The web app's languages other than English (`apps/frontend/src/locales/<lang>/`) change only through [Weblate](https://hosted.weblate.org/engage/librephotos/): a pull request adds or changes the English strings, and translators pick them up from there. The check fails when one of those files changes in a commit that Weblate did not make. A maintainer who completes a language by hand on purpose says so with a `Locale-edit: <reason>` trailer in that commit's message. The mobile app's translations come with the feature pull requests and are not checked.
 
+## One interface font {#one-interface-font}
+
+<Since version="1.9.0" /> The list of system fonts exists once, as `--lp-font-family` (see [The interface font](./frontend/index.md#interface-font)). A second list drifts, and one without Inter ends at Nimbus Sans on Linux. The check fails on an added line in `apps/` or `packages/` that names `-apple-system`, `BlinkMacSystemFont`, `Segoe UI`, Helvetica or Arial; use `var(--lp-font-family)` or `font-family: inherit`. Exempt are the definition itself, the server's start-up page, the mobile app and tests.
+
 ## Running every check a change needs {#running-every-check-a-change-needs}
 
 <Since version="1.8.0" /> CI is path-filtered: a pull request runs only the pipelines of the apps it touches. `node scripts/check-changed.mjs` runs the same checks locally for every area the working tree changes against `origin/dev`: the backend's ruff, mypy, import layers, dead code, OpenAPI schema and tests (its infra tests plus the test modules you changed, on the SQLite test settings), the web app's lint, format, type and knip scripts and the tests related to the files you changed, the API client's checks, the mobile typecheck (its whole check when the mobile app changed), the docs translation check, the verification and script tests, and this conventions check. Each step prints how long it took. `--full` runs what CI runs instead: the whole backend and web suites, the mobile tests and the docs build. `--list` prints the commands without running them, `--base <rev>` compares with another base, and `PYTHON` names the backend's Python. `node --test scripts/check-changed.test.mjs` tests which checks it picks.
@@ -87,4 +91,4 @@ node scripts/check-conventions.mjs
 node --test scripts/check-conventions.test.mjs
 ```
 
-It compares the working tree, untracked files included, with the merge base of `origin/dev`. `--base <rev>` picks another base (CI passes the pull request's base commit), `--head <rev>` checks a commit instead of the working tree, `--only comments`, `--only docs`, `--only verification` or `--only locales` runs one rule, and `--json` prints the findings as JSON. Each comment is reported as `path:line` with its text; the docs rule lists the source files that changed without a docs change, and the verification rule the stateful files that changed without a change under `verification/`.
+It compares the working tree, untracked files included, with the merge base of `origin/dev`. `--base <rev>` picks another base (CI passes the pull request's base commit), `--head <rev>` checks a commit instead of the working tree, `--only comments`, `--only docs`, `--only verification`, `--only locales` or `--only fonts` runs one rule, and `--json` prints the findings as JSON. Each comment is reported as `path:line` with its text; the docs rule lists the source files that changed without a docs change, the verification rule the stateful files that changed without a change under `verification/`, and the fonts rule the lines that name system fonts.

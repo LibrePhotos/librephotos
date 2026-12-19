@@ -1,0 +1,58 @@
+.panes {
+  display: flex;
+  min-height: 340px;
+}
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+  width: 220px;
+  flex-shrink: 0;
+  padding: var(--mantine-spacing-xs);
+  border-right: 1px solid var(--mantine-color-default-border);
+}
+
+.values {
+  flex: 1;
+  min-width: 0;
+  padding: var(--mantine-spacing-sm);
+}
+
+.row {
+  min-height: 40px;
+  padding: 6px var(--mantine-spacing-xs);
+  border-radius: var(--mantine-radius-md);
+
+  &:hover,
+  &[aria-current="true"] {
+    background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+  }
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--mantine-primary-color-filled);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  padding: 0 var(--mantine-spacing-md) var(--mantine-spacing-md);
+}
+
+.back {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: inherit;
+  font-weight: inherit;
+}

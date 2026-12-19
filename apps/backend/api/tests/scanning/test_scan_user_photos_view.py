@@ -44,7 +44,7 @@ class ScanUserPhotosViewTest(TestCase):
         self.client.force_authenticate(user=as_user or self.admin)
         with (
             patch("api.jobs.store.add", record_queued),
-            patch("api.runtime.ml_models.do_all_models_exist", return_value=True),
+            patch("api.runtime.ml_models._model_target_exists", return_value=True),
             patch(f"{MODULE}.scan_photos", autospec=True) as scan_photos,
             self.captureOnCommitCallbacks(execute=True),
         ):

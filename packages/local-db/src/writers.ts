@@ -1,6 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import { runBatch } from "./batch";
 import { reapplyAlbumEditsSql, reapplyPersonEditsSql } from "./queries/album-edits";
+import { rememberServerCopiesSql } from "./queries/device-backup";
 import { liveEditsOf, photoEditKept, reapplyPhotoEditsSql, refreshPhotoEditBaseSql } from "./queries/photo-edits";
 import type { AppDatabase } from "./types";
 
@@ -29,6 +30,7 @@ export type RemotePhotoInput = {
   longitude: number | null;
   searchLocation: string | null;
   dominantColor: string | null;
+  thumbhash: string | null;
   bucketDay: string;
   bucketMonth: string;
 };
@@ -56,8 +58,8 @@ async function chunked<T>(db: AppDatabase, rows: readonly T[], build: (batch: T[
 const REMOTE_PHOTO_COLUMNS = [
   "id", "image_hash", "owner_id", "timestamp", "added_on", "last_modified", "type", "video_length_ms",
   "rating", "is_favorite", "hidden", "archived", "is_screenshot", "is_document", "in_trashcan", "removed",
-  "is_public", "aspect_ratio", "latitude", "longitude", "search_location", "dominant_color", "bucket_day",
-  "bucket_month",
+  "is_public", "aspect_ratio", "latitude", "longitude", "search_location", "dominant_color", "thumbhash",
+  "bucket_day", "bucket_month",
 ] as const;
 
 function remotePhotoValues(r: RemotePhotoInput): unknown[] {
@@ -65,7 +67,7 @@ function remotePhotoValues(r: RemotePhotoInput): unknown[] {
     r.id, r.imageHash, r.ownerId, r.timestamp, r.addedOn, r.lastModified, r.type, r.videoLengthMs,
     r.rating, b(r.isFavorite), b(r.hidden), b(r.archived), b(r.isScreenshot), b(r.isDocument), b(r.inTrashcan),
     b(r.removed), b(r.isPublic), r.aspectRatio, r.latitude, r.longitude, r.searchLocation, r.dominantColor,
-    r.bucketDay, r.bucketMonth,
+    r.thumbhash, r.bucketDay, r.bucketMonth,
   ];
 }
 
@@ -89,7 +91,9 @@ export function upsertRemotePhotosSql(rows: readonly RemotePhotoInput[]): SQL[] 
           removed = excluded.removed, is_public = excluded.is_public, aspect_ratio = excluded.aspect_ratio,
           latitude = excluded.latitude, longitude = excluded.longitude,
           search_location = excluded.search_location, dominant_color = excluded.dominant_color,
+          thumbhash = excluded.thumbhash,
           bucket_day = excluded.bucket_day, bucket_month = excluded.bucket_month`,
+    rememberServerCopiesSql(sql`SELECT json_extract(value, '$[1]') FROM json_each(${page})`),
     ...reapplyPhotoEditsSql(rows),
     ...refreshPhotoEditBaseSql(rows),
   ];
@@ -121,7 +125,8 @@ export async function deleteOwnedRemotePhotosByHash(
   let deleted = 0;
   for (const batch of chunk(imageHashes, BATCH_SIZE)) {
     const owned = sql`SELECT id FROM remote_photo WHERE owner_id = ${ownerId} AND image_hash IN (${inList(batch)})`;
-    const [, removed] = await db.batch([
+    const [, , removed] = await db.batch([
+      db.run(rememberServerCopiesSql(sql`SELECT image_hash FROM remote_photo WHERE id IN (${owned})`)),
       db.run(sql`DELETE FROM remote_photo_detail WHERE photo_id IN (${owned})`),
       db.all<{ id: string }>(
         sql`DELETE FROM remote_photo WHERE owner_id = ${ownerId} AND image_hash IN (${inList(batch)}) RETURNING id`

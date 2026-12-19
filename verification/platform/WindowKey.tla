@@ -73,7 +73,7 @@ Spec == /\ Init /\ [][Next]_vars /\ WF_vars(Enter)
 (* After Log out nobody comes in again with a key that was not used yet.      *)
 LoggedOutStaysOut == ~back
 (* The window LibrePhotos opened shows the photos.                            *)
-WindowOpens == <>(page["window"] = "app" /\ cookie = "good" \/ out)
+WindowOpens == <>((page["window"] = "app" /\ cookie = "good") \/ out)
 (* So does the tab from before, once the window is signed in.                 *)
-TabGoesOn == <>(page["before"] = "app" /\ cookie = "good" \/ out)
+TabGoesOn == <>((page["before"] = "app" /\ cookie = "good") \/ out)
 =============================================================================

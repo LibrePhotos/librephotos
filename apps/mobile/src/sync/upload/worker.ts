@@ -33,6 +33,7 @@ import {
   beginSelectedUpload,
   forgetUploadProgress,
   HASH_STATE_ICLOUD,
+  holdUploadForAccess,
   holdUploadForAlbum,
   isUploadSelected,
   markDone,
@@ -57,7 +58,7 @@ import { isNetworkFailure, judgeFailure, type Failure } from "@librephotos/api-c
 import { sql } from "drizzle-orm";
 import { untilStopped } from "@/lib/requests";
 import { storeHash } from "@/sync/device/hasher";
-import type { AssetMaterializer } from "@/sync/device/types";
+import type { AssetMaterializer, MediaAccess } from "@/sync/device/types";
 import type { UploadGate } from "./gate";
 import type { ExcludedAlbumCheck } from "./selection";
 import { HttpError, rawMd5, uploadIsStale, type UploadResult, type UploadResume, type UploadTransport } from "./transport";
@@ -85,6 +86,7 @@ export type WorkerOptions = {
    * being silently dropped.
    */
   materialize?: AssetMaterializer["materialize"];
+  mediaAccess?: () => Promise<MediaAccess>;
   signal?: AbortSignal;
   /** Max items to process in this run (background time budget). Default 50. */
   maxItems?: number;
@@ -104,6 +106,7 @@ export type WorkerResult = {
   gated?: string;
   outage?: string;
   held: number;
+  waitingForAccess?: number;
   /** Set when the run stopped because the gate blocked (not drained). */
   stoppedReason?: "gated" | "aborted" | "drained" | "budget" | "outage";
   gateReason?: string;
@@ -180,6 +183,7 @@ export async function runUploadItem(
   failed: boolean;
   gated?: string;
   held?: boolean;
+  waitsForAccess?: boolean;
   /** Why it failed — the caller turns this into a *failed job*, not a note. */
   error?: string;
 }> {
@@ -211,6 +215,7 @@ export async function runUploadItem(
   const waitsFor = res.gated ?? res.outage;
   if (waitsFor) return { uploaded: false, skipped: false, failed: false, gated: waitsFor };
   if (res.held > 0) return { uploaded: false, skipped: false, failed: false, held: true };
+  if (res.waitingForAccess) return { uploaded: false, skipped: false, failed: false, waitsForAccess: true };
   return {
     uploaded: res.uploaded > 0,
     skipped: res.skipped > 0,
@@ -240,6 +245,35 @@ async function judgeUploadFailure(
   const failure = await judgeFailure(err, serverAnswers ?? (async () => true));
   if (failure !== "outage" || !answered || !serverAnswers || !isNetworkFailure(err)) return failure;
   return (await serverAnswers()) ? "counted" : "outage";
+}
+
+async function accessLost(opts: WorkerOptions): Promise<boolean> {
+  if (!opts.mediaAccess) return false;
+  try {
+    return (await opts.mediaAccess()) !== "all";
+  } catch {
+    return false;
+  }
+}
+
+async function failItem(
+  db: AppDatabase,
+  assetId: string,
+  error: string,
+  opts: WorkerOptions,
+  now: () => number,
+  base: number,
+  res: WorkerResult
+): Promise<void> {
+  if (await accessLost(opts)) {
+    await holdUploadForAccess(db, assetId, now());
+    res.waitingForAccess = (res.waitingForAccess ?? 0) + 1;
+    opts.log?.({ op: "upload", level: "warn", message: `${assetId} waits for photo access: ${error}` });
+    return;
+  }
+  await markFailed(db, assetId, error, now(), base);
+  res.failed += 1;
+  res.lastError = error;
 }
 
 async function processItem(
@@ -282,10 +316,7 @@ async function processItem(
       if (!fetched) {
         const error =
           item.hash_state === HASH_STATE_ICLOUD ? "could not download the original from iCloud" : "could not read the file";
-        await markFailed(db, assetId, error, now(), base);
-        res.failed += 1;
-        res.lastError = error;
-        return;
+        return await failItem(db, assetId, error, opts, now, base, res);
       }
       readableUri = fetched.uri;
       fetchedMd5 = fetched.md5;
@@ -389,6 +420,7 @@ async function processItem(
       throw err;
     });
 
+    if (sentMd5 !== rawMd5(hash, opts.userId)) await storeHash(db, assetId, sentMd5, opts.userId, now());
     await rememberUploadedHash(db, assetId, sentMd5 + String(opts.userId));
     await markDone(db, assetId, completed.photoId);
     res.uploaded += 1;
@@ -417,8 +449,6 @@ async function processItem(
       res.outage = SERVER_UNREACHABLE;
       return;
     }
-    await markFailed(db, assetId, message, now(), base);
-    res.failed += 1;
-    res.lastError = message;
+    await failItem(db, assetId, message, opts, now, base, res);
   }
 }

@@ -78,9 +78,14 @@
       [
         "expo-media-library",
         {
-          "isAccessMediaLocationEnabled": true
+          "isAccessMediaLocationEnabled": true,
+          "granularPermissions": [
+            "photo",
+            "video"
+          ]
         }
-      ]
+      ],
+      "./plugins/withAndroidRequestDeadline.js"
     ],
     "experiments": {
       "typedRoutes": true,

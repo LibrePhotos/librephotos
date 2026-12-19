@@ -1,8 +1,3 @@
-/**
- * Edit in the lightbox toolbar: shown for the viewer's own still photo, not for a video or where the
- * lightbox offers no editor (a public page, a shared library, someone else's photo); E opens it like
- * the button. A browser that cannot run the editor keeps the button, which says why.
- */
 import type { Photo } from "@librephotos/api-client";
 import { MantineProvider } from "@mantine/core";
 import React, { act } from "react";
@@ -15,7 +10,7 @@ import { EditorClosedContext, PhotoEditorLauncherContext } from "./photoEditorLa
 import { makePhoto } from "./photoFixture.test-utils";
 
 const stubs = vi.hoisted(() => ({ supported: true }));
-vi.mock("../editor/engine/canEdit", () => ({ canEdit: () => stubs.supported }));
+vi.mock("@librephotos/photo-editor/engine/canEdit", () => ({ canEdit: () => stubs.supported }));
 
 beforeAll(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -61,7 +56,8 @@ async function renderButton(photo: Partial<Photo>, { type = "photo", launcher = 
     container.remove();
   });
   const button = container.querySelector<HTMLButtonElement>('button[aria-label="Edit (E)"]');
-  return { open, commands, button };
+  const trim = container.querySelector<HTMLButtonElement>('button[aria-label^="Trim (E)"]');
+  return { open, commands, button, trim };
 }
 
 describe("LightboxEditButton", () => {
@@ -80,9 +76,20 @@ describe("LightboxEditButton", () => {
     expect(button?.hasAttribute("data-autofocus")).toBe(true);
   });
 
-  it("is not there for a video", async () => {
-    expect((await renderButton({ video: true })).button).toBeNull();
-    expect((await renderButton({ video: false }, { type: "video" })).button).toBeNull();
+  it("trims a video instead, also where the photo editor cannot run", async () => {
+    stubs.supported = false;
+    const { button, trim, open, commands } = await renderButton({ video: true });
+    expect(button).toBeNull();
+    expect(trim?.getAttribute("aria-label")).toBe("Trim (E)");
+    await act(async () => trim?.click());
+    await act(async () => commands.emit("edit"));
+    expect(open).toHaveBeenCalledTimes(2);
+    expect((await renderButton({ video: false }, { type: "video" })).trim).not.toBeNull();
+  });
+
+  it("says so when the video is trimmed", async () => {
+    const { trim } = await renderButton({ video: true, trim: { start: 1, end: 3, exact: false } });
+    expect(trim?.getAttribute("aria-label")).toBe("Trim (E). This video is trimmed");
   });
 
   it("is not there where the lightbox offers no editor (public, shared or someone else's photo)", async () => {

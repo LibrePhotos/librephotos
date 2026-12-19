@@ -50,6 +50,13 @@ from urllib.parse import urlsplit
 
 from django.conf import settings
 
+from api.error_reports.facts import (
+    SHELL,
+    ServerFacts,
+    release,
+    server_facts,
+    typed_in_shell,
+)
 from api.mime import (
     IMAGE_EXTENSIONS,
     METADATA_EXTENSIONS,
@@ -71,6 +78,8 @@ EMAIL = "<email>"
 IP = "<ip>"
 URL = "<url>"
 HOST = "<host>"
+
+BROWSER_TAGS = ("install", "db")
 
 # Long enough for a message with a short traceback, short enough that 30
 # reports stay small.
@@ -152,6 +161,7 @@ class ScrubContext:
     #: Usernames and the names of people, albums and tags.
     names: tuple[str, ...] = ()
     release: str = ""
+    facts: ServerFacts | None = None
     created: float = field(default_factory=time.monotonic)
 
     @functools.cached_property
@@ -434,6 +444,8 @@ def _environment(
     for key in ("runtime", "os", "browser"):
         raw = _object(event.get("contexts")).get(key)
         _put(contexts, key, _name_and_version(raw, context))
+    if source == SOURCE_SERVER and context.facts is not None:
+        contexts.update(context.facts.contexts())
     if contexts:
         out["contexts"] = contexts
     request: JsonObject = {}
@@ -455,8 +467,20 @@ def scrub_event(
         **_header(event, context, source=source),
         **_messages(event, context),
         **_environment(event, context, source=source),
-        "tags": {"source": source},
+        "tags": _tags(event, context, source=source),
     }
+
+
+def _tags(
+    event: Mapping[str, Json], context: ScrubContext, *, source: str
+) -> JsonObject:
+    tags: JsonObject = {"source": source}
+    facts = context.facts.tags() if context.facts is not None else {}
+    shared = BROWSER_TAGS if source == SOURCE_BROWSER else facts.keys()
+    tags.update({key: facts[key] for key in shared if key in facts})
+    if source == SOURCE_SERVER and typed_in_shell(event):
+        tags["origin"] = SHELL
+    return tags
 
 
 def title(event: Mapping[str, Json]) -> str:
@@ -584,11 +608,6 @@ def _library_roots() -> tuple[str, ...]:
     return tuple(root for root in roots if root)
 
 
-def release() -> str:
-    """The release reports carry: the image's tag, ``dev`` from source."""
-    return settings.IMAGE_TAG.strip() or "dev"
-
-
 def scrub_context() -> ScrubContext:
     """This server's ``ScrubContext``, read from the database every few minutes."""
     cached = _cache.get("context")
@@ -601,5 +620,6 @@ def scrub_context() -> ScrubContext:
         hostnames=_hostnames(),
         names=_private_names(),
         release=release(),
+        facts=server_facts(),
     )
     return context

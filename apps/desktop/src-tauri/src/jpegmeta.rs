@@ -409,7 +409,13 @@ pub fn set_file_orientation(path: &Path, o: u16) -> Result<(), String> {
             (at..at, orientation_app1(o))
         }
     };
-    let data = std::fs::read(path).map_err(|e| e.to_string())?;
+    let mut data = std::fs::read(path).map_err(|e| e.to_string())?;
+    if !data.starts_with(&head) {
+        return Err(filelock::CHANGED_MEANWHILE.into());
+    }
+    for d in xmp_orientation_digits(&head, &segs) {
+        data[d] = b'0' + o as u8;
+    }
     let mut out = Vec::with_capacity(data.len() + new_seg.len());
     out.extend_from_slice(&data[..cut.start]);
     out.extend_from_slice(&new_seg);
@@ -665,6 +671,20 @@ mod tests {
         assert_eq!(&t.d[off..off + 5], b"Canon");
         let sos = |b: &[u8]| segments(b).unwrap().last().unwrap().start;
         assert_eq!(&after[sos(&after)..], &jpeg[sos(&jpeg)..]);
+    }
+
+    #[test]
+    fn adding_the_exif_tag_also_turns_the_xmp_orientation() {
+        let packet =
+            "<x xmlns:tiff='http://ns.adobe.com/tiff/1.0/'><d tiff:Orientation=\"1\"/></x>";
+        let without_tag = with_exif(&tiny_jpeg(40, 24), &tiff_le(None, &tiny_jpeg(16, 8)));
+        let p = temp_file("xmp-no-tag.jpg", &with_xmp(&without_tag, packet));
+        set_file_orientation(&p, 6).unwrap();
+        let after = std::fs::read(&p).unwrap();
+        assert_eq!(parse_head(&after).unwrap().orientation, 6);
+        let text = String::from_utf8_lossy(&after);
+        assert!(text.contains("tiff:Orientation=\"6\""));
+        assert!(!text.contains("tiff:Orientation=\"1\""));
     }
 
     #[test]

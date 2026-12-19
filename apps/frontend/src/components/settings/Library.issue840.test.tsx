@@ -96,6 +96,7 @@ vi.mock("../../api_client/albums/hooks", () => ({ useFetchDateAlbumsQuery: () =>
 vi.mock("../../api_client/user/hooks", () => ({
   useFetchUserListQuery: () => stubs.userList,
   useUpdateUserMutation: () => stubs.noopMutation,
+  useRefreshUserSelfDetails: () => () => Promise.resolve(),
 }));
 vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({
   useCurrentUserSelfDetailsQuery: () => ({ data: stubs.user }),

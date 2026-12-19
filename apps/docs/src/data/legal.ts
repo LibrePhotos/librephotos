@@ -9,4 +9,4 @@ export const OPERATOR = {
   },
 } as const;
 
-export const LAST_UPDATED = { de: "6. Dezember 2026", en: "6 December 2026" } as const;
+export const LAST_UPDATED = { de: "7. Dezember 2026", en: "7 December 2026" } as const;

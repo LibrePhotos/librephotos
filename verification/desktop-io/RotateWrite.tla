@@ -6,7 +6,7 @@
      With OneWrite: EXIF and XMP are patched in a copy of the file that
      filelock::replace_file renames over it in one step, only if the file still has the
      size and mtime that were read (otherwise the rotation is refused).
-     Rotations are chained in JS (App.tsx rotateChain), so one at a time.
+     Rotations are chained in JS (the photo's lane, turnPicture), so one at a time.
    Save: savePhotoEdit -> write_metadata Target::File -> xmp::files::write_jpeg: read the
      whole file, rebuild the XMP segment, replace_file.
    Lock: both hold filelock::lock_all on the file from the read to the last write.

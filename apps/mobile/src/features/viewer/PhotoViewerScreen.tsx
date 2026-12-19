@@ -1,5 +1,7 @@
+import { StatusBar } from "expo-status-bar";
+import { ThemeOverride, viewerSheetTheme } from "@/theme";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { View, useWindowDimensions } from "react-native";
+import { Alert, View, useWindowDimensions } from "react-native";
 import { FlashList, type FlashListRef } from "@shopify/flash-list";
 import { Image } from "expo-image";
 import { useTranslation } from "react-i18next";
@@ -7,6 +9,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   bigThumbnailUrl,
+  embeddedMediaUrl,
   mediaHeaders,
   photoUrl,
   squareThumbnailUrl,
@@ -23,26 +26,32 @@ import {
 import { useMutations } from "@/mutations/useMutations";
 import { TextPromptModal } from "@/components/TextPromptModal";
 import { AlbumPickerSheet } from "@/components/AlbumPickerSheet";
-import type { SheetDetent } from "@/components/BottomSheet";
+import { PEEK_FRACTION, type SheetDetent } from "@/components/BottomSheet";
+import Animated, { useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { useAccessToken } from "@/hooks/use-access-token";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { serverAddress } from "@/lib/apiClient";
 import { goBackOr } from "@/lib/navigation";
-import { formatFullDate } from "@/lib/format";
+import { formatShortDate, formatTime } from "@/lib/format";
+import { useAuthStore } from "@/stores/auth";
 import { useToastStore } from "@/stores/toasts";
+import { useStackActions } from "@/features/organize/useStackActions";
+import { AssignNameSheet } from "@/features/faces/AssignNameSheet";
+import { useFaceEdits } from "@/features/faces/useFaceEdits";
 import { useViewerData } from "./useViewerData";
 import { useAfterFirstPaint } from "./useAfterFirstPaint";
 import { useViewerWindow } from "./useViewerWindow";
-import { seedSlideFromParams } from "./route";
+import { seedSlideFromParams, threadAlbumFromParams } from "./route";
 import { PhotoInfoSheet } from "./PhotoInfoSheet";
 import { ViewerChromeLayer } from "./ViewerChromeLayer";
 import { ZoomableImage } from "./ZoomableImage";
 import { VideoSlide } from "./VideoSlide";
 import { FaceOverlay } from "./FaceOverlay";
-import { slideSource, type SlideSource } from "./originalSource";
+import { isMotionType, slideSource, type SlideSource } from "./originalSource";
 import { useOriginalOnZoom } from "./useOriginalOnZoom";
-import { withVersion } from "./ViewerChrome";
+import { ChromeButton, withVersion } from "./ViewerChrome";
 import { ViewerEditSheet, ViewerMoreSheet } from "./ViewerSheets";
+import { PhotoLinkSheet } from "@/features/links/PhotoLinkSheet";
 import type { ViewerActionBarProps } from "./ViewerActionBar";
 import { TimestampPickerModal } from "./TimestampPickerModal";
 import { LocationEditModal } from "./LocationEditModal";
@@ -51,6 +60,18 @@ import { usePhotoTags } from "./usePhotoTags";
 import { useViewerEdits } from "./useViewerEdits";
 import { filenameFromPaths } from "./exif";
 import type { TagsState } from "./InfoSections";
+import { useGenerateCaption } from "./useGenerateCaption";
+import { OcrOverlay } from "./OcrOverlay";
+import { LiveTextBar, OcrTextSheet } from "./OcrTextSheet";
+import { MotionPhotoClip } from "./MotionPhotoClip";
+import { useMotionPhoto } from "./useMotionPhoto";
+import { saveOptions, variantUrl } from "./saveFileToDevice";
+import { useSaveVariant } from "./useSaveVariant";
+import { useCopyText } from "./useCopyText";
+
+const PAGER_VIEWABILITY = { itemVisiblePercentThreshold: 60 };
+const SLIDESHOW_MS = 4000;
+const TOP_BAR_HEIGHT = 50;
 
 /**
  * Full-screen viewer — the mobile answer to the web lightbox (see
@@ -86,6 +107,7 @@ export function PhotoViewerScreen() {
   // pager.
   const [id] = useState(routeId);
   const [seed] = useState(() => seedSlideFromParams(params));
+  const [threadAlbumId] = useState(() => threadAlbumFromParams(params));
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const db = useDb();
@@ -106,9 +128,15 @@ export function PhotoViewerScreen() {
   const [editingLocation, setEditingLocation] = useState(false);
   const [editingTags, setEditingTags] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [linkPhotoId, setLinkPhotoId] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [renamingPerson, setRenamingPerson] = useState<People | null>(null);
+  const [reassigningFace, setReassigningFace] = useState<People | null>(null);
+  const faceEdits = useFaceEdits();
   const [highlightedFace, setHighlightedFace] = useState<number | null>(null);
+  const [liveText, setLiveText] = useState(false);
+  const [ocrSheetOpen, setOcrSheetOpen] = useState(false);
+  const [slideshow, setSlideshow] = useState(false);
 
   const listRef = useRef<FlashListRef<ViewerSlide>>(null);
   const ready = useAfterFirstPaint();
@@ -139,10 +167,12 @@ export function PhotoViewerScreen() {
    * exactly one screen wide, so the target index is unambiguous. This also
    * covers the first hand-off, from the single seeded slide to the real window.
    */
+  const pendingAnchor = useRef<number | null>(null);
   useLayoutEffect(() => {
     if (restoreIndex == null) return;
     if (restoreIndex !== currentIndex) {
-      void listRef.current?.scrollToIndex({ index: restoreIndex, animated: false });
+      pendingAnchor.current = restoreIndex;
+      void listRef.current?.scrollToOffset({ offset: restoreIndex * width, animated: false });
       setCurrentIndex(restoreIndex);
     }
     restored();
@@ -156,14 +186,39 @@ export function PhotoViewerScreen() {
 
   /* ---- data ------------------------------------------------------------ */
 
-  const { hash, flags, summary, local, albums, detail, mapsDisabled, timestamp } = useViewerData(current, ready);
+  const { hash, flags, summary, local, albums, detail, mapsDisabled, captioningAvailable, timestamp } = useViewerData(
+    current,
+    ready
+  );
+  const remoteId = current?.remote_id ?? null;
   // Zooming into the active slide loads its original (#2743).
   const zoom = useOriginalOnZoom(current?.key);
   const { zoomedOnce, attempt, onZoomChange, onProgress, onLoad, onError } = zoom;
   const edits = useViewerEdits();
   const versions = edits.thumbnailVersions;
+  const stackActions = useStackActions();
   // Tags are not mirrored: read them only while the sheet that shows them is open.
   const tagsQuery = usePhotoTags(summary?.id ?? null, ready && isOnline && detent !== "hidden");
+  const userId = useAuthStore((s) => s.userId);
+  const ownsPhoto = summary !== null && userId !== null && summary.owner_id === userId;
+  const generateCaption = useGenerateCaption();
+  const saveVariant = useSaveVariant();
+  const motion = useMotionPhoto(current?.key);
+
+  const ocrText = detail.detail?.ocr?.text ?? "";
+  const ocrBlocks = useMemo(() => detail.detail?.ocr?.blocks ?? [], [detail.detail]);
+  const hasOcr = ocrBlocks.length > 0 && current?.type !== "video";
+  const isMotion =
+    !!current?.image_hash &&
+    !current.local_uri &&
+    (isMotionType(current.type) || (detail.detail?.embedded_media.length ?? 0) > 0);
+
+  const copyText = useCopyText();
+  const { stop: stopMotion } = motion;
+  const motionFailed = useCallback(() => {
+    stopMotion();
+    pushToast({ level: "error", message: t("viewer.motionError") });
+  }, [stopMotion, pushToast, t]);
 
   /* ---- neighbour preloading -------------------------------------------- */
 
@@ -236,6 +291,32 @@ export function PhotoViewerScreen() {
     [renamingPerson, db, mutations, pushToast, t]
   );
 
+  const reassignFace = useCallback(
+    (name: string) => {
+      const face = reassigningFace;
+      setReassigningFace(null);
+      if (face && name !== face.name) void faceEdits.label([face.face_id], name, hash ?? undefined);
+    },
+    [reassigningFace, faceEdits, hash]
+  );
+
+  const removeFace = useCallback(
+    (person: People) => {
+      Alert.alert(t("viewer.removeFaceTitle", { name: person.name }), t("viewer.removeFaceMessage", { name: person.name }), [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("viewer.removeFace"),
+          style: "destructive",
+          onPress: () => {
+            setHighlightedFace(null);
+            void faceEdits.remove([person.face_id], hash ?? undefined);
+          },
+        },
+      ]);
+    },
+    [faceEdits, hash, t]
+  );
+
   /* ---- online-only actions --------------------------------------------- */
 
   const share = useCallback(() => {
@@ -290,10 +371,36 @@ export function PhotoViewerScreen() {
     [router]
   );
 
+  const startSlideshow = useCallback(() => {
+    setChromeVisible(false);
+    setSlideshow(true);
+  }, []);
+  useEffect(() => {
+    if (!slideshow) return;
+    const timer = setTimeout(() => {
+      const next = currentIndex + 1;
+      if (next >= slides.length) {
+        setSlideshow(false);
+        setChromeVisible(true);
+        return;
+      }
+      void listRef.current?.scrollToIndex({ index: next, animated: true });
+      setCurrentKey(slides[next].key);
+      setCurrentIndex(next);
+    }, SLIDESHOW_MS);
+    return () => clearTimeout(timer);
+  }, [slideshow, currentIndex, slides]);
+
   /* ---- render ---------------------------------------------------------- */
 
-  const title = formatFullDate(timestamp, { locale: i18n.language }) || t("viewer.withoutTimestamp");
+  const title = formatShortDate(timestamp, { locale: i18n.language }) || t("viewer.withoutTimestamp");
+  const subtitle = [formatTime(timestamp, { locale: i18n.language }), summary?.search_location].filter(Boolean).join(" · ");
   const sheetOpen = detent !== "hidden";
+  const sheetLift = sheetOpen ? Math.round((insets.top + TOP_BAR_HEIGHT + height * (1 - PEEK_FRACTION)) / 2 - height / 2) : 0;
+  const pagerStyle = useAnimatedStyle(
+    () => ({ transform: [{ translateY: withTiming(sheetLift, { duration: 220 }) }] }),
+    [sheetLift]
+  );
 
   // A server row gets the full bar; a camera-roll-only item can still be shared.
   const actionBar: ViewerActionBarProps | null = flags
@@ -306,7 +413,7 @@ export function PhotoViewerScreen() {
         bottomInset: insets.bottom,
         onShare: share,
         onToggleFavorite: toggleFavorite,
-        onEdit: () => setEditOpen(true),
+        onEdit: current?.type === "video" ? () => setDetent("full") : () => setEditOpen(true),
         onToggleTrash: toggleTrash,
         onMore: () => setMoreOpen(true),
       }
@@ -317,7 +424,10 @@ export function PhotoViewerScreen() {
   const renderSlide = useCallback(
     ({ item }: { item: ViewerSlide }) => {
       const active = item.key === current?.key;
-      const toggleChrome = () => setChromeVisible((v) => !v);
+      const toggleChrome = () => {
+        setSlideshow(false);
+        setChromeVisible((v) => !v);
+      };
 
       if (item.type === "video" && item.image_hash && !item.local_uri) {
         return (
@@ -341,6 +451,9 @@ export function PhotoViewerScreen() {
         active && highlightedFace != null
           ? detail.detail?.people?.find((p) => p.face_id === highlightedFace)
           : undefined;
+      const motionHere = active && isMotion && isOnline;
+      const clip = motionHere && motion.playing && item.image_hash;
+      const textHere = active && liveText && hasOcr && !clip && item.image_hash;
 
       return (
         <ZoomableImage
@@ -354,19 +467,43 @@ export function PhotoViewerScreen() {
           onProgress={zoomOriginal ? (event) => onProgress(item.key, event) : undefined}
           onLoad={zoomOriginal ? (event) => onLoad(item.key, event) : undefined}
           onError={zoomOriginal ? () => onError(item.key) : undefined}
+          onLongPress={motionHere ? motion.hold : undefined}
+          onPressOut={motionHere ? motion.release : undefined}
+          overlayInteractive={!!textHere}
           overlay={
-            face && item.image_hash ? (
-              <FaceOverlay
-                testID="viewer-face-overlay"
-                location={face.location}
-                faceSpace={{
-                  uri: withVersion(bigThumbnailUrl(base, item.image_hash), versions[item.image_hash]),
-                  headers,
-                }}
-                boxWidth={width}
-                boxHeight={height}
-              />
-            ) : null
+            <>
+              {face && item.image_hash ? (
+                <FaceOverlay
+                  testID="viewer-face-overlay"
+                  location={face.location}
+                  faceSpace={{
+                    uri: withVersion(bigThumbnailUrl(base, item.image_hash), versions[item.image_hash]),
+                    headers,
+                  }}
+                  boxWidth={width}
+                  boxHeight={height}
+                />
+              ) : null}
+              {clip ? (
+                <MotionPhotoClip
+                  uri={embeddedMediaUrl(base, clip)}
+                  headers={headers}
+                  width={width}
+                  height={height}
+                  onEnd={motion.stop}
+                  onError={motionFailed}
+                />
+              ) : null}
+              {textHere ? (
+                <OcrOverlay
+                  blocks={ocrBlocks}
+                  textSpace={{ uri: withVersion(bigThumbnailUrl(base, textHere), versions[textHere]), headers }}
+                  boxWidth={width}
+                  boxHeight={height}
+                  onCopy={(text) => void copyText(text)}
+                />
+              ) : null}
+            </>
           }
         />
       );
@@ -386,13 +523,51 @@ export function PhotoViewerScreen() {
       onProgress,
       onLoad,
       onError,
+      isMotion,
+      isOnline,
+      motion.playing,
+      motion.hold,
+      motion.release,
+      motion.stop,
+      motionFailed,
+      liveText,
+      hasOcr,
+      ocrBlocks,
+      copyText,
     ]
+  );
+
+  const topActions = (
+    <>
+      {isMotion ? (
+        <ChromeButton
+          testID="viewer-motion"
+          icon="motion"
+          label={motion.playing ? t("viewer.motionStop") : t("viewer.motionPlay")}
+          active={motion.playing}
+          disabled={!isOnline}
+          onPress={motion.toggle}
+        />
+      ) : null}
+      {hasOcr ? (
+        <ChromeButton
+          testID="viewer-live-text"
+          icon="liveText"
+          label={liveText ? t("viewer.liveTextOff") : t("viewer.liveText")}
+          active={liveText}
+          onPress={() => setLiveText((on) => !on)}
+        />
+      ) : null}
+    </>
   );
 
   return (
     <View style={{ flex: 1, backgroundColor: "#000" }}>
+      <StatusBar style="light" />
+      <Animated.View testID="viewer-pager-lift" style={[{ flex: 1 }, pagerStyle]}>
       <FlashList
         ref={listRef}
+        key={slides.length > 1 ? "window" : "seed"}
         testID="viewer-pager"
         data={slides}
         horizontal
@@ -404,14 +579,22 @@ export function PhotoViewerScreen() {
         initialScrollIndex={restoreIndex ?? currentIndex}
         keyExtractor={(s) => s.key}
         onViewableItemsChanged={onViewableItemsChanged}
+        viewabilityConfig={PAGER_VIEWABILITY}
+        onContentSizeChange={(contentWidth) => {
+          const anchor = pendingAnchor.current;
+          if (anchor == null || contentWidth < (anchor + 1) * width) return;
+          pendingAnchor.current = null;
+          void listRef.current?.scrollToOffset({ offset: anchor * width, animated: false });
+        }}
         renderItem={renderSlide}
       />
+      </Animated.View>
 
       <ViewerChromeLayer
         chromeVisible={chromeVisible}
         sheetOpen={sheetOpen}
-        title={title}
-        subtitle={summary?.search_location ?? null}
+        title={sheetOpen ? "" : title}
+        subtitle={sheetOpen ? null : subtitle || null}
         insets={insets}
         slides={slides}
         activeKey={current?.key}
@@ -419,6 +602,7 @@ export function PhotoViewerScreen() {
         headers={headers}
         thumbnailVersions={versions}
         actionBar={actionBar}
+        topActions={topActions}
         zoom={{
           source: current ? slideSource(current, true, zoomedOnce, detail.detail) : null,
           load: zoom.load,
@@ -434,6 +618,11 @@ export function PhotoViewerScreen() {
         }}
       />
 
+      {chromeVisible && liveText && hasOcr && !sheetOpen ? (
+        <LiveTextBar top={insets.top + 60} onShowAll={() => setOcrSheetOpen(true)} />
+      ) : null}
+
+      <ThemeOverride value={viewerSheetTheme}>
       <PhotoInfoSheet
         detent={detent}
         onDetentChange={setDetent}
@@ -448,6 +637,12 @@ export function PhotoViewerScreen() {
         isOnline={isOnline}
         mapsDisabled={mapsDisabled}
         onSaveCaption={saveCaption}
+        ownsPhoto={ownsPhoto}
+        captionSuggest={
+          captioningAvailable && ownsPhoto && hash
+            ? { onPress: () => generateCaption.mutate(hash), pending: generateCaption.isPending }
+            : undefined
+        }
         onEditTimestamp={() => setEditingTimestamp(true)}
         onEditLocation={() => setEditingLocation(true)}
         tags={tags}
@@ -457,12 +652,24 @@ export function PhotoViewerScreen() {
         onRemoveFromAlbum={removeFromAlbum}
         onOpenAlbum={openAlbum}
         onRenamePerson={setRenamingPerson}
+        onReassignFace={setReassigningFace}
+        onRemoveFace={removeFace}
         onOpenPerson={openPerson}
         onReviewFaces={() => router.push("/profile/faces")}
         onHighlightFace={setHighlightedFace}
         highlightedFace={highlightedFace}
         onSearch={(term) => router.push(`/(tabs)/search?q=${encodeURIComponent(term)}`)}
         onOpenPhoto={openPhoto}
+        canEditStacks={userId != null && detail.detail?.owner.id === userId}
+        stackBusy={stackActions.busy}
+        onOpenStack={(stackId) => router.push({ pathname: "/albums/stacks/[id]", params: { id: stackId } })}
+        onSetStackCover={(target) => stackActions.setPrimary.mutate(target)}
+        onRemoveFromStack={(target) => stackActions.remove.mutate(target)}
+        albumThread={
+          threadAlbumId !== null && summary && albums.some((a) => a.kind === "user" && a.id === threadAlbumId)
+            ? { albumId: threadAlbumId, photoId: summary.id }
+            : null
+        }
       />
 
       <TimestampPickerModal
@@ -490,6 +697,13 @@ export function PhotoViewerScreen() {
         onCancel={() => setEditingLocation(false)}
       />
 
+      <OcrTextSheet
+        visible={ocrSheetOpen}
+        text={ocrText}
+        onCopy={(text) => void copyText(text)}
+        onClose={() => setOcrSheetOpen(false)}
+      />
+
       <TagsEditModal visible={editingTags} photoId={summary?.id ?? null} onClose={() => setEditingTags(false)} />
 
       <TextPromptModal
@@ -501,6 +715,12 @@ export function PhotoViewerScreen() {
         testID="viewer-rename-person-prompt"
         onSubmit={renamePerson}
         onCancel={() => setRenamingPerson(null)}
+      />
+
+      <AssignNameSheet
+        visible={reassigningFace !== null}
+        onAssign={reassignFace}
+        onCancel={() => setReassigningFace(null)}
       />
 
       <AlbumPickerSheet
@@ -535,9 +755,13 @@ export function PhotoViewerScreen() {
             isPublic={flags.is_public === 1}
             inTrashcan={flags.in_trashcan === 1}
             canSaveToDevice={!current?.local_uri}
+            saveOptions={saveOptions(detail.detail)}
             onRate={rate}
             onSaveToDevice={() => {
               if (hash) void edits.saveToDevice(hash);
+            }}
+            onSaveVariant={(variant) => {
+              if (hash) void saveVariant(variantUrl(base, hash, variant, detail.detail));
             }}
             onAddToAlbum={() => setPickingAlbum(true)}
             onToggleArchive={toggleArchive}
@@ -545,7 +769,19 @@ export function PhotoViewerScreen() {
             onTogglePublic={() => {
               if (hash) void edits.togglePublic(hash, flags.is_public === 0);
             }}
+            onPhotoLink={
+              summary && ownsPhoto
+                ? () => {
+                    setMoreOpen(false);
+                    setLinkPhotoId(summary.id);
+                  }
+                : undefined
+            }
             onDeletePermanently={deletePermanently}
+            onFindSimilar={
+              remoteId ? () => router.push(`/(tabs)/search?similar_to=${encodeURIComponent(remoteId)}`) : undefined
+            }
+            onSlideshow={slides.length > 1 ? startSlideshow : undefined}
           />
           <ViewerEditSheet
             visible={editOpen}
@@ -558,12 +794,11 @@ export function PhotoViewerScreen() {
             onRotateRight={() => {
               if (hash) void edits.rotate(hash, "right");
             }}
-            onEditDate={() => setEditingTimestamp(true)}
-            onEditLocation={() => setEditingLocation(true)}
-            onEditTags={() => setEditingTags(true)}
           />
+          {linkPhotoId ? <PhotoLinkSheet photoId={linkPhotoId} onClose={() => setLinkPhotoId(null)} /> : null}
         </>
       ) : null}
+      </ThemeOverride>
     </View>
   );
 }

@@ -14,12 +14,14 @@ import zipfile
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 from typing import IO, NamedTuple, TypedDict
 
 import requests
 from constance import config as site_config
 from django.conf import settings
+from django.utils import timezone
 
 from api.drf.exceptions import JobAlreadyRunning, QueueBusy
 from api.jobs.queue import JobStep, enqueue_job
@@ -39,6 +41,7 @@ class MlTypes:
     FACE_RECOGNITION = "face_recognition"
     CLIP = "clip"
     OCR = "ocr"
+    NATURE = "nature"
 
 
 # A dropped connection or a stalled mirror (the Hugging Face CDN times out
@@ -279,6 +282,30 @@ ML_MODELS: list[MlModel] = [
         "sha256": "21232b79847cd56d5cae801d3364f95e508b40bb0ce159f31687e63c63959a0b",
         "size": 100035886,
     },
+    {
+        "id": 20,
+        "name": "bioclip2_nature",
+        "url": "https://huggingface.co/derneuere/librephotos_models/resolve/main/bioclip2_nature/visual_int8.onnx",
+        "type": MlTypes.NATURE,
+        "unpack-command": None,
+        "target-dir": "bioclip2_nature/visual_int8.onnx",
+        "sha256": "90d1664b4adcf760723e09503e707d6444d952a1eb0c70f119a6358dc3540677",
+        "size": 309117964,
+        "additional_files": [
+            {
+                "url": "https://huggingface.co/derneuere/librephotos_models/resolve/main/bioclip2_nature/preprocess.json",
+                "target": "bioclip2_nature/preprocess.json",
+                "sha256": "b086d5441b52ecf57bff7f85cb67092ae391f87de2177792be297901a4dec0b3",
+                "size": 555,
+            },
+            {
+                "url": "https://huggingface.co/derneuere/librephotos_models/resolve/main/bioclip2_nature/LICENSE",
+                "target": "bioclip2_nature/LICENSE",
+                "sha256": "a8d48c87f39b50f070f727fe73641d8d9f62f9e8fd9b114f786aaf50cef12265",
+                "size": 1372,
+            },
+        ],
+    },
 ]
 
 
@@ -307,7 +334,11 @@ def _is_model_selected(model: MlModel) -> bool:
     """
     model_type = model["type"]
     if model_type == MlTypes.CAPTIONING:
-        return feature_enabled("IMAGE_CAPTIONING") and captioning_model_selected()
+        return (
+            feature_enabled("IMAGE_CAPTIONING")
+            and captioning_model_selected()
+            and (bool(site_config.CAPTIONS_ASKED_FOR) or captioning_model_exists())
+        )
     if model_type == MlTypes.CLIP:
         # Tags, semantic search and similar photos: always needed.
         return True
@@ -320,6 +351,8 @@ def _is_model_selected(model: MlModel) -> bool:
         return not _is_model_not_selected(site_config.OCR_MODEL) and (
             model["name"] == site_config.OCR_MODEL
         )
+    if model_type == MlTypes.NATURE:
+        return feature_enabled("NATURE_PACK")
     return True
 
 
@@ -840,6 +873,15 @@ def _resume_recognition() -> None:
         logger.exception("Could not queue the recognition the search model was for")
 
 
+def _start_nature_embedding() -> None:
+    from api.nature.embed import embed_nature_photos_for_everyone
+
+    try:
+        embed_nature_photos_for_everyone()
+    except Exception:
+        logger.exception("Could not queue the nature embedding")
+
+
 def download_models(user: User, job_id: str | None = None) -> None:
     lrj = LongRunningJob.claim(user, LongRunningJob.JOB_DOWNLOAD_MODELS, job_id)
     if lrj is None:
@@ -860,6 +902,8 @@ def download_models(user: User, job_id: str | None = None) -> None:
     lrj.update_progress(current=len(ML_MODELS))
     if search_model_exists():
         _resume_recognition()
+    if nature_model_exists() and feature_enabled("NATURE_PACK"):
+        _start_nature_embedding()
 
     if failures:
         ended = lrj.fail("Failed to download " + ", ".join(failures))
@@ -943,6 +987,19 @@ def search_model_exists() -> bool:
     return _models_of_type_exist(MlTypes.CLIP)
 
 
+def nature_model_exists() -> bool:
+    return _models_of_type_exist(MlTypes.NATURE)
+
+
+def nature_model_size() -> int:
+    return sum(
+        model.get("size", 0)
+        + sum(extra.get("size", 0) for extra in model.get("additional_files", []))
+        for model in ML_MODELS
+        if model["type"] == MlTypes.NATURE
+    )
+
+
 def ocr_model_exists(name: str) -> bool:
     model_folder = _models_folder()
     return any(
@@ -958,6 +1015,7 @@ FEATURE_MODEL_TYPES: dict[Feature, str] = {
     "FACE_DETECTION": MlTypes.FACE_RECOGNITION,
     "IMAGE_CAPTIONING": MlTypes.CAPTIONING,
     "SCENE_CLASSIFICATION": MlTypes.CLIP,
+    "NATURE_PACK": MlTypes.NATURE,
 }
 
 
@@ -987,6 +1045,10 @@ def feature_model_ready(
     )
 
 
+FETCHED_FOR_THEIR_OWN_JOB = frozenset({MlTypes.OCR, MlTypes.CAPTIONING})
+MODEL_DOWNLOAD_PAUSE = timedelta(hours=6)
+
+
 def latest_model_download() -> LongRunningJob | None:
     """The newest Download Models job, finished or not."""
     return (
@@ -1001,12 +1063,45 @@ def _download_step(user: User) -> JobStep:
 
 
 def missing_models_prerequisites(user: User) -> list[JobStep]:
-    return [] if do_all_models_exist() else [_download_step(user)]
+    folder = _models_folder()
+    missing = any(
+        not _model_target_exists(folder, model)
+        for model in _iter_required_models()
+        if model["type"] not in FETCHED_FOR_THEIR_OWN_JOB
+    )
+    return [_download_step(user)] if missing else []
+
+
+def model_download_failed_lately() -> bool:
+    newest = latest_model_download()
+    return (
+        newest is not None
+        and newest.failed
+        and newest.finished_at is not None
+        and newest.finished_at > timezone.now() - MODEL_DOWNLOAD_PAUSE
+    )
+
+
+def ocr_model_out_of_reach() -> bool:
+    model = str(site_config.OCR_MODEL)
+    return not ocr_model_exists(model) and model_download_failed_lately()
 
 
 def download_missing_models(user: User) -> None:
     if not do_all_models_exist():
         start_model_download(user)
+
+
+def ask_for_captioning_model() -> None:
+    if not site_config.CAPTIONS_ASKED_FOR:
+        site_config.CAPTIONS_ASKED_FOR = True
+
+
+def ocr_model_prerequisites(user: User) -> list[JobStep]:
+    model = site_config.OCR_MODEL
+    if _is_model_not_selected(model) or ocr_model_exists(str(model)):
+        return []
+    return [_download_step(user)]
 
 
 def captioning_model_prerequisites(user: User) -> list[JobStep]:

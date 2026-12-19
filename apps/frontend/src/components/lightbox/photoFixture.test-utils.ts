@@ -23,6 +23,8 @@ export function makePhoto(overrides: Partial<Photo> = {}): Photo {
     geolocation_json: null,
     people: [],
     rating: 0,
+    color_label: "none",
+    pick: "none",
     hidden: false,
     archived: false,
     public: false,

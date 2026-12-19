@@ -3,6 +3,7 @@ from __future__ import annotations
 import html
 import re
 from html.parser import HTMLParser
+from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
 
 import requests
@@ -69,6 +70,10 @@ def _get_response_preview(response: requests.Response, max_length: int = 500) ->
     return response_text
 
 
+class FaceModelMissingError(requests.HTTPError):
+    pass
+
+
 def _get_error_detail(response: requests.Response) -> str:
     """Return the most useful error detail from a failed response.
 
@@ -102,6 +107,11 @@ def _post_to_face_service(path: str, payload: dict[str, object]) -> dict[str, An
         failed = exc.response
         # raise_for_status always attaches the reply it failed on.
         assert failed is not None
+        if failed.status_code == HTTPStatus.FAILED_DEPENDENCY:
+            raise FaceModelMissingError(
+                f"The face model is not installed: {_get_error_detail(failed)}",
+                response=failed,
+            ) from exc
         raise requests.HTTPError(
             "Face recognition service request failed for "
             f"{url} with status {failed.status_code}: "
@@ -143,26 +153,30 @@ def get_face_encodings(
 
 def detect_faces(
     image_path: str,
-) -> list[tuple[list[int], npt.NDArray[float64] | None]]:
-    """Every face in the picture: [(location, encoding)], encoding None if not sent.
-
-    The sidecar computes the encodings while detecting; a sidecar from before
-    it sent them leaves them to ``api.faces.photo_faces.generate_face_encoding``.
-    """
+) -> list[tuple[list[int], npt.NDArray[float64] | None, float | None]]:
     payload: dict[str, object] = {
         "source": image_path,
         "model_name": face_model_name(),
     }
     response = _post_to_face_service("/face-locations", payload)
     locations = response["face_locations"]
-    encodings = response.get("encodings") or []
-    if len(encodings) != len(locations):
-        encodings = [None] * len(locations)
+    encodings = _one_per_face(response.get("encodings"), len(locations))
+    det_scores = _one_per_face(response.get("det_scores"), len(locations))
     return [
-        (location, None if encoding is None else np.array(encoding))
-        for location, encoding in zip(locations, encodings)
+        (
+            location,
+            None if encoding is None else np.array(encoding),
+            float(det_score) if isinstance(det_score, int | float) else None,
+        )
+        for location, encoding, det_score in zip(locations, encodings, det_scores)
     ]
 
 
+def _one_per_face(values: object, faces: int) -> list[object]:
+    if not isinstance(values, list) or len(values) != faces:
+        return [None] * faces
+    return values
+
+
 def get_face_locations(image_path: str) -> list[list[int]]:
-    return [location for location, _ in detect_faces(image_path)]
+    return [location for location, _, _ in detect_faces(image_path)]

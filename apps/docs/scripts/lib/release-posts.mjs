@@ -22,6 +22,8 @@ export const WHATS_NEW_JSON = path.resolve(DOCS_DIR, "..", "frontend", "src", "c
 /** How many releases the app's copy keeps: enough for someone who skipped a few updates. */
 export const WHATS_NEW_RELEASES = 5;
 export const SITE_URL = "https://docs.librephotos.com";
+export const WHATS_NEW_TRANSLATIONS_DIR = path.join(DOCS_DIR, "src", "data", "whats-new");
+export const WHATS_NEW_LANGUAGES = ["de", "fr"];
 
 /** Posts for this release and later follow .github/release-notes-template.md and get every check. */
 export const TEMPLATE_SINCE = "1.3.0";
@@ -89,6 +91,26 @@ export const releaseFrontMatterSchema = z
       ctx.addIssue({ code: "custom", path: ["highlights"], message: "ids must be unique (after_update included)" });
     }
   });
+
+const plainText = (max) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .refine((text) => !/[{}<]/.test(text), "must be plain text, without {placeholders} or <tags>")
+    .refine((text) => !text.includes(EM_DASH), "contains an em dash (house rule: use a colon, a comma or a new sentence)");
+
+const itemTranslationSchema = z.strictObject({ title: plainText(90), body: plainText(320) });
+
+export const releaseTranslationSchema = z.strictObject({
+  title: plainText(200),
+  summary: plainText(320),
+  highlights: z.record(kebab, itemTranslationSchema).optional(),
+  after_update: z.record(kebab, itemTranslationSchema).optional(),
+});
+
+export const whatsNewTranslationsSchema = z.record(version, releaseTranslationSchema);
 
 /** Splits `---\nyaml\n---\nbody` into its parts. */
 export function parseFrontMatter(source) {
@@ -196,7 +218,6 @@ function unlistedShotFileErrors(shots, files) {
 /**
  * Problems of static/img/shots: every manifest entry needs alt text and a light and a dark file
  * (and the phone pair when it has `phone`), and every `*-light.webp`/`*-dark.webp` needs an entry.
- * The screens run (apps/frontend/e2e, `yarn screens`) writes the files and the manifest.
  */
 export function shotsErrors(shotsDir = SHOTS_DIR) {
   if (!fs.existsSync(shotsDir)) {
@@ -282,8 +303,59 @@ export function validateCollection(posts) {
   return errors;
 }
 
+function translationFile(language) {
+  return `src/data/whats-new/${language}.json`;
+}
+
+export function readTranslations(dir = WHATS_NEW_TRANSLATIONS_DIR) {
+  return Object.fromEntries(
+    WHATS_NEW_LANGUAGES.map((language) => {
+      const file = path.join(dir, `${language}.json`);
+      if (!fs.existsSync(file)) {
+        return [language, undefined];
+      }
+      try {
+        return [language, JSON.parse(fs.readFileSync(file, "utf8"))];
+      } catch (error) {
+        throw new Error(`${translationFile(language)}: ${error.message}`);
+      }
+    }),
+  );
+}
+
+function parsedTranslations(translations) {
+  return Object.fromEntries(
+    WHATS_NEW_LANGUAGES.map((language) => {
+      const parsed = whatsNewTranslationsSchema.safeParse(translations[language] ?? {});
+      return [language, parsed.success ? parsed.data : {}];
+    }),
+  );
+}
+
+function translatedItems(items, texts = {}) {
+  return items.filter((item) => texts[item.id]).map((item) => ({ id: item.id, ...texts[item.id] }));
+}
+
+function releaseTranslations(data, translations) {
+  return Object.fromEntries(
+    WHATS_NEW_LANGUAGES.filter((language) => translations[language][data.release]).map((language) => {
+      const text = translations[language][data.release];
+      return [
+        language,
+        {
+          title: text.title,
+          summary: text.summary,
+          highlights: translatedItems(data.highlights ?? [], text.highlights),
+          after_update: translatedItems(data.after_update ?? [], text.after_update),
+        },
+      ];
+    }),
+  );
+}
+
 /** src/data/releases.json: what <Since>, the landing page and the app read. */
-export function buildReleaseIndex(posts) {
+export function buildReleaseIndex(posts, translations = {}) {
+  const usable = parsedTranslations(translations);
   const releases = posts
     .map(({ data }) => ({
       release: data.release,
@@ -294,6 +366,7 @@ export function buildReleaseIndex(posts) {
       summary: data.summary,
       highlights: data.highlights ?? [],
       after_update: data.after_update ?? [],
+      translations: releaseTranslations(data, usable),
     }))
     .sort((a, b) => compareVersions(b.release, a.release));
   const latest = releases.flatMap((r) => r.versions).sort(compareVersions).at(-1);
@@ -313,9 +386,31 @@ function absolute(url) {
  * to the docs. Screenshots stay on the docs site for now, so `shot` is left out. `after_update` is
  * what the card lists above the highlights.
  */
+function whatsNewWindow(index) {
+  return index.releases.slice(0, WHATS_NEW_RELEASES);
+}
+
+function localizedItems(items, english, language) {
+  const links = new Map(english.map((item) => [item.id, item.learn_more]));
+  return items.map((item) => ({ ...item, learn_more: `${SITE_URL}/${language}${links.get(item.id)}` }));
+}
+
+function whatsNewTranslations(release) {
+  return Object.fromEntries(
+    Object.entries(release.translations).map(([language, text]) => [
+      language,
+      {
+        ...text,
+        highlights: localizedItems(text.highlights, release.highlights, language),
+        after_update: localizedItems(text.after_update, release.after_update, language),
+      },
+    ]),
+  );
+}
+
 export function buildWhatsNew(index) {
   return {
-    releases: index.releases.slice(0, WHATS_NEW_RELEASES).map((release) => ({
+    releases: whatsNewWindow(index).map((release) => ({
       release: release.release,
       versions: release.versions,
       date: release.date,
@@ -327,8 +422,60 @@ export function buildWhatsNew(index) {
         learn_more: absolute(learn_more),
       })),
       after_update: release.after_update.map(({ learn_more, ...item }) => ({ ...item, learn_more: absolute(learn_more) })),
+      translations: whatsNewTranslations(release),
     })),
   };
+}
+
+function idErrors(where, english, texts = {}) {
+  const ids = new Set(english.map((item) => item.id));
+  return [
+    ...[...ids].filter((id) => !texts[id]).map((id) => `${where}.${id} is missing`),
+    ...Object.keys(texts)
+      .filter((id) => !ids.has(id))
+      .map((id) => `${where}.${id} is not an id of the release post`),
+  ];
+}
+
+function releaseTranslationErrors(release, text) {
+  const errors = [];
+  if (!text.title.startsWith(`${release.release}: `)) {
+    errors.push(`${release.release}.title must start with "${release.release}: " like the release post's`);
+  }
+  errors.push(...idErrors(`${release.release}.highlights`, release.highlights, text.highlights));
+  errors.push(...idErrors(`${release.release}.after_update`, release.after_update, text.after_update));
+  return errors;
+}
+
+function languageTranslationErrors(index, language, raw) {
+  if (raw === undefined) {
+    return [`${translationFile(language)} is missing`];
+  }
+  const parsed = whatsNewTranslationsSchema.safeParse(raw);
+  if (!parsed.success) {
+    return parsed.error.issues.map((issue) => `${translationFile(language)} ${issue.path.join(".") || "(root)"}: ${issue.message}`);
+  }
+  const byRelease = new Map(index.releases.map((release) => [release.release, release]));
+  const errors = Object.keys(parsed.data)
+    .filter((release) => !byRelease.has(release))
+    .map((release) => `${release} has no release post`);
+  for (const [release, text] of Object.entries(parsed.data)) {
+    if (byRelease.has(release)) {
+      errors.push(...releaseTranslationErrors(byRelease.get(release), text));
+    }
+  }
+  for (const release of whatsNewWindow(index)) {
+    if ((release.highlights.length > 0 || release.after_update.length > 0) && !parsed.data[release.release]) {
+      errors.push(
+        `${release.release} is missing: the What's new window shows this release, so translate its title, summary, highlights and after_update`,
+      );
+    }
+  }
+  return errors.map((error) => (error.startsWith(translationFile(language)) ? error : `${translationFile(language)}: ${error}`));
+}
+
+export function translationErrors(index, translations) {
+  return WHATS_NEW_LANGUAGES.flatMap((language) => languageTranslationErrors(index, language, translations[language]));
 }
 
 function screenshotHtml(attributes, shots) {
@@ -382,13 +529,20 @@ function readText(file) {
  * Every problem of the posts, of src/data/releases.json and of the app's What's new copy, before the
  * build. Both files are generated by `node scripts/build-releases.mjs`.
  */
-export function sourceErrors(posts, shots = readShots(), releasesJson = RELEASES_JSON, whatsNewJson = WHATS_NEW_JSON) {
+export function sourceErrors(
+  posts,
+  shots = readShots(),
+  releasesJson = RELEASES_JSON,
+  whatsNewJson = WHATS_NEW_JSON,
+  translations = readTranslations(),
+) {
   const errors = posts.flatMap((post) => validatePost(post, shots).map((e) => `${post.file}: ${e}`));
   errors.push(...validateCollection(posts));
   if (errors.length > 0) {
     return errors;
   }
-  const index = buildReleaseIndex(posts);
+  const index = buildReleaseIndex(posts, translations);
+  errors.push(...translationErrors(index, translations));
   const generated = [
     [releasesJson, serializeReleaseIndex(index), "src/data/releases.json"],
     [whatsNewJson, serializeReleaseIndex(buildWhatsNew(index)), "apps/frontend/src/components/whatsnew/releases.json"],

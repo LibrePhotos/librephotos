@@ -10,7 +10,8 @@ type KnownTask =
   | "make_video_posters"
   | "repair_turned_faces"
   | "make_thumbhashes"
-  | "remove_small_thumbnails";
+  | "remove_small_thumbnails"
+  | "measure_faces";
 
 function isKnownTask(key: string): key is KnownTask {
   return (
@@ -21,7 +22,8 @@ function isKnownTask(key: string): key is KnownTask {
     key === "make_video_posters" ||
     key === "repair_turned_faces" ||
     key === "make_thumbhashes" ||
-    key === "remove_small_thumbnails"
+    key === "remove_small_thumbnails" ||
+    key === "measure_faces"
   );
 }
 
@@ -38,6 +40,7 @@ function knownTitle(key: KnownTask, count: number | null, t: TFunction): string 
     case "repair_turned_faces":
     case "make_thumbhashes":
     case "remove_small_thumbnails":
+    case "measure_faces":
       return t(`upgradetasks.${key}.title`);
   }
 }

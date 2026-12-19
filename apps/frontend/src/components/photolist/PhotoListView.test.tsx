@@ -87,6 +87,7 @@ vi.mock("../../api_client/photos/hooks", () => ({
 vi.mock("../../api_client/user/hooks", () => ({
   useCurrentUserSelfDetailsQuery: () => ({ data: userHooks.self, isLoading: false }),
   useUpdateUserMutation: vi.fn(() => ({ mutateAsync: userHooks.mutate })),
+  useRefreshUserSelfDetails: () => () => Promise.resolve(),
 }));
 vi.mock("../../api_client/user/hooks/usePhotoOrder", () => ({
   useSetPhotoOrderMutation: () => ({ mutate: userHooks.setOrder }),
@@ -95,6 +96,7 @@ vi.mock("../../api_client/user/hooks/usePhotoOrder", () => ({
 // re-lay-out the grid on every parent render.
 vi.mock("../../util/util", () => ({
   formatDateForPhotoGroups: (groups: DatePhotosGroup[]) => groups.map(group => ({ ...group })),
+  isDatedGroup: (group: DatePhotosGroup) => group.date !== null,
 }));
 vi.mock("../react-pig", () => ({
   default: React.forwardRef<PigHandle<PigPhoto>, PigProps<PigPhoto>>((props, _ref) => {

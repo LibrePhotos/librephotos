@@ -17,6 +17,7 @@ import {
   deleteSharedUsersSql,
   deleteUserAlbumsSql,
   recordSeenSql,
+  rememberDeletedServerCopiesSql,
   runBatch,
   settleUploadsSql,
   upsertAutoAlbumsSql,
@@ -89,7 +90,7 @@ export function applyPhotosPage(db: AppDatabase, env: SyncPhotosResponse, now: n
     // Uploads whose photo this page brought in with a thumbnail are no longer
     // "processing on the server" (#2740).
     [...upsertRemotePhotosSql(rows), settleUploadsSql(now)],
-    deleteRemotePhotosSql(env.tombstones)
+    [...rememberDeletedServerCopiesSql(env.tombstones), ...deleteRemotePhotosSql(env.tombstones)]
   );
 }
 

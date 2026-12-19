@@ -27,6 +27,8 @@ vi.mock("../../api_client/photos/hooks", () => ({
   useMarkPhotosDeletedMutation: () => ({ mutate: hooks.deleted }),
   useSetFavoritePhotosMutation: () => ({ mutate: vi.fn<() => void>() }),
   useSetPhotosRatingMutation: () => ({ mutate: vi.fn<() => void>() }),
+  useSetPhotosColorLabelMutation: () => ({ mutate: vi.fn<() => void>() }),
+  useSetPhotosPickMutation: () => ({ mutate: vi.fn<() => void>() }),
   useSetPhotosHiddenMutation: () => ({ mutate: vi.fn<() => void>() }),
   useSetPhotosArchivedMutation: () => ({ mutate: vi.fn<() => void>() }),
   useSetPhotosPublicMutation: () => ({ mutate: vi.fn<() => void>() }),

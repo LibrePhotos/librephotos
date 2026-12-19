@@ -8,10 +8,10 @@
  * selectable glyphs line up with the printed text underneath.
  */
 import type { PhotoOcrBlock } from "@librephotos/api-client";
+import { ownsGesture } from "@librephotos/photo-editor/canvas/viewerGestures";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ownsGesture } from "../../hooks/viewerGestures";
 import { defined } from "../../util/defined.test-utils";
 import { OcrTextOverlay, placeBlock } from "./OcrTextOverlay";
 

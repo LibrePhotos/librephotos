@@ -9,6 +9,15 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from api.drf.request_user import request_user
+from api.faces.merge_suggestions import (
+    DEFAULT_MERGE_SUGGESTIONS,
+    KINDS_OF_FILTER,
+    MAX_MERGE_SUGGESTIONS,
+    MIN_MERGE_SIMILARITY,
+    SAMPLE_FACES_PER_PERSON,
+    MergeSuggestion,
+    SuggestedPerson,
+)
 from api.models import Face, Person, PersonGroup, Photo, User
 from api.serializers.fields import loaded_list
 
@@ -74,6 +83,13 @@ class FreePersonName:
             raise _name_taken_error(value)
 
 
+PERSON_VISIBILITY: dict[str, bool | None] = {
+    "shown": False,
+    "hidden": True,
+    "all": None,
+}
+
+
 class PersonListQuery(serializers.Serializer[None]):
     """People: all of them, or the ones in one group (#1126)."""
 
@@ -81,6 +97,17 @@ class PersonListQuery(serializers.Serializer[None]):
         required=False,
         min_value=1,
         help_text="Only the people in this group of yours",
+    )
+    visibility = serializers.ChoiceField(
+        choices=list(PERSON_VISIBILITY),
+        default="shown",
+        help_text="shown (the default): the people you did not hide; hidden: "
+        "only the ones you hid; all: both",
+    )
+    min_photos = serializers.IntegerField(
+        required=False,
+        min_value=1,
+        help_text="Only the people on at least this many of your photos",
     )
 
 
@@ -103,6 +130,11 @@ class PersonSerializer(serializers.ModelSerializer):
             "no photo's people and no shared or public payload"
         ),
     )
+    hidden = serializers.BooleanField(
+        required=False,
+        help_text="Whether the owner hid the person from the People list, "
+        "search suggestions and the yearly Rewind",
+    )
 
     class Meta:
         model = Person
@@ -117,6 +149,7 @@ class PersonSerializer(serializers.ModelSerializer):
             "cover_photo",
             "group_ids",
             "birth_date",
+            "hidden",
         )
 
     def _first_face_value(
@@ -204,6 +237,9 @@ class PersonSerializer(serializers.ModelSerializer):
         date came. A request with none of them changes nothing.
         """
         fields: list[str] = []
+        if "hidden" in validated_data:
+            instance.hidden = validated_data["hidden"]
+            fields.append("hidden")
         if "birth_date" in validated_data:
             instance.birth_date = validated_data["birth_date"]
             fields.append("birth_date")
@@ -277,6 +313,27 @@ class PersonRemovePhotosResponseSerializer(serializers.Serializer[None]):
     )
 
 
+MAX_HIDE_PEOPLE = 10000
+
+
+class PersonHiddenRequest(serializers.Serializer[None]):
+    person_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1),
+        allow_empty=False,
+        max_length=MAX_HIDE_PEOPLE,
+        help_text="Ids of your people to hide or show again",
+    )
+    hidden = serializers.BooleanField(
+        help_text="true hides them, false shows them again"
+    )
+
+
+class PersonHiddenResponseSerializer(serializers.Serializer[None]):
+    people = serializers.IntegerField(
+        help_text="How many of the ids are your people, now all hidden or shown"
+    )
+
+
 class PersonMergeRequest(serializers.Serializer[None]):
     person = serializers.IntegerField(
         error_messages={
@@ -300,3 +357,66 @@ class PersonMergeResponseSerializer(serializers.Serializer[None]):
             "files in the background (the owner's face tag setting)"
         )
     )
+
+
+class MergeSuggestionsQuery(serializers.Serializer[None]):
+    people = serializers.ChoiceField(
+        choices=list(KINDS_OF_FILTER),
+        default="all",
+        help_text=(
+            "Which people to pair: named (people you named), unnamed (face "
+            "clusters) or all"
+        ),
+    )
+    limit = serializers.IntegerField(
+        default=DEFAULT_MERGE_SUGGESTIONS,
+        min_value=1,
+        max_value=MAX_MERGE_SUGGESTIONS,
+        help_text="The most pairs to return",
+    )
+
+
+class MergeSuggestionPersonSerializer(serializers.Serializer[SuggestedPerson]):
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    kind = serializers.ChoiceField(choices=Person.KIND_CHOICES)
+    face_count = serializers.IntegerField(
+        help_text=(
+            "A named person's labelled faces; for an unnamed one, the faces "
+            "its cluster suggests"
+        )
+    )
+    face_url = serializers.CharField(
+        help_text="The person's cover face crop, as on the People list"
+    )
+    sample_face_urls = serializers.ListField(
+        child=serializers.CharField(),
+        help_text=f"Up to {SAMPLE_FACES_PER_PERSON} face crops of the person",
+    )
+
+
+class MergeSuggestionSerializer(serializers.Serializer[MergeSuggestion]):
+    person = MergeSuggestionPersonSerializer(
+        help_text=(
+            "The person to keep: a named one over an unnamed one, then the one "
+            "with more faces, then the older one"
+        )
+    )
+    other = MergeSuggestionPersonSerializer(
+        help_text="The person to merge into the one kept"
+    )
+    similarity = serializers.FloatField(
+        help_text=(
+            "Cosine similarity of the two people's mean face encodings, "
+            f"{MIN_MERGE_SIMILARITY} to 1"
+        )
+    )
+
+
+class MergeSuggestionsResponseSerializer(serializers.Serializer[None]):
+    results = MergeSuggestionSerializer(many=True)
+
+
+class DifferentPeopleRequest(serializers.Serializer[None]):
+    person = serializers.IntegerField(help_text="One of the two people")
+    other = serializers.IntegerField(help_text="The other one")

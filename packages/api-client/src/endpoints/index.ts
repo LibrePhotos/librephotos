@@ -71,6 +71,19 @@ export async function fetchSsoConfig(client: ApiClient): Promise<S.SsoConfig> {
   return parseResponse(S.SsoConfig, res, "SSO config");
 }
 
+export function mobileSsoStartPath(providerId: string, redirectUri: string, codeChallenge: string): string {
+  const query = new URLSearchParams({ redirect_uri: redirectUri, code_challenge: codeChallenge });
+  return `/auth/sso/mobile/start/${encodeURIComponent(providerId)}/?${query.toString()}`;
+}
+
+export async function exchangeMobileSsoCode(
+  client: ApiClient,
+  body: { code: string; code_verifier: string; renewable?: boolean }
+): Promise<S.LoginResponse> {
+  const res = await client.post<unknown>("/auth/sso/mobile/token/", body);
+  return parseResponse(S.LoginResponse, res, "single sign-on");
+}
+
 /** Email a password-reset link. The answer is the same whether or not the address has an account. */
 export async function requestPasswordReset(client: ApiClient, email: string): Promise<S.PasswordResetResponse> {
   const res = await client.post<unknown>("/auth/password/reset/", { email });
@@ -172,6 +185,8 @@ export type DateAlbumFilter = {
   media?: "all" | "photos" | "videos";
   hide_screenshots?: boolean;
   hide_documents?: boolean;
+  color_label?: S.ColorLabel;
+  pick?: S.PickFilter;
   person?: number;
   username?: string;
   folder?: string;
@@ -216,6 +231,8 @@ function dateAlbumParams(filter: DateAlbumFilter) {
     media: filter.media === "all" ? undefined : filter.media,
     hide_screenshots: filter.hide_screenshots ? "true" : undefined,
     hide_documents: filter.hide_documents ? "true" : undefined,
+    color_label: filter.color_label,
+    pick: filter.pick,
     person: filter.person,
     username: filter.username,
     folder: filter.folder,
@@ -478,6 +495,22 @@ export async function fetchPhotoEditSource(client: ApiClient, photoId: string): 
   return blob.arrayBuffer();
 }
 
+const photoTrimPath = (photoId: string) => `/photos/${encodeURIComponent(photoId)}/trim/`;
+
+export async function fetchPhotoTrim(client: ApiClient, photoId: string): Promise<S.PhotoTrim> {
+  const res = await client.get<unknown>(photoTrimPath(photoId));
+  return parseResponse(S.PhotoTrim, res, "photo trim");
+}
+
+export async function savePhotoTrim(client: ApiClient, photoId: string, trim: S.PhotoTrimUpdate): Promise<S.PhotoTrim> {
+  const res = await client.request<unknown>(photoTrimPath(photoId), { method: "PUT", body: trim });
+  return parseResponse(S.PhotoTrim, res, "photo trim");
+}
+
+export async function deletePhotoTrim(client: ApiClient, photoId: string): Promise<void> {
+  await client.delete(photoTrimPath(photoId));
+}
+
 /* ---- photo links (one photo shared by URL, issue #2028) ---------------- */
 
 /** Create (or return the existing), rotate or revoke one photo's public link; answers the link. */
@@ -602,6 +635,15 @@ export type SearchFilters = {
   extension?: string;
   person?: readonly number[];
   similar_to?: string;
+  album?: number;
+  event?: number;
+  place?: number;
+  thing?: number;
+  tag?: number;
+  user_place?: number;
+  folder?: string;
+  no_album?: true;
+  no_timestamp?: true;
 };
 
 /** The query parameters of `filter`; unset filters are left out. */
@@ -628,6 +670,15 @@ function searchFiltersQuery(filter: SearchFilters) {
     extension: filter.extension,
     person: filter.person,
     similar_to: filter.similar_to,
+    album: filter.album,
+    event: filter.event,
+    place: filter.place,
+    thing: filter.thing,
+    tag: filter.tag,
+    user_place: filter.user_place,
+    folder: filter.folder,
+    no_album: filter.no_album,
+    no_timestamp: filter.no_timestamp,
   };
 }
 
@@ -820,12 +871,63 @@ export async function removePhotosFromTag(client: ApiClient, tagId: number | str
   return parseResponse(S.Tag, res, "remove photos from tag");
 }
 
+export async function fetchSmartTag(client: ApiClient, tagId: number | string): Promise<S.SmartTag> {
+  const res = await client.get<unknown>(`/tags/${tagId}/smart/`);
+  return parseResponse(S.SmartTag, res, "smart tag");
+}
+
+export async function updateSmartTag(
+  client: ApiClient,
+  tagId: number | string,
+  settings: S.SmartTagSettings
+): Promise<S.SmartTag> {
+  const res = await client.patch<unknown>(`/tags/${tagId}/smart/`, settings);
+  return parseResponse(S.SmartTag, res, "update smart tag");
+}
+
+export async function fetchSmartTagSuggestions(
+  client: ApiClient,
+  tagId: number | string,
+  count: number
+): Promise<S.SmartTagSuggestions> {
+  const res = await client.get<unknown>(`/tags/${tagId}/suggestions/${buildQuery({ count })}`);
+  return parseResponse(S.SmartTagSuggestions, res, "smart tag suggestions");
+}
+
+export async function reviewSmartTag(
+  client: ApiClient,
+  tagId: number | string,
+  review: S.SmartTagReview
+): Promise<S.SmartTag> {
+  const res = await client.post<unknown>(`/tags/${tagId}/review/`, review);
+  return parseResponse(S.SmartTag, res, "review smart tag");
+}
+
 /* ---- persons ----------------------------------------------------------- */
 
-/** Every person, all pages; `pageSize` asks for bigger pages (the server allows up to 1000). */
-export async function fetchPeopleAlbums(client: ApiClient, options: { pageSize?: number } = {}): Promise<S.PersonList> {
-  const results = await fetchAllPages(client, `/persons/${buildQuery({ page_size: options.pageSize })}`);
+export type PeopleListOptions = {
+  pageSize?: number;
+  visibility?: S.PersonVisibility;
+  minPhotos?: number;
+};
+
+export async function fetchPeopleAlbums(client: ApiClient, options: PeopleListOptions = {}): Promise<S.PersonList> {
+  const query = buildQuery({
+    page_size: options.pageSize,
+    visibility: options.visibility,
+    min_photos: options.minPhotos,
+  });
+  const results = await fetchAllPages(client, `/persons/${query}`);
   return parseResponse(S.FetchPeopleAlbumsResponse, { results }, "people albums").results;
+}
+
+export async function setPeopleHidden(
+  client: ApiClient,
+  personIds: readonly (number | string)[],
+  hidden: boolean
+): Promise<S.PeopleHiddenResponse> {
+  const res = await client.post<unknown>("/persons/hidden/", { person_ids: personIds.map(Number), hidden });
+  return parseResponse(S.PeopleHiddenResponse, res, "hide people");
 }
 
 /** One person: the person page's title (ApiError 404 for an unknown id or another user's person). */
@@ -882,6 +984,24 @@ export async function setPersonBirthDate(
 ): Promise<S.Person> {
   const res = await client.patch<unknown>(`/persons/${personId}/`, { birth_date: birthDate });
   return parseResponse(S.Person, res, "set person birth date");
+}
+
+export async function fetchPersonMergeSuggestions(
+  client: ApiClient,
+  options: { people?: S.PersonMergeSuggestionsFilter; limit?: number } = {}
+): Promise<S.PersonMergeSuggestion[]> {
+  const res = await client.get<unknown>(
+    `/persons/merge-suggestions/${buildQuery({ people: options.people, limit: options.limit })}`
+  );
+  return parseResponse(S.PersonMergeSuggestionsResponse, res, "person merge suggestions").results;
+}
+
+export async function dismissPersonMergeSuggestion(
+  client: ApiClient,
+  personId: number | string,
+  otherId: number | string
+): Promise<void> {
+  await client.post("/persons/merge-suggestions/dismiss/", { person: Number(personId), other: Number(otherId) });
 }
 
 /** Delete a person. Answers 204. */
@@ -1058,6 +1178,11 @@ export async function updateSiteSettings(client: ApiClient, settings: S.SiteSett
 export async function fetchTrashRetentionPreview(client: ApiClient, days: number): Promise<S.TrashRetentionPreview> {
   const res = await client.get<unknown>(`/sitesettings/trash-retention-preview/${buildQuery({ days })}`);
   return parseResponse(S.TrashRetentionPreview, res, "trash retention preview");
+}
+
+export async function removeNaturePack(client: ApiClient): Promise<S.RemovedNaturePack> {
+  const res = await client.post<unknown>("/sitesettings/nature-pack/remove/", {});
+  return parseResponse(S.RemovedNaturePack, res, "remove nature pack");
 }
 
 /** A few views answer a JSON document as a JSON string (json.dumps, then Response): decode it. */
@@ -2839,8 +2964,13 @@ export async function fetchMediaDiagnostics(client: ApiClient, mediaHash: string
  * Today's memories: photos from this date in earlier years. Each memory carries a page of its
  * photos; `size` asks for bigger pages (up to MAX_MEMORY_ITEMS).
  */
-export async function fetchMemories(client: ApiClient, size?: number): Promise<S.FetchMemoriesResponse> {
-  const res = await client.get<unknown>(size ? `/memories${buildQuery({ size })}` : "/memories");
+export async function fetchMemories(
+  client: ApiClient,
+  size?: number,
+  options: Readonly<{ birthdays?: boolean }> = {}
+): Promise<S.FetchMemoriesResponse> {
+  const query = buildQuery({ size: size || undefined, birthdays: options.birthdays ? "true" : undefined });
+  const res = await client.get<unknown>(`/memories${query}`);
   return parseResponse(S.FetchMemoriesResponse, res, "memories");
 }
 
@@ -3047,12 +3177,38 @@ export async function setPhotosRating(
   return parseResponse(S.BulkPhotoMutationResponse, res, "set rating");
 }
 
+export async function setPhotosColorLabel(
+  client: ApiClient,
+  imageHashes: string[],
+  colorLabel: S.ColorLabel,
+  selectAll?: SelectAllPhotos
+): Promise<S.BulkPhotoMutationResponse> {
+  const res = await client.post<unknown>("/photosedit/color-label/", {
+    ...photoSelection(imageHashes, selectAll),
+    color_label: colorLabel,
+  });
+  return parseResponse(S.BulkPhotoMutationResponse, res, "set color label");
+}
+
+export async function setPhotosPick(
+  client: ApiClient,
+  imageHashes: string[],
+  pick: S.Pick,
+  selectAll?: SelectAllPhotos
+): Promise<S.BulkPhotoMutationResponse> {
+  const res = await client.post<unknown>("/photosedit/pick/", {
+    ...photoSelection(imageHashes, selectAll),
+    pick,
+  });
+  return parseResponse(S.BulkPhotoMutationResponse, res, "set pick");
+}
+
 export async function restorePhotoRatings(
   client: ApiClient,
   ratings: Readonly<Record<string, number>>,
-  ratedAs: number
+  newRatings: Readonly<Record<string, number>>
 ): Promise<S.BulkPhotoMutationResponse> {
-  const res = await client.post<unknown>("/photosedit/restore-ratings/", { ratings, rated_as: ratedAs });
+  const res = await client.post<unknown>("/photosedit/restore-ratings/", { ratings, new_ratings: newRatings });
   return parseResponse(S.BulkPhotoMutationResponse, res, "restore ratings");
 }
 
@@ -3376,4 +3532,124 @@ export async function downloadErrorReport(client: ApiClient, reportId: number): 
 export async function forwardBrowserErrorReport(client: ApiClient, envelope: string): Promise<S.BrowserErrorReport> {
   const res = await client.post<unknown>("/error-reports/browser/", { envelope });
   return parseResponse(S.BrowserErrorReport, res, "forward browser error");
+}
+
+const moviesPath = "/movies/";
+const moviePath = (movieId: string) => `/movies/${encodeURIComponent(movieId)}/`;
+
+export async function fetchMovies(client: ApiClient): Promise<S.MovieListResponse> {
+  const res = await client.get<unknown>(moviesPath);
+  return parseResponse(S.MovieListResponse, res, "movies");
+}
+
+export async function fetchMovie(client: ApiClient, movieId: string): Promise<S.Movie> {
+  const res = await client.get<unknown>(moviePath(movieId));
+  return parseResponse(S.Movie, res, "movie");
+}
+
+export async function createMovie(client: ApiClient, movie: S.MovieCreate): Promise<S.Movie> {
+  const res = await client.post<unknown>(moviesPath, movie);
+  return parseResponse(S.Movie, res, "movie");
+}
+
+export async function duplicateMovie(
+  client: ApiClient,
+  movieId: string,
+  copy: S.MovieDuplicate = {}
+): Promise<S.Movie> {
+  const res = await client.post<unknown>(`${moviePath(movieId)}duplicate/`, copy);
+  return parseResponse(S.Movie, res, "movie");
+}
+
+export async function saveMovie(client: ApiClient, movieId: string, movie: S.MovieUpdate): Promise<S.Movie> {
+  const res = await client.request<unknown>(moviePath(movieId), { method: "PUT", body: movie });
+  return parseResponse(S.Movie, res, "movie");
+}
+
+export async function deleteMovie(client: ApiClient, movieId: string): Promise<void> {
+  await client.delete(moviePath(movieId));
+}
+
+export async function fetchMovieMedia(client: ApiClient, photoIds: readonly string[]): Promise<S.MovieMediaResponse> {
+  const res = await client.post<unknown>(`${moviesPath}media/`, { photo_ids: photoIds });
+  return parseResponse(S.MovieMediaResponse, res, "movie media");
+}
+
+export async function uploadMovieMusic(client: ApiClient, movieId: string, file: Blob, name: string): Promise<S.Movie> {
+  const form = new FormData();
+  form.append("file", file, name);
+  const res = await client.request<unknown>(`${moviePath(movieId)}music/`, { method: "PUT", body: form });
+  return parseResponse(S.Movie, res, "movie");
+}
+
+export async function deleteMovieMusic(client: ApiClient, movieId: string): Promise<void> {
+  await client.delete(`${moviePath(movieId)}music/`);
+}
+
+export function movieMusicUrl(client: ApiClient, movieId: string): string {
+  return `${client.resolveBaseUrl()}${moviePath(movieId)}music/`;
+}
+
+export async function startMovieExport(
+  client: ApiClient,
+  movieId: string,
+  start: S.MovieExportStart
+): Promise<S.MovieExport> {
+  const form = new FormData();
+  form.append("base_version", String(start.baseVersion));
+  for (const title of start.titles) form.append(`title-${title.id}`, title.png, `title-${title.id}.png`);
+  const res = await client.post<unknown>(`${moviePath(movieId)}export/`, form);
+  return parseResponse(S.MovieExport, res, "movie export");
+}
+
+export async function cancelMovieExport(client: ApiClient, movieId: string): Promise<void> {
+  await client.delete(`${moviePath(movieId)}export/`);
+}
+
+const photoBooksPath = "/photo-books/";
+const photoBookPath = (bookId: string) => `${photoBooksPath}${encodeURIComponent(bookId)}/`;
+
+export async function fetchPhotoBooks(client: ApiClient): Promise<S.PhotoBookListResponse> {
+  const res = await client.get<unknown>(photoBooksPath);
+  return parseResponse(S.PhotoBookListResponse, res, "photo books");
+}
+
+export async function fetchPhotoBook(client: ApiClient, bookId: string): Promise<S.PhotoBook> {
+  const res = await client.get<unknown>(photoBookPath(bookId));
+  return parseResponse(S.PhotoBook, res, "photo book");
+}
+
+export async function createPhotoBook(client: ApiClient, book: S.PhotoBookCreate): Promise<S.PhotoBook> {
+  const res = await client.post<unknown>(photoBooksPath, book);
+  return parseResponse(S.PhotoBook, res, "photo book");
+}
+
+export async function savePhotoBook(client: ApiClient, bookId: string, book: S.PhotoBookUpdate): Promise<S.PhotoBook> {
+  const res = await client.request<unknown>(photoBookPath(bookId), { method: "PUT", body: book });
+  return parseResponse(S.PhotoBook, res, "photo book");
+}
+
+export async function deletePhotoBook(client: ApiClient, bookId: string): Promise<void> {
+  await client.delete(photoBookPath(bookId));
+}
+
+export async function duplicatePhotoBook(
+  client: ApiClient,
+  bookId: string,
+  copy: S.PhotoBookDuplicate = {}
+): Promise<S.PhotoBook> {
+  const res = await client.post<unknown>(`${photoBookPath(bookId)}duplicate/`, copy);
+  return parseResponse(S.PhotoBook, res, "photo book");
+}
+
+export async function fetchPhotoBookPhotos(
+  client: ApiClient,
+  photoIds: readonly string[]
+): Promise<S.PhotoBookPhotosResponse> {
+  const res = await client.post<unknown>(`${photoBooksPath}photos/`, { photo_ids: photoIds });
+  return parseResponse(S.PhotoBookPhotosResponse, res, "photo book photos");
+}
+
+export async function fetchPhotoBookPicture(client: ApiClient, photoId: string): Promise<Blob> {
+  return client.getBlob(`${photoBooksPath}pictures/${encodeURIComponent(photoId)}/`);
 }

@@ -41,7 +41,7 @@ from rest_framework.response import Response
 from rest_framework.test import APIClient
 from rest_framework.views import APIView
 
-from api.models import Photo
+from api.models import Movie, Photo, PhotoBook
 from api.models.photo_share import PhotoShare
 from api.tests.infra.routes import (
     MUTATING_METHODS,
@@ -66,6 +66,7 @@ from api.tests.utils import (
     create_test_face,
     create_test_person,
     create_test_person_group,
+    create_test_person_share,
     create_test_photo,
     create_test_stack,
     create_test_tag,
@@ -99,6 +100,7 @@ NOT_PHOTO_SCOPED = {
     "api/services/(?P<pk>[^/.]+)/start/": "admin-only service control",
     "api/services/(?P<pk>[^/.]+)/stop/": "admin-only service control",
     "api/sitesettings/": "admin-only site config",
+    "api/sitesettings/nature-pack/remove/": "admin-only, removes a model for the whole site",
     "api/photo-drive/": "admin-only, moves whole library folders to their drive",
     "api/email-config/": "admin-only mail config",
     "api/email-config/test/": "admin-only mail config",
@@ -188,6 +190,7 @@ NOT_PHOTO_SCOPED = {
     "api/auth/password/reset/": "authentication: same answer for every address",
     "api/auth/password/reset/confirm/": "authentication: needs the emailed token",
     "api/auth/sso/finish/": "authentication: mints a JWT for the session's user",
+    "api/auth/sso/mobile/token/": "authentication: redeems a one-time code bound to its PKCE verifier",
     "api/accounts/oidc/(?P<provider_id>[^/]+)/login/": "authentication: OIDC start",
     "api/accounts/oidc/(?P<provider_id>[^/]+)/login/callback/": "authentication: OIDC",
     "api/nextcloud/scanphotos/": "the requester's own Nextcloud credentials",
@@ -410,14 +413,18 @@ class CrossTenantWriteTest(TestCase):
         self.a_face = create_test_face(photo=self.a_photo, person=self.a_person)
         self._person_groups()
         self._user_places()
+        self._movies()
+        self._photo_books()
 
         self.client = APIClient()
         self.client.raise_request_exception = False
         self.client.force_authenticate(user=self.attacker)
 
-        self.victim_markers = {str(p.pk) for p in self.victim_photos} | {
-            p.image_hash for p in self.victim_photos
-        }
+        self.victim_markers = (
+            {str(p.pk) for p in self.victim_photos}
+            | {p.image_hash for p in self.victim_photos}
+            | {str(self.v_book.pk), self.v_book.title}
+        )
 
         self._stub_side_effects()
 
@@ -484,12 +491,114 @@ class CrossTenantWriteTest(TestCase):
             self.attacker, "Loot Place", center=(0.5, 0.5), radius_m=100
         )
 
+    def _movie_document(self, photo):
+        clip = {
+            "id": "c1",
+            "photo_id": str(photo.pk),
+            "kind": "photo",
+            "duration": 3,
+            "fit": "fit",
+            "dissolve": 0,
+        }
+        return {
+            "version": 1,
+            "aspect": "16:9",
+            "clips": [clip],
+            "titles": [],
+            "music": None,
+        }
+
+    def _movies(self):
+        self.v_movie = Movie.objects.create(
+            owner=self.victim,
+            title="Victim Movie",
+            document=self._movie_document(self.v_pub),
+        )
+        self.a_movie = Movie.objects.create(owner=self.attacker, title="Loot Movie")
+
+    def _movie_cases(self):
+        victim = f"/api/movies/{self.v_movie.pk}/"
+        stolen = {
+            "title": "Loot",
+            "document": self._movie_document(self.v_pub),
+            "base_version": 1,
+        }
+        return [
+            ("post", "/api/movies/", {"title": "Loot", "photo_ids": self._ids()}),
+            ("post", "/api/movies/media/", {"photo_ids": self._ids()}),
+            ("put", f"/api/movies/{self.a_movie.pk}/", stolen),
+            ("put", victim, stolen),
+            ("delete", victim, None),
+            ("post", f"{victim}duplicate/", {"title": "Loot"}),
+            ("put", f"{victim}music/", {}),
+            ("delete", f"{victim}music/", None),
+            ("post", f"{victim}export/", {"base_version": 1}),
+            ("delete", f"{victim}export/", None),
+        ]
+
+    def _photo_book_document(self, photo):
+        frame = {
+            "id": "i1",
+            "kind": "photo",
+            "x": 0,
+            "y": 0,
+            "w": 100,
+            "h": 80,
+            "photo_id": str(photo.pk),
+            "fit": "fill",
+            "focus_x": 0.5,
+            "focus_y": 0.5,
+            "zoom": 1,
+            "radius": 0,
+        }
+        return {
+            "version": 1,
+            "size": "a4-landscape",
+            "margin": 12,
+            "gap": 4,
+            "pages": [{"id": "p1", "background": "#ffffff", "items": [frame]}],
+        }
+
+    def _photo_books(self):
+        self.v_book = PhotoBook.objects.create(
+            owner=self.victim,
+            title="Victim Book",
+            document=self._photo_book_document(self.v_pub),
+        )
+        self.a_book = PhotoBook.objects.create(owner=self.attacker, title="Loot Book")
+
+    def _photo_book_cases(self):
+        victim = f"/api/photo-books/{self.v_book.pk}/"
+        stolen = {
+            "title": "Loot",
+            "document": self._photo_book_document(self.v_pub),
+            "base_version": 1,
+        }
+        return [
+            (
+                "post",
+                "/api/photo-books/",
+                {k: stolen[k] for k in ("title", "document")},
+            ),
+            ("post", "/api/photo-books/photos/", {"photo_ids": self._ids()}),
+            ("put", f"/api/photo-books/{self.a_book.pk}/", stolen),
+            ("put", victim, stolen),
+            ("delete", victim, None),
+            ("post", f"{victim}duplicate/", {"title": "Loot"}),
+        ]
+
     def _person_groups(self):
         """A group of each user's (#1126): the victim's holds their person."""
         self.v_group = create_test_person_group(
             name="Victim Family", owner=self.victim, persons=[self.v_person]
         )
         self.a_group = create_test_person_group(name="Loot Group", owner=self.attacker)
+
+    def _hide_cases(self):
+        return [
+            ("post", "/api/persons/hidden/", {"person_ids": ids, "hidden": True})
+            for ids in ([self.v_person.pk], [self.a_person.pk, self.v_person.pk])
+        ] + [("patch", f"/api/persons/{self.v_person.pk}/", {"hidden": True})]
 
     def cases(self):
         public_query = {"public": True, "username": self.victim.username}
@@ -499,6 +608,8 @@ class CrossTenantWriteTest(TestCase):
         cases += self._bulk("/api/photosedit/setdeleted", deleted=False)
         cases += self._bulk("/api/photosedit/favorite", favorite=True)
         cases += self._bulk("/api/photosedit/rating", rating=5)
+        cases += self._bulk("/api/photosedit/color-label/", color_label="red")
+        cases += self._bulk("/api/photosedit/pick/", pick="rejected")
         cases.append(
             (
                 "post",
@@ -603,6 +714,10 @@ class CrossTenantWriteTest(TestCase):
                 },
             ),
             ("delete", f"/api/photos/{self.v_pub.pk}/edit/", None),
+            ("put", f"/api/photos/{self.v_pub.pk}/trim/", {"start": 1, "end": 2}),
+            ("delete", f"/api/photos/{self.v_pub.pk}/trim/", None),
+            *self._movie_cases(),
+            *self._photo_book_cases(),
             ("post", f"/api/photos/{self.v_pub.pk}/show-in-folder/", {}),
             ("post", f"/api/photos/{self.v_pub.pk}/metadata/revert/{uuid.uuid4()}", {}),
             (
@@ -665,6 +780,14 @@ class CrossTenantWriteTest(TestCase):
             ),
             ("post", f"/api/tags/{self.a_tag.pk}/merge/", {"tag": self.v_tag.pk}),
             ("post", f"/api/tags/{self.v_tag.pk}/merge/", {"tag": self.a_tag.pk}),
+            ("patch", f"/api/tags/{self.v_tag.pk}/smart/", {"auto_apply": True}),
+            ("post", f"/api/tags/{self.v_tag.pk}/review/", {"rejected": []}),
+            ("post", f"/api/tags/{self.a_tag.pk}/review/", {"confirmed": self._ids()}),
+            (
+                "post",
+                f"/api/tags/{self.a_tag.pk}/review/",
+                {"rejected": self._hashes()},
+            ),
             ("patch", f"/api/tags/{self.v_tag.pk}/", {"name": "pwned"}),
             ("put", f"/api/tags/{self.v_tag.pk}/", {"name": "pwned"}),
             ("delete", f"/api/tags/{self.v_tag.pk}/", None),
@@ -887,6 +1010,12 @@ class CrossTenantWriteTest(TestCase):
                 f"/api/persons/{self.v_person.pk}/merge/",
                 {"person": self.a_person.pk},
             ),
+            (
+                "post",
+                "/api/persons/merge-suggestions/dismiss/",
+                {"person": self.a_person.pk, "other": self.v_person.pk},
+            ),
+            *self._hide_cases(),
             # your places (#1365): another user's place is not there, and the
             # attacker's own place never takes the victim's photos inside it
             (
@@ -1068,6 +1197,17 @@ class CrossTenantWriteTest(TestCase):
                     self.assertEqual(
                         [p for p in queued if p.owner_id == self.victim.id], []
                     )
+
+    def test_a_share_recipient_cannot_hide_the_shared_person(self):
+        create_test_person_share(self.v_person, self.attacker)
+        before = self._snapshot()
+
+        for method, url, data in self._hide_cases():
+            with self.subTest(f"{method.upper()} {url} {data}"):
+                response = self._request(method, url, data)
+
+                self.assertIn(response.status_code, (200, 404), response.content)
+                self.assertEqual(self._snapshot(), before)
 
     def test_every_mutating_api_route_is_covered_or_exempted(self):
         covered = set()

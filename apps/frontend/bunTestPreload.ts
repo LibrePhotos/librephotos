@@ -70,7 +70,8 @@ globalThis.__viteGlob = viteGlob;
 
 const GLOB_CALL = /import\.meta\.glob\s*(?:<(?:[^<>]|<[^<>]*>)*>)?\s*\(/g;
 const CLASS_NAME = /\.(-?[_a-zA-Z][\w-]*)/g;
-const DEDUPED = /^(react|react-dom|@tanstack\/react-query|zod|typescript)(\/.*)?$/;
+const DEDUPED =
+  /^(react|react-dom|@tanstack\/react-query|zod|typescript|i18next|react-i18next|@tabler\/icons-react)(\/.*)?$/;
 
 const cssModule = (css: string) => {
   const classes: Record<string, string> = {};
@@ -99,7 +100,7 @@ plugin({
       contents: cssModule(readFileSync(args.path, "utf8")),
       loader: "js",
     }));
-    build.onLoad({ filter: /[\\/](src|packages[\\/]api-client)[\\/].*\.tsx?$/ }, args => {
+    build.onLoad({ filter: /[\\/](src|packages[\\/](?:api-client|photo-editor))[\\/].*\.tsx?$/ }, args => {
       const source = readFileSync(args.path, "utf8");
       const loader = args.path.endsWith("x") ? "tsx" : "ts";
       if (!source.includes("import.meta.glob")) return { contents: source, loader };

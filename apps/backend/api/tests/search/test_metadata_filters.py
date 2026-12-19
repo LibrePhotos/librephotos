@@ -21,12 +21,18 @@ from api.models.photo_stack import PhotoStack
 from api.photos.selection import build_photo_queryset
 from api.search.metadata_filter import metadata_filter_q, parse_metadata_filter
 from api.tests.utils import (
+    create_test_album_auto,
+    create_test_album_place,
+    create_test_album_thing,
+    create_test_album_user,
     create_test_face,
     create_test_file,
     create_test_person,
     create_test_photo,
     create_test_stack,
+    create_test_tag,
     create_test_user,
+    create_test_user_place,
 )
 
 SEARCH_URL = "/api/photos/searchlist/"
@@ -314,6 +320,88 @@ class PeopleFilterTest(MetadataFilterTestCase):
         self.assertEqual(queries(), before)
 
 
+class CollectionFilterTest(MetadataFilterTestCase):
+    CREATORS = {
+        "album": create_test_album_user,
+        "event": create_test_album_auto,
+        "place": create_test_album_place,
+        "thing": create_test_album_thing,
+        "tag": create_test_tag,
+        "user_place": create_test_user_place,
+    }
+
+    def setUp(self):
+        super().setUp()
+        self.inside = self.photo(camera="X-T5")
+        self.other_inside = self.photo(camera="Pixel 9")
+        self.outside = self.photo(camera="X-T5")
+
+    def collection(self, param, owner):
+        collection = self.CREATORS[param](owner=owner)
+        collection.photos.set([self.inside, self.other_inside])
+        return collection
+
+    def test_a_collection_of_mine_narrows_the_search(self):
+        for param in self.CREATORS:
+            with self.subTest(param):
+                own = self.collection(param, self.user)
+                self.assert_matches({param: own.pk}, [self.inside, self.other_inside])
+                self.assert_matches({param: own.pk, "camera": "X-T5"}, [self.inside])
+
+    def test_select_all_matches_the_collection(self):
+        for param in self.CREATORS:
+            with self.subTest(param):
+                own = self.collection(param, self.user)
+                selected = build_photo_queryset(self.user, {param: own.pk})
+                self.assertEqual(set(selected), {self.inside, self.other_inside})
+
+    def test_another_users_collection_is_refused(self):
+        stranger = create_test_user()
+        for param in self.CREATORS:
+            with self.subTest(param):
+                theirs = self.collection(param, stranger)
+                self.assert_refused({param: theirs.pk}, param)
+                self.assert_refused({param: 999999}, param)
+
+    def test_an_album_shared_with_me_is_refused(self):
+        theirs = self.collection("album", create_test_user())
+        theirs.shared_to.add(self.user)
+        self.assert_refused({"album": theirs.pk}, "album")
+
+    def test_folder_takes_the_files_below_it_once(self):
+        paired = self.photo(main_file=create_test_file("/photos/trip/a.jpg", self.user))
+        paired.files.add(create_test_file("/photos/trip/raw/a.raf", self.user))
+        self.photo(main_file=create_test_file("/photos/trip2/b.jpg", self.user))
+        self.assert_matches({"folder": "/photos/trip"}, [paired])
+
+    def test_folder_keeps_the_spaces_in_its_name(self):
+        spaced = self.photo(
+            main_file=create_test_file("/photos/trip /a.jpg", self.user)
+        )
+        spaced.files.add(spaced.main_file)
+        plain = self.photo(main_file=create_test_file("/photos/trip/b.jpg", self.user))
+        plain.files.add(plain.main_file)
+        self.assert_matches({"folder": "/photos/trip "}, [spaced])
+
+    def test_no_album_takes_the_photos_outside_my_albums(self):
+        self.collection("album", self.user)
+        create_test_album_user(owner=create_test_user()).photos.add(self.outside)
+        self.assert_matches({"no_album": "true"}, [self.outside])
+        self.assert_matches(
+            {"no_album": "false"}, [self.inside, self.other_inside, self.outside]
+        )
+
+    def test_no_timestamp_takes_the_undated_photos(self):
+        undated = self.photo(exif_timestamp=None)
+        self.assert_matches({"no_timestamp": "true"}, [undated])
+
+    def test_the_semantic_search_is_narrowed_too(self):
+        self.user.semantic_search_topk = 100
+        self.user.save()
+        own = self.collection("album", self.user)
+        self.assert_matches({"album": own.pk, "camera": "X-T5"}, [self.inside])
+
+
 class SelectAllMatchesSearchTest(MetadataFilterTestCase):
     """Select-all with the search's filters acts on exactly what it listed."""
 
@@ -411,7 +499,7 @@ class SelectAllMatchesSearchTest(MetadataFilterTestCase):
             self.user,
             {"camera": "X-T5", "iso_min": 100, "person": [self.alice.id, self.bob.id]},
         )
-        self.assertEqual(len(metadata_filter_q(filters)), 4)
+        self.assertEqual(len(metadata_filter_q(self.user, filters)), 4)
 
 
 class MetadataValuesTest(MetadataFilterTestCase):

@@ -6,6 +6,7 @@ folder it runs, what environment the build gets, and when a check fails.
 """
 
 import base64
+import importlib.util
 import io
 import json
 import socket
@@ -21,6 +22,7 @@ import psutil
 import requests
 from django.test import SimpleTestCase
 
+from api.models.time_zones import ALL_TIME_ZONES
 from api.runtime import supervisor
 from api.runtime.replicas import MAX_REPLICAS, replica_port
 from api.runtime.sidecars import HIGHEST_PORT, SERVICES
@@ -212,6 +214,60 @@ class PerceptualHashTest(SimpleTestCase):
 
     def test_the_probe_is_valid_python(self):
         compile(smoke.PHASH_PROBE.format(path=r"C:\x\y.jpg"), "<probe>", "exec")
+
+
+class TimeZonesTest(SimpleTestCase):
+    def test_every_zone_loads(self):
+        app = MagicMock()
+        app.manage.return_value = "zones=597 unloadable=\n"
+
+        smoke.check_time_zones(app)
+
+        self.assertEqual(("shell", "-c"), app.manage.call_args.args[:2])
+
+    def test_a_zone_without_its_data_fails(self):
+        app = MagicMock()
+        app.manage.return_value = (
+            "zones=597 unloadable=America/Argentina/Cordoba,America/Indiana/Knox\n"
+        )
+
+        with self.assertRaisesRegex(smoke.SmokeError, "America/Argentina/Cordoba"):
+            smoke.check_time_zones(app)
+
+    def test_no_zone_list_fails(self):
+        app = MagicMock()
+        app.manage.return_value = "zones=0 unloadable=\n"
+
+        with self.assertRaisesRegex(smoke.SmokeError, "no time zone list"):
+            smoke.check_time_zones(app)
+
+    def test_the_probe_reports_what_this_python_loads(self):
+        out = io.StringIO()
+        with patch("sys.stdout", out):
+            exec(compile(smoke.ZONE_PROBE, "<probe>", "exec"), {})
+
+        self.assertRegex(out.getvalue(), r"^zones=\d+ unloadable=\n$")
+
+    def test_the_probe_catches_a_build_without_the_nested_zone_packages(self):
+        real_find_spec = importlib.util.find_spec
+
+        def without_nested(name, *args):
+            if name.startswith("tzdata.zoneinfo.") and name.count(".") > 2:
+                return None
+            return real_find_spec(name, *args)
+
+        out = io.StringIO()
+        with (
+            patch("sys.stdout", out),
+            patch("importlib.util.find_spec", side_effect=without_nested),
+        ):
+            exec(compile(smoke.ZONE_PROBE, "<probe>", "exec"), {})
+
+        unloadable = out.getvalue().strip().split("unloadable=")[1].split(",")
+        self.assertIn("America/Argentina/Cordoba", unloadable)
+        self.assertEqual(
+            unloadable, [name for name in ALL_TIME_ZONES if name.count("/") > 1]
+        )
 
 
 class MigrationsTest(SimpleTestCase):

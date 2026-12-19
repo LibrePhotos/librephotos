@@ -43,6 +43,31 @@ describe("offline search", () => {
     expect(defined(res.photos[0]).image_hash).toBe("h2");
   });
 
+  it("filters by type and date span and orders before the limit", async () => {
+    const rows = Array.from({ length: 5 }, (_, i) =>
+      remotePhoto({ id: `n${i}`, imageHash: `new${i}`, timestamp: Date.UTC(2024, 5, i + 1), searchLocation: "Oslo" })
+    );
+    await seedRemotePhotos(t.db, [
+      ...rows,
+      remotePhoto({ id: "o1", imageHash: "old", timestamp: Date.UTC(2019, 0, 1), searchLocation: "Oslo" }),
+      remotePhoto({ id: "v1", imageHash: "vid", type: "video", timestamp: Date.UTC(2019, 6, 1), searchLocation: "Oslo" }),
+      remotePhoto({ id: "u1", imageHash: "undated", timestamp: null, searchLocation: "Oslo" }),
+    ]);
+
+    const oldest = await offlineSearch(t.db, "oslo", { limit: 2, order: "oldest", takenBefore: "2024-12-31" });
+    expect(oldest.photos.map((p) => p.image_hash)).toEqual(["old", "vid"]);
+
+    const span = await offlineSearch(t.db, "oslo", { limit: 2, takenAfter: "2019-01-01", takenBefore: "2019-12-31" });
+    expect(span.photos.map((p) => p.image_hash)).toEqual(["vid", "old"]);
+
+    const videos = await offlineSearch(t.db, "oslo", { limit: 2, media: "video" });
+    expect(videos.photos.map((p) => p.image_hash)).toEqual(["vid"]);
+
+    const images = await offlineSearch(t.db, "oslo", { media: "image" });
+    expect(images.photos.map((p) => p.image_hash)).not.toContain("vid");
+    expect(images.photos).toHaveLength(7);
+  });
+
   it("matches people and albums by name/title", async () => {
     await t.db.run(sql`INSERT INTO person (id, name, face_count) VALUES (1, 'Alice Smith', 10), (2, 'Bob', 2)`);
     await t.db.run(

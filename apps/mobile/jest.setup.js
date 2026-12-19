@@ -12,6 +12,17 @@
 require("@testing-library/react-native").configure({ asyncUtilTimeout: 5000 });
 jest.setTimeout(30000);
 
+require("@tanstack/react-query").timeoutManager.setTimeoutProvider({
+  setTimeout: (callback, delay) => {
+    const id = setTimeout(callback, delay);
+    if (typeof id?.unref === "function") id.unref();
+    return id;
+  },
+  clearTimeout: (id) => clearTimeout(id),
+  setInterval: (callback, delay) => setInterval(callback, delay),
+  clearInterval: (id) => clearInterval(id),
+});
+
 // React Native provides requestIdleCallback at runtime; Node does not.
 if (typeof globalThis.requestIdleCallback !== "function") {
   globalThis.requestIdleCallback = (callback) =>
@@ -77,7 +88,8 @@ jest.mock("@shopify/flash-list", () => {
       )
     );
   };
-  return { FlashList, MasonryFlashList: FlashList };
+  const useMappingHelper = () => ({ getMappingKey: (key) => key });
+  return { FlashList, MasonryFlashList: FlashList, useMappingHelper };
 });
 
 // expo-network → connectivity flag (default connected; override via global).
@@ -167,9 +179,22 @@ jest.mock("expo-video", () => {
   const { View } = require("react-native");
   return {
     useVideoPlayer: jest.fn((source, setup) => {
-      const player = { loop: false, muted: false, play: jest.fn(), pause: jest.fn(), release: jest.fn() };
-      setup?.(player);
-      return player;
+      const ref = React.useRef(null);
+      if (ref.current === null) {
+        const player = {
+          loop: false,
+          muted: false,
+          currentTime: 0,
+          duration: 0,
+          play: jest.fn(),
+          pause: jest.fn(),
+          release: jest.fn(),
+          addListener: jest.fn(() => ({ remove: jest.fn() })),
+        };
+        setup?.(player);
+        ref.current = player;
+      }
+      return ref.current;
     }),
     VideoView: props => React.createElement(View, props),
   };
@@ -186,10 +211,13 @@ const mockRouter = {
   canGoBack: jest.fn(() => globalThis.__mockCanGoBack ?? true),
   dismissTo: jest.fn(),
   navigate: jest.fn(),
+  setParams: jest.fn(),
 };
 jest.mock("expo-router", () => ({
   useRouter: () => mockRouter,
+  useIsFocused: () => true,
   useLocalSearchParams: () => globalThis.__mockSearchParams ?? {},
+  usePathname: () => globalThis.__mockPathname ?? "/",
   Redirect: () => null,
   Link: ({ children }) => children,
   Stack: Object.assign(() => null, { Screen: () => null, Protected: () => null }),

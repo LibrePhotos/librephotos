@@ -14,8 +14,10 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from rest_framework.test import APIClient
 
+from api.models import File
 from api.tests.utils import (
     create_test_album_auto,
+    create_test_file,
     create_test_photo,
     create_test_user,
 )
@@ -83,3 +85,19 @@ class AlbumAutoGridFieldsTest(TestCase):
         self.assertEqual("", by_hash[video.image_hash]["dominantColor"])
         self.assertEqual("12.5", by_hash[video.image_hash]["video_length"])
         self.assertIs(True, by_hash[video.image_hash]["is_hdr"])
+
+    def test_the_photos_say_which_have_a_raw_file(self):
+        pair = create_test_photo(owner=self.user, exif_timestamp=self.first)
+        pair.files.add(
+            create_test_file("/photos/pair.NEF", self.user, file_type=File.RAW_FILE)
+        )
+        plain = create_test_photo(
+            owner=self.user, exif_timestamp=self.first + timedelta(minutes=1)
+        )
+        album = self._event(pair, plain)
+
+        photos = self.client.get(f"/api/albums/auto/{album.id}/").json()["photos"]
+        by_hash = {photo["image_hash"]: photo for photo in photos}
+
+        self.assertIs(True, by_hash[pair.image_hash]["has_raw_variant"])
+        self.assertIs(False, by_hash[plain.image_hash]["has_raw_variant"])

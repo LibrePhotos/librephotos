@@ -17,7 +17,11 @@
   },
   "viewer-linux": {
     "title": "LibrePhotos Viewer für Linux",
-    "body": "Die Desktop-App läuft unter Windows und macOS. Linux-Pakete kommen als Nächstes."
+    "body": "Die Desktop-App als .deb, .rpm und AppImage, neben Windows und macOS."
+  },
+  "server-linux-app": {
+    "title": "LibrePhotos für Linux ohne Docker",
+    "body": "Ein Befehl installiert den ganzen Server auf einem Linux-Desktop, mit Eintrag im Anwendungsmenü und eingebautem Updater."
   },
   "scheduled-backups": {
     "title": "Datenbanksicherungen nach Zeitplan",
@@ -26,6 +30,14 @@
   "password-share-links": {
     "title": "Freigabelinks mit Passwort",
     "body": "Ein öffentlicher Link, der nach einem Passwort fragt, bevor er das Album oder Foto zeigt."
+  },
+  "photo-books": {
+    "title": "Fotobücher",
+    "body": "Ein Album auf die Seiten eines Buchs legen, Text hinzufügen und ein PDF für die Druckerei herunterladen."
+  },
+  "video-editor": {
+    "title": "Videos trimmen und Filme machen",
+    "body": "Den Anfang und das Ende eines Videos abschneiden oder Clips und Fotos zu einem kurzen Film verbinden, ohne die Originale zu ändern."
   },
   "photo-editor": {
     "title": "Foto-Editor mit RAW",

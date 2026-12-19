@@ -23,6 +23,8 @@ const stubs = vi.hoisted(() => ({
   public: vi.fn<Call>(),
   deleted: vi.fn<Call>(),
   category: vi.fn<Call>(),
+  colorLabel: vi.fn<Call>(),
+  pickFlag: vi.fn<Call>(),
   download: vi.fn<Call>(),
   createStack: vi.fn<Call>(),
   mergeStacks: vi.fn<Call>(),
@@ -33,10 +35,16 @@ const stubs = vi.hoisted(() => ({
 const page = vi.hoisted(() => ({
   pathname: "/",
   shareAddress: "https://photos.example",
-  user: undefined as { favorite_min_rating: number; rating_mode: string } | undefined,
+  user: undefined as
+    | { favorite_min_rating: number; rating_mode: string; shows_sharing?: boolean; shows_photo_labels?: boolean }
+    | undefined,
 }));
 // The Files items have their own tests (FileActionItems.test.tsx).
 vi.mock("./FileActionItems", () => ({ FileActionItems: () => null, SelectionFileItems: () => null }));
+vi.mock("../movies/SelectionNewMovieItem", () => ({ SelectionNewMovieItem: () => null }));
+vi.mock("../photobooks/SelectionNewPhotoBook", () => ({
+  useSelectionNewPhotoBook: () => ({ item: null, dialog: null }),
+}));
 vi.mock("@tanstack/react-router", () => ({ useLocation: () => ({ pathname: page.pathname }) }));
 vi.mock("../../api_client/urls", () => ({
   serverAddress: "",
@@ -59,6 +67,8 @@ vi.mock("../../api_client/photos/hooks", () => ({
   useSetPhotosArchivedMutation: () => ({ mutate: stubs.archived }),
   useSetPhotosPublicMutation: () => ({ mutate: stubs.public }),
   useSetPhotosCategoryMutation: () => ({ mutate: stubs.category }),
+  useSetPhotosColorLabelMutation: () => ({ mutate: stubs.colorLabel }),
+  useSetPhotosPickMutation: () => ({ mutate: stubs.pickFlag }),
 }));
 vi.mock("../../api_client/stacks", () => ({
   useCreateManualStackMutation: () => ({ mutate: stubs.createStack }),
@@ -209,11 +219,47 @@ const items: [string, Call, object, string?][] = [
   ["Make private", stubs.public, { val_public: false }],
   ["Move to trash", stubs.deleted, { deleted: true }],
   ["Screenshot", stubs.category, { category: "screenshot" }],
+  ["Pick", stubs.pickFlag, { pick: "picked" }],
+  ["Reject", stubs.pickFlag, { pick: "rejected" }],
+  ["Red", stubs.colorLabel, { color_label: "red" }],
+  ["No label", stubs.colorLabel, { color_label: "none" }],
 ];
+
+describe("where sharing leads nowhere", () => {
+  const SHARING = ["Sharing", "Make public", "Make private"];
+
+  it.each([true, false])("offers sharing only where it leads somewhere: %s", async showsSharing => {
+    page.user = { favorite_min_rating: 4, rating_mode: "favorite", shows_sharing: showsSharing };
+    await render({});
+    expect(container.querySelector('button[aria-label="Sharing"]') !== null).toBe(showsSharing);
+    expect(container.querySelector('button[aria-label="Download"]')).not.toBeNull();
+    await act(async () => defined(menuButton(1)).click());
+    expect(itemNames().filter(name => SHARING.includes(name ?? ""))).toEqual(showsSharing ? SHARING : []);
+    expect(itemNames()).toContain("Favorite");
+  });
+});
+
+const LABEL_ITEMS = ["Pick", "Reject", "Red", "No label", "Flag and label"];
+const LABELLING = { favorite_min_rating: 4, rating_mode: "favorite", shows_photo_labels: true };
+const userFor = (label: string) => (LABEL_ITEMS.includes(label) ? LABELLING : undefined);
+
+describe("Flag and label", () => {
+  it.each([
+    [undefined, false],
+    [{ favorite_min_rating: 4, rating_mode: "favorite", shows_photo_labels: false }, false],
+    [LABELLING, true],
+  ])("is offered only while the labels show: %j", async (user, offered) => {
+    page.user = user;
+    await render({});
+    await act(async () => defined(menuButton(1)).click());
+    expect(itemNames().includes("Flag and label")).toBe(offered);
+  });
+});
 
 describe("the photo actions", () => {
   it.each(items)("%s sends the selected hashes", async (label, mutate, change, pathname = "/") => {
     page.pathname = pathname;
+    page.user = userFor(label);
     await render({});
 
     await pick(1, label);
@@ -224,6 +270,7 @@ describe("the photo actions", () => {
 
   it.each(items)("%s sends the query after Select all", async (label, mutate, change, pathname = "/") => {
     page.pathname = pathname;
+    page.user = userFor(label);
     await render({ selected: all([photo(3)]) });
 
     await pick(1, label);
@@ -414,17 +461,21 @@ const SELECT_FIRST = "Select at least one photo first";
 const NOT_WITH_SELECT_ALL = "Not available with Select all: select the photos one by one";
 const stackActions = ["Create stack", "Merge stacks", "Break apart stacks"];
 
+const SUBMENU_ITEMS = ["Unhide", "Screenshot", "Pick", "Reject", "Red", "No label"];
+
 // #2608: these items were plain `disabled`: greyed out with no reason, and skipped by the arrow keys.
 describe("a disabled item says why", () => {
   it.each([
     // Without a selection the submenus do not open: Edit info and Mark as say why instead
-    ...items.filter(([label]) => label !== "Unhide" && label !== "Screenshot").map(([label]) => label),
+    ...items.filter(([label]) => !SUBMENU_ITEMS.includes(label)).map(([label]) => label),
     "Edit info",
     "Mark as",
+    "Flag and label",
     "Download",
     "Sharing",
     ...stackActions,
   ])("%s asks for a selection first, and does nothing", async label => {
+    page.user = userFor(label);
     await render({ selected: some() });
 
     const item = await photoAction(label);

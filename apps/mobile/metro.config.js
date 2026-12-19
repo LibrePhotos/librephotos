@@ -11,6 +11,7 @@ const config = getDefaultConfig(projectRoot);
 config.watchFolders = [
   path.resolve(workspaceRoot, "packages/api-client"),
   path.resolve(workspaceRoot, "packages/local-db"),
+  path.resolve(workspaceRoot, "apps/frontend/src/components/whatsnew"),
 ];
 
 // Resolve app deps from the app's own node_modules first, then the (optional)

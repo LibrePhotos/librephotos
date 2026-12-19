@@ -29,6 +29,7 @@ export function Modal({
         e.preventDefault();
         onClose();
       }}
+      onKeyDown={e => e.stopPropagation()}
       onClick={e => {
         if (e.target === ref.current) onClose();
       }}

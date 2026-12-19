@@ -5,7 +5,7 @@ sidebar_position: 11
 ---
 
 :::info For administrators
-This page is about Docker. To use LibrePhotos on your own Windows PC or Mac, install [LibrePhotos for Windows](windows-standalone.md) or [LibrePhotos for Mac](macos.md) instead.
+This page is about Docker. To use LibrePhotos on your own computer, install [LibrePhotos for Windows](windows-standalone.md), [for Mac](macos.md) or [for Linux](linux.md) instead.
 :::
 
 ## Docker Compose {#docker-compose}
@@ -39,7 +39,7 @@ Open `.env` in your favorite text editor and make the required changes. E.g., us
 Do not forget to create the directories you specified in the `.env` file if they do not exist.
 
 :::warning PostgreSQL v18+ Volume Mount Change
-If you are using Postgres v18+, you must mount your database volume to `/var/lib/postgresql` instead of `/var/lib/postgresql/data`. See the [advanced usage guide](environment-variables.md#postgresql-v18-volume-mount-change) for details.
+If you are using Postgres v18+, you must mount your database volume to `/var/lib/postgresql` instead of `/var/lib/postgresql/data`. See the [environment variables reference](environment-variables.md#postgresql-v18-volume-mount-change) for details.
 :::
 
 Start LibrePhotos with `docker compose up -d`
@@ -83,6 +83,6 @@ Run the thumbnail cleanup once after the update, so older thumbnails stop carryi
 
 Your `.env` is not tracked by git, so `git pull` will not touch your settings. After updating, compare it against the shipped `librephotos.env` to pick up any newly documented variables.
 
-If you edited `docker-compose.yml` yourself — for instance to pass a GPU to the backend or to set resource limits, as described in the [advanced usage guide](environment-variables.md) — `git pull` may refuse to update or report a conflict. Run `git stash` before the pull and `git stash pop` afterwards, then re-apply your changes on top of the updated file.
+If you edited `docker-compose.yml` yourself — for instance to pass a GPU to the backend or to set resource limits, as described in the [environment variables reference](environment-variables.md) — `git pull` may refuse to update or report a conflict. Run `git stash` before the pull and `git stash pop` afterwards, then re-apply your changes on top of the updated file.
 
 :::

@@ -1,0 +1,186 @@
+{
+  "viewer-mac-app-store": {
+    "title": "LibrePhotos Viewer sur le Mac App Store",
+    "body": "La même application dans le bac à sable d’Apple. Le paquet pour l’App Store est déjà construit automatiquement à chaque changement ; la fiche dans la boutique vient ensuite."
+  },
+  "uhuruphotos": {
+    "title": "UhuruPhotos pour Android",
+    "body": "Une application Android tierce pour LibrePhotos, avec sauvegarde des photos de l’appareil, en bêta sur Google Play."
+  },
+  "preview-apk": {
+    "title": "Un APK d’aperçu de la nouvelle application mobile",
+    "body": "Un paquet Android signé de l’application officielle, joint à chaque version, pour l’essayer sans la compiler vous-même."
+  },
+  "mobile-stores": {
+    "title": "L’application mobile sur Google Play et l’App Store",
+    "body": "L’application officielle avec sauvegarde automatique du téléphone, pour Android et iPhone."
+  },
+  "viewer-linux": {
+    "title": "LibrePhotos Viewer pour Linux",
+    "body": "L’application de bureau en .deb, .rpm et AppImage, à côté de Windows et macOS."
+  },
+  "server-linux-app": {
+    "title": "LibrePhotos pour Linux sans Docker",
+    "body": "Une seule commande installe tout le serveur sur un bureau Linux, avec une entrée dans le menu des applications et la mise à jour intégrée."
+  },
+  "scheduled-backups": {
+    "title": "Sauvegardes planifiées de la base de données",
+    "body": "LibrePhotos copie sa base de données selon un planning que vous choisissez, pas seulement avant une mise à jour."
+  },
+  "password-share-links": {
+    "title": "Liens de partage protégés par mot de passe",
+    "body": "Un lien public qui demande un mot de passe avant de montrer l’album ou la photo."
+  },
+  "photo-books": {
+    "title": "Livres photo",
+    "body": "Mettre un album en page dans un livre, ajouter du texte et télécharger un PDF prêt pour l’imprimeur."
+  },
+  "video-editor": {
+    "title": "Découper des vidéos et faire des films",
+    "body": "Couper le début et la fin d’une vidéo, ou réunir des clips et des photos en un court film, sans changer les originaux."
+  },
+  "photo-editor": {
+    "title": "Éditeur de photos avec RAW",
+    "body": "Recadrage, redressement, filtres et réglages qui ne changent jamais l’original, fichiers RAW compris."
+  },
+  "hybrid-search": {
+    "title": "Recherche hybride",
+    "body": "Les mots et le sens cherchés ensemble, le meilleur résultat en premier, avec les dates, les personnes et les lieux comme filtres."
+  },
+  "server-mac-app": {
+    "title": "Le serveur LibrePhotos comme application Mac",
+    "body": "Faire tourner tout le serveur sur un Mac sans Docker, avec la mise à jour intégrée qu’a l’application Windows."
+  },
+  "desktop-viewer": {
+    "title": "LibrePhotos Viewer pour Windows et Mac",
+    "body": "Une visionneuse de photos de bureau qui fonctionne seule et avec votre serveur : un programme d’installation pour Windows, une image disque pour Mac."
+  },
+  "viewer-microsoft-store": {
+    "title": "LibrePhotos Viewer sur le Microsoft Store",
+    "body": "L’application de bureau, installée et mise à jour par Windows, sans droits d’administrateur."
+  },
+  "windows-installer": {
+    "title": "Un programme d’installation pour le serveur Windows",
+    "body": "LibrePhotos-Setup.exe installe le serveur pour votre compte utilisateur, sans droits d’administrateur."
+  },
+  "expiring-links-qr": {
+    "title": "Liens de photos qui expirent et codes QR",
+    "body": "Les liens de photos peuvent expirer comme les liens d’albums, et chaque lien public a un code QR."
+  },
+  "camera-statistics": {
+    "title": "Appareils, objectifs et carte de chaleur des photos par jour",
+    "body": "De nouvelles statistiques sur ce avec quoi vous photographiez, et quand."
+  },
+  "fresh-look": {
+    "title": "Un nouveau look",
+    "body": "Un design plus calme sur chaque page, aussi sur les téléphones, et des grosses journées qui se chargent vite, sans sauts."
+  },
+  "rewind": {
+    "title": "Votre année en photos",
+    "body": "La Rétrospective montre votre journée la plus chargée et les personnes et lieux que vous avez le plus photographiés."
+  },
+  "error-reports": {
+    "title": "Des rapports d’erreur qui restent sur votre serveur",
+    "body": "Rien n’est envoyé tant que vous ne choisissez pas de partager un rapport."
+  },
+  "share-library": {
+    "title": "Partager toute votre bibliothèque",
+    "body": "Partagez tout, une personne ou un album avec un autre utilisateur."
+  },
+  "photos-on-the-map": {
+    "title": "Les photos sur la carte",
+    "body": "La page Lieux montre vos photos sur une carte, avec vos propres lieux."
+  },
+  "scrubber-styles": {
+    "title": "Styles de la barre de défilement",
+    "body": "La barre de défilement de la chronologie va jusqu’à l’en-tête et existe en styles curseur et densité."
+  },
+  "windows-updates": {
+    "title": "Mises à jour depuis l’application Windows",
+    "body": "L’application Windows télécharge une nouvelle version et redémarre dessus."
+  },
+  "any-gpu": {
+    "title": "N’importe quel GPU, une seule image",
+    "body": "Les GPU Intel, AMD et NVIDIA font tourner les modèles dans l’image Docker normale et dans le conteneur unique."
+  },
+  "write-edits-to-files": {
+    "title": "Vos modifications, dans vos fichiers",
+    "body": "Les tags, légendes, lieux et rotations sont réécrits dans la photo ou dans son fichier sidecar."
+  },
+  "search-filters": {
+    "title": "Filtres de recherche",
+    "body": "Affinez une recherche par personnes, appareil, exposition, note, jour, lieu et fichier."
+  },
+  "google-takeout": {
+    "title": "Importations Google Takeout",
+    "body": "Les dates, lieux et descriptions d’un export Google Photos sont lus pendant l’analyse."
+  },
+  "openclip": {
+    "title": "Un seul modèle ouvert pour les tags et la recherche",
+    "body": "OpenCLIP trouve les objets sur vos photos et fait tourner la recherche sémantique en un seul passage."
+  },
+  "timeline-filter": {
+    "title": "Filtre de la chronologie",
+    "body": "Affichez seulement les photos ou seulement les vidéos, et laissez les captures d’écran et les documents hors de la chronologie."
+  },
+  "videos-everywhere": {
+    "title": "Des vidéos lisibles dans tous les navigateurs",
+    "body": "Une vidéo que votre navigateur ne sait pas lire est convertie pendant la lecture."
+  },
+  "windows-app": {
+    "title": "Une application Windows",
+    "body": "Décompressez un seul téléchargement et tout le serveur tourne sous Windows, sans Docker."
+  },
+  "memories": {
+    "title": "Souvenirs",
+    "body": "Les photos prises autour de cette date les années précédentes, rejouées en diaporama."
+  },
+  "captions": {
+    "title": "Des légendes qui nomment les personnes et les lieux",
+    "body": "Un petit modèle de vision et de langage écrit des légendes avec qui est sur la photo et où elle a été prise."
+  },
+  "single-sign-on": {
+    "title": "Authentification unique",
+    "body": "Connectez-vous avec Keycloak, Authentik, Authelia ou tout autre fournisseur OpenID Connect."
+  },
+  "ocr": {
+    "title": "Recherche de texte dans vos photos",
+    "body": "Les captures d’écran et les documents ont leur propre catégorie, et le texte qu’ils contiennent est cherchable."
+  },
+  "version-numbers": {
+    "title": "Versions numérotées",
+    "body": "Les versions sont numérotées au lieu de porter le nom de la semaine, pour suivre plus facilement les mises à jour."
+  },
+  "insightface": {
+    "title": "Un nouveau moteur de reconnaissance faciale",
+    "body": "InsightFace avec les embeddings ArcFace associe les visages plus précisément."
+  },
+  "face-tag-writeback": {
+    "title": "Les visages écrits dans les fichiers sidecar",
+    "body": "Les visages nommés sont écrits comme régions de visage XMP standard que d’autres applications photo lisent."
+  },
+  "stacks": {
+    "title": "Piles, variantes de fichiers et doublons",
+    "body": "Les paires RAW et JPEG et les Live Photos deviennent une seule photo, et les doublons sont trouvés pour vous."
+  },
+  "unified-image": {
+    "title": "Un conteneur unique",
+    "body": "Une seule image Docker avec tout dedans, base de données comprise."
+  },
+  "public-album-links": {
+    "title": "Liens publics d’albums",
+    "body": "Partagez un album avec n’importe qui grâce à un lien."
+  },
+  "gpu-image": {
+    "title": "Une image Docker avec prise en charge du GPU",
+    "body": "L’apprentissage automatique sur les GPU NVIDIA, jusqu’à ce que la 1.5.0 amène tous les GPU dans l’image normale."
+  },
+  "motion-photos": {
+    "title": "Motion Photos",
+    "body": "LibrePhotos prend en charge les Motion Photos des téléphones Samsung et Google."
+  },
+  "scrollbar-dates": {
+    "title": "Des dates sur la barre de défilement",
+    "body": "Faire défiler la chronologie montre à quelle date vous êtes."
+  }
+}

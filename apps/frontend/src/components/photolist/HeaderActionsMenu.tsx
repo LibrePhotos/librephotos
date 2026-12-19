@@ -41,7 +41,7 @@ export function HeaderActionsMenu({ label, children, triggerRef }: Props) {
   // The display options open under the button: they hold sliders and segmented controls, which a
   // menu's arrow-key navigation would fight, so from the menu they open once it has closed.
   const withViewOptions = (button: React.ReactNode) => (
-    <Popover opened={viewOpened} onClose={view.close} position="bottom-end" width={260} shadow="md" trapFocus>
+    <Popover opened={viewOpened} onDismiss={view.close} position="bottom-end" width={260} shadow="md" trapFocus>
       <Popover.Target>
         <span className={classes.anchor}>{button}</span>
       </Popover.Target>

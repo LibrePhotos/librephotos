@@ -1,6 +1,7 @@
 import { readdirSync } from "node:fs";
 import { basename, join, relative, resolve, sep } from "node:path";
 import { describe, expect, it } from "vitest";
+import { SOURCE_ROOTS } from "./architecture/sources.test-utils";
 
 // A file name is one word or camel case: no dashes or underscores before the first dot. The
 // convention itself (components PascalCase.tsx, hooks useX, other modules camelCase.ts) is in
@@ -15,13 +16,13 @@ function badNames(paths: string[]): string[] {
   });
 }
 
-const SRC = resolve("src");
-const srcFiles = readdirSync(SRC, { recursive: true, withFileTypes: true })
+const REPO = resolve("../..");
+const srcFiles = SOURCE_ROOTS.flatMap(root => readdirSync(join(REPO, root), { recursive: true, withFileTypes: true }))
   .filter(entry => entry.isFile())
-  .map(entry => relative(SRC, join(entry.parentPath, entry.name)).split(sep).join("/"))
-  .filter(path => !path.startsWith("locales/") && !path.startsWith("routes/"));
+  .map(entry => relative(REPO, join(entry.parentPath, entry.name)).split(sep).join("/"))
+  .filter(path => !/^apps\/frontend\/src\/(?:locales|routes)\//.test(path));
 
-describe("file names in src", () => {
+describe("file names in the source folders", () => {
   it("have no dashes or underscores", () => {
     expect(badNames(srcFiles)).toEqual([]);
   });

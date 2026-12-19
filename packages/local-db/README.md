@@ -110,7 +110,8 @@ The algorithm (`runMigrations`), to implement the same way in Rust:
    `INSERT INTO __local_db_migrations (tag, applied_at) VALUES (?, <ms epoch>)`.
 3. If a migration's transaction fails and its tag is now recorded (another
    connection applied it), go on. If anything else fails: **wipe and rebuild**.
-   Read every row of `outbox` and `upload_queue`, then in ONE transaction drop
+   Read every row of `outbox`, `upload_queue`, `local_my_album`,
+   `local_my_album_asset` and `local_photo_edit`, then in ONE transaction drop
    every view, then every table except FTS shadow tables (they go with their
    virtual table), recreate the bookkeeping table, apply all migrations
    (recording each), and re-insert the saved rows with only the columns the
@@ -152,13 +153,18 @@ a TanStack Query observer per key, invalidated by hub flushes).
 included), kind ("raw photo", "video movie", "photo picture image"), `folder`
 words, date words from `bucket_day` (year, month name long and short,
 `yyyy-mm`, `yyyy-mm-dd`), "undated" when the metadata pass found no date, and
-format, camera, lens, caption and keywords. The terms are defined once, in the view
+format, camera, lens, caption, keywords and the place (town, subregion, region,
+country). The terms are defined once, in the view
 `local_asset_search_terms`; triggers on `local_asset` (insert, update of those
 columns, delete) keep the index in sync, so any runtime that applies the
 migrations gets it. The FTS rowid is `local_asset.rowid`: after a `VACUUM` run
 `rebuildLocalSearch(db)`. Query with `searchLocalAssets(db, "march 2023 canon")`
 (every word must prefix-match; `ftsQuery` builds the MATCH expression).
 better-sqlite3 and expo-sqlite (unless `enableFTS: false`) both ship FTS5.
+
+`local_text_fts` indexes the text found in pictures (`local_asset_text`, rowid =
+its `seq`). It matches whole words, or the server's other endings of a word
+(`wordEndingsMatch`), and only when a search asks for it (`texts: true`).
 
 ## The desktop folder library
 
@@ -169,7 +175,11 @@ camera roll:
 | --- | --- |
 | a folder root | `local_album` with `source = 'folder'`, `path`, `added_at`, `backup_selection` |
 | a file | `local_asset` (`uri` = absolute path; `folder`, `size_bytes`, `taken_at`, `camera`, `lens`, `latitude`, `longitude`, `format`, `meta_state`, `bucket_day`) linked to its root by `local_album_asset` |
-| MD5 / server hash | `local_asset.hash` |
+| MD5 / server hash | `local_asset.md5` (with or without a server) / `local_asset.hash` (MD5 + user id) |
+| perceptual hash | `local_asset.phash` (16 hex), `phash_state` (`failed`: not a decodable picture) |
+| RAW+JPEG pair | `local_variant` (`asset_id` shown through `main_id`) |
+| burst | `local_stack` (`kind`, `primary_id`, `photo_count`) and `local_stack_member` (`position` in frame order) |
+| "Not duplicates" | `local_duplicate_dismissal` (`group_key`) |
 | backup state | `upload_queue` (`upload_id`, `upload_offset` for resumable uploads) |
 
 Queries (`src/queries/library.ts`, `upload-queue.ts`, `local-search.ts`):
@@ -203,6 +213,153 @@ same `enqueued_at`. `switchFolderAccount` deletes the queue and the next
 `enqueueBackups` inserts new rows, so an answer of the account that was signed in
 before never lands on the new account's row.
 
+### Albums on this computer
+
+The desktop's own albums ("My album" in the glossary, kept only in this
+database) are `local_my_album` (`title`, `title_key` = trimmed lower-case title,
+unique; `cover_asset_id`, null for the newest photo) and `local_my_album_asset`
+(album id, asset id, and the file's `size_bytes` and `modified_at`, kept current
+by the trigger `local_my_album_asset_file`). `local_album` is a different thing: a
+folder root or a camera-roll album. Queries (`src/queries/local-my-albums.ts`):
+`createLocalMyAlbum` (a title already taken returns that album; a new album none of
+whose photos could be added is deleted again, also when adding throws),
+`addToLocalMyAlbum` (one `INSERT ... SELECT` that takes only rows in a library
+folder), `removeFromLocalMyAlbum` (also members with the same size and mtime),
+`renameLocalMyAlbum` (`renamed`, `taken` or `missing`), `deleteLocalMyAlbum`,
+`setLocalMyAlbumCover` (only one of its photos), `localMyAlbums`,
+`localMyAlbumById`, `localMyAlbumPhotos` (`LibraryAssetRow`s, newest first) and
+`localMyAlbumsOf`. A member shows while its row is in a library folder; otherwise it
+is detached and kept:
+
+- `local_my_album_asset_moved`: when a row leaves the library (its last
+  `local_album_asset` row goes), its members and covers move to another library row
+  of the same file (size and mtime, hash when both are known, the same name first).
+  That covers renames only a rescan sees, where the new path is inserted before the
+  old one goes.
+- `local_my_album_asset_back`: when a row joins the library, detached members of the
+  same file (size and mtime, hash when both are known) attach to it, with their
+  cover. That covers a file put
+  back, a folder added again, a move whose old path went first, and the rows read
+  after a wipe.
+- `local_my_album_asset_reused`: a new row whose id is a detached member's
+  (`path` again) but whose size or mtime differ takes no member: the member is
+  detached under a fresh `'~' || id || '#' || hex`, and a cover on it is cleared.
+- `local_my_album_cover_gone` clears a cover whose member is deleted.
+
+Both tables survive a wipe and rebuild; their asset ids are then re-matched as above,
+except for files whose size or mtime changed while the app was closed.
+A file replaced in place while nothing watched (same path, same row) counts as an
+edit of the same photo. The model is `verification/desktop-data/LocalAlbums.tla`.
+
+### Hidden, archived, trashed and screenshots
+
+`local_asset` also holds the desktop's own marks, never written into files:
+`hidden` and `archived` (0/1) and `trashed_at` (ms, null when not in the app's
+Trash). `VISIBLE_SQL` (not hidden, not trashed) is part of every list a user
+sees: the views of `PHOTOS_VIEWS`, local search and its suggestions, library
+memories (also not archived), places (`localPlaces`) and the photos of albums
+on this computer. `folderRoots` gives `file_count` (every file, what removing
+the folder drops), `shown_count` (what the folder shows) and `timeline_count`
+(also not archived, the sidebar's Photos total). The
+`all` view leaves archived photos out unless it is scoped to a folder root;
+`hidden`, `archived`, `screenshots` and `trash` list those photos. Queries
+(`src/queries/local-flags.ts`): `setLocalHidden`, `setLocalArchived`,
+`trashLocalAssets` (keeps the first `trashed_at`), `restoreLocalAssets` (each
+returns the ids it changed, for Undo; Hide and Archive also set their bit in
+`flag_sync`, what the desktop still has to send to LibrePhotos),
+`markSetFlagsForSync` (after an upload: the flags the photo has),
+`flagsToSync` and `flagsQueued` (clears a bit only while the flag still has the
+value that was queued), `trashedLocalAsset` (the claim, with size and mtime, the
+emptying re-checks against the file before it goes to the Recycle Bin),
+`clearTrashMark` (for a row an upload keeps after its file was recycled),
+`localTrash`, `localTrashCount`, `expiredLocalTrash` (`LOCAL_TRASH_DAYS`, 30,
+paged by a `(trashed_at, id)` cursor) and `trashMarkedAfter` (a mark up to
+`CLOCK_SLACK_MS`, a day, in the future: the clock went back). `upsertWalkedFiles` drops `trashed_at` when the
+size or mtime at a path changed, so another file saved under the name is never
+emptied. A rename keeps the marks; `carryFlagsOfGone` gives a file a rescan
+finds moved (same name, size and mtime as a row about to be removed) that row's
+`hidden` and `archived`, never `trashed_at`, while a copy whose original is
+still there takes nothing. Trashed photos are never queued for backup, and `localBackupCounts` does not count them as waiting. The
+marks do not survive a
+wipe and rebuild, like app-only edits.
+
+`screenshot` (null until classified) is the server's rule
+(`api/classification/screenshots.py`, ported in `src/screenshots.ts` as
+`isScreenshot`): a screenshot name in one of seven languages or a
+`Screenshots` parent folder (`Capture d'écran` also matches with its accent,
+which the server's rule misses), else a PNG without camera model, aperture, ISO,
+focal length or location. `applyFileMetadata` and `renameLocalPaths` set it
+back to null; `classifyScreenshots(db, limit)` classifies rows whose metadata
+was read (through the partial index `idx_local_asset_unclassified`), writing a
+result only while its inputs are unchanged. Library memories leave screenshots
+out, like the server's.
+
+### Text in pictures and documents
+
+`local_asset_text` holds what the app read in a picture: the text, its blocks
+(JSON, corners as shares of the picture), the share of the picture they cover,
+and the size and `modified_at` of the file it was read from. `text_state` in
+`local_asset_smart` says what is left (`pending`, `done`, `failed`, `retry`, or
+`skipped` for a video); triggers keep both in step with `local_asset`. Queries
+(`src/queries/texts.ts`): `adoptTextVersion`, `pendingTexts`, `applyTexts`,
+`retryTexts`, `clearTexts`, `localAssetTextBlocks`.
+
+`local_document` lists the photos that are documents by the server's rule
+(`api/classification/documents.py`, ported in `src/documents.ts` as
+`isDocument`), from the text and the things of a photo. Whatever changes one of
+them raises `document_due`; `classifyDocuments(db, limit)` looks at those and
+writes only while `document_due` is what it read
+(`verification/desktop-data/DocumentFlag.tla`). The `documents` view lists them
+and library memories leave them out. All of this is computed again after a wipe.
+
+### Duplicates and stacks
+
+`queries/fingerprints.ts`: `pendingFingerprints` (rows without an MD5 first,
+then pictures without a perceptual hash), `setFingerprints` and
+`markFingerprintUnreadable` (only for the claimed size and `modified_at`),
+`retryFingerprints` (files that were locked, `hash_state` / `phash_state = 'retry'`), `fillServerHashes` (sets `hash` =
+MD5 + user id once signed in). A changed file loses `md5`, `phash` and
+`phash_state` with its `hash`. `queries/stacks.ts`: `stackCandidates`,
+`storedStackLayout`, `stackLayoutChanges` / `writeStackLayout` (the difference
+between two layouts, nothing when they are equal), `stackMembersOf`,
+`formatGroupOf`. The timeline (`localTimelinePage`) hides a
+variant or a burst frame that is not its stack's primary only when that main
+picture or cover shows in the same view, filter and folder (`stackedAway`; the
+RAW filter hides nothing), and returns `stack_id`, `stack_count` and
+`raw_variant_count`. `queries/duplicates.ts`: `duplicateCandidates` (main files
+with a fingerprint), `duplicateCopiesOf` (same `md5`) and the dismissals (one
+`kind|set|id` key per file of a dismissed group). Stack candidates, stack
+members, format groups, duplicate candidates and copies leave out hidden and
+trashed rows (`VISIBLE_SQL`).
+Migration 0017 keeps the MD5 of rows hashed before (the first 32 hex of `hash`)
+and reads photos from Canon, Panasonic, Sony and Fujifilm cameras again for their
+burst tags.
+
+### Events on this computer
+
+`queries/events.ts` groups the library's event photos (`eventPhotoSql`: dated, in a folder root) the way the
+server does (`api/albums/auto_albums.py`): sorted by wall-clock time (`created_at` of a dated file), a new event
+after a gap of 36 hours or more (`EVENT_GAP_MS`), at least two photos. `local_event` holds `start_at`, `end_at`,
+`photo_count`, `shown_count`, `cover_asset_id` (the first shown photo) and `places` (a JSON array of the two most frequent towns, from
+the town counts in `local_event_place`); an event's photos are the event photos between its times
+(`localEventPhotos`, oldest first). Triggers of migration 0018 write each changed time into `local_event_dirty`:
+a file's old and new date, a file joining or leaving the library, a town that changes or a position that leaves or
+gets its town (not `requestPlaceLookups`, which keeps the towns). `rebuildLocalEvents` reads at most
+`EVENT_READ_LIMIT` photos per batch (and every photo of the last time it reads), starting where the stored
+events say the group of the earliest dirty time starts (an event that ends before it grows from its count and town
+counts), stops at the first closed event after the last dirty time it read, and when the limit cuts the read it
+stores the open event so far and marks the next time dirty. New groups take the stored ids they meet in time order,
+one each, so a batched rebuild gives the ids of one that reads everything: a changed event that reached past the
+batch keeps its old range in `local_event_old` for the groups after it, and an open event that took no id yet, or
+has one photo so far, is held hidden in `local_event_open` and matched again as it grows. It returns whether dirty
+times are left. `localEvents`, `localEventById` and `localEventTitleParts` (the server's `title_parts`: weekday and time of
+day of the first photo, whole days, weekend, towns) read them. Like the server, hidden and trashed photos still
+group; `shown_count` counts the others (`VISIBLE_SQL`), the cover is the first of them, `localEvents` leaves out an
+event with none and `localEventPhotos` lists only them; hiding, trashing or restoring marks the photo's time.
+Archived photos stay in events. A stack counts once, as on the timeline: a variant or a non-primary burst frame is
+not shown while its main picture or cover is a shown event photo, and stack changes or a change to that main
+picture mark the times of the photos under it. The model is `verification/desktop-data/LocalEvents.tla`.
+
 ### Edits of a file's own metadata
 
 `local_asset` also holds what the desktop viewer edits and reads from a file and
@@ -216,7 +373,50 @@ and `keywords` from the metadata pass but never overwrites an app-only field,
 and a changed file keeps an app-only date. `refreshFavorites` recomputes
 `is_favorite` after `favorite_min_rating` changed. `requestMetadataReread` marks every
 file whose metadata was read as pending again (the desktop runs it once, when
-its reader learned the sidecar fields).
+its reader learned the sidecar fields). A `location` edit (`{ lat, lon }` or `null`)
+writes `latitude` and `longitude`; app-only, a later metadata read keeps it.
+
+### Photo edits on this computer
+
+`local_photo_edit` holds the desktop photo editor's edit of a file: the sparse
+recipe and the history as JSON, the output size, a `version` that guards a save
+against a newer one, and the size and modified time of the file it was made for.
+An edit belongs to a path (`uri`), not to a `local_asset` row, and goes only with
+`revertLocalPhotoEdits` or a newer `saveLocalPhotoEdit`. `savedLocalPhotoEdit`
+returns it only while it is attached and the file still has that size and time;
+`local_library` rows (`edit`) and album and event covers (`cover_edit`) carry it the
+same way. `earlierLocalPhotoEdits` returns the others that may belong to the file,
+for the editor to offer. A save for another version of the file detaches the edit
+that was there (`detached`). Smart search knows the original file: an edit never sets
+a photo to pending, and its results show the edited picture.
+
+`renameLocalPaths` takes the edit along. An edit that is attached at the new path stays
+there, and the arriving one is kept to be offered, unless the caller names the resident
+in `replacedEdits`: the desktop does so when that edit was made for another file than the
+one now on the disk, or is the older of two for the same file. For a move nobody watched,
+the desktop looks in `attachedPhotoEdits` for one with the size of a file that is new to
+the library, checks the md5 and that the old file is really gone (or that only the case of
+its name changed), and calls `moveLocalPhotoEdit`, which also stores the file's time there:
+some disks keep it less exactly. The table is among those a wipe keeps, here and in the
+desktop's Rust migrator (a test compares the lists). The model is
+`verification/desktop-data/LocalPhotoEdit.tla`.
+
+### Places
+
+`queries/places.ts` stores a place name per file, looked up by the client from
+the file's position (the desktop names it offline, as the server's default
+provider does): `place_town`, `place_subregion`, `place_region`, `place_country`
+and `geocoded_lat`/`geocoded_lon`, the position they belong to. `pendingPlaces` +
+`applyPlaces` (written only while the row still has the position that was looked
+up; positions at 0, 0 get none, `hasPosition`), `countPendingPlaces`,
+`requestPlaceLookups` (every row again, for newer place data: a named row keeps
+showing its names for its position until it is named again), `localAssetPlace` (names and the
+server's label, `placeLabel`: finest first, a repeated name once), `localPlaces`
+(countries, then towns, with a count and the newest file as cover),
+`countWithPosition`, and the `place` filter of `searchLocalAssets` plus the
+`places` suggestions of `localSearchSuggestions`. Readers only use fresh names
+(`FRESH_PLACE`: named for the position the row has now). The Photos view `nolocation` lists files
+without a position once their metadata was read.
 
 ### Outbox
 

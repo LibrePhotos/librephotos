@@ -1,5 +1,5 @@
 import type { SearchFilters } from "@librephotos/api-client";
-import { Autocomplete, SegmentedControl, Stack, Switch } from "@mantine/core";
+import { Autocomplete, Stack, Switch } from "@mantine/core";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -24,45 +24,6 @@ const COMMON_EXTENSIONS = [
   "mov",
 ];
 
-type LocationChoice = "any" | "with" | "without";
-
-function isLocationChoice(value: string): value is LocationChoice {
-  return value === "any" || value === "with" || value === "without";
-}
-
-function locationChoice(hasLocation: boolean | undefined): LocationChoice {
-  if (hasLocation === undefined) return "any";
-  return hasLocation ? "with" : "without";
-}
-
-type LocationProps = Readonly<{
-  value: boolean | undefined;
-  onChange: (hasLocation: boolean | undefined) => void;
-  labelId: string;
-}>;
-
-// Has GPS coordinates, has none, or either.
-export function LocationFilter({ value, onChange, labelId }: LocationProps) {
-  const { t } = useTranslation();
-  return (
-    <SegmentedControl
-      fullWidth
-      size="xs"
-      aria-labelledby={labelId}
-      value={locationChoice(value)}
-      onChange={choice => {
-        if (!isLocationChoice(choice)) return;
-        onChange(choice === "any" ? undefined : choice === "with");
-      }}
-      data={[
-        { value: "any", label: t("searchfilter.location.any") },
-        { value: "with", label: t("searchfilter.location.with") },
-        { value: "without", label: t("searchfilter.location.without") },
-      ]}
-    />
-  );
-}
-
 type FileProps = Readonly<{
   filters: SearchFilters;
   onChange: (patch: SearchFilters) => void;
@@ -70,8 +31,6 @@ type FileProps = Readonly<{
 
 const normalizeExtension = (value: string) => value.trim().toLowerCase().replace(/^\./, "");
 
-// What the media button cannot say: a RAW file among the photo's files, and the main file's
-// extension (applied on blur, Enter or a pick). Photo / video stays on the media button.
 export function FileFilter({ filters, onChange }: FileProps) {
   const { t } = useTranslation();
   // The parent re-keys this on the applied extension, so the draft starts from it.

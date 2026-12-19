@@ -35,7 +35,7 @@ from django.test import SimpleTestCase
 from api.tests.infra.deploy_files import (
     BACKEND_ROOT,
     DEPLOY_DIR,
-    ENV_PAGE,
+    ENV_PAGES,
     REPO_ROOT,
     compose_interpolated_keys,
     env_file_keys,
@@ -74,23 +74,29 @@ INTERNAL_ENV_VARS = {
     "ISCC": "Where scripts/build_installer.py finds Inno Setup's compiler when it is not installed in the usual place.",
     "WINDOWS_SIGN_ARGS": "The signtool arguments of the Windows build's signing hook (scripts/windows_signing.py), set by the workflow from its secrets.",
     "WINDOWS_SIGNTOOL": "The signtool.exe of the Windows build's signing hook when it is not in the Windows SDK's folder.",
+    "DISPLAY": "Linux' own: librephotos/linux_desktop.py asks whether there is a screen.",
+    "WAYLAND_DISPLAY": "Linux' own: librephotos/linux_desktop.py asks whether there is a screen.",
+    "DBUS_SESSION_BUS_ADDRESS": "Linux' own: librephotos/linux_desktop.py reaches the panel, the notifications and the file manager there.",
+    "XDG_RUNTIME_DIR": "Linux' own: librephotos/linux_desktop.py looks for the desktop session's bus there.",
+    "XDG_DATA_HOME": "Linux' own: the default data folder of the standalone launcher, and where librephotos/linux_desktop.py writes the app menu entry and its icons.",
+    "XDG_CONFIG_HOME": "Linux' own: librephotos/linux_desktop.py writes the entry that opens LibrePhotos at login there.",
     "APPLE_SIGNING_IDENTITY": "The Developer ID the Mac build signs with (scripts/macos_bundle.py), set by standalone-macos.yml from the repository variable of that name.",
     "APPLE_KEYCHAIN": "The temporary keychain standalone-macos.yml imports the Developer ID certificate into.",
     "APPLE_API_KEY_PATH": "The AuthKey_<id>.p8 file standalone-macos.yml writes from the APPLE_API_PRIVATE_KEY secret for notarization.",
     "APPLE_API_KEY_ID": "The App Store Connect API key's ID for notarization, a secret of standalone-macos.yml.",
     "APPLE_API_ISSUER": "The App Store Connect API key's issuer for notarization, a secret of standalone-macos.yml.",
     "UPDATE_RELEASE_SOURCE": "Points the standalone app's updater at a local release feed in scripts/smoke_installer.py and scripts/smoke_macos.py; plain http only to this machine.",
-    "CI": "Set by GitHub Actions; scripts/smoke_home_network.py opens a port on every address only there.",
+    "CI": "Set by GitHub Actions; scripts/smoke_home_network.py opens a port on every address only there, and manage.py writes no HTML coverage report there.",
     "GITHUB_SHA": "Read by scripts/build_standalone.py in CI to name the build, not by the server.",
     "IMAGE_TAG": "Build argument of the images, reported as the running version (api/views/server_info.py).",
     "LIBREPHOTOS_CONSOLE_LOG": "Set by the Windows standalone launcher to point its console log at a file.",
     "LOCALAPPDATA": "Windows only: the standalone launcher's default data folder comes from it; librephotos/app_window.py looks for a per-user Edge, Chrome or Brave there.",
     "NO_COVERAGE": "Test runs only: manage.py skips coverage when it is set.",
+    "TEST_SHARD": "Test runs only: <number>/<count> makes manage.py test run that share of the tests (test-backend.yml splits the suite over two jobs).",
     "OCR_MODEL_DIR": "Test and local-export override for an OCR model bundle (service/ocr/ppocr/config.py).",
     "OPENCLIP_MODEL_DIR": "Test and local-export override for an OpenCLIP bundle (service/tags/openclip/openclip.py).",
     "PATH": "Read by the Windows standalone launcher to build its child processes' environment.",
     "PYTHONPATH": "Extended by api/runtime/supervisor.py for the sidecar processes it starts; the sidecars use it, not operators.",
-    "XDG_DATA_HOME": "The standalone launcher's default data folder on Linux, from the desktop session.",
 }
 
 # ${key} names that compose files fill in but that are not backend variables.
@@ -365,12 +371,12 @@ class EnvReadDetectionTest(SimpleTestCase):
 
 
 @unittest.skipUnless(
-    repository_present(), "needs the repository checkout (deploy/ and the docs page)"
+    repository_present(), "needs the repository checkout (deploy/ and the docs pages)"
 )
 class EnvironmentVariablesDocumentedTest(SimpleTestCase):
     def setUp(self):
         super().setUp()
-        self.page = ENV_PAGE.read_text(encoding="utf-8")
+        self.page = "\n".join(page.read_text(encoding="utf-8") for page in ENV_PAGES)
         self.reads = all_read_names()
 
     def test_python_reads_are_all_literal(self):
@@ -401,7 +407,7 @@ class EnvironmentVariablesDocumentedTest(SimpleTestCase):
         self.assertEqual(
             [],
             missing,
-            "Not on the environment-variables page and not in INTERNAL_ENV_VARS: "
+            "Not on the environment variable pages and not in INTERNAL_ENV_VARS: "
             + "; ".join(
                 f"{name} (read in {sorted(self.reads[name])[0]})" for name in missing
             ),

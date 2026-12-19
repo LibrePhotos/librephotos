@@ -6,8 +6,8 @@ sidebar_position: 13
 
 # LibrePhotos aktualisieren
 
-:::info Unter Windows oder auf einem Mac
-LibrePhotos sagt dir, wenn es eine neue Version gibt, und aktualisiert sich mit zwei Klicks selbst. Siehe [Unter Windows aktualisieren](windows-standalone.md#updating) oder [Auf einem Mac aktualisieren](macos.md#updating). Der größte Teil dieser Seite ist für Administratoren gedacht, die LibrePhotos mit Docker betreiben.
+:::info Unter Windows, auf einem Mac oder unter Linux
+LibrePhotos sagt dir, wenn es eine neue Version gibt, und aktualisiert sich mit zwei Klicks selbst. Siehe [Unter Windows aktualisieren](windows-standalone.md#updating), [auf einem Mac](macos.md#updating) oder [unter Linux](linux.md#updating). Der größte Teil dieser Seite ist für Administratoren gedacht, die LibrePhotos mit Docker betreiben.
 :::
 
 Jede Version von LibrePhotos bringt eigene Datenbank-Migrationen mit. Das Backend wendet sie bei jedem Start von selbst an. Ein Update besteht also normalerweise nur darin, die neuen Images zu holen und wieder zu starten. Die genauen Befehle hängen davon ab, wie du LibrePhotos installiert hast:
@@ -17,6 +17,7 @@ Jede Version von LibrePhotos bringt eigene Datenbank-Migrationen mit. Das Backen
 - [unRAID](unraid.md)
 - [LibrePhotos für Windows](windows-standalone.md#updating): <Since version="1.5.0" /> **Update herunterladen** auf der Karte „Update verfügbar“ (oder im Menü im Infobereich der Taskleiste), dann **Neu starten und aktualisieren**. Von Hand, und bis 1.4.0: Beende LibrePhotos über den Infobereich der Taskleiste, benenne den alten Programmordner um, entpacke die neue Version daneben und starte sie.
 - [Mac-App](macos.md#updating): <Since version="1.7.0" /> **Update herunterladen** auf der Karte „Update verfügbar“ (oder im Menü in der Menüleiste), dann **Neu starten und aktualisieren**. Die vorherige Version bleibt neben der App als `LibrePhotos Server.app-old` erhalten.
+- [LibrePhotos für Linux](linux.md#updating): <Since version="1.9.0" /> **Update herunterladen** auf der Karte „Update verfügbar“, dann **Neu starten und aktualisieren**, oder der Befehl zum Installieren noch einmal. Die vorherige Version bleibt neben dem Programmordner als `librephotos-old` erhalten.
 - [Kubernetes](https://github.com/LibrePhotos/librephotos/tree/dev/deploy/k8s#upgrading): Die Image-Tags in `kustomization.yaml` sind festgelegt. Wechsle also zum Tag der neuen Version, dessen Manifeste ihre Images nennen. Seit 1.3.0 betreiben die Manifeste PostgreSQL 16 statt 13. Eine ältere Installation überträgt ihre Datenbank deshalb zuerst mit einem Dump und einer Wiederherstellung. <Since version="1.8.0" /> `DB_NAME` steht jetzt nicht mehr in `config/backend.env`, sondern in `config/database.env`, das auch PostgreSQL liest: für den Namen der Datenbank, die es auf einem neuen Volume anlegt, und in seinen Probes. Hast du `DB_NAME` in `backend.env` geändert, setze es in der neuen Datei erneut.
 
 <Since version="1.5.0" /> LibrePhotos braucht PostgreSQL 15 oder neuer. Die mitgelieferten Compose-Dateien (18) und die Kubernetes-Manifeste (16) nutzen schon eine neuere Version. Richtest du LibrePhotos auf dein eigenes PostgreSQL 14 oder älter, aktualisiere diesen Server, bevor du LibrePhotos aktualisierst. Sonst bricht das Backend beim Start mit einem Fehler ab, der die Version nennt.
@@ -95,7 +96,7 @@ Nur Admins sehen sie. Die Karte kommt von einer täglichen Prüfung, die sich au
 
 Die Karte zu schließen oder **Neuigkeiten ansehen** zu öffnen, zählt als gesehen, in jedem Browser und auf jedem Gerät dieses Benutzers. Die Karte kommt also erst beim nächsten Update wieder. **Kontomenü > Neuigkeiten** und die Zeile mit der Version unten in der Seitenleiste zeigen die Höhepunkte jederzeit wieder (solange eine neuere Version erschienen ist, führt die Zeile mit der Version Admins stattdessen zur [Karte „Update verfügbar“](#update-available)). Admins sehen außerdem, wie viele Aufgaben die [Karte „Upgrade abschließen“](#finish-the-upgrade) noch hat.
 
-Die Höhepunkte sind Teil der App. Es wird also nichts heruntergeladen, und nichts über deinen Server wird gesendet. Sie sind vorerst auf Englisch. Wer nach einem Update dazukommt, bekommt die Karte für diese Version nicht, und Installationen mit dem Image `dev` zeigen sie nie. Jeder Benutzer kann die Karte unter **Einstellungen** > **Sprache und Aussehen** ausschalten. Admins können sie für alle unter **Seiteneinstellungen** mit **Benutzern nach einem Update die Neuerungen zeigen** ausschalten.
+Die Höhepunkte sind Teil der App. Es wird also nichts heruntergeladen, und nichts über deinen Server wird gesendet. <Since version="1.9.0" /> Sie erscheinen auf Englisch, Deutsch oder Französisch, je nach Sprache der App. In jeder anderen Sprache erscheinen sie auf Englisch. Wer nach einem Update dazukommt, bekommt die Karte für diese Version nicht, und Installationen mit dem Image `dev` zeigen sie nie. Jeder Benutzer kann die Karte unter **Einstellungen** > **Sprache und Aussehen** ausschalten. Admins können sie für alle unter **Seiteneinstellungen** mit **Benutzern nach einem Update die Neuerungen zeigen** ausschalten.
 
 ## Die Karte „Upgrade abschließen“ {#finish-the-upgrade}
 
@@ -121,6 +122,7 @@ Ist eine Aufgabe erledigt, sagt ihre Zeile das einen Tag lang und verschwindet d
 | Auf gedrehten Bildern markierte Gesichter verschieben | Optional | <Since version="1.5.1" /> Nach dem Update eines Servers, auf dem ein Foto ein Gesicht ohne Encoding neben einem mit Encoding hat: Gesichter, die aus Tags importiert wurden und um eine Vierteldrehung neben dem Gesicht liegen, werden auf dieses Gesicht verschoben ([Gedrehte Gesichter reparieren](../user-guide/job-system.md#repair-turned-faces)). |
 | Platzhalter für ältere Fotos erstellen | Automatisch | <Since version="1.7.0" /> Nach dem Update eines Servers, der schon Fotos hatte: Während ein Vorschaubild lädt, zeigt das Fotoraster eine unscharfe Vorschau des Fotos, die Fotos von vor 1.7.0 aus ihren Vorschaubildern bekommen. Bis dahin zeigen ihre Kacheln eine einfarbige Fläche. |
 | Die kleinen Vorschaubilder entfernen | Automatisch | <Since version="1.7.0" /> Solange der Ordner `square_thumbnails_small` von 1.6.0 und älter da ist: Nichts zeigt diese Vorschaubilder noch an, deshalb werden sie gelöscht, um Speicherplatz freizugeben. |
+| Ältere Gesichter vermessen | Automatisch | <Since version="1.9.0" /> Nach dem Update eines Servers, der schon Gesichter hatte: Jedes Gesicht behält, wie scharf sein Vorschaubild ist und wie groß es im Foto ist. Gesichter von vor 1.9.0 bekommen das aus ihren Vorschaubildern und Rahmen ([Gesichter vermessen](../user-guide/job-system.md#measure-faces)). |
 | Farbinformationen älterer Videos lesen | Optional | Videos, die hinzugefügt wurden, bevor LibrePhotos beim Scannen ihre Farben prüfte, solange ffprobe verfügbar ist ([Videos analysieren](../user-guide/job-system.md#probe-videos)). |
 
 ## Automatische Backups mit SQLite und unter Windows {#sqlite-backups}
@@ -195,6 +197,22 @@ Das funktioniert, wenn die Version, von der du aktualisierst, es kann. Ein Worke
 
 <Since version="1.8.0" /> Ein Update ohne Änderungen an der Datenbank gibt der alten Version nichts, woran sie etwas merken könnte. Übernimmt ihr Worker eine Aufgabe, die er nicht kennt, legt er sie für zwei Minuten zurück, damit der Worker der neuen Version sie bekommt. Nach drei Versuchen schlägt die Aufgabe fehl, und ihr Job auch. Halte den alten Container innerhalb von vier Minuten nach dem Start des neuen an, wie es diese Hosts standardmäßig tun. Bis 1.7.0 entfernte der alte Worker eine solche Aufgabe sofort, und ihr Job wurde einen Tag lang als laufend angezeigt.
 
+## Nach dem Update von 1.8.0 oder älter {#friendlier-defaults}
+
+<Since version="1.9.0" /> Neue Installationen starten mit anderen Standardwerten. Ein vorhandener Server behält, was er hat, mit drei Ausnahmen:
+
+- **Uploads**: Die Compose-Dateien starten jetzt mit eingeschalteten Uploads. Ein Server, in dessen **Seiteneinstellungen** **Uploads erlauben** nie gespeichert wurde und dessen `.env` kein `allowUpload` enthält, bekommt sie mit der neuen Compose-Datei eingeschaltet. Ergänze `allowUpload=false` in der `.env` oder schalte den Schalter aus, damit sie aus bleiben. Mit eingeschalteten Uploads kann jeder Benutzer des Servers Dateien hinzufügen.
+- **Texterkennung**: Die [Texterkennung](../user-guide/text-recognition.md) ist an, außer der Server hat sie früher benutzt und ein Administrator hat sie wieder ausgeschaltet. LibrePhotos lädt ein Modell von etwa 26 MB herunter und liest nach dem nächsten Scan oder Upload den Text in jedem Foto. Der Text wird in der Datenbank gespeichert. Damit sie aus bleibt, zum Beispiel auf einem Server mit wenig Speicher, setze **Modell für Texterkennung (OCR)** in den **Seiteneinstellungen** auf **Keine**. Ein [Server ohne Internet](../user-guide/offline-setup.md) braucht das Modell von Hand an seinem Platz, oder **Keine**.
+- **Bildbeschreibungen**: Das Modell für Bildbeschreibungen (etwa 370 MB) wird erst heruntergeladen, wenn jemand eine Bildbeschreibung anfordert. Ein Server, der es hat, behält es.
+
+Scans sehen nicht mehr in Ordner wie `@eaDir` oder `#recycle` (siehe [Ordner, die immer ausgelassen werden](../user-guide/library.md#system-folders)). Fotos, die LibrePhotos dort früher gefunden hat, bleiben in der Bibliothek, bis du sie löschst.
+
+Videos, die in einem Foto mit demselben Namen versteckt waren, erscheinen nach dem nächsten Scan oder Upload als eigene Einträge. Die Clips von [Live Photos](../user-guide/stacks-and-file-variants.md#live-photos) bleiben bei ihrem Foto.
+
+Serienaufnahmen werden ab jetzt [von selbst gestapelt](../user-guide/stacks-and-file-variants.md#automatic-stack-detection), aber nur unter Fotos, die nach dem Update dazukommen. Klicke unter **Organisieren → Fotostapel** auf **Fotostapel erkennen**, um die vorhandenen zu stapeln.
+
+Konten, die es schon gibt, behalten ihre Zeitzone, ihre Datumsregeln und das, was ihre öffentlichen Links zeigen. Nur neue Konten bekommen die neuen.
+
 ## Single Sign-on nach dem Update auf 1.8.0 {#sso-email-trust}
 
 <Since version="1.8.0" /> Single Sign-on verknüpft eine Anmeldung nur dann mit einem vorhandenen Konto, wenn die E-Mail-Adresse des Kontos als vertrauenswürdig gilt. Das Update entscheidet das für die Adressen, die Konten schon haben: Ist **Benutzerregistrierung erlauben** ausgeschaltet (Standard), sind alle vorhandenen Adressen vertrauenswürdig, und nichts ändert sich. Ist es eingeschaltet, sind nur die Adressen von Admins und die, die ein Identitätsanbieter schon bestätigt hat, vertrauenswürdig. Bei den anderen muss ein Admin sie im Benutzer-Editor neu setzen. Siehe [Welche Adressen vertrauenswürdig sind](../user-guide/settings/single-sign-on.md#which-addresses-are-trusted).
@@ -219,7 +237,7 @@ docker compose exec backend python manage.py strip_thumbnail_metadata
 docker exec librephotos python manage.py strip_thumbnail_metadata
 ```
 
-Bei der [LibrePhotos für Windows](windows-standalone.md) öffnest du `cmd`, gehst in den Programmordner und führst den Befehl mit `start /wait` aus, wie [Einen Befehl ausführen](windows-standalone.md#running-a-command) Schritt für Schritt zeigt:
+Bei der [LibrePhotos für Windows](windows-standalone.md) öffnest du `cmd`, gehst in den Programmordner und führst den Befehl mit `start /wait` aus, wie [Einen Befehl ausführen](windows-administrators.md#running-a-command) Schritt für Schritt zeigt:
 
 ```bat
 cd /d "C:\Users\<you>\LibrePhotos-app\librephotos"
@@ -259,7 +277,7 @@ docker compose exec backend python manage.py refresh_exposure_time
 docker exec librephotos python manage.py refresh_exposure_time
 ```
 
-Bei der [LibrePhotos für Windows](windows-standalone.md) führst du `start /wait librephotos.exe manage refresh_exposure_time` in `cmd` aus, im Programmordner (siehe [Einen Befehl ausführen](windows-standalone.md#running-a-command); bei einem anderen Datenordner steht `--data-dir` vor `manage`).
+Bei der [LibrePhotos für Windows](windows-standalone.md) führst du `start /wait librephotos.exe manage refresh_exposure_time` in `cmd` aus, im Programmordner (siehe [Einen Befehl ausführen](windows-administrators.md#running-a-command); bei einem anderen Datenordner steht `--data-dir` vor `manage`).
 
 Er liest nur die Belichtungszeit und schreibt nur die Belichtungszeit. Ihn noch einmal auszuführen ist also sicher. Füge `--dry-run` hinzu, um die Fotos nur zu zählen. Auch ein erneuter Scan über die Seite Bibliothek behebt sie.
 

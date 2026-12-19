@@ -8,6 +8,7 @@ export const SHARED = ["zod", "react", "@tanstack/react-query"];
 
 const API_CLIENT = "packages/api-client";
 const LOCAL_DB = "packages/local-db";
+const PHOTO_EDITOR = "packages/photo-editor";
 
 export const LOCAL_DB_SHARED = ["drizzle-orm"];
 const MOBILE = "apps/mobile";
@@ -135,7 +136,21 @@ export function collect(repoRoot) {
       installed.desktop[name] = versionFromPackageLock(desktopLock, "", name);
     }
   }
-  return { peers: { ...apiClient.peerDependencies }, installed, localDb: collectLocalDb(repoRoot, packageLock, desktopLock) };
+  return { peers: { ...apiClient.peerDependencies }, installed, localDb: collectLocalDb(repoRoot, packageLock, desktopLock), photoEditor: collectPhotoEditor(json, bunLock, desktopLock) };
+}
+
+function collectPhotoEditor(json, bunLock, desktopLock) {
+  const peers = Object.fromEntries(
+    Object.entries(json(`${PHOTO_EDITOR}/package.json`).peerDependencies).filter(([name]) => !name.startsWith("@librephotos/"))
+  );
+  const web = json("apps/frontend/package.json");
+  const installed = { web: {}, desktop: {} };
+  for (const name of Object.keys(peers)) {
+    const webRange = declared(web, name);
+    installed.web[name] = webRange && versionFromBunLock(bunLock, name);
+    installed.desktop[name] = versionFromPackageLock(desktopLock, "", name);
+  }
+  return { peers, installed };
 }
 
 export function collectLocalDb(repoRoot, packageLock, desktopLock) {
@@ -155,21 +170,28 @@ export function collectLocalDb(repoRoot, packageLock, desktopLock) {
   return { peers: { ...manifest.peerDependencies }, installed, nested };
 }
 
-export function findLocalDbProblems({ peers, installed, nested }) {
+function peerProblems(packageDir, names, { peers, installed }) {
   const problems = [];
-  for (const name of LOCAL_DB_SHARED) {
+  for (const name of names) {
     const range = peers[name];
     if (!range) {
-      problems.push(`${LOCAL_DB} does not declare ${name} as a peer dependency`);
+      problems.push(`${packageDir} does not declare ${name} as a peer dependency`);
       continue;
     }
     for (const [consumer, versions] of Object.entries(installed)) {
       const version = versions[name];
       if (!version) problems.push(`${consumer}: ${name} is not installed (no lockfile entry)`);
       else if (!satisfies(version, range))
-        problems.push(`${consumer}: ${name} ${version} does not satisfy the ${LOCAL_DB} peer range ${range}`);
+        problems.push(`${consumer}: ${name} ${version} does not satisfy the ${packageDir} peer range ${range}`);
     }
   }
+  return problems;
+}
+
+export const findPhotoEditorProblems = (facts) => peerProblems(PHOTO_EDITOR, Object.keys(facts.peers), facts);
+
+export function findLocalDbProblems({ peers, installed, nested }) {
+  const problems = peerProblems(LOCAL_DB, LOCAL_DB_SHARED, { peers, installed });
   for (const key of nested) problems.push(`a second copy is installed at ${key}; the app and ${LOCAL_DB} must share one`);
   return problems;
 }
@@ -205,13 +227,16 @@ export function findProblems({ peers, installed }) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
   const facts = collect(repoRoot);
-  const problems = [...findProblems(facts), ...findLocalDbProblems(facts.localDb)];
+  const problems = [...findProblems(facts), ...findLocalDbProblems(facts.localDb), ...findPhotoEditorProblems(facts.photoEditor)];
   for (const [consumer, versions] of Object.entries(facts.installed)) {
     console.log(`${consumer}: ${Object.entries(versions).map(([n, v]) => `${n} ${v ?? "?"}`).join(", ")}`);
   }
   console.log(`peers: ${SHARED.map(n => `${n} ${facts.peers[n] ?? "?"}`).join(", ")}`);
   for (const [consumer, versions] of Object.entries(facts.localDb.installed)) {
     console.log(`${consumer}: ${LOCAL_DB_SHARED.map(n => `${n} ${versions[n] ?? "?"}`).join(", ")}`);
+  }
+  for (const [consumer, versions] of Object.entries(facts.photoEditor.installed)) {
+    console.log(`photo-editor in ${consumer}: ${Object.entries(versions).map(([n, v]) => `${n} ${v ?? "?"}`).join(", ")}`);
   }
   if (problems.length) {
     for (const p of problems) console.error(`::error::${p}`);

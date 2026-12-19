@@ -18,9 +18,11 @@ from api.serializers.job import JobStartedResponseSerializer
 from nextcloud.directory_watcher import scan_photos
 from nextcloud.serializers import ListDirQuery
 from nextcloud.server_address import (
+    AppPasswordUndecryptable,
     CABundleError,
     UnsafeServerAddress,
     certificate_check,
+    check_app_password,
     connect,
     validate_server_address,
 )
@@ -63,7 +65,7 @@ class ListDir(APIView):
                     if p.is_dir()
                 ]
             )
-        except (UnsafeServerAddress, CABundleError) as e:
+        except (UnsafeServerAddress, CABundleError, AppPasswordUndecryptable) as e:
             raise ValidationError(str(e)) from e
         except UnsafeRemotePathError as e:
             raise ValidationError("The folder path is not a plain path.") from e
@@ -97,7 +99,8 @@ class ScanPhotosView(APIView):
         try:
             validate_server_address(user.nextcloud_server_address)
             certificate_check()
-        except (UnsafeServerAddress, CABundleError) as e:
+            check_app_password(user)
+        except (UnsafeServerAddress, CABundleError, AppPasswordUndecryptable) as e:
             raise ValidationError(str(e)) from e
         return start_job(
             user,

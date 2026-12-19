@@ -25,6 +25,7 @@ import { ICON_SIZE } from "../../uiConstants";
 import { FACES_SEARCH_DEFAULTS } from "../facedashboard/facesTab";
 import { AlbumCoverPickerModal } from "../modals/AlbumCoverPickerModal";
 import { HeaderActionsMenu } from "../photolist/HeaderActionsMenu";
+import { useShowsSharing } from "../sharing/useShowsSharing";
 import { PersonDeleteModal } from "./PersonDeleteModal";
 import { PersonGroupsModal } from "./PersonGroupsModal";
 import { PersonMergeModal, type MergePerson } from "./PersonMergeModal";
@@ -57,6 +58,7 @@ export function PersonHeaderMenu({ person, photos, onBirthDate }: Props) {
   const [mergeOpened, merge] = useDisclosure(false);
   const [mergeTarget, setMergeTarget] = useState<MergePerson | null>(null);
   const [deleteOpened, remove] = useDisclosure(false);
+  const showsSharing = useShowsSharing();
   const [shareOpened, share] = useDisclosure(false);
   // Every person, for the rename's duplicate check and the merge choices. Loaded with the
   // page: the form reads its rules when the dialog opens.
@@ -84,9 +86,11 @@ export function PersonHeaderMenu({ person, photos, onBirthDate }: Props) {
         <Menu.Item leftSection={<IconPhoto size={ICON_SIZE.menu} />} onClick={cover.open}>
           {t("modalalbumcover.menuitem")}
         </Menu.Item>
-        <Menu.Item leftSection={<IconShare size={ICON_SIZE.menu} />} onClick={share.open}>
-          {t("personshare.menu")}
-        </Menu.Item>
+        {showsSharing && (
+          <Menu.Item leftSection={<IconShare size={ICON_SIZE.menu} />} onClick={share.open}>
+            {t("personshare.menu")}
+          </Menu.Item>
+        )}
         <Menu.Item leftSection={<IconUsersGroup size={ICON_SIZE.menu} />} onClick={groups.open}>
           {t("persongroups.menu")}
         </Menu.Item>

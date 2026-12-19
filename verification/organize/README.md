@@ -35,6 +35,8 @@ Constants: `Picks`; switches `Fixed`, `HalfFixed` (mutation: only the second sav
 
 Not modelled: an Event deleted while a job holds it. Its narrowed save then fails instead of inserting the row again; the title job skips that Event (`_unless_deleted`) and the Event job runs that group once more (`_with_one_retry`), so the job goes on (`EventDeletedDuringGenerationTest`).
 
+Also not modelled: `with_event_photos` in `apps/backend/api/serializers/album_auto.py`. It only reads: the photos an Event's page shows, with their thumbnails and files (for the RAW badge), and writes nothing these models cover.
+
 ## PlaceMembership
 
 Promise: once nothing runs, the photo is linked to the place exactly when its position is inside the circle, and no refresh failed.
@@ -342,7 +344,34 @@ Every request is one transaction, and with `Lock = "members"` it first takes the
 
 - Fixed in 1.8.0: a photo added to a stack while another tab took the second to last photo out, merged the stack into another or deleted it, was answered with "updated" and was in no stack afterwards (`api/tests/stacks/test_stack_races_postgres.py`).
 - Adding a photo to a stack leaves it in the other stacks it is in. That is the request's meaning, not a race.
-- A burst or bracket stack is made by detection only, and a new detection makes it again.
+- A burst stack is made by detection only. **Detect photo stacks** makes it again, the automatic run does not: BurstAuto.
+
+## BurstAuto
+
+Promises: a burst with a new photo ends in one stack, whatever order its photos arrive in and after a worker that dies (`BurstIsStacked`); a photo the user took out of a burst stack is not stacked again by the automatic run, even when that happens while the run reads (`ApartStaysApart`); photos from before the update are stacked only together with a new one of their burst (`OldAlone`); a stack the run touched has a cover that is shown (`CoverShown`).
+
+| Action | Backend |
+|---|---|
+| `Arrive` | a scan or an upload: `Photo.burst_state` is `NEW`; the migration leaves existing rows null, "looked" |
+| `Read` | `stack_new_bursts` in `apps/backend/api/stacks/new_bursts.py`: the new photos and `_with_neighbours` |
+| `Join` | `_join`: one transaction that locks the photos and their stacks (`lock_stacks`) and leaves out photos that are kept apart or no longer shown (`Recheck`) |
+| `Mark` | the update of `burst_state` at the end of a batch, only for photos that are still `NEW` |
+| `Unstack` | `_delete_stack` and `RemoveFromStackView` in `apps/backend/api/views/stacks.py` -> `keep_apart`, under the same locks |
+| `Hide` | a photo that is hidden, archived or put in the trash |
+| `Crash` | a worker that dies between the steps; the next scan or upload starts over |
+
+| Config | Differs in | Kind | Expected |
+|---|---|---|---|
+| BurstAuto | - | current code | ok |
+| BurstAutoCover | Older = {1}, KeepCover = always | mutation: A cover stays although the user put it in the trash: the burst is gone from the timeline | CoverShown |
+| BurstAutoJoins | Older = {1} | current code | ok |
+| BurstAutoMarkFirst | MarkFirst = TRUE | mutation: The run marks the new photos as looked at before it stacks them: a worker that dies in between leaves the burst loose | BurstIsStacked |
+| BurstAutoNoRecheck | Recheck = FALSE | mutation: The run does not look again at who was taken apart while it read | ApartStaysApart |
+| BurstAutoOlder | Older = {1, 2, 3, 4} | current code | ok |
+| BurstAutoOlderToo | Older = {1, 2, 3, 4}, NeedsNew = FALSE | mutation: A burst of older photos is stacked because a new photo was taken right after it | OldAlone |
+
+- Which photos are a burst is `BurstFrames`, shared with **Detect photo stacks**. The time rule is not modelled: it never takes a photo of a burst the camera marked, not even one whose stack reaches beyond the run's window, and it merges two stacks only when neither holds such a photo (`api/tests/stacks/test_new_bursts.py`).
+- Not modelled: two automatic runs of one user at a time (a scan's and an upload's). Each `_join` locks the photos and merges into the stack it finds.
 
 ## StackLocks
 
@@ -386,3 +415,55 @@ Not modelled: the add page, refused like a change (`has_add_permission`); deleti
 
 - **Albums in a collection, people in a group**: `set()` of the whole list in one transaction, the last save counts.
 - **The other forms of the Django admin** (`apps/backend/api/admin.py`): photos, people, user albums and auto albums are read-only since 1.8.0 (AdminForm). The forms of faces, thumbnails, thing and place albums, clusters and files still write the whole row as it was when the form was opened, so a change made meanwhile is undone. Most of them cannot be saved at all, because they ask for fields a row may leave empty.
+
+## SmartTag
+
+Promises: a photo the user rejected is never in the smart tag (`NoRejectedTagged`); a photo the user put in stays in it and is never taken for one the tag added on its own (`ManualKept`); every photo marked as added automatically is in the tag (`AutoTagged`); while the scorer counts as current, it was trained on the tag's current examples (`NoHiddenChange`); every photo the tag learns from is one the user put in (`ChosenExamples`).
+
+| Action | Backend |
+|---|---|
+| `Confirm`, `Reject` | `apps/backend/api/smart_tags/suggestions.py` `review`, one `transaction.atomic()` behind `lock_smart_tag` (`select_for_update` on the Tag row) |
+| `Reject`, `AddHand` | `apps/backend/api/views/tags.py` `remove_photos` / `add_photos`, under `_lock_tags`, with `suggestions.reject` / `suggestions.forget_verdicts` |
+| `Rank` | `apps/backend/api/smart_tags/apply.py` `_matching_ids`: the similarity index's photos above the threshold, outside any lock |
+| `Lock`, `Write` | `apply_smart_tag`: `lock_smart_tag`, then the AUTO and REJECTED verdicts and the tag's photos read again, the links and verdicts written inside `automatic_changes`, so `smart_tag.mark_stale` leaves the revision alone |
+| `ReadRev`, `ReadEx`, `Store` | `apps/backend/api/smart_tags/training.py` `train`: the revision, then the examples (`examples.positives`), then an update filtered on `trained_revision < revision` |
+| `WriteFiles` | `apps/backend/api/metadata/library_write.py` "Write metadata to files": `keyword_names`, the photo's tags without the ones its smart tag added on its own, added to the file's keywords |
+| `Rescan` | `apps/backend/api/models/tag.py` `link_tags_from_keywords`: every keyword of the file linked to its tag, an ordinary add that bumps the revision |
+
+Constants: `Photos`, `MaxUser`, `MaxApply`, `MaxTrain`, `MaxFiles`; switches `RankUnderNoLock` (mutation: verdicts and photos read with the ranking), `RevAfterExamples` (mutation: the revision read after the examples), `WriteAutoKeywords` (mutation: the automatic tags written as keywords too).
+
+| Config | Mutation switch | User / apply / train / file steps | Invariants | Kind | Expected |
+|---|---|---|---|---|---|
+| SmartTag | none | 3 / 2 / 2 / 2 | all five | current code | ok |
+| SmartTagRankUnderNoLock | RankUnderNoLock | 2 / 1 / 0 / 0 | NoRejectedTagged, ManualKept, AutoTagged | mutation | ManualKept |
+| SmartTagRankUnderNoLockRejected | RankUnderNoLock | 2 / 1 / 0 / 0 | NoRejectedTagged | mutation | NoRejectedTagged |
+| SmartTagRevAfterExamples | RevAfterExamples | 1 / 0 / 1 / 0 | NoHiddenChange | mutation | NoHiddenChange |
+| SmartTagWriteAutoKeywords | WriteAutoKeywords | 0 / 2 / 0 / 2 | ChosenExamples | mutation | ChosenExamples |
+
+Last confirmed against the code of the smart tags PR (branch `feat/smart-tags`, from b72c46fec).
+
+Not modelled: the keyword write that `remove_photos` and `add_photos` queue runs as part of the user's step here, though it is a job that runs after the edit commits (a rescan in between is the same race for every tag, smart or not); two apply jobs at once (both lock the Tag row, so they run one after the other); a threshold changed while the job ranks (`apply_smart_tag` gives up when the threshold under the lock differs, and the change queues a new job).
+
+## NaturePack
+
+Promises: once an admin removed the nature pack and has not turned it on again, no smart tag uses the nature model (`NoNatureAfterRemove`); a removal lets at most one batch of the running embedding job write after it (`AtMostOneStrayBatch`).
+
+| Action | Backend |
+|---|---|
+| `Enable`, `Disable` | `apps/backend/api/views/site_settings.py` `SiteSettingsView.post`: `NATURE_PACK_ENABLED`; turning it on with the model on disk queues `embed_nature_photos_for_everyone` |
+| `Download` | `apps/backend/api/runtime/ml_models.py` `download_models`, which then calls `_start_nature_embedding` |
+| `Start`, `Fetch`, `Write`, `Finish` | `apps/backend/api/nature/embed.py` `embed_nature_photos`: `pack_ready` only at the start, then per batch the sidecar's vectors, `bulk_create`, and `stop_if_cancelled` after the write |
+| `RemoveDb`, `RemoveFiles` | `remove_nature_pack`: in one `transaction.atomic()` the switch off, the running nature jobs cancelled and every `PhotoNatureEmbedding` deleted; then the model folders removed |
+| `TagUsesNature` | `apps/backend/api/smart_tags/model_choice.py` `model_for`: the nature model only while `nature_model_exists()` and 8 of 10 positives have a nature embedding |
+
+Constants: `MaxToggles`, `MaxRemoves`, `MaxStarts`, `MaxWrites`; switches `GuardOnDisk` (off is the mutation: `model_for` looks at the rows only), `CancelOnRemove` (off is the mutation: Remove leaves the running job alone).
+
+| Config | Mutation switch | Toggles / removes / starts / writes | Invariants | Kind | Expected |
+|---|---|---|---|---|---|
+| NaturePack | none | 3 / 2 / 2 / 4 | all | current code | ok |
+| NaturePackNoGuard | GuardOnDisk off | 1 / 1 / 1 / 2 | NoNatureAfterRemove | mutation | NoNatureAfterRemove |
+| NaturePackNoCancel | CancelOnRemove off | 1 / 1 / 1 / 3 | AtMostOneStrayBatch | mutation | AtMostOneStrayBatch |
+
+Last confirmed against the code of the nature pack PR (branch `feat/nature-pack`).
+
+Not modelled: one job stands for every user's job, as they share the switch and the model; the sidecar answering from memory after the files are gone is allowed in every state (`Fetch` does not need `onDisk`); a row a stray batch writes stays until the next Remove, unused while the model is gone.

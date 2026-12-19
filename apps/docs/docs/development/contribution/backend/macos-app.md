@@ -14,19 +14,19 @@ attaches the Mac assets. It never marks a release Latest; `standalone-windows.ym
 ```bash
 cd apps/backend
 python3.14 -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt -r requirements.standalone.txt ffmpeg_bin-*-macosx_14_0_arm64.whl
+pip install -r requirements.txt -r requirements.standalone.txt
 pip install --no-deps -r requirements.nodeps.txt
 python scripts/build_standalone.py --zip
 ```
 
-Xcode's command line tools provide `clang`, `codesign`, `hdiutil`, `iconutil` and `sips`. There is no
-published macOS wheel of ffmpeg yet: `scripts/ffmpeg/build.sh macos-arm64` builds it with the same sources
-and switches as the Linux and Windows wheels ([The ffmpeg build](ffmpeg-build.md)), with
-`--install-name-dir=@rpath` and `@loader_path` run paths so the libraries load from the app, and
-`scripts/build_ffmpeg_wheel.py ... macos-arm64` packs it. The workflow's `ffmpeg` job does that once and
-caches the wheel by the hash of the build scripts. `ffmpeg-wheel.yml` does not build the Mac wheel yet;
-once it does and the release has it, `requirements.txt` can name it with a `sys_platform == "darwin"`
-marker like the other platforms.
+Xcode's command line tools provide `clang`, `codesign`, `hdiutil`, `iconutil` and `sips`.
+<Since version="1.9.0" /> ffmpeg comes from `requirements.txt` like on Linux and Windows: the
+[`ffmpeg-bin-9.0.2`](https://github.com/LibrePhotos/librephotos/releases/tag/ffmpeg-bin-9.0.2) release has a
+`macosx_14_0_arm64` wheel, which `scripts/ffmpeg/build.sh macos-arm64` builds with the same sources and switches as
+the other wheels ([The ffmpeg build](ffmpeg-build.md)), with `--install-name-dir=@rpath` and `@loader_path` run
+paths so the libraries load from the app. `ffmpeg-wheel.yml` builds it with the others, so the workflow here no
+longer builds ffmpeg and no job waits for a Mac runner to do it. The release also carries the Mac's build scripts
+(`ffmpeg-bin-9.0.2-build-scripts-macos-arm64.tar.xz`), since the first build-scripts bundle predates the Mac target.
 
 On macOS, `build_standalone.py` hands the Nuitka folder to `scripts/macos_bundle.py`, which writes into
 `build/standalone/`:
@@ -103,6 +103,48 @@ the API key it signs with the Developer ID and does not notarize. Pull requests 
 submitted and stapled too. Only the maintainer can create the Developer ID (an Apple Developer Program
 membership), the certificate and the API key.
 
+## The disk image
+
+<Since version="1.9.0" /> `scripts/macos_dmg.py` makes the disk image of the server and of the
+[Viewer](../../desktop-macos.md) with [dmgbuild](https://github.com/dmgbuild/dmgbuild): a window of 680 x 440 points with
+the app on the left, an arrow, and the Applications folder on the right. dmgbuild writes the window's `.DS_Store`
+itself; `hdiutil` alone leaves the window to Finder's defaults, and Tauri's own disk image skips the layout when
+`CI` is set, because it needs Finder and AppleScript. The picture is `macos/disk-image/background.svg`, rendered to
+`background.png` and `background@2x.png`, which dmgbuild joins for Retina screens. Finder writes the two names in black or in white, after
+the Mac's appearance, so the blue is one on which both can be read. Keep that when changing it.
+
+## Installing itself
+
+<Since version="1.9.0" /> Someone who double-clicks the app on the disk image instead of dragging it used to get a
+LibrePhotos that was gone after the next restart. `librephotos/self_install.py` asks instead. `standalone.main` calls
+`handed_over` before it touches the environment, and only for `run` without `--no-browser`, started by Launch Services,
+from a place that is not installed (`is_installed`): a read-only volume, which a disk image is and an app that macOS
+moves to a read-only place of its own (App Translocation) too, or `~/Downloads`. An app on a writable external
+drive was put there on purpose and is not asked. `next_step` decides:
+
+| In Applications | LibrePhotos is open | What happens |
+| --- | --- | --- |
+| nothing | no | asks **Install** or **Open just this once** |
+| nothing | yes | the usual second start: shows the open one |
+| an older version | no | asks **Replace** or **Cancel**; never runs once, because it would migrate the database past the older one |
+| an older version | yes | says to quit it first |
+| the same or a newer version | either | opens that one |
+
+- It holds the data folder's lock (`instance_lock`) from the decision until the app is in place, and lets go of it
+  before it opens the copy. The older app cannot start in between.
+- `ditto` copies into `LibrePhotos Server.app-installing`, `xattr -dr com.apple.quarantine` takes the mark of a download off
+  the copy (`ditto --noqtn` keeps it, measured on macOS 26), `codesign --verify --deep --strict` checks it, and
+  only then is it renamed. Without the mark macOS neither asks a second time nor translocates the copy.
+  Gatekeeper has checked the app by then: it is running.
+- An older app goes to `LibrePhotos Server.app-old` with the updater's `plan_swap` and `apply_swap`.
+- The copy is opened with `open -n -a ... --env LIBREPHOTOS_JUST_INSTALLED=1`. `main` takes the variable out of the
+  environment and then never asks, so a copy that macOS still runs from a read-only place cannot open itself over and over.
+- A login item that points to the old place follows the app (`login_item.follow`). Without an installed app there is no
+  login item: `autostart()` is `None`, which hides the menu item and the setting.
+- `macos_app.eject_after_exit` leaves a shell behind that waits for this process and then detaches the disk image.
+
+`install` on the command line does the same without the question. Model: `verification/platform/SelfInstall.tla`.
+
 ## The menu bar
 
 The tray is `pystray` on both systems; on macOS its backend is AppKit through PyObjC, which must run on the
@@ -159,6 +201,17 @@ delegates handle `target=_blank` and other websites (`NSWorkspace` opens them in
 and `prompt` (`NSAlert`). `Info.plist` sets `NSAllowsLocalNetworking`; a load refused by App Transport Security
 (-1022) and any exception while building the window fall back to the Chromium window below.
 
+<Since version="1.9.0" /> macOS fills saved passwords into web pages only in Safari and in browsers Apple approved, not in
+the `WKWebView` of another app, whatever the fields' `autocomplete` says. An associated domain would not help either:
+the page is `http://127.0.0.1`. AppKit's own list does open for a web field, though: it is what **Edit > AutoFill >
+Passwords…** sends, `_handleInsertFromPasswordsCommand:`, answered by `NSApplication` (the menu item itself is greyed
+out over a web view on macOS 26). The web view therefore has a message handler, `librephotosPasswords`; the web app
+shows a key in its sign-in fields when it exists (`useSavedPasswordKey`), puts the cursor in the field and posts to it,
+and `open_passwords` sends the command a moment later, when AppKit knows the field. macOS asks for Touch ID or the
+password of the Mac and types the login into the field; LibrePhotos does not read the list. The command is private, so
+the handler is added only where `NSApplication` answers it. Measured on macOS 15.8 and 26.7. Offering to save a new
+password is not possible for an app that is not a browser. Model: `verification/platform/AppWindowMacPasswords.tla`.
+
 PyObjC can call a WebKit completion handler only when it knows the block's signature, and the WebKit bindings do not
 name them for delegate methods written in Python: `register_block_arguments` registers them (`BLOCK_ARGUMENTS`) before
 the delegate class is made, and the class is a plain `NSObject` subclass: declared with the WebKit protocols, PyObjC
@@ -212,6 +265,11 @@ framework, works with an ad hoc signature, and `launchctl` can prove it in CI.
 
 `scripts/smoke_macos.py` runs on the runner, scripted and asserting, in this order:
 
+- **self-install** <Since version="1.9.0" />: attaches the disk image like Finder and takes a picture of its window
+  (`disk-image`), checks that a copy of an app marked as downloaded loses the mark, opens the app, takes a picture of the question (`install-question`) and presses Return, or runs `install` where the
+  runner may not press keys. Then the copy in `/Applications` must run, with a valid signature, and the disk image must be gone.
+  Opening the app on the disk image again must show the installed one without a question. It ends with `uninstall.sh --delete-data`, so
+  the next scenario starts on a fresh Mac;
 - **fresh**: mounts the build's disk image and checks its Applications shortcut and the app's signature,
   makes releases 98.0.0 (a disk image) and 98.0.1 (zip and checksums in a local feed served on
   `127.0.0.1`), copies 98.0.0 from its disk image to `/Applications`, opens it with `open` like Finder,
@@ -251,6 +309,13 @@ Chromium). The `from-source` job runs `smoke_standalone.py --from-source` on mac
 same code without the two-hour build. `REUSE_BUILD_FROM_RUN` at the top of the workflow, set to a run ID,
 skips the build and tests that run's app, to iterate on packaging and the smoke test; it must stay empty
 on `dev` (`api/tests/infra/test_macos_app.py` checks).
+
+<Since version="1.9.0" /> A pull request builds the C with `CCFLAGS=-O0` and runs the same smoke test; `dev`, manual
+runs and releases build it optimized. With the libraries that ship as bytecode (see the [Windows app](windows-installer.md#ci)),
+the C compile of a pull request takes about two minutes instead of ten. Both write Nuitka's
+compilation report (`--report`), uploaded as `nuitka-report-macos-arm64`, which lists every module and whether it is
+C or bytecode. The cask step lets Homebrew read its formulae from its API; with `HOMEBREW_NO_INSTALL_FROM_API` it
+cloned all of `homebrew/core` (1.5 GB, six minutes) to uninstall the cask.
 
 ## What is not done
 

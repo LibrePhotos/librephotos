@@ -11,6 +11,8 @@ import { AppChrome } from "@/components/AppChrome";
 import { ForgetSignedOutUser } from "@/features/auth/ForgetSignedOutUser";
 import { useSessionBootstrap } from "@/features/auth/useSessionBootstrap";
 import { NotificationRouter } from "@/features/memories/NotificationRouter";
+import { WhatsNewPrompt } from "@/features/whatsnew/WhatsNewPrompt";
+import { SharedUploadFiler } from "@/features/shareIntent/SharedUploadFiler";
 import { noteInteraction } from "@/sync/activity";
 import { useAuthStore } from "@/stores/auth";
 import { useResolvedScheme, useTheme } from "@/theme";
@@ -83,6 +85,8 @@ function RootNavigator() {
           <Stack.Screen name="profile" options={{ presentation: "modal" }} />
           <Stack.Screen name="sharing" />
           <Stack.Screen name="memories" />
+          <Stack.Screen name="memory/[id]" options={{ presentation: "fullScreenModal", animation: "fade" }} />
+          <Stack.Screen name="rewind" options={{ presentation: "fullScreenModal", animation: "fade" }} />
           <Stack.Screen name="share" options={{ presentation: "modal" }} />
         </Stack.Protected>
         <Stack.Protected guard={!isAuthed}>
@@ -91,6 +95,8 @@ function RootNavigator() {
       </Stack>
       {isAuthed ? <AppChrome /> : null}
       {isAuthed ? <NotificationRouter /> : null}
+      {isAuthed ? <WhatsNewPrompt /> : null}
+      {isAuthed ? <SharedUploadFiler /> : null}
     </DatabaseGate>
   );
 }

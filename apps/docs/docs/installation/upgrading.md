@@ -6,8 +6,8 @@ sidebar_position: 13
 
 # Upgrading LibrePhotos
 
-:::info On Windows or a Mac
-LibrePhotos tells you when there is a new version, and updates itself with two clicks: see [Updating on Windows](windows-standalone.md#updating) or [Updating on a Mac](macos.md#updating). Most of this page is for administrators who run LibrePhotos with Docker.
+:::info On Windows, a Mac or Linux
+LibrePhotos tells you when there is a new version, and updates itself with two clicks: see [Updating on Windows](windows-standalone.md#updating), [on a Mac](macos.md#updating) or [on Linux](linux.md#updating). Most of this page is for administrators who run LibrePhotos with Docker.
 :::
 
 Every LibrePhotos release brings its own database migrations. The backend applies them by itself each time it starts, so upgrading is normally just pulling the new images and starting them again. The exact commands depend on how you installed LibrePhotos:
@@ -17,6 +17,7 @@ Every LibrePhotos release brings its own database migrations. The backend applie
 - [unRAID](unraid.md)
 - [Windows standalone](windows-standalone.md#updating): <Since version="1.5.0" /> **Download update** on the Update available card (or in the tray menu), then **Restart to update**. By hand, and up to 1.4.0: quit LibrePhotos from the tray, rename the old program folder, unzip the new release next to it and start it.
 - [Mac app](macos.md#updating): <Since version="1.7.0" /> **Download update** on the Update available card (or in the menu bar menu), then **Restart to update**; the previous release stays next to the app as `LibrePhotos Server.app-old`.
+- [Linux app](linux.md#updating): <Since version="1.9.0" /> **Download update** on the Update available card, then **Restart to update**, or the install command again; the previous release stays next to the program folder as `librephotos-old`.
 - [Kubernetes](https://github.com/LibrePhotos/librephotos/tree/dev/deploy/k8s#upgrading): the image tags in `kustomization.yaml` are pinned, so check out the new release's tag, whose manifests name its images. Since 1.3.0 the manifests run PostgreSQL 16 instead of 13, so an older install moves its database with a dump and restore first. <Since version="1.8.0" /> `DB_NAME` moved from `config/backend.env` to `config/database.env`, which PostgreSQL now reads too, to name the database it creates on a new volume and in its probes. If you changed `DB_NAME` in `backend.env`, set it in the new file again.
 
 <Since version="1.5.0" /> LibrePhotos needs PostgreSQL 15 or newer. The bundled Compose files (18) and the Kubernetes manifests (16) already run a newer one; if you point LibrePhotos at your own PostgreSQL 14 or older, upgrade that server before you update LibrePhotos, or the backend stops at start with an error naming the version.
@@ -95,7 +96,7 @@ Only admins see it. The card comes from a daily check that can be turned off; se
 
 Closing the card or opening **See what's new** counts as seen, on every browser and device of that user, so the card does not come back until the next update. **Account menu > What's new** and the version line at the bottom of the sidebar show the highlights again at any time (while a newer release is out, the version line takes admins to the [Update available card](#update-available) instead). Admins also see how many tasks the [Finish the upgrade card](#finish-the-upgrade) still has.
 
-The highlights are part of the app, so nothing is downloaded and nothing about your server is sent. They are in English for now. Someone who joins after an update does not get the card for that version, and installs that run the `dev` image never show it. Each user can turn the card off under **Settings** > **Language and look**, and admins can turn it off for everyone under **Site settings** with **Show users what's new after an update**.
+The highlights are part of the app, so nothing is downloaded and nothing about your server is sent. <Since version="1.9.0" /> They appear in English, German or French, following the language of the app; in any other language they appear in English. Someone who joins after an update does not get the card for that version, and installs that run the `dev` image never show it. Each user can turn the card off under **Settings** > **Language and look**, and admins can turn it off for everyone under **Site settings** with **Show users what's new after an update**.
 
 ## The Finish the upgrade card {#finish-the-upgrade}
 
@@ -121,6 +122,7 @@ When a task is done, its row says so for a day, then goes; the card goes with it
 | Move faces tagged on a turned picture | Optional | <Since version="1.5.1" /> After updating a server where a photo has a face without an encoding next to one with: faces imported from tags a quarter turn off the face are moved onto it ([Repair Turned Faces](../user-guide/job-system.md#repair-turned-faces)). |
 | Make placeholders for older photos | Automatic | <Since version="1.7.0" /> After updating a server that already had photos: while a thumbnail loads, the photo grid shows a blurred preview of the photo, which photos added before 1.7.0 get from their thumbnails. Until then their tiles show a plain colour. |
 | Remove the small thumbnails | Automatic | <Since version="1.7.0" /> While the `square_thumbnails_small` folder of 1.6.0 and older is there: nothing shows those thumbnails any more, so this deletes them to free disk space. |
+| Measure older faces | Automatic | <Since version="1.9.0" /> After updating a server that already had faces: each face keeps how sharp its thumbnail is and how large it is in the photo, which faces found before 1.9.0 get from their thumbnails and boxes ([Measure Faces](../user-guide/job-system.md#measure-faces)). |
 | Read colour information of older videos | Optional | Videos added before LibrePhotos checked their colours when scanning, while ffprobe is available ([Probe videos](../user-guide/job-system.md#probe-videos)). |
 
 ## Automatic backups with SQLite and on Windows {#sqlite-backups}
@@ -195,6 +197,22 @@ This works when the release you upgrade from has it. A worker of 1.4.0 or older 
 
 <Since version="1.8.0" /> An update without database changes gives the old release nothing to notice. When its worker takes a task it does not know, it puts the task back for two minutes, so the new release's worker gets it. After three tries the task fails, and so does its job. Stop the old container within four minutes of the new one's start, as these hosts do by default. Up to 1.7.0 the old worker removed such a task at once, and its job showed as running for a day.
 
+## After upgrading from 1.8.0 or older {#friendlier-defaults}
+
+<Since version="1.9.0" /> New installations start with other defaults. An existing server keeps what it has, with three exceptions:
+
+- **Uploads**: the Compose files now start with uploads on. A server that never had **Allow uploads** saved in **Site settings** and has no `allowUpload` in its `.env` gets them on with the new Compose file. Add `allowUpload=false` to `.env`, or turn the switch off, to keep them off. With uploads on, every user of the server can add files to it.
+- **Text recognition**: [text recognition](../user-guide/text-recognition.md) is on, unless the server used it before and an admin turned it off again. LibrePhotos downloads a model of about 26 MB and reads the text of every photo after the next scan or upload. The text is stored in the database. Set **Text recognition (OCR) model** to **None** in **Site settings** to keep it off, for example on a server with little memory. An [offline server](../user-guide/offline-setup.md) needs the model put in place by hand, or **None**.
+- **Captions**: the captioning model (about 370 MB) is downloaded only once somebody asks for a caption. A server that has it keeps it.
+
+Scans no longer look into a folder such as `@eaDir` or `#recycle` (see [Folders that are always left out](../user-guide/library.md#system-folders)). Photos LibrePhotos found there earlier stay in the library until you delete them.
+
+Videos that were hidden in a photo of the same name show up as items of their own after the next scan or upload. The clips of [Live Photos](../user-guide/stacks-and-file-variants.md#live-photos) stay with their photo.
+
+Bursts are [stacked by themselves](../user-guide/stacks-and-file-variants.md#automatic-stack-detection) from now on, but only among photos added after the update. Click **Detect photo stacks** under **Organizing → Photo stacks** to stack the ones you already have.
+
+Accounts that already exist keep their time zone, their date rules and what their public links show. Only new accounts get the new ones.
+
 ## Single sign-on after upgrading to 1.8.0 {#sso-email-trust}
 
 <Since version="1.8.0" /> Single sign-on links a login to an existing account only when the account's e-mail address is trusted. The update decides that for the addresses accounts already have: with **Allow user registration** off (the default), every existing address is trusted and nothing changes; with it on, only the addresses of admins and the ones an identity provider already confirmed are trusted, and the others need an admin to set them again in the user editor. See [Which addresses are trusted](../user-guide/settings/single-sign-on.md#which-addresses-are-trusted).
@@ -219,7 +237,7 @@ docker compose exec backend python manage.py strip_thumbnail_metadata
 docker exec librephotos python manage.py strip_thumbnail_metadata
 ```
 
-On the [Windows standalone](windows-standalone.md) build, open `cmd`, go to the program folder and run the command with `start /wait`, as [Running a command](windows-standalone.md#running-a-command) shows step by step:
+On the [Windows standalone](windows-standalone.md) build, open `cmd`, go to the program folder and run the command with `start /wait`, as [Running a command](windows-administrators.md#running-a-command) shows step by step:
 
 ```bat
 cd /d "C:\Users\<you>\LibrePhotos-app\librephotos"
@@ -259,7 +277,7 @@ docker compose exec backend python manage.py refresh_exposure_time
 docker exec librephotos python manage.py refresh_exposure_time
 ```
 
-On the [Windows standalone](windows-standalone.md) build, run `start /wait librephotos.exe manage refresh_exposure_time` in `cmd`, from the program folder (see [Running a command](windows-standalone.md#running-a-command); with another data folder, `--data-dir` comes before `manage`).
+On the [Windows standalone](windows-standalone.md) build, run `start /wait librephotos.exe manage refresh_exposure_time` in `cmd`, from the program folder (see [Running a command](windows-administrators.md#running-a-command); with another data folder, `--data-dir` comes before `manage`).
 
 It reads only the exposure time and writes only the shutter speed, so running it again is safe. Add `--dry-run` to only count the photos. A Rescan from the Library page fixes them too.
 

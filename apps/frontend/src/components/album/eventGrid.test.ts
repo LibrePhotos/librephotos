@@ -37,7 +37,18 @@ describe("eventPhotoGroups", () => {
 describe("eventGridPhoto", () => {
   it("fills what an older backend leaves out", () => {
     const tile = eventGridPhoto(photo("a", "2025-03-12T15:00:00Z"));
-    expect(tile).toMatchObject({ type: Media.IMAGE, aspectRatio: 1, dominantColor: "", is_hdr: false });
+    expect(tile).toMatchObject({
+      type: Media.IMAGE,
+      aspectRatio: 1,
+      dominantColor: "",
+      is_hdr: false,
+      has_raw_variant: false,
+    });
+  });
+
+  it("keeps the RAW badge and the date the tile's label says", () => {
+    const tile = eventGridPhoto(photo("r", "2025-03-12T15:00:00Z", { has_raw_variant: true }));
+    expect(tile).toMatchObject({ has_raw_variant: true, date: "2025-03-12T15:00:00Z" });
   });
 
   it("keeps what the backend sends, and marks a video", () => {

@@ -17,6 +17,7 @@ export type MediaPermission = {
   granted: boolean;
   canAskAgain: boolean;
   accessPrivileges: MediaAccess;
+  location?: boolean;
 };
 
 /** An album as reported by the media library (id + estimated asset count). */

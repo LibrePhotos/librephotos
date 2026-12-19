@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Media, PageFields, PigPhoto, ProjectionType, SimpleUser, StackTypeEnum, UuidString } from "./common";
-import { PhotoEditSummary } from "./photoEdits";
+import { PhotoEditSummary, PhotoTrimSummary } from "./photoEdits";
 import { PhotoRights } from "./photoRights";
 import { FileTypeFilter } from "./search";
 
@@ -113,6 +113,15 @@ export const LibraryGrant = z.object({
 });
 export type LibraryGrant = z.infer<typeof LibraryGrant>;
 
+export const ColorLabel = z.enum(["none", "red", "yellow", "green", "blue", "purple"]);
+export type ColorLabel = z.infer<typeof ColorLabel>;
+
+export const Pick = z.enum(["none", "picked", "rejected"]);
+export type Pick = z.infer<typeof Pick>;
+
+export const PickFilter = z.enum(["picked", "rejected", "not_rejected"]);
+export type PickFilter = z.infer<typeof PickFilter>;
+
 /** Full photo-detail response from GET /api/photos/{hash}/. */
 export const Photo = z.object({
   id: UuidString,
@@ -144,6 +153,8 @@ export const Photo = z.object({
   image_hash: z.string(),
   image_path: z.string().array(),
   rating: z.number(),
+  color_label: ColorLabel.optional().default("none").catch("none"),
+  pick: Pick.optional().default("none").catch("none"),
   hidden: z.boolean(),
   // Archived (#545): off the timeline and Memories only. Older backends do not send it.
   archived: z.boolean().optional(),
@@ -213,6 +224,7 @@ export const Photo = z.object({
   // The edited picture (photo editing), null for a photo without a rendition. Optional: older
   // servers do not send it.
   edit: PhotoEditSummary.nullable().optional(),
+  trim: PhotoTrimSummary.nullable().optional(),
   turn_state: z.string().nullable().optional(),
 });
 export type Photo = z.infer<typeof Photo>;
@@ -267,6 +279,8 @@ export const BulkPhotoQuery = z.object({
   media: z.enum(["all", "photos", "videos"]).optional(),
   hide_screenshots: z.boolean().optional(),
   hide_documents: z.boolean().optional(),
+  color_label: ColorLabel.optional(),
+  pick: PickFilter.optional(),
   // One person (the person page), or a list: only photos showing every one of them.
   person: z.union([z.number(), z.array(z.number())]).optional(),
   folder: z.string().optional(),
@@ -300,5 +314,11 @@ export const BulkPhotoQuery = z.object({
   has_location: z.boolean().optional(),
   file_type: FileTypeFilter.optional(),
   extension: z.string().optional(),
+  album: z.number().optional(),
+  event: z.number().optional(),
+  place: z.number().optional(),
+  thing: z.number().optional(),
+  tag: z.number().optional(),
+  user_place: z.number().optional(),
 });
 export type BulkPhotoQuery = z.infer<typeof BulkPhotoQuery>;

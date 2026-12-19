@@ -16,6 +16,7 @@ from django.utils.dateparse import parse_datetime
 from api.models.duplicate import Duplicate
 from api.models.file import File
 from api.models.library_share import LibraryShare, received_library_shares
+from api.models.photo_labels import ColorLabel, Pick
 from api.models.photo_stack import PhotoStack
 from api.models.place_names import town_name
 from api.models.scopes import SharedOwnedQuerySet
@@ -277,6 +278,7 @@ def visible_photo_q(prefix: str = "") -> Q:
 # ``Photo.save()`` writes one of them only when that instance changed it.
 LIFECYCLE_FIELDS = frozenset(
     {
+        "burst_state",
         "in_trashcan",
         "trashed_at",
         "removed",
@@ -288,6 +290,8 @@ LIFECYCLE_FIELDS = frozenset(
         "rating_edits",
         "rating_edits_written",
         "rating_write_failures",
+        "color_label",
+        "pick",
         "file_writer",
         "file_writer_until",
         "unwritten_keywords",
@@ -321,6 +325,11 @@ _PhotoManagerBase = models.Manager.from_queryset(PhotoQuerySet)
 class VisiblePhotoManager(_PhotoManagerBase["Photo"]):
     def get_queryset(self) -> PhotoQuerySet:
         return PhotoQuerySet(self.model, using=self._db).filter(visible_photo_q())
+
+
+class BurstState(models.IntegerChoices):
+    NEW = 1, "Not looked at yet"
+    KEPT_APART = 2, "Unstacked by the user"
 
 
 class Photo(SyncedModel):
@@ -366,6 +375,9 @@ class Photo(SyncedModel):
     )
 
     shares_main_file = models.BooleanField(default=False, db_default=False)
+    burst_state = models.PositiveSmallIntegerField(
+        choices=BurstState.choices, default=BurstState.NEW, blank=True, null=True
+    )
 
     added_on = models.DateTimeField(null=False, blank=False, db_index=True)
     # When a scan or upload last read the file's metadata (EXIF and date) in
@@ -420,6 +432,20 @@ class Photo(SyncedModel):
     rating_edits = models.PositiveIntegerField(db_default=0, default=0)
     rating_edits_written = models.PositiveIntegerField(db_default=0, default=0)
     rating_write_failures = models.PositiveSmallIntegerField(db_default=0, default=0)
+    color_label = models.CharField(
+        max_length=6,
+        choices=ColorLabel.choices,
+        db_default=ColorLabel.NONE,
+        default=ColorLabel.NONE,
+        db_index=True,
+    )
+    pick = models.CharField(
+        max_length=8,
+        choices=Pick.choices,
+        db_default=Pick.NONE,
+        default=Pick.NONE,
+        db_index=True,
+    )
     file_writer = models.UUIDField(blank=True, null=True)
     file_writer_until = models.DateTimeField(blank=True, null=True)
     unwritten_keywords = models.JSONField(blank=True, null=True)

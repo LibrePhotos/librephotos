@@ -235,6 +235,42 @@ fn full_kinds() {
 
 #[test]
 #[ignore]
+fn raw_deep_zoom_shows_the_same_picture_as_the_fit_view() {
+    use librephotos_viewer_lib::decode::{self, Rendered};
+    use librephotos_viewer_lib::pixels::Pixels;
+    let pixels = |r: Rendered| match r {
+        Rendered::Pixels(p) => p,
+        Rendered::Encoded(e) => decode::decode_jpeg_bytes(&e.bytes, 1200, 1200).unwrap(),
+        Rendered::Passthrough => panic!("a RAW is never passed through"),
+    };
+    let mean = |p: Pixels| {
+        let p = p.fit_into(600, 600).unwrap();
+        let n = p.format.bytes_per_pixel();
+        let sum: u64 = p
+            .data
+            .chunks_exact(n)
+            .map(|c| c[..3].iter().map(|&v| u64::from(v)).sum::<u64>())
+            .sum();
+        sum as f64 / (p.data.len() / n * 3) as f64
+    };
+    for f in ["DSC_9099.NEF", "228A7079.CR2", "IMG_1811.CR3"] {
+        let p = corpus(r"testfiles\raw").join(f);
+        let fit = mean(pixels(
+            decode::raw::render(&p, Kind::Screen, 1600, 1600).unwrap(),
+        ));
+        let deep = mean(pixels(
+            decode::raw::render(&p, Kind::Full, u32::MAX, u32::MAX).unwrap(),
+        ));
+        println!("{f}: fit {fit:.1}, deep zoom {deep:.1}");
+        assert!(
+            (fit - deep).abs() < 1.5,
+            "{f}: fit {fit:.1}, deep zoom {deep:.1}"
+        );
+    }
+}
+
+#[test]
+#[ignore]
 fn clipboard_pixels_are_oriented_and_capped() {
     use librephotos_viewer_lib::decode;
     for (f, landscape) in [

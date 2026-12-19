@@ -202,7 +202,10 @@ def folder_path_prefixes(folder_path: str) -> tuple[str, ...]:
     if _WINDOWS_PATH.match(folder_path) or (
         "\\" in stripped and not stripped.startswith("/")
     ):
-        return (stripped + "\\", stripped + "/")
+        spellings = dict.fromkeys(
+            (stripped, stripped.replace("/", "\\"), stripped.replace("\\", "/"))
+        )
+        return tuple(spelling + sep for spelling in spellings for sep in ("\\", "/"))
     return (stripped + "/",)
 
 

@@ -117,7 +117,7 @@ class DetectFacesTest(SimpleTestCase):
         faces = detect_faces("/tmp/image.jpg")
 
         self.assertEqual(
-            [location for location, _ in faces], [[1, 2, 3, 4], [5, 6, 7, 8]]
+            [location for location, _, _ in faces], [[1, 2, 3, 4], [5, 6, 7, 8]]
         )
         # float64, like get_face_encodings, so the stored hex is the same
         self.assertEqual(faces[0][1].dtype.name, "float64")
@@ -130,8 +130,40 @@ class DetectFacesTest(SimpleTestCase):
         mock_site_config.FACE_RECOGNITION_MODEL = "buffalo_sc"
         mock_post.return_value = _ok_response({"face_locations": [[1, 2, 3, 4]]})
 
-        self.assertEqual(detect_faces("/tmp/image.jpg"), [([1, 2, 3, 4], None)])
+        self.assertEqual(detect_faces("/tmp/image.jpg"), [([1, 2, 3, 4], None, None)])
         self.assertEqual(get_face_locations("/tmp/image.jpg"), [[1, 2, 3, 4]])
+
+    @patch("api.runtime.sidecars.http.post")
+    @patch("api.faces.recognition.site_config")
+    def test_each_face_comes_with_its_det_score(self, mock_site_config, mock_post):
+        mock_site_config.FACE_RECOGNITION_MODEL = "buffalo_sc"
+        mock_post.return_value = _ok_response(
+            {
+                "face_locations": [[1, 2, 3, 4], [5, 6, 7, 8]],
+                "encodings": [[0.5], [1.0]],
+                "det_scores": [0.75, 0.5],
+            }
+        )
+
+        faces = detect_faces("/tmp/image.jpg")
+
+        self.assertEqual([det_score for _, _, det_score in faces], [0.75, 0.5])
+
+    @patch("api.runtime.sidecars.http.post")
+    @patch("api.faces.recognition.site_config")
+    def test_older_sidecar_without_det_scores_keeps_the_encodings(
+        self, mock_site_config, mock_post
+    ):
+        mock_site_config.FACE_RECOGNITION_MODEL = "buffalo_sc"
+        mock_post.return_value = _ok_response(
+            {"face_locations": [[1, 2, 3, 4]], "encodings": [[0.5, 0.25]]}
+        )
+
+        [(location, encoding, det_score)] = detect_faces("/tmp/image.jpg")
+
+        self.assertEqual(location, [1, 2, 3, 4])
+        self.assertEqual(encoding.tolist(), [0.5, 0.25])
+        self.assertIsNone(det_score)
 
 
 class GetFaceEncodingsTest(SimpleTestCase):

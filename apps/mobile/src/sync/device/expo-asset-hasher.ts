@@ -27,7 +27,7 @@
  * App-only: imported solely by sync/run.
  */
 import { Platform } from "react-native";
-import { File } from "expo-file-system";
+import { File, FileMode } from "expo-file-system";
 import * as FileSystem from "expo-file-system/legacy";
 import * as MediaLibrary from "expo-media-library/legacy";
 import { Md5 } from "./md5";
@@ -82,7 +82,7 @@ function nextTick(): Promise<void> {
 async function chunkedMd5(uri: string, signal?: AbortSignal): Promise<string | null> {
   const file = new File(uri);
   if (!file.exists) return null;
-  const handle = file.open();
+  const handle = file.open(FileMode.ReadOnly);
   try {
     const md5 = new Md5();
     for (;;) {

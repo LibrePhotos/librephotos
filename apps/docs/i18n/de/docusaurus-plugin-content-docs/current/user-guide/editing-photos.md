@@ -16,13 +16,13 @@ Weil das Original unverändert bleibt, kannst du den Editor jederzeit wieder öf
 
 - **Deine eigenen Fotos.** Fotos, die jemand mit dir teilt, und Fotos über einen öffentlichen Link haben keine Bearbeiten-Schaltfläche.
 - **Standbilder:** JPEG, PNG, HEIC, WebP und die anderen Bildformate, die LibrePhotos anzeigt, sowie RAW-Dateien (siehe [RAW-Dateien](#raw-files)).
-- **Keine Videos.**
+- **Keine Videos.** <Since version="1.10.0" /> Videos haben ihren eigenen [Trim-Editor](./editing-videos.md).
 
 Der Editor läuft in deinem Browser und braucht WebGL 2. Das haben alle aktuellen Browser. In einem Browser ohne WebGL 2 bleibt die Bearbeiten-Schaltfläche sichtbar, tut aber nichts. Ihr Tooltip sagt *Dieser Browser kann den Editor nicht ausführen: Er braucht WebGL 2*. Oft hilft es, in den Einstellungen des Browsers die Hardwarebeschleunigung einzuschalten.
 
 ## Den Editor öffnen {#opening-the-editor}
 
-Öffne ein Foto in der [Fotoansicht](./viewing-photos.md#photo-viewer-lightbox) und klicke in der Werkzeugleiste auf die Bearbeiten-Schaltfläche neben **Freigabelink** (Tooltip *Bearbeiten (E)*). Oder drücke `e`. Auf dem Handy ist die Schaltfläche in der Leiste am unteren Bildschirmrand. Auf der eigenen [Seite](./viewing-photos.md#photo-page) eines Fotos öffnet auch die Schaltfläche **Bearbeiten** unter dem Titel den Editor. Wenn du den Editor schließt, liegt der Fokus wieder auf der Bearbeiten-Schaltfläche.
+Öffne ein Foto in der [Fotoansicht](./photo-viewer.md) und klicke in der Werkzeugleiste auf die Bearbeiten-Schaltfläche neben **Freigabelink** (Tooltip *Bearbeiten (E)*). Oder drücke `e`. Auf dem Handy ist die Schaltfläche in der Leiste am unteren Bildschirmrand. Auf der eigenen [Seite](./photo-details.md#photo-page) eines Fotos öffnet auch die Schaltfläche **Bearbeiten** unter dem Titel den Editor. Wenn du den Editor schließt, liegt der Fokus wieder auf der Bearbeiten-Schaltfläche.
 
 Bei einem Foto, das du schon bearbeitet hast, ist die Schaltfläche hervorgehoben. Ihr Tooltip sagt *Bearbeiten (E). Dieses Foto ist bearbeitet*. In den Rastern gibt es keine Markierung für bearbeitete Fotos: Sie zeigen das bearbeitete Bild.
 
@@ -103,12 +103,12 @@ Wenn du ein bearbeitetes Foto mit den Dreh-Befehlen in der Fotoansicht drehst, d
 
 ## Downloads und Teilen {#downloads-and-sharing}
 
-Bei einem Foto, das du bearbeitet hast, haben das **⋮** (*Weitere Aktionen*) der Fotoansicht und die Schaltfläche **Herunterladen** auf der [Seite](./viewing-photos.md#photo-page) des Fotos zwei Downloads:
+Bei einem Foto, das du bearbeitet hast, haben das **⋮** (*Weitere Aktionen*) der Fotoansicht und die Schaltfläche **Herunterladen** auf der [Seite](./photo-details.md#photo-page) des Fotos zwei Downloads:
 
 - **Bearbeitete Fassung herunterladen**: das bearbeitete Bild in voller Größe, als JPEG, benannt nach dem Original mit angehängtem `-edited`. Es ist verfügbar, sobald der Server es erstellt hat.
 - **Original herunterladen**: deine unveränderte Originaldatei.
 
-**Herunterladen** bei einer Auswahl in einem Raster gibt dir die Originaldateien, wie unter [Fotos herunterladen](./viewing-photos.md#downloading-photos) beschrieben.
+**Herunterladen** bei einer Auswahl in einem Raster gibt dir die Originaldateien, wie unter [Fotos herunterladen](./photo-viewer.md#downloading-photos) beschrieben.
 
 Alle anderen bekommen immer nur das bearbeitete Bild: Benutzer, mit denen du das Foto oder ein Album teilst, Mitglieder eines Albums, Personen, mit denen du [deine ganze Bibliothek teilst](./sharing.md#sharing-your-whole-library), und Besucher eines öffentlichen Links. Das gilt auch dann, wenn du ihnen erlaubst, Originaldateien herunterzuladen. Es gilt auch, solange das Bild in voller Größe noch erstellt wird. Dann bekommen sie die kleinere Version. Das bearbeitete Bild enthält keine Metadaten aus der Originaldatei, zum Beispiel nicht die GPS-Position.
 
@@ -139,6 +139,7 @@ Wenn ein Scan feststellt, dass die Datei eines bearbeiteten Fotos auf dem Datent
 - Keine lokalen Anpassungen: keine Pinsel, keine Masken, kein Retuschieren und keine Rote-Augen-Entfernung. Jeder Regler wirkt auf das ganze Foto.
 - Videos können nicht bearbeitet werden.
 - Die [Mobile-App](./mobile/index.md) zeigt bearbeitete Fotos, hat aber noch keinen Editor.
+- <Since version="1.9.0" /> Die [Desktop-App](./desktop/photo-editor.md) hat denselben Editor für die Dateien auf deinem Computer. Ihre Bearbeitungen bleiben dort.
 - Während du bearbeitest, ist die Vorschau eine kleinere Version des Fotos (bis zu 2560 Pixel an der langen Seite). Das gespeicherte Foto wird in voller Größe erstellt. Deshalb können sehr feine Details, etwa die Wirkung von Schärfen oder Rauschminderung, etwas anders aussehen.
 - Der Editor braucht WebGL 2 im Browser (siehe [Welche Fotos du bearbeiten kannst](#which-photos-you-can-edit)).
 

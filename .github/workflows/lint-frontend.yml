@@ -7,6 +7,7 @@ on:
       - 'apps/frontend/**'
       # The frontend compiles the shared API client from source.
       - 'packages/api-client/**'
+      - 'packages/photo-editor/**'
       - 'scripts/check-shared-deps*.mjs'
       # src/i18n.tags.test.ts keeps src/locales/en/tags.json in step with it.
       - 'apps/backend/service/tags/tags.txt'
@@ -21,6 +22,7 @@ on:
       - 'apps/frontend/**'
       # The frontend compiles the shared API client from source.
       - 'packages/api-client/**'
+      - 'packages/photo-editor/**'
       - 'scripts/check-shared-deps*.mjs'
       # src/i18n.tags.test.ts keeps src/locales/en/tags.json in step with it.
       - 'apps/backend/service/tags/tags.txt'
@@ -33,14 +35,15 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  test-and-build:
+  lint-and-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: apps/frontend
@@ -55,11 +58,13 @@ jobs:
         working-directory: .
         shell: bash
         run: npm install -g "bun@$(cat .bun-version)"
-      - uses: actions/cache@v6
+      - name: restore the Bun cache
+        id: bun-cache
+        uses: actions/cache/restore@v6
         with:
           path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('apps/frontend/bun.lock', 'apps/frontend/e2e/bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-
+          key: bun-frontend-${{ runner.os }}-${{ hashFiles('apps/frontend/bun.lock', 'apps/frontend/e2e/bun.lock') }}
+          restore-keys: bun-frontend-${{ runner.os }}-
       # packages/api-client's peer ranges against the zod, React and React Query
       # this app and the mobile app install (no install needed). api-client.yml
       # runs the same check.
@@ -78,6 +83,12 @@ jobs:
         run: bun install --cwd e2e --frozen-lockfile
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+      - name: save the Bun cache
+        if: github.event_name == 'push' && steps.bun-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ steps.bun-cache.outputs.cache-primary-key }}
       - name: lint
         run: bun run lint:error
       # Unused dependencies, files and exports (knip.json). Zero findings; knip is pinned in package.json.
@@ -90,7 +101,32 @@ jobs:
         run: |
           bun x playwright install --with-deps --only-shell chromium
           bun run screens:unit
-      - name: test
-        run: bun run test
       - name: build
         run: bun run build
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/frontend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: apps/frontend/.nvmrc
+      - name: install bun
+        working-directory: .
+        shell: bash
+        run: npm install -g "bun@$(cat .bun-version)"
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-frontend-${{ runner.os }}-${{ hashFiles('apps/frontend/bun.lock', 'apps/frontend/e2e/bun.lock') }}
+          restore-keys: bun-frontend-${{ runner.os }}-
+      - name: install dependencies
+        run: bun install --frozen-lockfile
+      - name: test
+        run: bun run test

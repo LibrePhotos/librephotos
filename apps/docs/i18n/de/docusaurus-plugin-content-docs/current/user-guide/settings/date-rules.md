@@ -21,7 +21,16 @@ Kann eine Regel die Zeit nicht holen (zum Beispiel weil der Wert des EXIF-Tags n
 ### Datumsangaben, die du von Hand festlegst {#dates-you-set-by-hand}
 
 Ein Datum, das du von Hand im Infobereich eines Fotos festlegst oder für viele Fotos auf einmal mit
-[Datum und Uhrzeit ändern…](../viewing-photos.md#changing-the-date-of-many-photos), ist keine Regel: Es gewinnt immer gegen jede Regel der Liste, bei jedem Scan und jedem erneuten Scan, egal wie du deine Regeln ordnest oder bearbeitest. Der Infobereich sagt **Von dir festgelegt** unter so einem Datum. Um das Foto wieder den Regeln zu überlassen, öffne es, bearbeite sein Datum und klicke auf **Zeitstempel entfernen**. Dann entscheiden wieder die Regeln über sein Datum, das Foto behält also ein Datum, das aus seiner Datei gelesen wird, wenn es eins hat. <Since version="1.4.0" /> Bis Version 1.3.0 galt ein von Hand festgelegtes Datum nur über eine Regel namens *Vom Benutzer festgelegter Zeitstempel*. Es hielt nicht mehr, sobald diese Regel gelöscht oder unter eine andere verschoben wurde. Diese Regel ist nach dem Update aus jeder gespeicherten Liste verschwunden.
+[Datum und Uhrzeit ändern…](../photo-details.md#changing-the-date-of-many-photos), ist keine Regel: Es gewinnt immer gegen jede Regel der Liste, bei jedem Scan und jedem erneuten Scan, egal wie du deine Regeln ordnest oder bearbeitest. Der Infobereich sagt **Von dir festgelegt** unter so einem Datum. Um das Foto wieder den Regeln zu überlassen, öffne es, bearbeite sein Datum und klicke auf **Zeitstempel entfernen**. Dann entscheiden wieder die Regeln über sein Datum, das Foto behält also ein Datum, das aus seiner Datei gelesen wird, wenn es eins hat. <Since version="1.4.0" /> Bis Version 1.3.0 galt ein von Hand festgelegtes Datum nur über eine Regel namens *Vom Benutzer festgelegter Zeitstempel*. Es hielt nicht mehr, sobald diese Regel gelöscht oder unter eine andere verschoben wurde. Diese Regel ist nach dem Update aus jeder gespeicherten Liste verschwunden.
+
+### Fotos ohne Datum {#photos-without-a-date}
+
+<Since version="1.9.0" /> Bei einem Scan oder einem Screenshot steht oft nirgends, wann er entstanden ist. Die letzte Standardregel, "File modified time in user default timezone" (Änderungszeit der Datei in der Standardzeitzone des Benutzers, ID 7), datiert ihn dann nach dem Zeitpunkt, an dem seine Datei zuletzt geändert wurde, in deiner Zeitzone. So erscheint er an einem wahrscheinlichen Tag in der Zeitleiste statt unter **Ohne Zeitstempel**. Jedes bessere Datum gewinnt gegen sie: ein Datum in der Datei oder in ihrem Namen und ein Datum, das du festlegst.
+
+- Der Tag bleibt, wenn LibrePhotos oder ein anderes Programm später in die Datei schreibt: Ein erneuter Scan und das erneute Anwenden der Regeln behalten die frühere der beiden Zeiten.
+- Ein Foto, das du im Browser hochlädst, wird nach der Zeit datiert, die dein Computer für die Datei hat, nicht nach der Zeit des Uploads, solange eine Regel in deiner Liste die Zeit der Datei liest.
+- Konten, die 1.8.0 oder älter angelegt hat, behalten ihre Liste. Um die Regel dort zu bekommen, klicke auf **Regel hinzufügen** und wähle sie, oder auf **Auf Standard zurücksetzen**, und [wende die Regeln an](#applying-the-rules).
+- Willst du solche Fotos ohne Datum behalten, lösche die Regel aus deiner Liste.
 
 ### Die Zeitzone herausfinden {#figuring-out-the-timezone}
 
@@ -36,6 +45,8 @@ In manchen Fällen ist bekannt, dass die Ortszeit, die die Regel holen würde, n
 - "user_default" - die **Zeitzone** in deinen Benutzereinstellungen. Mehrere der eingebauten Regeln verlassen sich darauf, darunter "Video creation datetime in user default timezone" (Erstellungszeit des Videos in der Standardzeitzone des Benutzers)
 - "server_local" - die lokale Zeitzone des Rechners, auf dem LibrePhotos läuft (in Docker ist das normalerweise UTC, solange du für den Container kein `TZ` setzt)
 - "name:&lt;timezone_name&gt;" - die Zeitzone mit dem Namen &lt;timezone_name&gt;, z. B. "name:Europe/Berlin"
+
+<Since version="1.9.0" /> Die Windows-App konnte bis 1.8.0 die Zeitzonen in einem Unterordner nicht laden (`America/Argentina/Cordoba`, `America/Indiana/Knox`, `America/Kentucky/Louisville`, `America/North_Dakota/Center`). Ein Foto, das in einer davon datiert wird, über seine GPS-Position, deine Standardzeitzone oder eine Regel, die die Zone nennt, wurde deshalb mit "No time zone found with key ..." nicht importiert. Die Datei bekommt kein Datum in einer anderen Zone; nach dem Update liest der nächste Scan sie erneut und datiert sie in ihrer eigenen Zone.
 
 Die vordefinierten Regeln verwenden "utc" für "source_tz" und "gps_timezonefinder" oder "user_default" für "report_tz". <Since version="1.5.0" /> Eine Regel, die du selbst schreibst (siehe [Eigene Regeln schreiben](#writing-your-own-rules)), kann auch in eine Zeitzone umrechnen, die du wählst. "server_local" funktioniert nur in einer Regelliste, die über die API gespeichert wurde (die `datetime_rules` deines Benutzers). Bis 1.4.0 konnte die Einstellungsseite eine Regel überhaupt nicht ändern.
 
@@ -57,7 +68,7 @@ Sobald eine Regel erfolgreich ist, speichert LibrePhotos die **Ortszeit, die die
 
 Das ist Absicht. Ein Foto, das um 14:00 Uhr in Tokio aufgenommen wurde, und eines, das um 14:00 Uhr in Berlin aufgenommen wurde, werden beide mit 14:00 Uhr angezeigt, weil das die Zeit ist, zu der jedes tatsächlich aufgenommen wurde. LibrePhotos rechnet deine Bibliothek **nicht** in die Zeitzone um, in der du gerade stöberst. Täte es das, würde sich jedes Foto verschieben, sobald du reist, und Fotos aus einem Urlaub im Ausland würden nicht mehr zu dem Tag passen, an den du dich erinnerst.
 
-<Since version="1.5.0" /> Neben der Ortszeit speichert LibrePhotos ihren UTC-Versatz, wenn die Regel, die sie gelesen hat, einen kennt: der Versatz, der nach der Zeit steht (`2024:04:03 03:00:00-07:00`), sonst das Versatz-Tag, das zum Datums-Tag gehört (`EXIF:OffsetTimeOriginal` für `EXIF:DateTimeOriginal` und `XMP:DateCreated`, `EXIF:OffsetTime` für `EXIF:ModifyDate`), oder bei einer Regel, die eine UTC-Zeit umrechnet, der Versatz der Zeitzone, in die sie umgerechnet hat, an diesem Tag. Der Infobereich zeigt ihn nach der Zeit, zum Beispiel „Sonntag, 23:30 (UTC-07:00)“. Ein Datum, das aus einem Dateinamen oder aus der Änderungszeit einer Datei gelesen wurde, und ein Datum, das du von Hand festgelegt hast, haben keinen Versatz. Fotos, die schon in deiner Bibliothek sind, bekommen ihn mit [Datumsregeln auf vorhandene Fotos anwenden](#applying-the-rules) oder mit **Erneut scannen**.
+<Since version="1.5.0" /> Neben der Ortszeit speichert LibrePhotos ihren UTC-Versatz, wenn die Regel, die sie gelesen hat, einen kennt: der Versatz, der nach der Zeit steht (`2024:04:03 03:00:00-07:00`), sonst das Versatz-Tag, das zum Datums-Tag gehört (`EXIF:OffsetTimeOriginal` für `EXIF:DateTimeOriginal` und `XMP:DateCreated`, `EXIF:OffsetTime` für `EXIF:ModifyDate`), oder bei einer Regel, die eine UTC-Zeit umrechnet, der Versatz der Zeitzone, in die sie umgerechnet hat, an diesem Tag. Der Infobereich zeigt ihn nach der Zeit, zum Beispiel „Sonntag, 23:30 (UTC-07:00)“. Ein Datum, das aus einem Dateinamen gelesen wurde, und ein Datum, das du von Hand festgelegt hast, haben keinen Versatz. Fotos, die schon in deiner Bibliothek sind, bekommen ihn mit [Datumsregeln auf vorhandene Fotos anwenden](#applying-the-rules) oder mit **Erneut scannen**.
 
 :::note
 Intern wird die Ortszeit vor dem Speichern als UTC gekennzeichnet. Das ist ein internes Speicherdetail und keine Aussage, dass das Foto in UTC aufgenommen wurde. Es hält die Uhrzeit, wie die Uhr sie zeigte, für jeden Betrachter stabil. Wenn du die Datenbank direkt abfragst, lies die Zeitstempel so, wie sie sind, und rechne sie nicht um.
@@ -106,7 +117,7 @@ Zurzeit werden diese Regeltypen unterstützt:
 
 ### Optionale Regeln hinzufügen {#adding-optional-rules}
 
-Um eine neue Regel hinzuzufügen, gehe in die Einstellungen und dort zu den Regeln für das Lesen von Datum und Uhrzeit. Klicke auf die Schaltfläche **Regel hinzufügen**. Jetzt kannst du optionale Regeln hinzufügen, zum Beispiel die Änderungs- oder Erstellungszeit der Datei zu verwenden.
+Um eine neue Regel hinzuzufügen, gehe in die Einstellungen und dort zu den Regeln für das Lesen von Datum und Uhrzeit. Klicke auf die Schaltfläche **Regel hinzufügen**. Jetzt kannst du optionale Regeln hinzufügen, zum Beispiel die Erstellungszeit der Datei zu verwenden.
 
 Um eine Regel wieder zu entfernen, klicke auf das X (**Regel löschen**) am rechten Ende ihrer Zeile. Die Schaltfläche **Auf Standard zurücksetzen** neben **Regel hinzufügen** stellt die Liste auf die Regeln zurück, die LibrePhotos mitbringt. Sie ist ausgegraut, solange deine Liste schon den Standardregeln in ihrer Standardreihenfolge entspricht.
 

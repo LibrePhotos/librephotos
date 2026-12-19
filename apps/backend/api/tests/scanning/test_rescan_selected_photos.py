@@ -274,7 +274,7 @@ def recorded_tasks() -> Iterator[TaskRecorder]:
     recorder = TaskRecorder([])
     with (
         patch("api.jobs.store.add", recorder),
-        patch("api.runtime.ml_models.do_all_models_exist", return_value=True),
+        patch("api.runtime.ml_models._model_target_exists", return_value=True),
     ):
         yield recorder
 

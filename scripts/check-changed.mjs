@@ -38,20 +38,23 @@ const WEB_STATIC = [
 ];
 
 const SOURCE = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
+const WEB_PATHS = ["apps/frontend/", "packages/api-client/", "packages/photo-editor/"];
+const inWeb = (path) => WEB_PATHS.some((prefix) => path.startsWith(prefix));
 
 const AFFECTED_TESTS = ["bun", "test", "--parallel", "--pass-with-no-tests"];
 
 function webTests(paths, full, base) {
   if (full) return [["bun", "run", "test"]];
-  const sources = paths.filter((path) => SOURCE.test(path) && (path.startsWith("apps/frontend/") || path.startsWith("packages/api-client/")));
+  const sources = paths.filter((path) => SOURCE.test(path) && inWeb(path));
   if (!sources.length) return [];
   const apiClient = sources.some((path) => path.startsWith("packages/api-client/"));
   return [
-    [...AFFECTED_TESTS, `--changed=${base}`],
+    [...AFFECTED_TESTS, `--changed=${base}`, "./", "../../packages/photo-editor/src"],
     ...(apiClient ? [[...AFFECTED_TESTS, "--environment=node", `--changed=${base}`, "../../packages/api-client/src"]] : []),
   ];
 }
 
+const SHARED_WHATS_NEW = "apps/frontend/src/components/whatsnew/";
 const touches = (paths, prefix) => paths.some((path) => path.startsWith(prefix));
 
 const workspace = (name, ...scripts) => scripts.map((script) => ["npm", "run", script, "--workspace", name]);
@@ -60,7 +63,7 @@ export const AREAS = [
   { name: "backend", match: (path) => path.startsWith("apps/backend/"), cwd: "apps/backend", commands: BACKEND_STATIC, tests: true },
   {
     name: "web",
-    match: (path) => path.startsWith("apps/frontend/") || path.startsWith("packages/api-client/"),
+    match: inWeb,
     cwd: "apps/frontend",
     commands: (paths, full, base) => [...WEB_STATIC, ...webTests(paths, full, base)],
   },
@@ -72,9 +75,14 @@ export const AREAS = [
   },
   {
     name: "mobile",
-    match: (path) => path.startsWith("apps/mobile/") || path.startsWith("packages/api-client/") || path.startsWith("packages/local-db/"),
+    match: (path) =>
+      path.startsWith("apps/mobile/") ||
+      path.startsWith(SHARED_WHATS_NEW) ||
+      path.startsWith("packages/api-client/") ||
+      path.startsWith("packages/local-db/"),
     cwd: ".",
-    commands: (paths, full) => workspace("apps/mobile", full || touches(paths, "apps/mobile/") ? "check" : "typecheck"),
+    commands: (paths, full) =>
+      workspace("apps/mobile", full || touches(paths, "apps/mobile/") || touches(paths, SHARED_WHATS_NEW) ? "check" : "typecheck"),
   },
   { name: "local-db", match: (path) => path.startsWith("packages/local-db/"), cwd: ".", commands: workspace("packages/local-db", "typecheck", "lint", "test", "db:check") },
   {

@@ -3,7 +3,7 @@
  */
 import { sql } from "drizzle-orm";
 import { createTestDb, insertLocalAlbum, insertLocalAsset, type TestDb } from "@librephotos/local-db/testing";
-import { enqueueBackups, nextEligible } from "@librephotos/local-db";
+import { ACCESS_LOST, ACCESS_LOST_RETRY_MS, enqueueBackups, nextEligible } from "@librephotos/local-db";
 import { ApiError, ForeignAnswerError, markNetworkFailure } from "@librephotos/api-client";
 import { runUploadItem, runUploadQueue, SERVER_UNREACHABLE } from "../worker";
 import { evaluateGate, makeUploadGate, type DeviceProbe } from "../gate";
@@ -477,5 +477,71 @@ describe("an upload that fails while the server cannot be reached (#3277)", () =
 
     expect(result).toEqual({ uploaded: false, skipped: false, failed: false, gated: SERVER_UNREACHABLE });
     expect(await queueRow("a1")).toMatchObject({ state: "pending", attempts: 0 });
+  });
+});
+
+describe("a photo the app can no longer read after access was narrowed to selected photos", () => {
+  let t: TestDb;
+  beforeEach(() => (t = createTestDb()));
+  afterEach(() => t.close());
+
+  const row = (id: string) =>
+    t.db.get<{ state: string; attempts: number; last_error: string | null; next_attempt_at: number | null }>(
+      sql`SELECT state, attempts, last_error, next_attempt_at FROM upload_queue WHERE asset_id = ${id}`
+    );
+
+  it("waits without an attempt and says why", async () => {
+    await seedQueued(t, "a1", "h1");
+    await enqueueBackups(t.db);
+    const transport = new FakeTransport();
+    transport.failUploadFor.add("a1");
+
+    const res = await runUploadItem(t.db, "a1", {
+      userId: 1,
+      transport,
+      mediaAccess: async () => "limited",
+      now: () => 1_000,
+    });
+
+    expect(res).toMatchObject({ failed: false, waitsForAccess: true });
+    expect(await row("a1")).toEqual({
+      state: "pending",
+      attempts: 0,
+      last_error: ACCESS_LOST,
+      next_attempt_at: 1_000 + ACCESS_LOST_RETRY_MS,
+    });
+  });
+
+  it("waits when it cannot read a photo it has to hash first", async () => {
+    await seedDeferred(t, "v1");
+    await enqueueBackups(t.db);
+
+    const res = await runUploadItem(t.db, "v1", {
+      userId: 1,
+      transport: new FakeTransport(),
+      materialize: async () => null,
+      mediaAccess: async () => "limited",
+      now: () => 1_000,
+    });
+
+    expect(res.waitsForAccess).toBe(true);
+    expect((await row("v1"))?.state).toBe("pending");
+  });
+
+  it("still fails while the app can read every photo", async () => {
+    await seedQueued(t, "a1", "h1");
+    await enqueueBackups(t.db);
+    const transport = new FakeTransport();
+    transport.failUploadFor.add("a1");
+
+    const res = await runUploadItem(t.db, "a1", {
+      userId: 1,
+      transport,
+      mediaAccess: async () => "all",
+      now: () => 1_000,
+    });
+
+    expect(res.failed).toBe(true);
+    expect((await row("a1"))?.state).toBe("failed");
   });
 });

@@ -1,0 +1,58 @@
+{
+  "version.label": {
+    "message": "Next",
+    "description": "The label for version current"
+  },
+  "sidebar.userguide.category.Install and update": {
+    "message": "Installer et mettre à jour",
+    "description": "The label for category 'Install and update' in sidebar 'userguide'"
+  },
+  "sidebar.userguide.category.Start here": {
+    "message": "Commencer ici",
+    "description": "The label for category 'Start here' in sidebar 'userguide'"
+  },
+  "sidebar.userguide.category.Look and find": {
+    "message": "Regarder et retrouver",
+    "description": "The label for category 'Look and find' in sidebar 'userguide'"
+  },
+  "sidebar.userguide.category.Edit and organize": {
+    "message": "Modifier et organiser",
+    "description": "The label for category 'Edit and organize' in sidebar 'userguide'"
+  },
+  "sidebar.userguide.category.Share": {
+    "message": "Partager",
+    "description": "The label for category 'Share' in sidebar 'userguide'"
+  },
+  "sidebar.userguide.category.Your photo folder": {
+    "message": "Votre dossier de photos",
+    "description": "The label for category 'Your photo folder' in sidebar 'userguide'"
+  },
+  "sidebar.userguide.category.Viewer and phone apps": {
+    "message": "Viewer et applications mobiles",
+    "description": "The label for category 'Viewer and phone apps' in sidebar 'userguide'"
+  },
+  "sidebar.userguide.category.LibrePhotos Viewer": {
+    "message": "LibrePhotos Viewer",
+    "description": "The label for category 'LibrePhotos Viewer' in sidebar 'userguide'"
+  },
+  "sidebar.userguide.category.Phone apps": {
+    "message": "Applications mobiles",
+    "description": "The label for category 'Phone apps' in sidebar 'userguide'"
+  },
+  "sidebar.userguide.category.For administrators": {
+    "message": "Pour les administrateurs",
+    "description": "The label for category 'For administrators' in sidebar 'userguide'"
+  },
+  "sidebar.userguide.category.Docker": {
+    "message": "Docker",
+    "description": "The label for category 'Docker' in sidebar 'userguide'"
+  },
+  "sidebar.userguide.category.Environment variables": {
+    "message": "Variables d’environnement",
+    "description": "The label for category 'Environment variables' in sidebar 'userguide'"
+  },
+  "sidebar.userguide.category.Reference": {
+    "message": "Référence",
+    "description": "The label for category 'Reference' in sidebar 'userguide'"
+  }
+}

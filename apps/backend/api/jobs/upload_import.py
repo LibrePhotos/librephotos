@@ -50,7 +50,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from functools import partial
+from functools import cache, partial
 from typing import Any
 from uuid import UUID
 
@@ -71,6 +71,7 @@ from api.directory_watcher.utils import (
     update_job_result,
 )
 from api.faces.photo_faces import extract_faces
+from api.faces.recognition import FaceModelMissingError
 from api.geocode.photo_location import geolocate_photo
 from api.jobs.queue import held_job_ids, tasks_are_waiting
 from api.jobs.upload_followups import request_upload_followups
@@ -381,13 +382,21 @@ class UploadOutcome:
         }
 
 
+@cache
+def _warn_face_model_missing(job_id: str, error: str) -> None:
+    logger.warning("job %s: the faces of its uploads are not read: %s", job_id, error)
+
+
 def run_upload_steps(upload: UploadedPhoto) -> UploadOutcome:
     """Run ``UPLOAD_STEPS`` on one upload, every one even after a failure."""
     outcome = UploadOutcome(str(upload.photo.pk), upload.path)
     for stage, step in UPLOAD_STEPS:
         try:
             step(upload)
-        except render.UNREADABLE_MEDIA as error:
+        except FaceModelMissingError as error:
+            _warn_face_model_missing(upload.job_id, str(error))
+            outcome.fail(stage, error)
+        except render.WARNED_MEDIA_FAILURES as error:
             logger.warning(
                 "job %s: step %s failed for photo %s: %s",
                 upload.job_id,

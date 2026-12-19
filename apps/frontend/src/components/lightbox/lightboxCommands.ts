@@ -1,3 +1,4 @@
+import type { ColorLabel, Pick } from "@librephotos/api-client";
 import { createContext, useContext } from "react";
 
 /**
@@ -10,6 +11,8 @@ type LightboxCommandArgs = {
   favorite: [];
   /** A 0-5 star rating, in stars mode. */
   rate: [rating: number];
+  colorLabel: [label: ColorLabel];
+  pick: [pick: Pick];
   hide: [];
   archive: [];
   public: [];
@@ -36,6 +39,8 @@ export function createLightboxCommands(): LightboxCommands {
   const handlers: { [C in LightboxCommand]: Set<LightboxCommandHandler<C>> } = {
     favorite: new Set(),
     rate: new Set(),
+    colorLabel: new Set(),
+    pick: new Set(),
     hide: new Set(),
     archive: new Set(),
     public: new Set(),

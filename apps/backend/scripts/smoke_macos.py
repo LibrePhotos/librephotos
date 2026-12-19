@@ -13,7 +13,7 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -70,12 +70,14 @@ from smoke_standalone import (
 
 from api.runtime.sidecars import SERVICES
 from librephotos import login_item, release_layout
+from librephotos import self_install as self_installation
 from librephotos.standalone import CONSOLE_LOG_NAME, PREVIOUS_CONSOLE_LOG_NAME
 from librephotos.web_port import OTHER_PORTS
 
 LAYOUT = release_layout.MACOS_ARM64
 APPLICATIONS = Path("/Applications")
 APP = APPLICATIONS / release_layout.APP_BUNDLE
+VOLUME = Path("/Volumes") / release_layout.APP_NAME
 ROLLBACK = APP.with_name(APP.name + "-old")
 PORT = 8000
 URL = f"http://127.0.0.1:{PORT}/"
@@ -91,6 +93,7 @@ FINDER_SECONDS = 3.0
 WINDOW_SECONDS = 15.0
 NORMAL_WINDOW_LAYER = 0
 SCENARIOS = (
+    "self-install",
     "fresh",
     "update",
     "autostart",
@@ -475,6 +478,120 @@ def fresh_install(context: Context) -> None:
     check(not agent_path().exists(), "the login item is on although nobody chose it")
 
 
+def attach_like_finder(dmg: Path) -> Path:
+    run_tool(["hdiutil", "attach", "-autoopen", dmg])
+    app = VOLUME / release_layout.APP_BUNDLE
+    check(app.is_dir(), f"no {app}")
+    return app
+
+
+def finder_windows() -> list[dict[str, object]]:
+    return [
+        window
+        for window in windows_of(
+            {
+                process.pid
+                for process in psutil.process_iter(["name"])
+                if process.info.get("name") == "Finder"
+            }
+        )
+        if window.get("kCGWindowName") == release_layout.APP_NAME
+    ]
+
+
+def show_disk_image(context: Context) -> None:
+    run_tool(["/usr/bin/open", VOLUME], timeout=60)
+    time.sleep(FINDER_SECONDS * 3)
+    screenshot(context, "disk-image-desktop")
+    for window in finder_windows():
+        step(f"the disk image's window: {window.get('kCGWindowBounds')}")
+        picture_of_window(context, window, "disk-image")
+
+
+def is_quarantined(app: Path) -> bool:
+    return self_installation.QUARANTINE in run_tool(["xattr", "-r", app], timeout=300)
+
+
+def check_the_copy_drops_the_quarantine(context: Context, app: Path) -> None:
+    marked = context.work / "marked" / app.name
+    copied = context.work / "copied" / app.name
+    run_tool(["ditto", app, marked])
+    mark = "0081;00000000;Safari;"
+    run_tool(["xattr", "-rw", self_installation.QUARANTINE, mark, marked], timeout=300)
+    check(is_quarantined(marked), "the mark of a download was not set")
+    self_installation.copy_checked(marked, copied)
+    check(not is_quarantined(copied), "the copy kept the mark of a download")
+    for folder in (marked.parent, copied.parent):
+        shutil.rmtree(folder)
+
+
+def questions() -> list[psutil.Process]:
+    return [
+        process
+        for process in psutil.process_iter(["name"])
+        if process.info.get("name") == "osascript"
+    ]
+
+
+def press_return() -> bool:
+    script = 'tell application "System Events" to key code 36'
+    try:
+        run_tool(["osascript", "-e", script], timeout=30)
+        wait_until(lambda: not questions(), 15, "the question to go away")
+    except (SmokeError, subprocess.SubprocessError) as error:
+        step(f"this runner cannot press a key: {error}")
+        return False
+    return True
+
+
+def answer_the_question(context: Context, app: Path) -> None:
+    run_tool(["/usr/bin/open", "-a", app], timeout=60)
+    wait_until(questions, 60, "the question whether to install LibrePhotos")
+    time.sleep(FINDER_SECONDS)
+    screenshot(context, "install-question")
+    check(not APP.exists(), "it was installed before anybody agreed")
+    if press_return():
+        return
+    for process in app_processes(app) + questions():
+        with contextlib.suppress(psutil.Error):
+            process.kill()
+    step("installing with the command instead")
+    step(run_tool([launcher(app), "install"], timeout=900).strip())
+
+
+def self_install(context: Context) -> None:
+    check(context.versioned_dmg is not None, "no disk image to open")
+    dmg = context.versioned_dmg or context.dmg
+    check(not APP.exists(), f"{APP} exists already: this is not a fresh Mac")
+    app = attach_like_finder(dmg)
+    check_the_copy_drops_the_quarantine(context, app)
+    show_disk_image(context)
+    step("opening the app on the disk image instead of dragging it")
+    answer_the_question(context, app)
+    wait_until(roots, 300, f"{APP} to start")
+    wait_until(lambda: not VOLUME.exists(), 120, "the disk image to be ejected")
+    wait_ready(context)
+    check_root_started_by_launch_services()
+    codesign_verify(APP)
+    check(release_version(APP) == VERSION, f"{APP} is not {VERSION}")
+    check(
+        not APP.with_name(f"{APP.name}-installing").exists(),
+        "the unfinished copy is left",
+    )
+    (root,) = roots()
+    step("opening the app on the disk image again: the installed one answers")
+    app = attach_like_finder(dmg)
+    run_tool(["/usr/bin/open", "-n", "-a", app], timeout=60)
+    wait_until(lambda: not VOLUME.exists(), 120, "the disk image to be ejected again")
+    check(not questions(), "it asked again although LibrePhotos is installed")
+    wait_until(lambda: roots() == [root], 60, "only the installed copy to run")
+    screenshot(context, "installed")
+    script = APP / "Contents" / "Resources" / "uninstall.sh"
+    step(run_tool([script, "--delete-data"], timeout=300).strip())
+    check(not APP.exists(), f"{APP} is still there")
+    check(not data_folder().exists(), f"{data_folder()} is still there")
+
+
 def update_log() -> str:
     try:
         return (data_folder() / "logs" / "update.log").read_text(encoding="utf-8")
@@ -709,10 +826,9 @@ def reopen(context: Context) -> None:
     click_after_the_login_item(context)
 
 
-def app_windows() -> list[dict[str, object]]:
+def windows_of(pids: Collection[int]) -> list[dict[str, object]]:
     import Quartz
 
-    pids = {process.pid for process in roots()}
     listed = Quartz.CGWindowListCopyWindowInfo(
         Quartz.kCGWindowListOptionAll, Quartz.kCGNullWindowID
     )
@@ -725,8 +841,12 @@ def app_windows() -> list[dict[str, object]]:
     ]
 
 
-def window_screenshot(context: Context, window: dict[str, object]) -> Path:
-    target = context.screenshots / "app-window.png"
+def app_windows() -> list[dict[str, object]]:
+    return windows_of({process.pid for process in roots()})
+
+
+def picture_of_window(context: Context, window: dict[str, object], name: str) -> Path:
+    target = context.screenshots / f"{name}.png"
     number = str(window["kCGWindowNumber"])
     run_tool(["screencapture", "-x", "-o", "-l", number, target], timeout=60)
     step(f"screenshot {target}")
@@ -747,7 +867,7 @@ def app_window(context: Context) -> None:
     )
     check(page_loads() > 0, "the window did not load LibrePhotos")
     step(f"browsers: {browsers()}")
-    window_screenshot(context, window)
+    picture_of_window(context, window, "app-window")
     screenshot(context, "app-window-desktop")
     (root,) = roots()
     click_again()
@@ -941,7 +1061,6 @@ def brew(*args: str) -> str:
     environment = {
         **os.environ,
         "HOMEBREW_NO_AUTO_UPDATE": "1",
-        "HOMEBREW_NO_INSTALL_FROM_API": "1",
         "HOMEBREW_NO_ANALYTICS": "1",
     }
     printable = " ".join(args)
@@ -986,6 +1105,7 @@ def cask(context: Context) -> None:
 
 
 RUNNERS: dict[str, Callable[[Context], None]] = {
+    "self-install": self_install,
     "fresh": fresh_install,
     "update": update_in_place,
     "autostart": autostart,

@@ -11,6 +11,7 @@ const TYPE_NAME_KEYS: Partial<Record<string, ParseKeys>> = {
   locations: "settings.writeexisting.types.locations",
   keywords: "settings.writeexisting.types.keywords",
   rights: "settings.writeexisting.types.rights",
+  labels: "settings.writeexisting.types.labels",
   face_tags: "settings.writeexisting.types.face_tags",
 };
 
@@ -22,6 +23,7 @@ const TYPE_LABEL_KEYS: Partial<Record<string, ParseKeys>> = {
   locations: "settings.writeexisting.typecounts.locations",
   keywords: "settings.writeexisting.typecounts.keywords",
   rights: "settings.writeexisting.typecounts.rights",
+  labels: "settings.writeexisting.typecounts.labels",
   face_tags: "settings.writeexisting.typecounts.face_tags",
 };
 

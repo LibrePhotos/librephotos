@@ -34,6 +34,15 @@ export function AppleIcon() {
   );
 }
 
+export function LinuxIcon() {
+  return (
+    <Icon>
+      <path d="M9 8.5V6.2a3 3 0 0 1 6 0v2.3c0 2 3 4.2 3 7.7 0 3-2.5 4.8-6 4.8s-6-1.8-6-4.8c0-3.5 3-5.7 3-7.7z" />
+      <path d="M10.8 7h.01M13.2 7h.01M10.7 9.2 12 10l1.3-.8M6.3 18 4 20.5h4M17.7 18l2.3 2.5h-4" />
+    </Icon>
+  );
+}
+
 export function ServerIcon() {
   return (
     <Icon>

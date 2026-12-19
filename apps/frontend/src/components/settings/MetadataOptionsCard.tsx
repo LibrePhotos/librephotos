@@ -3,16 +3,18 @@ import { Flex, Group, Radio, Select, Stack, Title } from "@mantine/core";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { useFetchTimezonesQuery } from "../../api_client/settings";
+import { useFormatLocale } from "../../hooks/useFormatLocale";
 import { listFields, WRITTEN_FIELDS, type WriteMode } from "./metadataWrite";
-import { SettingsCard } from "./SettingsCard";
+import { SettingsPart } from "./SettingsPart";
 import { SectionLink } from "./SettingsSection";
 import type { UserSettingsCardProps } from "./userSettingsCard";
 import { WriteExistingEditsRow } from "./WriteExistingEditsRow";
 
 /** "Write edits to files": each option says which edits it writes, from WRITTEN_FIELDS (#2281). */
 function WriteEditsChoice({ user, onChange }: UserSettingsCardProps) {
-  const { t, i18n } = useTranslation();
-  const fields = (mode: WriteMode) => listFields(WRITTEN_FIELDS[mode], t, i18n.language);
+  const { t } = useTranslation();
+  const locale = useFormatLocale();
+  const fields = (mode: WriteMode) => listFields(WRITTEN_FIELDS[mode], t, locale);
 
   return (
     <Radio.Group
@@ -49,8 +51,8 @@ export function MetadataOptionsCard({ user, saved, onChange }: MetadataOptionsCa
   const { data: timezoneList = [] } = useFetchTimezonesQuery();
 
   return (
-    <SettingsCard>
-      <Title order={4} mb={16}>
+    <SettingsPart>
+      <Title order={5} mb={16}>
         {t("usersettings.photos.files")}
         <SectionLink />
       </Title>
@@ -84,6 +86,6 @@ export function MetadataOptionsCard({ user, saved, onChange }: MetadataOptionsCa
           data={timezoneList}
         />
       </Flex>
-    </SettingsCard>
+    </SettingsPart>
   );
 }

@@ -3,7 +3,7 @@ export * from "./useDeleteUserMutation";
 export * from "./useFetchUserListQuery";
 export * from "./useFetchUserSelfDetailsQuery";
 export * from "./useManageUpdateUserMutation";
-export * from "./useSaveDefaultTimelineFilterMutation";
+export * from "./useSaveTimelineFilterMutation";
 export * from "./useSaveLastSeenReleaseMutation";
 export * from "./useSaveSupportPromptStateMutation";
 export * from "./useUpdateAvatarMutation";

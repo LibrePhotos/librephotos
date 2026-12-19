@@ -1,12 +1,15 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useTranslation } from "react-i18next";
 import type { People, Photo } from "@librephotos/api-client";
 import { BottomSheet, type SheetDetent } from "@/components/BottomSheet";
 import { useTheme } from "@/theme";
 import { formatFullDate } from "@/lib/format";
+import { useKeyboardHeight } from "@/hooks/use-keyboard-height";
 import type { LocalAssetSummary, PhotoAlbumRow, PhotoSummary } from "@librephotos/local-db";
 import { Note } from "./InfoPrimitives";
+import { CategoryBadge } from "./CategoryBadge";
+import { AlbumThreadSection } from "./AlbumThreadSection";
 import {
   AlbumsSection,
   CameraInfoSection,
@@ -21,6 +24,8 @@ import {
   TimestampRow,
   type TagsState,
 } from "./InfoSections";
+import { StackSection } from "./StackSection";
+import type { StackPhotoTarget } from "@/features/organize/useStackActions";
 
 /**
  * The viewer's info surface: a draggable bottom sheet standing in for the web
@@ -51,6 +56,8 @@ export type PhotoInfoSheetProps = {
   isOnline: boolean;
   mapsDisabled: boolean;
   onSaveCaption: (caption: string) => void;
+  captionSuggest?: { onPress: () => void; pending: boolean };
+  ownsPhoto: boolean;
   onEditTimestamp: () => void;
   onEditLocation: () => void;
   /** The photo's own tags, fetched online only (they are not mirrored). */
@@ -61,12 +68,20 @@ export type PhotoInfoSheetProps = {
   onRemoveFromAlbum: (album: PhotoAlbumRow) => void;
   onOpenAlbum: (album: PhotoAlbumRow) => void;
   onRenamePerson: (person: People) => void;
+  onReassignFace: (person: People) => void;
+  onRemoveFace: (person: People) => void;
   onOpenPerson: (name: string) => void;
   onReviewFaces: () => void;
   onHighlightFace: (faceId: number | null) => void;
   highlightedFace: number | null;
   onSearch: (term: string) => void;
   onOpenPhoto: (imageHash: string) => void;
+  canEditStacks: boolean;
+  stackBusy: boolean;
+  onOpenStack: (stackId: string) => void;
+  onSetStackCover: (target: StackPhotoTarget) => void;
+  onRemoveFromStack: (target: StackPhotoTarget) => void;
+  albumThread?: { albumId: number; photoId: string } | null;
 };
 
 export function PhotoInfoSheet(props: PhotoInfoSheetProps) {
@@ -74,6 +89,25 @@ export function PhotoInfoSheet(props: PhotoInfoSheetProps) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const [contentWidth, setContentWidth] = useState(width - 32);
+  const scrollRef = useRef<ScrollView>(null);
+  const composing = useRef(false);
+  const keyboardHeight = useKeyboardHeight();
+  const { onDetentChange } = props;
+
+  useEffect(() => {
+    if (keyboardHeight === 0) {
+      composing.current = false;
+      return;
+    }
+    if (!composing.current) return;
+    const frame = requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
+    return () => cancelAnimationFrame(frame);
+  }, [keyboardHeight]);
+
+  const onComposerFocus = useCallback(() => {
+    composing.current = true;
+    onDetentChange("full");
+  }, [onDetentChange]);
 
   const onLayout = useCallback(
     (event: { nativeEvent: { layout: { width: number } } }) => {
@@ -106,8 +140,10 @@ export function PhotoInfoSheet(props: PhotoInfoSheetProps) {
       onDetentChange={props.onDetentChange}
     >
       <ScrollView
+        ref={scrollRef}
         testID="viewer-detail-scroll"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 + keyboardHeight }}
         onLayout={onLayout}
       >
         {/* ---- header: identity, always available ---- */}
@@ -123,6 +159,7 @@ export function PhotoInfoSheet(props: PhotoInfoSheetProps) {
               {placeName}
             </Text>
           ) : null}
+          <CategoryBadge detail={props.detail} />
           {props.fromCache ? (
             <Note testID="viewer-from-cache" tone="offline" text={t("viewer.cachedDetails")} />
           ) : null}
@@ -157,8 +194,9 @@ export function PhotoInfoSheet(props: PhotoInfoSheetProps) {
             <CaptionSection
               detail={props.detail}
               photoKey={props.summary?.image_hash ?? null}
-              editable={!isLocalOnly}
+              editable={!isLocalOnly && props.ownsPhoto}
               onSave={props.onSaveCaption}
+              suggest={props.captionSuggest && { ...props.captionSuggest, isOnline: props.isOnline }}
             />
             <TagsSection
               state={props.tags}
@@ -174,8 +212,11 @@ export function PhotoInfoSheet(props: PhotoInfoSheetProps) {
               onHighlight={props.onHighlightFace}
               onOpenPerson={props.onOpenPerson}
               onRename={props.onRenamePerson}
+              onReassign={props.onReassignFace}
+              onRemoveFace={props.onRemoveFace}
               onReviewFaces={props.onReviewFaces}
               isCached={hasDetail}
+              isOnline={props.isOnline}
             />
             <LocationSection
               placeName={placeName}
@@ -202,6 +243,28 @@ export function PhotoInfoSheet(props: PhotoInfoSheetProps) {
               onOpen={props.onOpenPhoto}
               isCached={hasDetail}
             />
+            <StackSection
+              detail={props.detail}
+              isCached={hasDetail}
+              isOnline={props.isOnline}
+              canEdit={props.canEditStacks}
+              busy={props.stackBusy}
+              serverAddress={props.serverAddress}
+              headers={props.headers}
+              onOpenPhoto={props.onOpenPhoto}
+              onOpenStack={props.onOpenStack}
+              onSetCover={props.onSetStackCover}
+              onRemove={props.onRemoveFromStack}
+            />
+            {props.albumThread ? (
+              <AlbumThreadSection
+                key={`${props.albumThread.albumId}-${props.albumThread.photoId}`}
+                albumId={props.albumThread.albumId}
+                photoId={props.albumThread.photoId}
+                isOnline={props.isOnline}
+                onComposerFocus={onComposerFocus}
+              />
+            ) : null}
             <DeferredNote />
           </>
         )}

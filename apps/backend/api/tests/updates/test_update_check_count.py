@@ -41,6 +41,9 @@ def answering_after_stats_fails(
     UPDATE_CHECK_COUNT_ALLOWED=True,
 )
 class CountedCheckTest(TestCase):
+    def test_a_new_server_is_counted(self):
+        self.assertTrue(site_config.UPDATE_CHECK_COUNT)
+
     def test_asks_stats_with_the_id_version_and_install_type(self):
         session = session_answering()
         status = check_for_updates(session)
@@ -111,6 +114,35 @@ class CountedCheckTest(TestCase):
         session.get.assert_called_once()
         self.assertEqual(session.get.call_args.args, (RELEASES_URL,))
         self.assertEqual(site_config.UPDATE_CHECK_ID, "")
+
+
+@override_settings(
+    IMAGE_TAG="1.3.0",
+    INSTALL_TYPE="docker",
+    UPDATE_CHECK_ALLOWED=True,
+    UPDATE_CHECK_COUNT_ALLOWED=True,
+)
+class UncountedCheckTest(TestCase):
+    def assert_asks_github_only(self):
+        session = session_answering(RELEASES)
+        status = check_for_updates(session)
+        session.get.assert_called_once()
+        self.assertEqual(session.get.call_args.args, (RELEASES_URL,))
+        self.assertEqual(
+            session.get.call_args.kwargs["params"],
+            {"per_page": check.RELEASES_PER_PAGE},
+        )
+        self.assertEqual(site_config.UPDATE_CHECK_ID, "")
+        self.assertEqual(status["latest"], "1.5.0")
+
+    def test_the_switch_off_sends_no_id(self):
+        site_config.UPDATE_CHECK_COUNT = False
+        self.assert_asks_github_only()
+
+    @override_settings(UPDATE_CHECK_COUNT_ALLOWED=False)
+    def test_update_check_count_false_wins_over_the_switch(self):
+        site_config.UPDATE_CHECK_COUNT = True
+        self.assert_asks_github_only()
 
 
 class InstanceIdTest(TestCase):

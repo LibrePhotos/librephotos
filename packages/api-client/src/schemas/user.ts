@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ColorLabel, PickFilter } from "./photos";
 
 export const PublicPhotoSample = z.object({
   image_hash: z.string(),
@@ -19,6 +20,9 @@ export const PublicSharingDefaults = z.object({
 });
 export type PublicSharingDefaults = z.infer<typeof PublicSharingDefaults>;
 
+export const PhotoLabelsMode = z.enum(["auto", "on", "off"]);
+export type PhotoLabelsMode = z.infer<typeof PhotoLabelsMode>;
+
 /**
  * What the main timeline shows when its URL names no filter (issue #2130).
  * Every key is optional and an empty object shows everything. The server
@@ -31,6 +35,8 @@ export const TimelineFilterDefault = z
     hide_screenshots: z.boolean().optional().catch(undefined),
     hide_documents: z.boolean().optional().catch(undefined),
     favorites: z.boolean().optional().catch(undefined),
+    color_label: ColorLabel.optional().catch(undefined),
+    pick: PickFilter.optional().catch(undefined),
   })
   .catch({});
 export type TimelineFilterDefault = z.infer<typeof TimelineFilterDefault>;
@@ -88,6 +94,7 @@ export const User = z.object({
   stack_raw_jpeg: z.boolean().optional(),
   password: z.string().optional(),
   has_password: z.boolean().optional(),
+  shows_sharing: z.boolean().optional(),
   is_superuser: z.boolean().optional(),
   public_sharing: z.boolean(),
   // Unused since #2196 (see confidence_person).
@@ -131,6 +138,9 @@ export const User = z.object({
   // and the web app then shows no card, since it could not remember that it was closed.
   last_seen_release: z.string().optional(),
   show_whats_new: z.boolean().optional(),
+  show_memories_in_timeline: z.boolean().optional(),
+  photo_labels: PhotoLabelsMode.optional().catch(undefined),
+  shows_photo_labels: z.boolean().optional(),
   // The support prompts: whether this user saw the one-time thank-you dialog after their library was
   // processed, and the last year whose Rewind they saw (0 before the first). Optional: an older server
   // has neither, and the web app then shows neither, since it could not remember that it was closed.

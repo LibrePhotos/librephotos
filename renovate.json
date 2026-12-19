@@ -241,7 +241,7 @@
     },
     {
       "description": "packages/api-client's zod schemas and React Query hooks run inside both apps, on each app's copy, so zod and React Query move in one PR across the web app, the mobile app, the package and the root workspace pin; scripts/check-shared-deps.mjs (run by lint-frontend.yml and api-client.yml) fails while a consumer is outside the package's peer range or the apps' zod majors differ. React is left out: the Expo SDK pins the mobile app's React (rule above).",
-      "matchFileNames": ["apps/frontend/package.json", "apps/mobile/package.json", "packages/api-client/package.json", "package.json"],
+      "matchFileNames": ["apps/frontend/package.json", "apps/mobile/package.json", "packages/api-client/package.json", "packages/photo-editor/package.json", "package.json"],
       "matchPackageNames": ["zod", "@tanstack/react-query"],
       "groupName": "shared client runtime",
       "addLabels": ["frontend", "mobile"]
@@ -274,12 +274,13 @@
       "allowedVersions": "/^23\\./"
     },
     {
-      "description": "Every stage of the backend base image starts FROM wolfi-base:latest pinned by digest, so a digest update rebuilds the base from scratch (Mesa included, about an hour per architecture in image-backend-check). Its own pull request, never automerged, refreshed once a week.",
+      "description": "Every stage of the backend base image starts FROM wolfi-base:latest pinned by digest, so a digest update rebuilds the base from scratch (Mesa included, 10 to 15 minutes per architecture in image-backend-check). Its own pull request, never automerged, refreshed once a week: updateNotScheduled is off, since wolfi-base:latest gets a new digest every day and each refresh of the open pull request rebuilt Mesa in image-backend-check.",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["cgr.dev/chainguard/wolfi-base"],
       "matchUpdateTypes": ["digest"],
       "groupName": "backend base image digest",
       "schedule": ["* 0-5 * * 1"],
+      "updateNotScheduled": false,
       "automerge": false
     }
   ]

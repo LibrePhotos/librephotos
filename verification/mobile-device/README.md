@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 002f132c5 with the session-end fix (fix/race-session-end) applied; CameraRollBackup, ScanResume, DeletedOnServer, UploadItem and GateResume against 2b0bc57f1 with fix/race-mobile-device applied; ServerAddress against e0729769b with verify/mobile-actions-settings applied. ScanResume, DeletedOnServer and BackupSetup against b910fd554 with fix/mobile-backup-completeness applied. ChunkedUpload against 99ec36825 with fix/mobile-upload-chunks applied.
+Last confirmed against the code at 002f132c5 with the session-end fix (fix/race-session-end) applied; CameraRollBackup, ScanResume, DeletedOnServer, UploadItem and GateResume against 2b0bc57f1 with fix/race-mobile-device applied; ServerAddress against 93ceba4b95 with feat/mobile-account-library applied (the login form starts with the stored address and has a show-password switch; neither writes anything, so `Submit` is unchanged). ScanResume, DeletedOnServer and BackupSetup against b910fd554 with fix/mobile-backup-completeness applied. ChunkedUpload against 99ec36825 with fix/mobile-upload-chunks applied. ServerAddress, SsoSignIn, BackupSetup and ScanResume against d2bc624b23 with design/mobile-polish-2026-12 applied: the login form gained a Forgot password panel that only asks the typed address to email a reset link and writes nothing, so `Submit` is unchanged; the Backup tab's Allow access button asks the phone for photo access and then starts a backup run, whose scan is `List`; and `sync/device/expo-media-provider.ts` asks for photo and video access only (no audio), which changes what the phone is asked, not a step of the models. ServerAddress, SsoSignIn, BackupSetup and ScanResume again against dcf723fd84 with design/mobile-polish-2026-12 applied: a failed sign-in now names wrong credentials, a non-LibrePhotos answer or an unreachable server (`signInError` only maps the error `Submit` already received), and the form scrolls above the keyboard; the Backup tab hides Back up now and Retry failed while photo access is missing and the queue while it is empty, which changes what is shown, not when a run starts or what it writes. CameraRollBackup, DeletedOnServer, ScanResume and BackupSetup against dff7b5e772 with fix/mobile-backup-original-bytes applied: `Send` now stores the hash of the bytes it sent, and the scan reads the location access apart from the photo access and asks for it once (a refusal or a phone that cannot ask now leaves the access as it was), which changes what is written to `app_meta`, not a step of `List`. DeletedOnServer and UploadItem against 709fd2e633 with fix/mobile-backup-followups applied (#3253: a photo the server had first stays deleted; an upload that fails while the app cannot read every photo waits instead of failing).
 
 ## ThumbCache
 
@@ -129,7 +129,7 @@ Promises:
 |---|---|
 | `Launch`, `Open`, `Kill` | the OS runs `sync/background/tasks.ts` in a process without a screen; a tap opens it |
 | `BootRead`, `BootDone` | `features/auth/useSessionBootstrap.ts` and `bootstrap` in `stores/auth.ts`; the keychain refuses while the phone is locked |
-| `Submit`, `Refused` | `LoginScreen` sends the credentials to the typed address through `signInClient` (`lib/apiClient.ts`), which has no tokens; the shared transport (`packages/api-client/src/transport/client.ts`, `needsNoSession`) sends none with a login either. `Refused` is also a keychain write that fails during the steps below |
+| `Submit`, `Refused` | `LoginScreen`, whose server field starts with the address the app holds (`serverUrl`), sends the credentials to the typed address through `signInClient` (`lib/apiClient.ts`), which has no tokens; the shared transport (`packages/api-client/src/transport/client.ts`, `needsNoSession`) sends none with a login either. `Refused` is also a keychain write that fails during the steps below |
 | `Forget`, `Move`, `Accepted` | `onLoggedIn` and `startSession`: `setTokens` (`lib/tokenStorage.ts`) deletes the old tokens, `moveToServer` stores the address and moves the app to it, then the new tokens are stored. `Kill` can fall between any two |
 | `Written` | mutation: the address written on its own when the form is sent |
 | `SignOut`, `CheckFails` | a logout (modelled in MobileLogout); `DatabaseGate` signs out on the phone and the tokens stay stored |
@@ -172,7 +172,9 @@ Promise: once a scan has run after the last change the mirror is the camera roll
 | `Hash` | `runHashPass` with `storeAssetHash` or `deferAssetHash` (`packages/local-db`); with `ReenqueueOnChange` the same batch removes a row in `RependStates` (`forgetBackupOfOldBytes`) when the asset's hash had been cleared and the mirror has no photo with the new hash, so `Enqueue` queues the edit, now or when its album is selected again |
 | `Enqueue` | `enqueueBackups`: only an asset with no `upload_queue` row and whose hash the mirror (`remote_photo`) lacks |
 | `Pull` | the photos delta: the mirror catches up with the server |
-| `Check`, `Send` | `processItem` (`sync/upload/worker.ts`): `exists` with the stored hash, then the transport checksums and sends the bytes on disk now |
+| `Check`, `Send` | `processItem` (`sync/upload/worker.ts`): `exists` with the stored hash, then the transport checksums and sends the bytes on disk now; when they are not the bytes that were hashed, their md5 becomes the stored hash (`storeHash`) |
+
+On Android the bytes the app reads change without an edit when the location access changes: without it Android blanks the GPS location of every photo the app reads (`sync/device/expo-media-provider.ts` reads the access apart from the photo access, so the backup goes on without the location). That is not an `OsEdit`: the modification time stays, nothing hashed is hashed again, and a photo sent without its location stays as it is. A photo hashed before the change and sent after it is `Send` of a newer version, whose hash becomes the stored one.
 
 The existence check uses the stored hash: a photo edited after it was hashed and before the scan saw the edit is skipped as already on the server, and the next diff, which clears its hash, puts it back to `pending`. `ServerHasA1` puts a1 on the server and not in the mirror, so `skipped_exists` is reachable.
 
@@ -230,7 +232,7 @@ The other configs set `Vanishes` FALSE, `UnlinkVanished` TRUE and `MaxLookupFail
 
 ## DeletedOnServer
 
-Promise: a photo deleted on the server comes back only if it was edited on the phone or shared to LibrePhotos since, not because its modification date changed, its album was deselected and selected again, or its original had to be fetched from iCloud to look at it; the latest edit of a selected photo reaches the server, also of a video; and after the server lost its database the photos it lacks are sent again.
+Promise: a photo deleted on the server, whether the phone uploaded it or found it there, comes back only if it was edited on the phone or shared to LibrePhotos since, not because its modification date changed, its album was deselected and selected again, or its original had to be fetched from iCloud to look at it; the latest edit of a selected photo reaches the server, also of a video; and after the server lost its database the photos it lacks are sent again.
 
 | Action | Code |
 |---|---|
@@ -238,11 +240,11 @@ Promise: a photo deleted on the server comes back only if it was edited on the p
 | `Scan`, `Hash`, `Defer` | the diff clears the hash; `storeAssetHash` and `deferAssetHash` (`packages/local-db`). `runHashPass` (`sync/device/hasher.ts`) defers a video to the upload (`hash_state` "on_upload"), which hashes it like an iCloud photo (`DefersVideos`; `Video` makes the photo a video) |
 | `Reinstall`, `Integrity` | the server comes back with a new, empty database; the `integrity_check` job (`sync/jobs/handlers.ts`) reads `database_id` from `/api/sync/counts/` and, when it changed (`Recheck`), `adoptServerInstance` forgets the done rows and the uploaded hashes and queues a hash pass |
 | `Toggle`, `Enqueue` | the Backup tab (`withdrawUnselectedUploads`); `enqueueBackups` |
-| `Send` | `processItem` (`sync/upload/worker.ts`): settles the row without an upload when the hash is the one that was uploaded (`settleUnchangedUpload`), skips what the server has, uploads the rest; `rememberUploadedHash` stores the hash in `local_asset.uploaded_hash`, which outlives the queue row |
+| `Send` | `processItem` (`sync/upload/worker.ts`): settles the row without an upload when the hash is the one that was uploaded (`settleUnchangedUpload`), skips what the server has, uploads the rest; `rememberUploadedHash` stores the hash in `local_asset.uploaded_hash`, which outlives the queue row, and the hash of what it sent becomes the stored hash |
 | `Share` | `enqueueSharedUploads` (`sync/upload/shared.ts`) after the photo was deleted on the server; it clears `uploaded_hash` (`ShareForgets`) |
-| `DeleteThere`, `Pull` | the user deletes the photo on the server; the mirror catches up |
+| `DeleteThere`, `Pull` | the user deletes the photo on the server; the mirror catches up. With `RemembersServer`, a photo row the mirror gains (`upsertRemotePhotosSql` in `packages/local-db/src/writers.ts`) or loses to a tombstone (`rememberDeletedServerCopiesSql` in `applyPhotosPage`, `sync/remote/applier.ts`) stores its hash as `uploaded_hash` of the phone's photo with that hash (`rememberServerCopiesSql`), so a queued one settles without an upload. A row a new server lacks is swept, not tombstoned, and marks nothing |
 
-A photo that the phone found in the mirror and never queued has no remembered hash: the model starts with a photo the phone uploads itself.
+`ServerFirst` starts with the photo on the server before the phone backs it up, so the phone finds it in the mirror and never queues it (#3253). `linked` holds the hashes the phone could tie to the server: it sent them, found them there, or hashed the photo while the mirror held them; a photo the server deletes before that is new to the phone, and `StaysDeleted` counts only linked hashes.
 
 | Config | Remember | ShareForgets | ICloud | Kind | Expected |
 |---|---|---|---|---|---|
@@ -256,8 +258,12 @@ A photo that the phone found in the mirror and never queued has no remembered ha
 | DeletedOnServerReinstall | TRUE | TRUE | FALSE | current code, `MaxReinstalls` 1, checks `EditsAreBackedUp` | ok |
 | DeletedOnServerReinstallKept | TRUE | TRUE | FALSE | mutation (the code before: `MaxReinstalls` 1, `Recheck` FALSE, the done rows stay) | EditsAreBackedUp (liveness) |
 | DeletedOnServerReinstallLimit | TRUE | TRUE | FALSE | current code, known limit: `MaxReinstalls` 1; a photo deleted on the new server before the app's first count check is sent again by that check | StaysDeleted |
+| DeletedOnServerKnown | TRUE | TRUE | FALSE | current code, `ServerFirst`, `MaxTouches` 0 | ok |
+| DeletedOnServerKnownICloud | TRUE | TRUE | TRUE | current code, `ServerFirst`, `MaxTouches` 0, the original is only in iCloud | ok |
+| DeletedOnServerKnownForgets | TRUE | TRUE | FALSE | mutation (the code before #3253: `ServerFirst`, `RemembersServer` FALSE, `MaxTouches` 0) | StaysDeleted |
+| DeletedOnServerKnownTouched | TRUE | TRUE | FALSE | current code, known limit: `ServerFirst`, `MaxTouches` 2; the server's copy reaches the mirror while the phone hashes the photo again after a date change, and the server deletes it before the tombstone reaches the phone | StaysDeleted |
 
-`MaxVer`, `MaxTouches` and `MaxToggles` are 2. The other configs set `Video` FALSE, `DefersVideos` TRUE, `Recheck` TRUE and `MaxReinstalls` 0.
+`MaxVer` and `MaxToggles` are 2, `MaxTouches` 2 unless stated. The other configs set `Video` FALSE, `DefersVideos` TRUE, `Recheck` TRUE, `MaxReinstalls` 0, `ServerFirst` FALSE and `RemembersServer` TRUE.
 
 ## BackupSetup
 
@@ -265,7 +271,7 @@ Promise: setting the backup up on the Backup tab (`features/backup/BackupScreen.
 
 | Action | Code |
 |---|---|
-| `List` | the scan reaches the user album and gives it a row. With `ListEarly`, `listAlbums` (`sync/device/media-sync.ts`) gives every album its row when a pass starts, before any photo is read |
+| `List` | the scan reaches the user album and gives it a row. With `ListEarly`, `listAlbums` (`sync/device/media-sync.ts`) gives every album its row when a pass starts, before any photo is read. The Allow access button (`onAllowAccess`) only starts such a scan, once the phone grants access |
 | `Choose` | a tap on an album's choice (`onChooseAlbum`): `setAlbumBackupSelection` sets the choice tapped. With `Cycle` a tap moves Off, Backed up, Excluded as before; with `AutoEnable` choosing Backed up turned the backup on |
 | `Enable` | the backup switch (`onToggleEnabled`), once All photos is backed up and every listed album has the user's choice. The dialog before backing up every album (now shown whenever All photos is backed up and nothing is excluded) can only point at listed albums, so the model lets the user confirm it |
 | `Upload` | the uploader, whenever the backup is on and the choices allow the photo (`enqueueBackups`, `processItem`, `createExcludedAlbumCheck`) |
@@ -294,7 +300,8 @@ Promise: no transfer starts on cellular while the user asked for Wi-Fi only, a t
 | `Check` | `GET /api/exists/{hash}` |
 | `Start` | with `GateAtStart` the gate is read again right before the transfer (`processItem`): closed, the row goes back to `pending`; open, the upload task starts |
 | `Finish` | `/api/upload/complete/`, which can commit and still look failed |
-| `Fail` | a call fails; with `RecheckOnError` a transfer that fails while the gate is closed goes back to `pending` without an attempt (the catch in `processItem` reads the gate) |
+| `Fail` | a call fails; with `RecheckOnError` a transfer that fails while the gate is closed goes back to `pending` without an attempt (the catch in `processItem` reads the gate); with `HoldsOnLostAccess` a failure (also a completion whose answer was lost) while the app cannot read every photo holds the row: `failItem` reads the photo access (`mediaAccess` in the `uploadAsset` seam) and `holdUploadForAccess` puts it back to `pending` for 15 minutes without an attempt, and the job ends |
+| `LoseAccess`, `RegainAccess`, `Retake` | the user narrows the app's photo access to selected photos, or allows all photos again; after the hold's wait an upload window opens a new job for the row |
 | `Kill` | the OS kills the app at any await |
 
 | Config | MaxFlips | GateAtStart | ExistsCheck | SplitAbort | RecheckOnError | Kind | Expected |
@@ -306,9 +313,11 @@ Promise: no transfer starts on cellular while the user asked for Wi-Fi only, a t
 | UploadItemSplitBytes | 2 | TRUE | TRUE | TRUE | TRUE | current code, known limit | WifiOnlyHonoured |
 | UploadItemNoRecheck | 2 | TRUE | TRUE | TRUE | FALSE | mutation (the first version of this fix: the transfer's network error races the listener) | NoAttemptBurnedByGate |
 | UploadItemGateOnce | 2 | FALSE | TRUE | TRUE | TRUE | mutation (the code before this fix: the gate is read once) | NoStartOnCellular |
+| UploadItemAccess | 2 | TRUE | TRUE | TRUE | TRUE | current code, `MaxAccessLosses` 1, adds NoAttemptBurnedByAccess | ok |
+| UploadItemAccessCounts | 2 | TRUE | TRUE | TRUE | TRUE | mutation (the code before #3253: `MaxAccessLosses` 1, `HoldsOnLostAccess` FALSE, a photo the app can no longer read ends as a failed upload) | NoAttemptBurnedByAccess |
 | UploadItemCrashBrokenNoExists | 2 | TRUE | FALSE | TRUE | TRUE | mutation (no existence check) | AtMostOnce |
 
-`MaxKills` and `MaxFails` are 2. Known limit (`UploadItemSplitBytes`): between the move off Wi-Fi and the listener's cancel the transfer goes on, so some bytes can cross cellular. On iOS the upload runs in a background URLSession, which keeps sending while the app is suspended and its JavaScript cannot cancel it; expo-file-system has no option to forbid cellular for that session.
+`MaxKills` and `MaxFails` are 2; the configs without access in their name set `MaxAccessLosses` 0 and `HoldsOnLostAccess` TRUE. Known limit (`UploadItemSplitBytes`): between the move off Wi-Fi and the listener's cancel the transfer goes on, so some bytes can cross cellular. On iOS the upload runs in a background URLSession, which keeps sending while the app is suspended and its JavaScript cannot cancel it; expo-file-system has no option to forbid cellular for that session.
 
 ## ChunkedUpload
 
@@ -360,6 +369,102 @@ Promise (liveness): once the phone stays on Wi-Fi, a photo waiting for Wi-Fi is 
 | GateResumeWakeFullSync | FALSE | TRUE | TRUE | TRUE | 2 | 2 | mutation (the wake ran a full sync every minute while uploads waited for Wi-Fi) | NoScanWithoutChange |
 | GateResumeDropDiff | FALSE | TRUE | FALSE | FALSE | 2 | 2 | mutation (the change gate drops a request inside the window) | EveryChangeDiffed (liveness) |
 | GateResumeStranded | FALSE | TRUE | FALSE | TRUE | 2 | 2 | mutation (a diff requested during a pass waits for some later trigger) | EveryChangeDiffed (liveness) |
+
+## GridSelection
+
+Promise: selection mode shows exactly while something is selected, also after Select all on a grid a sync has changed; every server-side bulk edit names the photos selected when it was picked; the tag a user is choosing for the selection is never thrown away by the grid; and the answer to a stack action never clears photos selected after it was picked.
+
+| Action | Code |
+|---|---|
+| `Change` | the grid's live query re-runs after a sync commit (`useReactiveQuery`); the selection keeps its keys |
+| `Enter`, `Toggle`, `Cancel` | `selectionReducer` (`features/selection/reducer.ts`): `enter`, `toggle`, `clear` |
+| `SelectAll` | the bar's Select all: `selectAll` with the grid's items (`useGridSelection`'s `viewItems`); with `NormalizeSelectAll` it leaves selection mode when the grid is empty |
+| `Direct` | mark as photo, screenshot or document, make public or private (`useBulkEdits.tsx`): the bar reads the selection, ends selection mode and the edit sends what it read; with `ReadAfterDone` it reads after |
+| `OpenSheet`, `Tag`, `Dismiss` | Add a tag: the hashes are kept for `BulkTagSheet`, which `useGridSelection` draws inside its overlay; tagging ends selection mode, closing keeps it. With `DoneAtPick` selection mode ends as the sheet opens |
+| `SheetGone` | the overlay unmounts with nothing selected, taking an open sheet with it |
+| `StackPick`, `StackReply` | Create, Merge and Break apart stacks (`features/organize/useStackSelectionActions.ts`, offered with the bulk edits): the hashes are read and selection mode ends as the request starts; the answer only shows a toast. With `DoneOnReply` selection mode ends when the answer comes |
+
+| Config | Photos | ReadAfterDone | DoneAtPick | NormalizeSelectAll | DoneOnReply | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| GridSelection | 2 | FALSE | FALSE | TRUE | FALSE | current code | ok |
+| GridSelectionBig | 3 | FALSE | FALSE | TRUE | FALSE | current code, three photos | ok |
+| GridSelectionReadAfterDone | 2 | TRUE | FALSE | TRUE | FALSE | mutation | SentNonEmpty |
+| GridSelectionDoneAtPick | 2 | FALSE | TRUE | TRUE | FALSE | mutation | NoLostSheet |
+| GridSelectionSelectAllEmpty | 2 | FALSE | FALSE | FALSE | FALSE | mutation | ActiveIffSelected |
+| GridSelectionDoneOnReply | 2 | FALSE | FALSE | TRUE | TRUE | mutation | NoClobberedSelection |
+
+The server's answer to an edit is not modelled: an edit is sent in requests of at most 5,000 photos, one after the other (`sendInChunks.ts`), then a sync pulls the change. The server-side edits are not offered in the Trash or when the user owns none of the selected photos (a photo whose owner the grid does not know counts as not theirs); which actions the More sheet lists does not change the selection. Restore all and Empty trash are modelled in `BulkChunks` in mobile-sync. Last confirmed against the code at feat/mobile-duplicates-stacks.
+
+## ImageToken
+
+Promise: once no token write or read is in flight, a screen's image requests carry the access token that is stored, after a background refresh as much as after a sign-in, a server move or a logout.
+
+| Action | Code |
+|---|---|
+| `Refresh` | the transport stores a refreshed access token: `setAccessToken` or `setAccessTokenFor` (`lib/tokenStorage.ts`, reached through `sessionTokens` and `storedTokens`); the auth status stays as it is |
+| `SignIn` | `setTokens` after a login or a server move; it ends with no token when its session hold was abandoned. The status then flips to authenticated |
+| `LogOut` | `logOutTokens`, or the transport's `clearTokens`; the status flips to unauthenticated |
+| `RunWrite` | the write's step runs at the head of `oneAtATime`; with `Notify` it then calls the `subscribeAccessToken` listeners, and the hook's listener queues a read |
+| `RunRead` | the hook's `getAccessToken` runs at the head of the same queue. Without `Notify` the hook queues a read only on mount and when the status changes |
+| `Deliver` | the read's promise resolves and `setToken` stores the answer (`hooks/use-access-token.ts`); with `Ordered` the answers arrive in queue order |
+
+| Config | Notify | Ordered | MaxWrites | Kind | Expected |
+|---|---|---|---|---|---|
+| ImageToken | TRUE | TRUE | 4 | current code | ok |
+| ImageTokenBig | TRUE | TRUE | 6 | current code, more writes | ok |
+| ImageTokenStatusOnly | FALSE | TRUE | 4 | mutation (the code before the fix: a refresh never reaches the hook) | HookHasStoredToken |
+| ImageTokenUnordered | TRUE | FALSE | 4 | mutation (reads outside the queue resolve out of order) | HookHasStoredToken |
+
+A token is a number: each write stores a fresh one, 0 is none. The model leaves out unmounting, after which the hook stores nothing, and the request itself: an image already loading keeps the header it was sent with. Last confirmed against the code at fix/mobile-image-token-refresh.
+
+## SsoSignIn
+
+Promise: a single sign-on on the login screen stores a session only with the server that issued it, also when the
+server field changes while the browser is open, and never signs in to an account whose code another app slipped
+to the return address.
+
+| Action | Code |
+|---|---|
+| `Edit(s)` | the server field of `LoginScreen` changes |
+| `Press` | `SsoSignIn.start` (`features/auth/SsoSignIn.tsx`) -> `signInWithSso` (`features/auth/sso.ts`): `newVerifier` keeps the verifier in memory and the start URL names the server of that moment; the buttons are disabled while one runs |
+| `Return(k)` | `openAuthSessionAsync` answers with the code issued for this verifier (`own`), another account's code sent to the return address (`injected`), or a closed browser (`cancel`) |
+| `Exchange` | `exchangeMobileSsoCode` at the server the sign-in started on (`Captured`) or the field's; the server redeems only its own codes and, with `Pkce`, only for the matching verifier |
+| `Store` | `onSignedIn(access, refresh, result.serverUrl)` -> `onLoggedIn` -> `startSession` stores the tokens with that server (`StoreCaptured`) or with the field's |
+
+| Config | Captured | StoreCaptured | Pkce | Kind | Expected |
+|---|---|---|---|---|---|
+| SsoSignIn | TRUE | TRUE | TRUE | current code | ok |
+| SsoSignInBrokenFieldServer | FALSE | FALSE | TRUE | mutation (reads the field at the end) | TokensWithTheirServer |
+| SsoSignInBrokenStoreField | TRUE | FALSE | TRUE | mutation (stores with the field's server) | TokensWithTheirServer |
+| SsoSignInBrokenNoPkce | TRUE | TRUE | FALSE | mutation (the server skips the verifier) | OnlyOwnAccount |
+
+The model leaves out the server half of the handoff (`verification/auth/MobileSsoHandoff.tla`) and an app kill while
+the browser is open (the verifier is lost with it, so the code can no longer be exchanged).
+
+## SharedUploadAlbum
+
+Promise: the photos shared into the app with "Add to album" go into the album through one outbox write at most, and,
+unless the filing turned a week old, only after every upload of the share settled, so none is left behind.
+
+| Action | Code |
+|---|---|
+| `Upload(a, s)` | the upload worker ends an item: `done` with the photo id, `skipped_exists` (the id comes with the next sync) or failed for good |
+| `Sync(a)` | the photos delta brings the photo of a skipped item |
+| `Retry(a)` | a failed item is put back to pending |
+| `Expire` | the filing turns `FILING_MAX_AGE_MS` old |
+| `Read(r)` | `fileSharedUploads` (`features/shareIntent/albumFiling.ts`) reads the filing and the items (`assetRows`, `outcomeOf`); with `WaitForAll` it goes on only when no item waits |
+| `ClaimStep(r)`, `Lost(r)` | `claim`: `DELETE ... RETURNING` of the filing's `app_meta` row, one winner; without `Claim` the row is deleted after the write |
+| `File(r)` | `addPhotosToAlbum` or `createAlbum` through the outbox, with the photos read; none when nothing was uploaded |
+| `Crash(r)` | the app dies between the claim and the write: the photos stay in the library only |
+
+| Config | Claim | WaitForAll | Kind | Expected |
+|---|---|---|---|---|
+| SharedUploadAlbum | TRUE | TRUE | current code | ok |
+| SharedUploadAlbumBrokenNoClaim | FALSE | TRUE | mutation (write, then delete the row) | FiledAtMostOnce |
+| SharedUploadAlbumBrokenNoWait | TRUE | FALSE | mutation (file as soon as one item is done) | NoneLeftBehind |
+
+Accepted, and left out of the promise: a crash between the claim and the write, and an item retried after its
+filing ran, leave those photos in the library without the album.
 
 ## Needs no model
 

@@ -164,7 +164,7 @@ export function ConfigDateTime({ value, onChange, notice }: ConfigDateTimeProps)
 
   return (
     <>
-      <Title order={4} mb="xs">
+      <Title order={5} mb="xs">
         {t("usersettings.photos.dates")}
         <SectionLink />
       </Title>

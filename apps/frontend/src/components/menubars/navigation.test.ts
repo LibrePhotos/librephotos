@@ -4,8 +4,9 @@ import { getNavigationItems, isNavItemActive } from "./navigation";
 
 // Only the links are checked here; the labels come from whatever i18n returns.
 const t = i18n.getFixedT("en");
+const EVERYTHING = { isAuthenticated: true, showsSharing: true };
 function item(link: string) {
-  const entry = getNavigationItems(t, true).find(candidate => candidate.link === link);
+  const entry = getNavigationItems(t, EVERYTHING).find(candidate => candidate.link === link);
   if (!entry) {
     throw new Error(`no nav item for ${link}`);
   }
@@ -45,8 +46,15 @@ describe("isNavItemActive", () => {
     expect(isNavItemActive(photos, "/organizing/stacks")).toBe(true);
   });
 
+  it("leaves Sharing out where it leads nowhere", () => {
+    const sharing = (showsSharing: boolean) =>
+      getNavigationItems(t, { isAuthenticated: true, showsSharing }).find(entry => entry.link === "/sharing")?.display;
+    expect(sharing(true)).toBe(true);
+    expect(sharing(false)).toBe(false);
+  });
+
   it("leaves Memories and Organizing out of the menu", () => {
-    const links = getNavigationItems(t, true).map(entry => entry.link);
+    const links = getNavigationItems(t, EVERYTHING).map(entry => entry.link);
     expect(links).not.toContain("/memories");
     expect(links.some(link => link.startsWith("/organizing"))).toBe(false);
   });

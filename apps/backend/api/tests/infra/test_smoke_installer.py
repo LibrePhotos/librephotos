@@ -12,6 +12,7 @@ from api.updates.download import parse_checksums
 from api.updates.extract import check_release, extract_release
 from api.updates.stage import is_staged
 from librephotos import app_texts
+from librephotos.release_layout import WINDOWS
 
 smoke = load_backend_file(
     "scripts/smoke_standalone.py", name=unique_module_name("smoke_standalone")
@@ -55,8 +56,8 @@ class ReleaseFeedTest(SimpleTestCase):
         )
         unpacked = self.work / "unpacked"
         unpacked.mkdir()
-        program = extract_release(folder / installer_smoke.ZIP_NAME, unpacked)
-        check_release(program, "98.0.1")
+        program = extract_release(folder / installer_smoke.ZIP_NAME, unpacked, WINDOWS)
+        check_release(program, "98.0.1", WINDOWS)
         sums = (folder / "SHA256SUMS").read_text(encoding="utf-8")
         self.assertTrue(parse_checksums(sums, installer_smoke.ZIP_NAME))
         self.assertEqual(
@@ -70,7 +71,7 @@ class ReleaseFeedTest(SimpleTestCase):
         old = make_program(self.work / "app", version="1.6.0")
         staged = installer_smoke.stage_for_old_release(old, folder, "98.0.0")
         self.assertEqual(staged, self.work / "app" / "librephotos-98.0.0")
-        self.assertTrue(is_staged(staged, "98.0.0"))
+        self.assertTrue(is_staged(staged, "98.0.0", WINDOWS))
         self.assertEqual(
             sorted(path.name for path in (self.work / "app").iterdir()),
             ["librephotos", "librephotos-98.0.0"],
@@ -109,7 +110,9 @@ class BuildInstallerTest(SimpleTestCase):
         self.assertFalse(any(part.startswith("/S") for part in command))
 
     def test_setup_speaks_every_language_the_texts_have(self):
-        self.assertEqual(installer.spoken_languages(), {"en": "en", "de": "de"})
+        self.assertEqual(
+            installer.spoken_languages(), {"en": "en", "de": "de", "fr": "fr"}
+        )
         texts = installer.inno_texts()
         self.assertIn(
             'Name: "de"; MessagesFile: "compiler:Languages\\German.isl"\n', texts

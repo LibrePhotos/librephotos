@@ -83,12 +83,12 @@ def library_photos_q(
     if owner_only_view(params):
         return None
     timeline_filter = resolve_timeline_filter(user, params)
-    if timeline_filter.favorites:
+    if timeline_filter.favorites or not timeline_filter.keeps_unlabelled:
         return None
     q = shared_library_q(user, owner_ids, prefix) & Q(
         **{f"{prefix}thumbnail__aspect_ratio__isnull": False}
     )
-    for condition in timeline_filter.q(user, prefix=prefix):
+    for condition in timeline_filter.without_labels().q(user, prefix=prefix):
         q &= condition
     if not params.get("show_all_stack_photos"):
         q &= _stack_q(prefix)

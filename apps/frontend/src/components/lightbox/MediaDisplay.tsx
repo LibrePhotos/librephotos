@@ -12,7 +12,7 @@ import classes from "./MediaDisplay.module.css";
 import { OcrTextOverlay } from "./OcrTextOverlay";
 import type { OriginalZoomDetails, PixelSize } from "./originalZoom";
 import { ResolutionChip } from "./ResolutionChip";
-import { useZoomOriginal } from "./useZoomOriginal";
+import { mediaVersion, useZoomOriginal } from "./useZoomOriginal";
 import { VideoPlayer } from "./VideoPlayer";
 import { VideoStartContext } from "./videoStart";
 
@@ -34,7 +34,9 @@ const PHOTO_MAX_HEIGHT = `var(--page-media-max-height, ${LIGHTBOX_PHOTO_HEIGHT})
  * What MediaDisplay reads from the photo's details. The neighbouring slides and
  * public pages have none, and a test may give only the part it is about.
  */
-export type MediaDisplayDetails = Partial<Pick<Photo, "captions_json" | "image_path" | "video_playback_type">> &
+export type MediaDisplayDetails = Partial<
+  Pick<Photo, "captions_json" | "image_path" | "video_playback_type" | "trim">
+> &
   OriginalZoomDetails;
 
 /** What a screen reader says for the photo: its caption, else its file name. */
@@ -116,9 +118,14 @@ function VideoMedia({
   // transcode videos" on, otherwise when asked with ?transcode=1 -- which is
   // done up front for a video this browser says it cannot play, and as a
   // fallback for one it turns out not to.
+  const { t } = useTranslation();
   const videoStart = useContext(VideoStartContext);
-  const originalUrl = mediaUrl.video(mediaHash);
-  const converted = !embedded && needsConversion(photoDetails?.video_playback_type);
+  const trimmed = !embedded && Boolean(photoDetails?.trim);
+  const version = trimmed ? mediaVersion(0, photoDetails) : "";
+  const cutting = trimmed && photoDetails?.edit?.rendition === "pending";
+  const originalUrl = `${mediaUrl.video(mediaHash)}${version}`;
+  const exactCut = trimmed && photoDetails?.trim?.exact === true && photoDetails.edit?.rendition === "ready";
+  const converted = !embedded && !exactCut && needsConversion(photoDetails?.video_playback_type);
   const videoUrl = embedded ? mediaUrl.embedded(mediaHash) : converted ? convertedUrl(originalUrl) : originalUrl;
   // Not on a public page: the server answers ?transcode=1 there with the same
   // original, so the retry could only fail again and blame a conversion that
@@ -129,7 +136,7 @@ function VideoMedia({
     <VideoPlayer
       url={videoUrl}
       fallbackUrl={fallbackUrl}
-      posterUrl={mediaUrl.bigThumbnail(mediaHash)}
+      posterUrl={`${mediaUrl.bigThumbnail(mediaHash)}${version}`}
       mediaHash={mediaHash}
       // Outside the lightbox (the photo page) there is no box to fill: the video
       // keeps its own shape within the page's width, capped like the photo there. A
@@ -150,7 +157,22 @@ function VideoMedia({
     />
   );
   // In the lightbox the video fills its own box between the viewer's bars (.videoStage).
-  return fullHeight ? player : <div className={classes.videoStage}>{player}</div>;
+  const note = cutting && isMainContent && (
+    <div className={classes.cuttingNote} role="status">
+      {t("trim.cutting")}
+    </div>
+  );
+  return fullHeight ? (
+    <>
+      {player}
+      {note}
+    </>
+  ) : (
+    <div className={classes.videoStage}>
+      {player}
+      {note}
+    </div>
+  );
 }
 
 /** The CSS that zooms, pans and turns the main photo; the overlays share it so they track it exactly. */

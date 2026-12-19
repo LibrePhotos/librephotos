@@ -5,7 +5,10 @@ import { useTranslation } from "react-i18next";
 import { squareThumbnailUrl, type People, type Photo } from "@librephotos/api-client";
 import { Icon } from "@/components/Icon";
 import { useTheme } from "@/theme";
-import { formatBytes, formatFullDate } from "@/lib/format";
+import { useAuthStore } from "@/stores/auth";
+import { canManageAlbum } from "@/features/albums/useDeleteAlbum";
+import { useLockedAlbumIds } from "@/hooks/use-locked-albums";
+import { formatBytes, formatFullDate, formatTime } from "@/lib/format";
 import type { PhotoAlbumRow } from "@librephotos/local-db";
 import {
   Chip,
@@ -50,6 +53,7 @@ export function CaptionSection({
   photoKey,
   editable,
   onSave,
+  suggest,
   testID = "viewer-caption-section",
 }: {
   detail: Photo | null;
@@ -62,6 +66,7 @@ export function CaptionSection({
   photoKey: string | null;
   editable: boolean;
   onSave: (caption: string) => void;
+  suggest?: { onPress: () => void; pending: boolean; isOnline: boolean };
   testID?: string;
 }) {
   const { t } = useTranslation();
@@ -81,12 +86,12 @@ export function CaptionSection({
     <Section
       testID={testID}
       title={t("viewer.caption")}
-      icon="edit"
+      icon="caption"
       action={
         editable && !editing ? (
           <LinkButton
             testID="viewer-caption-edit"
-            label={t("viewer.editCaption")}
+            label={t("viewer.edit")}
             onPress={() => {
               setDraft(saved);
               setEditing(true);
@@ -123,6 +128,14 @@ export function CaptionSection({
               label={suggestion}
               onPress={() => setDraft(suggestion)}
               leading={<Icon name="sparkle" size={14} color={theme.brand} />}
+            />
+          ) : null}
+          {suggest ? (
+            <OnlineOnlyButton
+              testID="viewer-caption-generate"
+              label={suggest.pending ? t("viewer.captionSuggesting") : t("viewer.captionSuggest")}
+              onPress={suggest.pending ? undefined : suggest.onPress}
+              isOnline={suggest.isOnline}
             />
           ) : null}
           <View style={{ flexDirection: "row", gap: 16 }}>
@@ -171,11 +184,10 @@ export function SceneSection({
   const empty =
     labels.attributes.length === 0 && labels.categories.length === 0 && labels.tags.length === 0;
 
+  if (empty) return null;
   return (
     <Section testID={testID} title={t("viewer.scene")} icon="tags">
-      {empty ? (
-        <Note testID="viewer-scene-empty" text={t("viewer.noScene")} />
-      ) : (
+      {(
         <View style={{ gap: 10 }}>
           <LabelGroup title={t("viewer.things")} labels={labels.tags} onSearch={onSearch} idPrefix="tag" />
           <LabelGroup
@@ -236,8 +248,11 @@ export function PeopleSection({
   onHighlight,
   onOpenPerson,
   onRename,
+  onReassign,
+  onRemoveFace,
   onReviewFaces,
   isCached,
+  isOnline,
   testID = "viewer-people-section",
 }: {
   people: People[] | null;
@@ -247,9 +262,12 @@ export function PeopleSection({
   onHighlight: (faceId: number | null) => void;
   onOpenPerson: (name: string) => void;
   onRename: (person: People) => void;
+  onReassign: (person: People) => void;
+  onRemoveFace: (person: People) => void;
   onReviewFaces: () => void;
   /** False means the detail payload has never been fetched for this photo. */
   isCached: boolean;
+  isOnline: boolean;
   testID?: string;
 }) {
   const { t } = useTranslation();
@@ -310,7 +328,7 @@ export function PeopleSection({
           </View>
           <View style={{ flexDirection: "row", gap: 16, flexWrap: "wrap" }}>
             {people.map((person) => (
-              <View key={`actions-${person.face_id}`} style={{ flexDirection: "row", gap: 12 }}>
+              <View key={`actions-${person.face_id}`} style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
                 <LinkButton
                   testID={`viewer-person-open-${person.face_id}`}
                   label={t("viewer.openPerson", { name: person.name })}
@@ -320,6 +338,18 @@ export function PeopleSection({
                   testID={`viewer-person-rename-${person.face_id}`}
                   label={t("mutations.rename")}
                   onPress={() => onRename(person)}
+                />
+                <OnlineOnlyButton
+                  testID={`viewer-person-reassign-${person.face_id}`}
+                  label={t("viewer.changePerson")}
+                  isOnline={isOnline}
+                  onPress={() => onReassign(person)}
+                />
+                <OnlineOnlyButton
+                  testID={`viewer-person-remove-${person.face_id}`}
+                  label={t("viewer.removeFace")}
+                  isOnline={isOnline}
+                  onPress={() => onRemoveFace(person)}
                 />
               </View>
             ))}
@@ -410,6 +440,8 @@ export function AlbumsSection({
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const userId = useAuthStore((s) => s.userId);
+  const lockedAlbumIds = useLockedAlbumIds();
 
   return (
     <Section
@@ -435,7 +467,7 @@ export function AlbumsSection({
               style={{ flex: 1, minHeight: 32, justifyContent: "center" }}
             >
               <Text numberOfLines={1} style={{ color: theme.text, fontSize: 14 }}>
-                {album.title}
+                {album.title || t(album.kind === "user" ? "viewer.untitledAlbum" : "viewer.untitledEvent")}
               </Text>
               <Text style={{ color: theme.muted, fontSize: 12 }}>
                 {t("explore.photoCount", { count: album.photo_count })}
@@ -443,12 +475,17 @@ export function AlbumsSection({
             </Pressable>
             {/* Auto (event) albums are generated by the server — there is no
                 "remove" for them, so the control is absent, not disabled. */}
-            {album.kind === "user" ? (
-              <LinkButton
+            {album.kind === "user" && canManageAlbum(album.owner_id, userId) && !lockedAlbumIds.has(album.id) ? (
+              <Pressable
                 testID={`viewer-album-remove-${album.id}`}
-                label={t("mutations.remove")}
+                accessibilityRole="button"
+                accessibilityLabel={t("viewer.removeFromAlbum")}
                 onPress={() => onRemoveFromAlbum(album)}
-              />
+                hitSlop={6}
+                style={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}
+              >
+                <Icon name="close" size={18} color={theme.muted} />
+              </Pressable>
             ) : null}
           </View>
         ))
@@ -627,20 +664,29 @@ export function TimestampRow({
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const label = formatFullDate(timestamp, { locale }) || t("viewer.withoutTimestamp");
+  const label = formatFullDate(timestamp, { locale, withTime: false }) || t("viewer.withoutTimestamp");
+  const time = formatTime(timestamp, { locale });
 
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-      <Icon name="calendar" size={16} color={theme.muted} />
-      <Text testID={testID} style={{ color: theme.text, fontSize: 15, fontWeight: "600", flex: 1 }}>
-        {label}
-      </Text>
-      <OnlineOnlyButton
+      <View style={{ flex: 1 }}>
+        <Text testID={testID} style={{ color: theme.text, fontSize: 17, fontWeight: "600" }}>
+          {label}
+        </Text>
+        {time ? <Text style={{ color: theme.muted, fontSize: 14, marginTop: 2 }}>{time}</Text> : null}
+      </View>
+      <Pressable
         testID="viewer-timestamp-edit"
-        label={t("viewer.editDateTime")}
-        isOnline={isOnline}
+        accessibilityRole="button"
+        accessibilityLabel={isOnline ? t("viewer.editDateTime") : `${t("viewer.editDateTime")} · ${t("offline.needsConnection")}`}
+        accessibilityState={{ disabled: !isOnline }}
+        disabled={!isOnline}
         onPress={onEdit}
-      />
+        hitSlop={12}
+        style={{ minHeight: 24, justifyContent: "center", opacity: isOnline ? 1 : 0.45 }}
+      >
+        <Text style={{ color: isOnline ? theme.brand : theme.muted, fontWeight: "600", fontSize: 13 }}>{t("viewer.edit")}</Text>
+      </Pressable>
     </View>
   );
 }

@@ -34,7 +34,12 @@ export function isNavItemActive(item: Pick<MenuItem, "link" | "activePrefixes">,
   );
 }
 
-export function getNavigationItems(t: TFunction<"translation", undefined>, isAuthenticated: boolean): Array<MenuItem> {
+type Shown = Readonly<{ isAuthenticated: boolean; showsSharing: boolean }>;
+
+export function getNavigationItems(
+  t: TFunction<"translation", undefined>,
+  { isAuthenticated, showsSharing }: Shown
+): Array<MenuItem> {
   return [
     {
       label: t("sidemenu.photos"),
@@ -60,11 +65,16 @@ export function getNavigationItems(t: TFunction<"translation", undefined>, isAut
       ],
     },
     // The face dashboard belongs to People, which is under Albums
-    { label: t("sidemenu.albums"), link: "/album", icon: Album, activePrefixes: ["/album", "/faces"] },
+    {
+      label: t("sidemenu.albums"),
+      link: "/album",
+      icon: Album,
+      activePrefixes: ["/album", "/faces", "/movies", "/photo-books"],
+    },
     {
       label: t("sidemenu.sharing"),
       link: "/sharing",
-      display: isAuthenticated,
+      display: isAuthenticated && showsSharing,
       icon: Users,
       color: "red",
     },

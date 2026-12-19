@@ -4,6 +4,7 @@ import contextlib
 import logging
 import os
 import shutil
+import time
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -11,6 +12,7 @@ from datetime import timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Final, NamedTuple
 
+import requests
 from django.conf import settings
 from django.db import transaction
 from django.db.models import F
@@ -18,7 +20,12 @@ from django.utils import timezone
 from PIL import Image
 
 from api.editing.faces import place_after_regeneration
-from api.editing.thumbnail_source import shows_edit, thumbnail_source
+from api.editing.thumbnail_source import (
+    VideoInput,
+    shows_edit,
+    thumbnail_source,
+    video_thumbnail_source,
+)
 from api.lazy_import import LazyModule
 from api.mime import EXIF_ORIENTED_EXTENSIONS, extension
 from api.models.photo import Photo
@@ -219,6 +226,16 @@ def _reorient_file_in_place(complete_path: str, local_orientation: int) -> None:
     _write_webp(x, complete_path, **_big_webp())
 
 
+RAW_UNDECODABLE_STATUS = 422
+
+
+def _undecodable_raw(error: requests.HTTPError) -> bool:
+    return (
+        error.response is not None
+        and error.response.status_code == RAW_UNDECODABLE_STATUS
+    )
+
+
 def _request_raw_thumbnail(
     input_path: str,
     output_height: int,
@@ -237,7 +254,14 @@ def _request_raw_thumbnail(
     from api.runtime.http_timeouts import THUMBNAIL
 
     # An error status raises here, before its body is read as a thumbnail.
-    response = sidecars.post("thumbnail", "/", json=json, timeout=THUMBNAIL).json()
+    try:
+        response = sidecars.post("thumbnail", "/", json=json, timeout=THUMBNAIL).json()
+    except requests.HTTPError as error:
+        if _undecodable_raw(error):
+            raise UnreadableImageError(
+                f"the RAW service cannot decode {input_path}: {error}"
+            ) from error
+        raise
     # The RAW service applies auto-orientation internally.  Apply
     # any user-specified rotation on top.
     _reorient_file_in_place(complete_path, local_orientation)
@@ -445,22 +469,57 @@ class UnreadableVideoError(VideoThumbnailError):
     pass
 
 
+class VideoToolBlockedError(VideoThumbnailError):
+    pass
+
+
+class ThumbnailFileBusyError(PermissionError):
+    pass
+
+
+BLOCKED_BY_POLICY_WINERRORS: Final = frozenset({225, 226, 1260, 4551, 4580, 4581, 4582})
+SHARING_VIOLATION: Final = 32
+HELD_RETRY_SECONDS: Final = (0.05, 0.1, 0.2, 0.4, 0.8)
+WARNED_MEDIA_FAILURES = (
+    UnreadableVideoError,
+    UnreadableImageError,
+    ThumbnailFileBusyError,
+    VideoToolBlockedError,
+)
+
+
 AVERROR_INVALIDDATA = -0x41444E49
 INVALID_DATA_EXITS = frozenset(
     {AVERROR_INVALIDDATA & 0xFFFFFFFF, AVERROR_INVALIDDATA & 0xFF}
 )
 
 
-UNREADABLE_MEDIA = (UnreadableVideoError, UnreadableImageError)
+_blocked_tools_told: set[str] = set()
 
 
 def log_media_failure(
     log: logging.Logger, error: Exception, message: str, *args: object
 ) -> None:
-    if isinstance(error, UNREADABLE_MEDIA):
+    if isinstance(error, VideoToolBlockedError):
+        _tell_blocked_once(log, error)
+        return
+    if isinstance(error, WARNED_MEDIA_FAILURES):
         log.warning(message, *args)
         return
     log.exception(message, *args)
+
+
+def _tell_blocked_once(log: logging.Logger, error: VideoToolBlockedError) -> None:
+    if str(error) in _blocked_tools_told:
+        log.info("no video thumbnail: %s", error)
+        return
+    _blocked_tools_told.add(str(error))
+    log.warning(
+        "Windows does not let ffmpeg run, so videos get no thumbnails: %s. "
+        "Smart App Control, an Application Control policy or a virus scanner "
+        "blocked it; allow ffmpeg there and scan again.",
+        error,
+    )
 
 
 # What ffmpeg prints when it decoded no frame to write, whether it then exits
@@ -508,6 +567,8 @@ def _wrote_a_frame(args: list[str], output: str, quiet: bool = False) -> bool:
 
 
 def _video_error(error: binaries.ToolError) -> VideoThumbnailError:
+    if _blocked_by_policy(error):
+        return VideoToolBlockedError(str(error))
     if not isinstance(error, binaries.ToolFailedError):
         return VideoThumbnailError(str(error))
     if error.returncode is None:
@@ -516,6 +577,14 @@ def _video_error(error: binaries.ToolError) -> VideoThumbnailError:
     if error.returncode in INVALID_DATA_EXITS or no_stream:
         return UnreadableVideoError(str(error))
     return VideoThumbnailError(str(error))
+
+
+def _blocked_by_policy(error: binaries.ToolError) -> bool:
+    cause = error.__cause__
+    return (
+        isinstance(error, binaries.ToolMissingError)
+        and getattr(cause, "winerror", None) in BLOCKED_BY_POLICY_WINERRORS
+    )
 
 
 def _decoded_no_frame(error: binaries.ToolError) -> bool:
@@ -711,15 +780,17 @@ def _original_of(thumbnail: Thumbnail) -> str:
     return path
 
 
-def _try_clip(thumbnail: Thumbnail, path: str, has_still: bool) -> bool:
+def _try_clip(
+    thumbnail: Thumbnail, footage: VideoInput, path: str, has_still: bool
+) -> bool:
     photo = thumbnail.photo
     try:
         create_animated_thumbnail(
-            input_path=_original_of(thumbnail),
+            input_path=footage.path,
             output_height=SQUARE_THUMBNAIL_HEIGHTS[CLIP[0]],
             output_path=STAGED_THUMBNAIL_DIR,
             hash=_staged_stem(path),
-            transfer=photo.video_color_transfer,
+            transfer=footage.transfer,
         )
     except VideoThumbnailTimeoutError as error:
         if not has_still:
@@ -733,17 +804,25 @@ def _staged_stem(path: str) -> str:
     return os.path.splitext(os.path.basename(path))[0]
 
 
+class Rendered(NamedTuple):
+    made: list[Output]
+    footage: VideoInput | None
+
+
 def _render_video(
     thumbnail: Thumbnail, targets: Mapping[Output, str], still_required: bool
-) -> list[Output]:
+) -> Rendered:
     photo = thumbnail.photo
-    if BIG in targets:
+    footage = None
+    if BIG in targets or CLIP in targets:
+        footage = video_thumbnail_source(photo, _original_of(thumbnail))
+    if BIG in targets and footage is not None:
         create_thumbnail_for_video(
-            input_path=_original_of(thumbnail),
+            input_path=footage.path,
             output_path=STAGED_THUMBNAIL_DIR,
             hash=_staged_stem(targets[BIG]),
             file_type=BIG[1],
-            transfer=photo.video_color_transfer,
+            transfer=footage.transfer,
         )
     made = list(targets)
     if STILL in targets:
@@ -754,16 +833,20 @@ def _render_video(
     has_still = STILL in made or (
         STILL not in targets and _on_disk(photo.image_hash, STILL)
     )
-    if CLIP in targets and not _try_clip(thumbnail, targets[CLIP], has_still):
+    if (
+        CLIP in targets
+        and footage is not None
+        and not _try_clip(thumbnail, footage, targets[CLIP], has_still)
+    ):
         made.remove(CLIP)
-    return made
+    return Rendered(made, footage)
 
 
 def _render_outputs(
     thumbnail: Thumbnail, targets: Mapping[Output, str], still_required: bool
-) -> list[Output]:
+) -> Rendered:
     if not targets:
-        return []
+        return Rendered([], None)
     os.makedirs(os.path.dirname(next(iter(targets.values()))), exist_ok=True)
     if thumbnail.photo.video:
         return _render_video(thumbnail, targets, still_required)
@@ -774,7 +857,7 @@ def _render_outputs(
         input_path = _original_of(thumbnail)
     files = {directory: path for (directory, _), path in targets.items()}
     _write_static_thumbnails(input_path, files, targets[BIG], orientation)
-    return list(targets)
+    return Rendered(list(targets), None)
 
 
 def _remove_clip_on_commit(photo_hash: str) -> None:
@@ -807,8 +890,9 @@ def generate_thumbnail(thumbnail: Thumbnail) -> None:
         log_media_failure(
             logger,
             e,
-            "could not generate thumbnail for image %s",
+            "could not generate thumbnail for image %s: %s",
             thumbnail.main_file_path(),
+            e,
         )
         raise e
 
@@ -840,6 +924,7 @@ class StagedThumbnails:
     source: str
     square: Output | None
     whole: bool
+    footage: VideoInput | None = None
 
 
 def request_thumbnails(photo: Photo, thumbnail_id: uuid.UUID) -> int:
@@ -909,7 +994,7 @@ def repair_thumbnails(photo_id: uuid.UUID, version: int) -> None:
         color.record(thumbnail.photo)
     try:
         staged = stage_thumbnails(thumbnail, ticket)
-    except UNREADABLE_MEDIA as error:
+    except WARNED_MEDIA_FAILURES as error:
         logger.warning("could not repair the thumbnails of %s: %s", photo_id, error)
         return
     publish_thumbnails(thumbnail, staged)
@@ -939,7 +1024,7 @@ def stage_thumbnails(
     if targets:
         remove_abandoned_staged_thumbnails()
     try:
-        made = _render_outputs(thumbnail, targets, still_required)
+        made, footage = _render_outputs(thumbnail, targets, still_required)
     except Exception:
         _discard_paths(targets.values())
         raise
@@ -953,6 +1038,7 @@ def stage_thumbnails(
         source=photo.main_file_id or "",
         square=CLIP if animated else STILL,
         whole=len(targets) == len(outputs),
+        footage=footage,
     )
 
 
@@ -974,6 +1060,7 @@ def publish_thumbnails(
 ) -> bool:
     photo = thumbnail.photo
     photo_hash = photo.image_hash
+    _wait_until_free(staged)
     with transaction.atomic():
         Photo.objects.select_for_update().filter(pk=photo.pk).first()
         versions = (
@@ -1016,6 +1103,7 @@ PUBLISHED_FIELDS: Final = (
     "render_version",
     "rendered_version",
     "rendered_from",
+    "cut_version",
     "revision",
     "aspect_ratio",
     "dominant_color",
@@ -1046,8 +1134,22 @@ def _record_published(
             fields["rendered_from"] = staged.source
     if new_picture:
         fields["revision"] = F("revision") + 1
+    if staged.footage is not None:
+        fields["cut_version"] = _cut_shown(thumbnail, staged)
     Thumbnail.objects.filter(pk=thumbnail.pk).update(**fields)
     thumbnail.refresh_from_db(fields=PUBLISHED_FIELDS)
+
+
+def _cut_shown(thumbnail: Thumbnail, staged: StagedThumbnails) -> int | None:
+    cut = staged.footage.cut if staged.footage is not None else None
+    if staged.whole:
+        return cut
+    shown = (
+        Thumbnail.objects.filter(pk=thumbnail.pk)
+        .values_list("cut_version", flat=True)
+        .get()
+    )
+    return cut if shown == cut else None
 
 
 def _remove_other_files(staged: StagedThumbnails, photo_hash: str) -> None:
@@ -1062,7 +1164,7 @@ def _replace_all(staged: StagedThumbnails) -> None:
             os.makedirs(os.path.dirname(final), exist_ok=True)
             backup = _backup(final, path)
             try:
-                os.replace(path, final)
+                _replace(path, final)
             except OSError:
                 if backup is not None:
                     with contextlib.suppress(OSError):
@@ -1078,6 +1180,50 @@ def _replace_all(staged: StagedThumbnails) -> None:
         if backup is not None:
             with contextlib.suppress(OSError):
                 os.remove(backup)
+
+
+def _wait_until_free(staged: StagedThumbnails) -> None:
+    try:
+        for path, final in staged.files:
+            _wait_while_held(path)
+            _wait_while_held(final)
+    except ThumbnailFileBusyError:
+        discard_staged(staged)
+        raise
+
+
+def _wait_while_held(path: str) -> None:
+    for delay in (*HELD_RETRY_SECONDS, None):
+        try:
+            os.replace(path, path)
+            return
+        except PermissionError as error:
+            if not _held(error):
+                return
+            if delay is None:
+                raise _busy(error, path) from error
+            time.sleep(delay)
+        except OSError:
+            return
+
+
+def _replace(source: str, target: str) -> None:
+    try:
+        os.replace(source, target)
+    except PermissionError as error:
+        if _held(error):
+            raise _busy(error, target) from error
+        raise
+
+
+def _held(error: PermissionError) -> bool:
+    return getattr(error, "winerror", None) == SHARING_VIOLATION
+
+
+def _busy(error: PermissionError, path: str) -> ThumbnailFileBusyError:
+    return ThumbnailFileBusyError(
+        error.errno, "another program kept the file open", path
+    )
 
 
 def _backup(final: str, staged_path: str) -> str | None:

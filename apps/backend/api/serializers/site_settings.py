@@ -26,7 +26,7 @@ from api.runtime.features import (
     feature_locked,
     site_setting_key,
 )
-from api.updates.check import update_check_locked
+from api.updates.check import update_check_count_locked, update_check_locked
 
 
 def feature_field(feature: Feature) -> str:
@@ -127,6 +127,7 @@ class SiteSettingsRequest(serializers.Serializer[None]):
     scene_classification_enabled = JsonBooleanField(required=False)
     video_previews_enabled = JsonBooleanField(required=False)
     face_detection_in_videos_enabled = JsonBooleanField(required=False)
+    nature_pack_enabled = JsonBooleanField(required=False)
     # Single sign-on (#2725). The providers themselves live in the Django admin.
     oidc_enabled = JsonBooleanField(
         required=False,
@@ -147,6 +148,12 @@ class SiteSettingsRequest(serializers.Serializer[None]):
         required=False,
         help_text="Ask github.com once a day for the newest release and tell admins"
         " about a newer one; turning it on checks at once.",
+    )
+    update_check_count = JsonBooleanField(
+        required=False,
+        help_text="Let the update check ask stats.librephotos.app with a random id,"
+        " this server's version and install type, so the project can count"
+        " active servers; off asks github.com without them.",
     )
 
     # The What's new card after an update (#2305).
@@ -206,6 +213,15 @@ class SiteSettingsRequest(serializers.Serializer[None]):
                 "UPDATE_CHECK is turned off in the server environment. Change it"
                 " there and restart the server.",
                 code="update_check_locked",
+            )
+        return value
+
+    def validate_update_check_count(self, value: bool) -> bool:
+        if value and update_check_count_locked():
+            raise serializers.ValidationError(
+                "UPDATE_CHECK or UPDATE_CHECK_COUNT is turned off in the server"
+                " environment. Change it there and restart the server.",
+                code="update_check_count_locked",
             )
         return value
 
@@ -287,6 +303,10 @@ class SiteFeatureStateSerializer(serializers.Serializer[None]):
         allow_null=True,
         help_text="Whether its model is on disk; null for a feature that needs none.",
     )
+    download_size = serializers.IntegerField(
+        allow_null=True,
+        help_text="Bytes its optional model downloads; null for the others.",
+    )
 
 
 class SiteFeaturesSerializer(serializers.Serializer[None]):
@@ -300,6 +320,7 @@ class SiteFeaturesSerializer(serializers.Serializer[None]):
     scene_classification = SiteFeatureStateSerializer()
     video_previews = SiteFeatureStateSerializer()
     face_detection_in_videos = SiteFeatureStateSerializer()
+    nature_pack = SiteFeatureStateSerializer()
 
 
 class SiteModelDownloadSerializer(serializers.Serializer[None]):
@@ -449,6 +470,16 @@ class SiteSettingsSerializer(serializers.Serializer[None]):
         help_text="The update check's site switch (GET /api/updates/ has its"
         " state). Staff only.",
     )
+    update_check_count = serializers.BooleanField(
+        required=False,
+        help_text="Whether the update check counts this server at"
+        " stats.librephotos.app. Staff only.",
+    )
+    update_check_count_locked = serializers.BooleanField(
+        required=False,
+        help_text="UPDATE_CHECK=false or UPDATE_CHECK_COUNT=false in the"
+        " environment: the server is never counted. Staff only.",
+    )
     model_download = SiteModelDownloadSerializer(required=False, allow_null=True)
     error_reporting = serializers.CharField(
         required=False,
@@ -511,3 +542,9 @@ class TrashRetentionPreviewSerializer(serializers.Serializer[None]):
         help_text="Photos in any user's trash for longer than ``days`` days."
     )
     user_count = serializers.IntegerField(help_text="Users those photos belong to.")
+
+
+class RemovedNaturePackSerializer(serializers.Serializer[None]):
+    removed = serializers.IntegerField(
+        help_text="Nature embeddings deleted with the model files."
+    )

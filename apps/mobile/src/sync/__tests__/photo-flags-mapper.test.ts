@@ -76,3 +76,11 @@ describe("applyPhotosPage: archive and category flags", () => {
     expect((await flags(t)).every((r) => r.archived + r.is_screenshot + r.is_document === 0)).toBe(true);
   });
 });
+
+describe("a synced photo's ThumbHash", () => {
+  it("is the server's, and null from a server that sends none", () => {
+    expect(syncPhotoToRow(photoItem("p1", { thumbhash: "sky" }), 0).thumbhash).toBe("sky");
+    expect(syncPhotoToRow(photoItem("p1", { thumbhash: null }), 0).thumbhash).toBeNull();
+    expect(syncPhotoToRow(photoItem("p1"), 0).thumbhash).toBeNull();
+  });
+});

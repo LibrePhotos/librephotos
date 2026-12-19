@@ -1,7 +1,7 @@
 import { useTimeout } from "@mantine/hooks";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useState } from "react";
-import { belongsElsewhere, CHORD_TIMEOUT_MS, readKey } from "./goToShortcuts";
+import { belongsElsewhere, CHORD_TIMEOUT_MS, readKey, silencedByEditor, type ChordStep } from "./goToShortcuts";
 
 /**
  * The app-wide keys (#2037): `g` then a letter goes to a page, `?` opens the list of shortcuts.
@@ -19,7 +19,8 @@ export function useGoToHotkeys(isAdmin: boolean, onHelp: () => void): boolean {
     if (belongsElsewhere(event.target)) {
       return;
     }
-    const step = readKey(event, pending, isAdmin);
+    const read = readKey(event, pending, isAdmin);
+    const step: ChordStep = silencedByEditor(read) ? { kind: "none" } : read;
     expiry.clear();
     setPending(step.kind === "start");
     if (step.kind === "start") {

@@ -1,6 +1,425 @@
 {
   "releases": [
     {
+      "release": "1.9.0",
+      "versions": [
+        "1.9.0"
+      ],
+      "date": "2026-12-17T12:00:00.000Z",
+      "title": "1.9.0: LibrePhotos for Linux, a search that filters, and tags that find more photos",
+      "summary": "LibrePhotos now runs on Linux, the search field is also the filter, tags find more photos like their own, and the People page suggests merges. Everyone should update.",
+      "url": "https://docs.librephotos.com/blog/1-9-0",
+      "highlights": [
+        {
+          "id": "linux",
+          "audience": "all",
+          "title": "LibrePhotos for Linux",
+          "body": "One command installs LibrePhotos on a Linux computer, without Docker. It updates itself from the app. LibrePhotos Viewer comes for Linux too, as .deb, .rpm and AppImage.",
+          "learn_more": "https://docs.librephotos.com/docs/installation/linux#installing"
+        },
+        {
+          "id": "search-is-the-filter",
+          "audience": "all",
+          "title": "The search is the filter",
+          "body": "Click the search field for suggestions and your last searches. The filter icon finds photos by person, camera, lens, date or place, without any words. The timeline's choices are in View options.",
+          "open_in_app": "/",
+          "learn_more": "https://docs.librephotos.com/docs/user-guide/search#filter-without-words"
+        },
+        {
+          "id": "merge-and-hide-people",
+          "audience": "all",
+          "title": "Merge and hide people",
+          "body": "Suggested merges on the People page lists people who are probably the same person. Hide the people you do not want to see there. People with a birth date get birthday memories.",
+          "open_in_app": "/album/persons",
+          "learn_more": "https://docs.librephotos.com/docs/user-guide/albums#suggested-merges"
+        },
+        {
+          "id": "smart-tags",
+          "audience": "all",
+          "title": "Tags that find more photos",
+          "body": "Find more on a tag shows photos that look like the tag's own. Answer Belongs or Not this, and the tag learns. Photos can also be picks or rejects, and carry a colour label.",
+          "open_in_app": "/album/tags",
+          "learn_more": "https://docs.librephotos.com/docs/user-guide/tags#smart-tags"
+        },
+        {
+          "id": "bursts-and-live-photos",
+          "audience": "all",
+          "title": "Bursts stack by themselves",
+          "body": "New bursts are stacked after every scan and upload. A video joins a photo only when it is a Live Photo. Removing a favorite gives the photo back its stars from before.",
+          "learn_more": "https://docs.librephotos.com/docs/user-guide/stacks-and-file-variants#automatic-stack-detection"
+        }
+      ],
+      "after_update": [
+        {
+          "id": "videos-show-again",
+          "audience": "all",
+          "title": "Videos hidden in a photo show again",
+          "body": "Up to 1.8.0, a video with the name of a photo was hidden in that photo. After the next scan or upload it is an item of its own. Live Photos stay one photo.",
+          "learn_more": "https://docs.librephotos.com/docs/user-guide/stacks-and-file-variants#live-photos"
+        },
+        {
+          "id": "stack-older-bursts",
+          "audience": "all",
+          "title": "Stack your older bursts once",
+          "body": "Only bursts added after the update stack by themselves. For older ones, open the Photos title menu, choose Stacks, then Detect photo stacks.",
+          "open_in_app": "/organizing/stacks",
+          "learn_more": "https://docs.librephotos.com/docs/user-guide/stacks-and-file-variants#automatic-stack-detection"
+        },
+        {
+          "id": "text-recognition-on",
+          "audience": "admin",
+          "title": "Text recognition is on",
+          "body": "After the next scan, LibrePhotos downloads a 26 MB model and reads the text in every photo. To keep it off: Admin area > Site settings > Text recognition (OCR) model > None.",
+          "open_in_app": "/admin",
+          "learn_more": "https://docs.librephotos.com/docs/installation/upgrading#friendlier-defaults"
+        },
+        {
+          "id": "uploads-on-docker",
+          "audience": "admin",
+          "title": "Docker: uploads can turn on",
+          "body": "With the new Compose file, uploads are on unless Allow uploads was saved before. Then every user can add files. To keep them off, turn off Allow uploads in the Site settings.",
+          "open_in_app": "/admin",
+          "learn_more": "https://docs.librephotos.com/docs/installation/upgrading#friendlier-defaults"
+        }
+      ],
+      "translations": {
+        "de": {
+          "title": "1.9.0: LibrePhotos für Linux, eine Suche, die filtert, und Tags, die mehr Fotos finden",
+          "summary": "LibrePhotos läuft jetzt unter Linux, das Suchfeld ist auch der Filter, Tags finden mehr Fotos wie ihre eigenen, und die Seite Personen schlägt Zusammenführungen vor. Alle sollten das Update installieren.",
+          "highlights": [
+            {
+              "id": "linux",
+              "title": "LibrePhotos für Linux",
+              "body": "Ein Befehl installiert LibrePhotos auf einem Linux-Computer, ohne Docker. Es aktualisiert sich aus der App heraus. LibrePhotos Viewer gibt es jetzt auch für Linux, als .deb, .rpm und AppImage.",
+              "learn_more": "https://docs.librephotos.com/de/docs/installation/linux#installing"
+            },
+            {
+              "id": "search-is-the-filter",
+              "title": "Die Suche ist der Filter",
+              "body": "Klicke in das Suchfeld für Vorschläge und deine letzten Suchen. Das Filtersymbol findet Fotos nach Person, Kamera, Objektiv, Datum oder Ort, ganz ohne Worte. Was die Zeitleiste zeigt, steht in den Ansichtsoptionen.",
+              "learn_more": "https://docs.librephotos.com/de/docs/user-guide/search#filter-without-words"
+            },
+            {
+              "id": "merge-and-hide-people",
+              "title": "Personen zusammenführen und ausblenden",
+              "body": "Vorgeschlagene Zusammenführungen auf der Seite Personen listet Personen, die wahrscheinlich dieselbe Person sind. Blende Personen aus, die du dort nicht sehen willst. Personen mit Geburtsdatum bekommen Geburtstags-Erinnerungen.",
+              "learn_more": "https://docs.librephotos.com/de/docs/user-guide/albums#suggested-merges"
+            },
+            {
+              "id": "smart-tags",
+              "title": "Tags, die mehr Fotos finden",
+              "body": "Mehr finden bei einem Tag zeigt Fotos, die wie die Fotos des Tags aussehen. Antworte mit Gehört dazu oder Das nicht, und der Tag lernt dazu. Fotos können außerdem ausgewählt oder abgelehnt werden und eine Farbmarkierung tragen.",
+              "learn_more": "https://docs.librephotos.com/de/docs/user-guide/tags#smart-tags"
+            },
+            {
+              "id": "bursts-and-live-photos",
+              "title": "Serienbilder stapeln sich von selbst",
+              "body": "Neue Serienbilder werden nach jedem Scan und Upload gestapelt. Ein Video gehört nur dann zu einem Foto, wenn es ein Live Photo ist. Entfernst du einen Favoriten, bekommt das Foto seine Sterne von vorher zurück.",
+              "learn_more": "https://docs.librephotos.com/de/docs/user-guide/stacks-and-file-variants#automatic-stack-detection"
+            }
+          ],
+          "after_update": [
+            {
+              "id": "videos-show-again",
+              "title": "Videos, die in einem Foto versteckt waren, erscheinen wieder",
+              "body": "Bis 1.8.0 war ein Video mit dem Namen eines Fotos in diesem Foto versteckt. Nach dem nächsten Scan oder Upload ist es ein eigenes Element. Live Photos bleiben ein Foto.",
+              "learn_more": "https://docs.librephotos.com/de/docs/user-guide/stacks-and-file-variants#live-photos"
+            },
+            {
+              "id": "stack-older-bursts",
+              "title": "Ältere Serienbilder einmal stapeln",
+              "body": "Nur Serienbilder, die nach dem Update dazukommen, stapeln sich von selbst. Für ältere öffne das Menü im Titel Fotos, wähle Stapel und dann Fotostapel erkennen.",
+              "learn_more": "https://docs.librephotos.com/de/docs/user-guide/stacks-and-file-variants#automatic-stack-detection"
+            },
+            {
+              "id": "text-recognition-on",
+              "title": "Die Texterkennung ist an",
+              "body": "Nach dem nächsten Scan lädt LibrePhotos ein Modell von 26 MB herunter und liest den Text in jedem Foto. Um sie auszuschalten: Administration > Seiteneinstellungen > Modell für Texterkennung (OCR) > Keine.",
+              "learn_more": "https://docs.librephotos.com/de/docs/installation/upgrading#friendlier-defaults"
+            },
+            {
+              "id": "uploads-on-docker",
+              "title": "Docker: Uploads können angehen",
+              "body": "Mit der neuen Compose-Datei sind Uploads an, außer Uploads erlauben wurde schon einmal gespeichert. Dann kann jeder Benutzer Dateien hinzufügen. Um sie auszulassen, schalte Uploads erlauben in den Seiteneinstellungen aus.",
+              "learn_more": "https://docs.librephotos.com/de/docs/installation/upgrading#friendlier-defaults"
+            }
+          ]
+        },
+        "fr": {
+          "title": "1.9.0: LibrePhotos pour Linux, une recherche qui filtre, et des tags qui trouvent plus de photos",
+          "summary": "LibrePhotos fonctionne maintenant sous Linux, le champ de recherche est aussi le filtre, les tags trouvent plus de photos comme les leurs, et la page Personnes suggère des fusions. Tout le monde devrait mettre à jour.",
+          "highlights": [
+            {
+              "id": "linux",
+              "title": "LibrePhotos pour Linux",
+              "body": "Une seule commande installe LibrePhotos sur un ordinateur Linux, sans Docker. Il se met à jour depuis l’application. LibrePhotos Viewer existe aussi pour Linux, en .deb, .rpm et AppImage.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/installation/linux#installing"
+            },
+            {
+              "id": "search-is-the-filter",
+              "title": "La recherche est le filtre",
+              "body": "Cliquez dans le champ de recherche pour voir des suggestions et vos dernières recherches. L’icône de filtre trouve des photos par personne, appareil, objectif, date ou lieu, sans aucun mot. Ce que montre la chronologie se règle dans Options d’affichage.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/user-guide/search#filter-without-words"
+            },
+            {
+              "id": "merge-and-hide-people",
+              "title": "Fusionner et masquer des personnes",
+              "body": "Fusions suggérées, sur la page Personnes, liste les personnes qui sont probablement la même personne. Masquez celles que vous ne voulez pas y voir. Les personnes avec une date de naissance ont des souvenirs d’anniversaire.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/user-guide/albums#suggested-merges"
+            },
+            {
+              "id": "smart-tags",
+              "title": "Des tags qui trouvent plus de photos",
+              "body": "Trouver plus, sur un tag, montre des photos qui ressemblent à celles du tag. Répondez Appartient ou Pas celle-ci, et le tag apprend. Une photo peut aussi être retenue ou rejetée, et porter un libellé de couleur.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/user-guide/tags#smart-tags"
+            },
+            {
+              "id": "bursts-and-live-photos",
+              "title": "Les rafales s’empilent d’elles-mêmes",
+              "body": "Les nouvelles rafales sont empilées après chaque analyse et chaque importation. Une vidéo ne rejoint une photo que si c’est une Live Photo. Retirer un favori rend à la photo ses étoiles d’avant.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/user-guide/stacks-and-file-variants#automatic-stack-detection"
+            }
+          ],
+          "after_update": [
+            {
+              "id": "videos-show-again",
+              "title": "Les vidéos cachées dans une photo réapparaissent",
+              "body": "Jusqu’à 1.8.0, une vidéo portant le nom d’une photo était cachée dans cette photo. Après la prochaine analyse ou importation, elle devient un élément à part. Les Live Photos restent une seule photo.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/user-guide/stacks-and-file-variants#live-photos"
+            },
+            {
+              "id": "stack-older-bursts",
+              "title": "Empilez une fois vos anciennes rafales",
+              "body": "Seules les rafales ajoutées après la mise à jour s’empilent d’elles-mêmes. Pour les anciennes, ouvrez le menu du titre Photos, choisissez Piles, puis Détecter les piles de photos.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/user-guide/stacks-and-file-variants#automatic-stack-detection"
+            },
+            {
+              "id": "text-recognition-on",
+              "title": "La reconnaissance de texte est activée",
+              "body": "Après la prochaine analyse, LibrePhotos télécharge un modèle de 26 Mo et lit le texte de chaque photo. Pour la laisser désactivée : Administration > Paramètres du site > Modèle de reconnaissance de texte (OCR) > Aucun.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/installation/upgrading#friendlier-defaults"
+            },
+            {
+              "id": "uploads-on-docker",
+              "title": "Docker : les importations peuvent s’activer",
+              "body": "Avec le nouveau fichier Compose, les importations sont activées, sauf si Autoriser les importations a déjà été enregistré. Chaque utilisateur peut alors ajouter des fichiers. Pour les garder désactivées, désactivez Autoriser les importations dans les Paramètres du site.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/installation/upgrading#friendlier-defaults"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "release": "1.8.0",
+      "versions": [
+        "1.8.0"
+      ],
+      "date": "2026-12-08T12:00:00.000Z",
+      "title": "1.8.0: New photos by themselves, faces in plain words, and a LibrePhotos anyone can set up",
+      "summary": "New photos appear by themselves, the Faces page speaks plain words, Settings is simpler, and the Windows and Mac apps need no password on your own computer. Everyone should update.",
+      "url": "https://docs.librephotos.com/blog/1-8-0",
+      "highlights": [
+        {
+          "id": "new-photos-by-themselves",
+          "audience": "all",
+          "title": "New photos appear by themselves",
+          "body": "Copy photos into your photo folder and they appear after about half a minute. Moved and renamed photos keep their albums and people, and deleted ones are marked missing.",
+          "open_in_app": "/library",
+          "learn_more": "https://docs.librephotos.com/docs/user-guide/auto-scan#by-themselves"
+        },
+        {
+          "id": "faces-in-plain-words",
+          "audience": "all",
+          "title": "Name faces in plain words",
+          "body": "The Faces page has Suggestions and Not recognised yet. Point at a face to confirm it or say it is someone else. Show photo opens the face on its photo and moves on to the next one.",
+          "open_in_app": "/faces",
+          "learn_more": "https://docs.librephotos.com/docs/user-guide/face-recognition#how-naming-works"
+        },
+        {
+          "id": "own-computer-and-phone",
+          "audience": "all",
+          "title": "No password on your own computer",
+          "body": "The Windows and Mac apps ask three short questions at the first start, then show your photos. Phone and other devices in the Admin area opens LibrePhotos for your phone with a QR code.",
+          "learn_more": "https://docs.librephotos.com/docs/user-guide/other-devices#open-for-others"
+        },
+        {
+          "id": "simpler-settings",
+          "audience": "all",
+          "title": "A simpler Settings page",
+          "body": "Settings has five parts, each starting with what people change most. The rest is behind Advanced in the same part, and the page names what you set differently.",
+          "open_in_app": "/settings",
+          "learn_more": "https://docs.librephotos.com/docs/user-guide/settings#settings"
+        },
+        {
+          "id": "download-and-merge-albums",
+          "audience": "all",
+          "title": "Download one photo, merge albums",
+          "body": "More actions in the photo viewer starts with Download, and one photo comes as itself, not as a ZIP file. Tick albums on My albums to merge them or delete them at once.",
+          "open_in_app": "/album/user",
+          "learn_more": "https://docs.librephotos.com/docs/user-guide/photo-viewer#downloading-photos"
+        }
+      ],
+      "after_update": [
+        {
+          "id": "sign-in-in-the-window",
+          "audience": "all",
+          "title": "Windows and Mac apps: sign in once",
+          "body": "LibrePhotos now opens in a window of its own, with its own sign-in. Sign in there once with your name and password. Open in browser in the tray menu still gives a tab.",
+          "learn_more": "https://docs.librephotos.com/docs/installation/windows-standalone#app-window"
+        },
+        {
+          "id": "switch-on-new-photos",
+          "audience": "admin",
+          "title": "Docker: switch on New photos appear by themselves",
+          "body": "It is off on a Docker server you updated. Admin area > Site settings > New photos appear by themselves. The Windows and Mac apps and new installs have it on.",
+          "open_in_app": "/admin",
+          "learn_more": "https://docs.librephotos.com/docs/user-guide/auto-scan#switch-it-on-or-off"
+        },
+        {
+          "id": "sso-trusted-addresses",
+          "audience": "admin",
+          "title": "Single sign-on: check e-mail addresses",
+          "body": "Only with Allow user registration on: single sign-on links a login only to a trusted address. In Edit user, clear the Email of such a user, save, enter it again and save.",
+          "open_in_app": "/admin",
+          "learn_more": "https://docs.librephotos.com/docs/installation/upgrading#sso-email-trust"
+        },
+        {
+          "id": "count-this-server",
+          "audience": "admin",
+          "title": "The update check counts this server",
+          "body": "The daily update check now counts active servers with a random id. To keep the check without being counted, turn off Count this server in the Site settings.",
+          "open_in_app": "/admin",
+          "learn_more": "https://docs.librephotos.com/docs/installation/environment-variables#update-check-count"
+        }
+      ],
+      "translations": {
+        "de": {
+          "title": "1.8.0: Neue Fotos von selbst, Gesichter in einfachen Worten und ein LibrePhotos, das jeder einrichten kann",
+          "summary": "Neue Fotos erscheinen von selbst, die Seite Gesichter spricht einfache Worte, die Einstellungen sind einfacher, und die Apps für Windows und Mac brauchen auf deinem eigenen Computer kein Passwort. Alle sollten das Update installieren.",
+          "highlights": [
+            {
+              "id": "new-photos-by-themselves",
+              "title": "Neue Fotos erscheinen von selbst",
+              "body": "Kopiere Fotos in deinen Fotoordner, und nach etwa einer halben Minute sind sie da. Verschobene und umbenannte Fotos behalten ihre Alben und Personen, gelöschte werden als fehlend markiert.",
+              "learn_more": "https://docs.librephotos.com/de/docs/user-guide/auto-scan#by-themselves"
+            },
+            {
+              "id": "faces-in-plain-words",
+              "title": "Gesichter in einfachen Worten benennen",
+              "body": "Die Seite Gesichter hat Vorschläge und Noch nicht erkannt. Zeige auf ein Gesicht, um es zu bestätigen oder zu sagen, dass es jemand anderes ist. Foto anzeigen öffnet das Gesicht auf seinem Foto und geht dann zum nächsten.",
+              "learn_more": "https://docs.librephotos.com/de/docs/user-guide/face-recognition#how-naming-works"
+            },
+            {
+              "id": "own-computer-and-phone",
+              "title": "Kein Passwort auf deinem eigenen Computer",
+              "body": "Die Apps für Windows und Mac stellen beim ersten Start drei kurze Fragen und zeigen dann deine Fotos. Handy und andere Geräte in der Administration öffnet LibrePhotos mit einem QR-Code auf deinem Handy.",
+              "learn_more": "https://docs.librephotos.com/de/docs/user-guide/other-devices#open-for-others"
+            },
+            {
+              "id": "simpler-settings",
+              "title": "Eine einfachere Seite Einstellungen",
+              "body": "Die Einstellungen haben fünf Teile, jeder beginnt mit dem, was am häufigsten geändert wird. Der Rest liegt unter Erweitert im selben Teil, und die Seite nennt, was du anders eingestellt hast.",
+              "learn_more": "https://docs.librephotos.com/de/docs/user-guide/settings#settings"
+            },
+            {
+              "id": "download-and-merge-albums",
+              "title": "Ein Foto herunterladen, Alben zusammenführen",
+              "body": "Weitere Aktionen in der Fotoansicht beginnt mit Herunterladen, und ein einzelnes Foto kommt als es selbst, nicht als ZIP-Datei. Hake Alben unter Meine Alben an, um sie zusammenzuführen oder auf einmal zu löschen.",
+              "learn_more": "https://docs.librephotos.com/de/docs/user-guide/photo-viewer#downloading-photos"
+            }
+          ],
+          "after_update": [
+            {
+              "id": "sign-in-in-the-window",
+              "title": "Apps für Windows und Mac: einmal anmelden",
+              "body": "LibrePhotos öffnet sich jetzt in einem eigenen Fenster mit eigener Anmeldung. Melde dich dort einmal mit deinem Namen und Passwort an. Im Browser öffnen im Menü des Symbols im Infobereich öffnet weiterhin einen Tab.",
+              "learn_more": "https://docs.librephotos.com/de/docs/installation/windows-standalone#app-window"
+            },
+            {
+              "id": "switch-on-new-photos",
+              "title": "Docker: Neue Fotos erscheinen von selbst einschalten",
+              "body": "Auf einem Docker-Server, den du aktualisiert hast, ist es aus. Administration > Seiteneinstellungen > Neue Fotos erscheinen von selbst. In den Apps für Windows und Mac und bei neuen Installationen ist es an.",
+              "learn_more": "https://docs.librephotos.com/de/docs/user-guide/auto-scan#switch-it-on-or-off"
+            },
+            {
+              "id": "sso-trusted-addresses",
+              "title": "Single Sign-on: E-Mail-Adressen prüfen",
+              "body": "Nur wenn Benutzerregistrierung erlauben an ist: Single Sign-on verknüpft eine Anmeldung nur mit einer vertrauenswürdigen Adresse. Leere unter Benutzer bearbeiten die E-Mail eines solchen Benutzers, speichere, gib sie erneut ein und speichere.",
+              "learn_more": "https://docs.librephotos.com/de/docs/installation/upgrading#sso-email-trust"
+            },
+            {
+              "id": "count-this-server",
+              "title": "Die Suche nach neuen Versionen zählt diesen Server",
+              "body": "Die tägliche Suche nach neuen Versionen zählt jetzt aktive Server mit einer zufälligen Kennung. Um die Suche zu behalten, ohne gezählt zu werden, schalte Diesen Server mitzählen in den Seiteneinstellungen aus.",
+              "learn_more": "https://docs.librephotos.com/de/docs/installation/environment-variables#update-check-count"
+            }
+          ]
+        },
+        "fr": {
+          "title": "1.8.0: Les nouvelles photos arrivent seules, les visages en mots simples, et un LibrePhotos que tout le monde peut installer",
+          "summary": "Les nouvelles photos apparaissent d’elles-mêmes, la page Visages parle simplement, les Paramètres sont plus simples, et les applications Windows et Mac ne demandent pas de mot de passe sur votre propre ordinateur. Tout le monde devrait mettre à jour.",
+          "highlights": [
+            {
+              "id": "new-photos-by-themselves",
+              "title": "Les nouvelles photos apparaissent d’elles-mêmes",
+              "body": "Copiez des photos dans votre dossier de photos et elles apparaissent après une trentaine de secondes. Les photos déplacées ou renommées gardent leurs albums et leurs personnes, et celles supprimées sont marquées comme manquantes.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/user-guide/auto-scan#by-themselves"
+            },
+            {
+              "id": "faces-in-plain-words",
+              "title": "Nommer les visages en mots simples",
+              "body": "La page Visages a Suggestions et Pas encore reconnus. Pointez un visage pour le confirmer ou dire que c’est quelqu’un d’autre. Afficher la photo ouvre le visage sur sa photo, puis passe au suivant.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/user-guide/face-recognition#how-naming-works"
+            },
+            {
+              "id": "own-computer-and-phone",
+              "title": "Pas de mot de passe sur votre propre ordinateur",
+              "body": "Les applications Windows et Mac posent trois courtes questions au premier démarrage, puis affichent vos photos. Téléphone et autres appareils, dans l’Administration, ouvre LibrePhotos sur votre téléphone avec un code QR.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/user-guide/other-devices#open-for-others"
+            },
+            {
+              "id": "simpler-settings",
+              "title": "Une page Paramètres plus simple",
+              "body": "Les Paramètres ont cinq parties, chacune commence par ce que l’on change le plus. Le reste se trouve sous Avancé dans la même partie, et la page indique ce que vous avez réglé autrement.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/user-guide/settings#settings"
+            },
+            {
+              "id": "download-and-merge-albums",
+              "title": "Télécharger une photo, fusionner des albums",
+              "body": "Plus d’actions, dans la visionneuse, commence par Télécharger, et une seule photo arrive telle quelle, pas dans un fichier ZIP. Cochez des albums dans Mes albums pour les fusionner ou les supprimer d’un coup.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/user-guide/photo-viewer#downloading-photos"
+            }
+          ],
+          "after_update": [
+            {
+              "id": "sign-in-in-the-window",
+              "title": "Applications Windows et Mac : connectez-vous une fois",
+              "body": "LibrePhotos s’ouvre maintenant dans sa propre fenêtre, avec sa propre connexion. Connectez-vous-y une fois avec votre nom et votre mot de passe. « Ouvrir dans le navigateur », dans le menu de l’icône de la barre des tâches, ouvre toujours un onglet.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/installation/windows-standalone#app-window"
+            },
+            {
+              "id": "switch-on-new-photos",
+              "title": "Docker : activez Les nouvelles photos apparaissent d’elles-mêmes",
+              "body": "C’est désactivé sur un serveur Docker que vous avez mis à jour. Administration > Paramètres du site > Les nouvelles photos apparaissent d’elles-mêmes. Les applications Windows et Mac et les nouvelles installations l’ont activé.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/user-guide/auto-scan#switch-it-on-or-off"
+            },
+            {
+              "id": "sso-trusted-addresses",
+              "title": "Authentification unique : vérifiez les adresses e-mail",
+              "body": "Seulement si Autoriser l’enregistrement des utilisateurs est activé : l’authentification unique ne relie une connexion qu’à une adresse de confiance. Dans Modifier l’utilisateur, effacez l’E-mail de cet utilisateur, enregistrez, saisissez-le de nouveau et enregistrez.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/installation/upgrading#sso-email-trust"
+            },
+            {
+              "id": "count-this-server",
+              "title": "La recherche de mises à jour compte ce serveur",
+              "body": "La recherche quotidienne de mises à jour compte maintenant les serveurs actifs avec un identifiant aléatoire. Pour garder la recherche sans être compté, désactivez Compter ce serveur dans les Paramètres du site.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/installation/environment-variables#update-check-count"
+            }
+          ]
+        }
+      }
+    },
+    {
       "release": "1.7.0",
       "versions": [
         "1.7.0"
@@ -39,7 +458,7 @@
           "title": "Expiring links, QR codes and camera statistics",
           "body": "A photo's Share link can expire, and every public link shows a QR code. Statistics has Cameras and a Photos per day heatmap, and the Places map can show a heatmap.",
           "open_in_app": "/statistics",
-          "learn_more": "https://docs.librephotos.com/docs/user-guide/sharing#qr-codes"
+          "learn_more": "https://docs.librephotos.com/docs/user-guide/public-links#qr-codes"
         },
         {
           "id": "lighter-server",
@@ -47,7 +466,7 @@
           "title": "A server that needs far less memory",
           "body": "The backend needs a quarter to more than half less memory than 1.6.0, and Scan Faces runs on several workers at once. Parallel workers in the Site settings sets how hard it works.",
           "open_in_app": "/admin",
-          "learn_more": "https://docs.librephotos.com/docs/installation/environment-variables#limiting-cpu-and-memory-usage"
+          "learn_more": "https://docs.librephotos.com/docs/installation/cpu-and-memory"
         }
       ],
       "after_update": [
@@ -72,7 +491,7 @@
           "title": "Check Parallel workers",
           "body": "LibrePhotos now picks the number of workers from the machine, often fewer than before. They start for work and stop 30 s after it. Admin area > Site settings > Parallel workers.",
           "open_in_app": "/admin",
-          "learn_more": "https://docs.librephotos.com/docs/installation/environment-variables#limiting-cpu-and-memory-usage"
+          "learn_more": "https://docs.librephotos.com/docs/installation/cpu-and-memory"
         },
         {
           "id": "move-to-installed-version",
@@ -80,9 +499,135 @@
           "title": "Windows app: move to the installed version",
           "body": "Optional: Move to the installed version in the Admin area gives LibrePhotos a Start menu entry and an Uninstall entry. Your library stays where it is.",
           "open_in_app": "/admin",
-          "learn_more": "https://docs.librephotos.com/docs/installation/windows-standalone#moving-to-the-installed-version"
+          "learn_more": "https://docs.librephotos.com/docs/installation/windows-administrators#moving-to-the-installed-version"
         }
-      ]
+      ],
+      "translations": {
+        "de": {
+          "title": "1.7.0: Ein Fotoeditor mit RAW, eine Suche, die findet, was du meinst, und LibrePhotos auf deinem Desktop",
+          "summary": "Bearbeite deine Fotos, auch RAW-Dateien, eine Suche, die den besten Treffer zuerst zeigt, LibrePhotos Viewer im Microsoft Store und ein Server, der viel weniger Arbeitsspeicher braucht. Alle sollten das Update installieren.",
+          "highlights": [
+            {
+              "id": "photo-editor",
+              "title": "Bearbeite deine Fotos, auch RAW-Dateien",
+              "body": "Drücke E in der Fotoansicht, um zuzuschneiden, gerade zu richten und Licht und Farbe anzupassen, im Modus Einfach oder Erweitert. Deine Originaldatei wird nie verändert, und Zum Original zurück nimmt eine Bearbeitung zurück.",
+              "learn_more": "https://docs.librephotos.com/de/docs/user-guide/editing-photos"
+            },
+            {
+              "id": "better-search",
+              "title": "Eine Suche, die findet, was du meinst",
+              "body": "Der beste Treffer kommt zuerst, nach deinen Worten und nach dem, was das Foto zeigt. Daten, Personen und Orte in deinen Worten grenzen die Treffer ein, wie bei sea in France oder Halloween 2022.",
+              "learn_more": "https://docs.librephotos.com/de/docs/user-guide/search#how-results-are-ranked"
+            },
+            {
+              "id": "desktop-apps",
+              "title": "LibrePhotos auf deinem PC und Mac",
+              "body": "LibrePhotos Viewer, ein schneller Bildbetrachter, der auf deinem Server sichern kann, ist im Microsoft Store. Den Server gibt es jetzt als Installationsprogramm für Windows und als Mac-App.",
+              "learn_more": "https://docs.librephotos.com/de/docs/user-guide/desktop"
+            },
+            {
+              "id": "share-and-explore",
+              "title": "Ablaufende Links, QR-Codes und Kamerastatistiken",
+              "body": "Der Freigabelink eines Fotos kann ablaufen, und jeder öffentliche Link zeigt einen QR-Code. Statistiken hat Kameras und eine Heatmap Fotos pro Tag, und die Karte unter Orte kann eine Heatmap zeigen.",
+              "learn_more": "https://docs.librephotos.com/de/docs/user-guide/public-links#qr-codes"
+            },
+            {
+              "id": "lighter-server",
+              "title": "Ein Server, der viel weniger Arbeitsspeicher braucht",
+              "body": "Das Backend braucht ein Viertel bis mehr als die Hälfte weniger Arbeitsspeicher als 1.6.0, und Gesichter scannen läuft auf mehreren Workern gleichzeitig. Parallele Worker in den Seiteneinstellungen legt fest, wie viel es arbeitet.",
+              "learn_more": "https://docs.librephotos.com/de/docs/installation/cpu-and-memory"
+            }
+          ],
+          "after_update": [
+            {
+              "id": "search-by-meaning",
+              "title": "Suche nach Bedeutung ist an",
+              "body": "Das Update hat die semantische Suche für alle eingeschaltet. Um wie bisher nur nach Wörtern zu suchen: Kontomenü > Einstellungen, Fotos, die nur so ähnlich aussehen wie deine Suche > Keine.",
+              "learn_more": "https://docs.librephotos.com/de/docs/user-guide/search#enabling-semantic-search"
+            },
+            {
+              "id": "placeholders-for-older-photos",
+              "title": "Platzhalter für ältere Fotos",
+              "body": "LibrePhotos erstellt von selbst unscharfe Platzhalter für die Fotos, die du schon hattest, und löscht die alten kleinen Vorschaubilder. Du kannst es auf der Karte Upgrade abschließen verfolgen.",
+              "learn_more": "https://docs.librephotos.com/de/docs/installation/upgrading#finish-the-upgrade"
+            },
+            {
+              "id": "check-parallel-workers",
+              "title": "Parallele Worker prüfen",
+              "body": "LibrePhotos wählt die Zahl der Worker jetzt nach dem Rechner, oft weniger als bisher. Sie starten, wenn es Arbeit gibt, und stoppen 30 s danach. Administration > Seiteneinstellungen > Parallele Worker.",
+              "learn_more": "https://docs.librephotos.com/de/docs/installation/cpu-and-memory"
+            },
+            {
+              "id": "move-to-installed-version",
+              "title": "Windows-App: zum installierten Programm wechseln",
+              "body": "Optional: Zum installierten Programm wechseln in der Administration gibt LibrePhotos einen Eintrag im Startmenü und einen Eintrag zum Deinstallieren. Deine Bibliothek bleibt, wo sie ist.",
+              "learn_more": "https://docs.librephotos.com/de/docs/installation/windows-administrators#moving-to-the-installed-version"
+            }
+          ]
+        },
+        "fr": {
+          "title": "1.7.0: Un éditeur de photos avec RAW, une recherche qui trouve ce que vous cherchez, et LibrePhotos sur votre ordinateur",
+          "summary": "Retouchez vos photos, fichiers RAW compris, une recherche qui met le meilleur résultat en premier, LibrePhotos Viewer dans le Microsoft Store, et un serveur qui demande bien moins de mémoire. Tout le monde devrait mettre à jour.",
+          "highlights": [
+            {
+              "id": "photo-editor",
+              "title": "Retouchez vos photos, fichiers RAW compris",
+              "body": "Appuyez sur E dans la visionneuse pour recadrer, redresser et régler la lumière et les couleurs, en mode Simple ou Avancé. Votre fichier original n’est jamais modifié, et Revenir à l’original annule une retouche.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/user-guide/editing-photos"
+            },
+            {
+              "id": "better-search",
+              "title": "Une recherche qui trouve ce que vous cherchez",
+              "body": "Le meilleur résultat vient en premier, selon vos mots et selon ce que montre la photo. Les dates, personnes et lieux dans vos mots affinent les résultats, comme dans sea in France ou Halloween 2022.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/user-guide/search#how-results-are-ranked"
+            },
+            {
+              "id": "desktop-apps",
+              "title": "LibrePhotos sur votre PC et votre Mac",
+              "body": "LibrePhotos Viewer, une visionneuse d’images rapide qui peut sauvegarder vers votre serveur, est dans le Microsoft Store. Le serveur existe maintenant en programme d’installation Windows et en application Mac.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/user-guide/desktop"
+            },
+            {
+              "id": "share-and-explore",
+              "title": "Liens qui expirent, codes QR et statistiques des appareils",
+              "body": "Le Lien de partage d’une photo peut expirer, et chaque lien public affiche un code QR. Statistiques a Appareils photo et une carte de chaleur Photos par jour, et la carte des Lieux peut afficher une carte de chaleur.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/user-guide/public-links#qr-codes"
+            },
+            {
+              "id": "lighter-server",
+              "title": "Un serveur qui demande bien moins de mémoire",
+              "body": "Le backend demande d’un quart à plus de la moitié de mémoire en moins que 1.6.0, et Analyser les visages tourne sur plusieurs workers à la fois. Workers en parallèle, dans les Paramètres du site, règle la quantité de travail.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/installation/cpu-and-memory"
+            }
+          ],
+          "after_update": [
+            {
+              "id": "search-by-meaning",
+              "title": "La recherche par le sens est activée",
+              "body": "La mise à jour a activé la recherche sémantique pour tout le monde. Pour chercher seulement par mots, comme avant : Menu du compte > Paramètres, Photos qui ressemblent seulement à ce que vous cherchez > Aucune.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/user-guide/search#enabling-semantic-search"
+            },
+            {
+              "id": "placeholders-for-older-photos",
+              "title": "Des aperçus flous pour les photos plus anciennes",
+              "body": "LibrePhotos crée de lui-même des aperçus flous pour les photos que vous aviez déjà et supprime les anciennes petites miniatures. Suivez-le sur la carte Terminer la mise à jour.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/installation/upgrading#finish-the-upgrade"
+            },
+            {
+              "id": "check-parallel-workers",
+              "title": "Vérifiez Workers en parallèle",
+              "body": "LibrePhotos choisit maintenant le nombre de workers selon la machine, souvent moins qu’avant. Ils démarrent quand il y a du travail et s’arrêtent 30 s après. Administration > Paramètres du site > Workers en parallèle.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/installation/cpu-and-memory"
+            },
+            {
+              "id": "move-to-installed-version",
+              "title": "Application Windows : passez à la version installée",
+              "body": "Facultatif : Passer à la version installée, dans l’Administration, donne à LibrePhotos une entrée dans le menu Démarrer et une entrée Désinstaller. Votre bibliothèque reste où elle est.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/installation/windows-administrators#moving-to-the-installed-version"
+            }
+          ]
+        }
+      }
     },
     {
       "release": "1.6.0",
@@ -123,7 +668,7 @@
           "audience": "all",
           "title": "Your year in photos",
           "body": "From 20 December to 6 January, Rewind shows your year once: your busiest day, and the people and places you photographed most. Your server works it out.",
-          "learn_more": "https://docs.librephotos.com/docs/user-guide/settings#site-settings"
+          "learn_more": "https://docs.librephotos.com/docs/user-guide/settings/admin-area#site-settings"
         },
         {
           "id": "error-reports",
@@ -151,7 +696,109 @@
           "open_in_app": "/admin",
           "learn_more": "https://docs.librephotos.com/docs/user-guide/error-reporting#the-choices"
         }
-      ]
+      ],
+      "translations": {
+        "de": {
+          "title": "1.6.0: Ein frisches Aussehen, viel weniger falsche Dinge und dein Jahr in Fotos",
+          "summary": "Ein frisches Aussehen für die ganze App, Gesichter zum Prüfen nur einen Klick entfernt, viel weniger falsche Dinge auf deinen Fotos und ein Jahresrückblick. Alle sollten das Update installieren, Server mit mehreren Benutzern sofort, wegen Sicherheitskorrekturen.",
+          "highlights": [
+            {
+              "id": "fresh-look",
+              "title": "Ein frisches Aussehen",
+              "body": "Jede Seite hat ein ruhigeres, klareres Design bekommen, auch auf dem Handy. Seitenleiste anpassen heftet die Seiten an, die du am meisten nutzt, und große Tage laden schnell und ohne zu springen.",
+              "learn_more": "https://docs.librephotos.com/de/docs/user-guide/viewing-photos#timeline-home"
+            },
+            {
+              "id": "review-faces",
+              "title": "Gesichter zum Prüfen, einen Klick entfernt",
+              "body": "Die Seite Personen sagt, wie viele Gesichter auf dich warten, und öffnet sie mit einem Klick. Du kannst Gesichter auch an die Seitenleiste anheften.",
+              "learn_more": "https://docs.librephotos.com/de/docs/user-guide/face-recognition#open-the-face-dashboard"
+            },
+            {
+              "id": "fewer-wrong-things",
+              "title": "Viel weniger falsche Dinge",
+              "body": "Fotos bekommen weniger Dinge, wie Strand oder Hund, und viel weniger falsche. Dinge für alle Fotos neu finden auf der Seite Bibliothek aktualisiert die Fotos, die du schon hast.",
+              "learn_more": "https://docs.librephotos.com/de/docs/user-guide/albums#things-albums"
+            },
+            {
+              "id": "rewind",
+              "title": "Dein Jahr in Fotos",
+              "body": "Vom 20. Dezember bis 6. Januar zeigt der Jahresrückblick einmal dein Jahr: deinen vollsten Tag und die Personen und Orte, die du am meisten fotografiert hast. Dein Server rechnet es aus.",
+              "learn_more": "https://docs.librephotos.com/de/docs/user-guide/settings/admin-area#site-settings"
+            },
+            {
+              "id": "error-reports",
+              "title": "Fehlerberichte bleiben auf deinem Server",
+              "body": "Wenn etwas kaputtgeht, behält LibrePhotos einen bereinigten Bericht auf deinem Server. Nichts wird gesendet, bis du ihn mit den Maintainern oder deinem eigenen Server teilst.",
+              "learn_more": "https://docs.librephotos.com/de/docs/user-guide/error-reporting#the-choices"
+            }
+          ],
+          "after_update": [
+            {
+              "id": "find-things-again",
+              "title": "Empfohlen: Dinge neu finden",
+              "body": "Kontomenü > Bibliothek, unter Dinge der Pfeil neben Finden > Dinge für alle Fotos neu finden. Gibt den Fotos, die du schon hattest, die besseren Dinge.",
+              "learn_more": "https://docs.librephotos.com/de/docs/user-guide/albums#things-albums"
+            },
+            {
+              "id": "choose-error-reporting",
+              "title": "Wähle, wohin Fehlerberichte gehen",
+              "body": "LibrePhotos fragt einmal. Aus behält jeden Bericht auf diesem Server. Du kannst es jederzeit unter Kontomenü > Administration > Fehlerberichte senden ändern.",
+              "learn_more": "https://docs.librephotos.com/de/docs/user-guide/error-reporting#the-choices"
+            }
+          ]
+        },
+        "fr": {
+          "title": "1.6.0: Un nouveau look, beaucoup moins d’objets faux, et votre année en photos",
+          "summary": "Un nouveau look pour toute l’application, les visages à vérifier à un clic, beaucoup moins d’objets faux sur vos photos, et une Rétrospective de votre année. Tout le monde devrait mettre à jour, tout de suite avec plusieurs utilisateurs, pour des correctifs de sécurité.",
+          "highlights": [
+            {
+              "id": "fresh-look",
+              "title": "Un nouveau look",
+              "body": "Chaque page a un design plus calme et plus net, aussi sur téléphone. Personnaliser la barre latérale épingle les pages que vous utilisez le plus, et les grandes journées se chargent vite, sans sauter.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/user-guide/viewing-photos#timeline-home"
+            },
+            {
+              "id": "review-faces",
+              "title": "Les visages à vérifier, à un clic",
+              "body": "La page Personnes indique combien de visages vous attendent et les ouvre en un clic. Vous pouvez aussi épingler Visages dans la barre latérale.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/user-guide/face-recognition#open-the-face-dashboard"
+            },
+            {
+              "id": "fewer-wrong-things",
+              "title": "Beaucoup moins d’objets faux",
+              "body": "Les photos reçoivent moins d’objets, comme plage ou chien, et beaucoup moins de faux. Rechercher de nouveau les objets dans toutes les photos, sur la page Bibliothèque, met à jour les photos que vous avez déjà.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/user-guide/albums#things-albums"
+            },
+            {
+              "id": "rewind",
+              "title": "Votre année en photos",
+              "body": "Du 20 décembre au 6 janvier, la Rétrospective montre votre année une fois : votre journée la plus chargée, et les personnes et lieux que vous avez le plus photographiés. Votre serveur la calcule.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/user-guide/settings/admin-area#site-settings"
+            },
+            {
+              "id": "error-reports",
+              "title": "Les rapports d’erreurs restent sur votre serveur",
+              "body": "Quand quelque chose ne marche plus, LibrePhotos garde un rapport nettoyé sur votre serveur. Rien n’est envoyé tant que vous ne choisissez pas de le partager avec les mainteneurs ou votre propre serveur.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/user-guide/error-reporting#the-choices"
+            }
+          ],
+          "after_update": [
+            {
+              "id": "find-things-again",
+              "title": "Recommandé : rechercher de nouveau les objets",
+              "body": "Menu du compte > Bibliothèque, sous Objets la flèche à côté de Rechercher > Rechercher de nouveau les objets dans toutes les photos. Donne de meilleurs objets aux photos que vous aviez déjà.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/user-guide/albums#things-albums"
+            },
+            {
+              "id": "choose-error-reporting",
+              "title": "Choisissez où vont les rapports d’erreurs",
+              "body": "LibrePhotos le demande une fois. Désactivé garde chaque rapport sur ce serveur. Vous pouvez le changer à tout moment sous Menu du compte > Administration > Rapports d’erreurs.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/user-guide/error-reporting#the-choices"
+            }
+          ]
+        }
+      }
     },
     {
       "release": "1.5.1",
@@ -180,136 +827,47 @@
           "open_in_app": "/admin",
           "learn_more": "https://docs.librephotos.com/docs/user-guide/job-system#repair-turned-faces"
         }
-      ]
-    },
-    {
-      "release": "1.5.0",
-      "versions": [
-        "1.5.0"
       ],
-      "date": "2026-10-28T12:00:00.000Z",
-      "title": "1.5.0: Share your library, faces made easier, photos on the map, updates from the app",
-      "summary": "Share your library or one person, label faces faster, see photos on the map where they were taken, and update the Windows app from the app. Everyone should update; multi-user instances and public links right away, for security fixes.",
-      "url": "https://docs.librephotos.com/blog/1-5-0",
-      "highlights": [
-        {
-          "id": "share-library",
-          "audience": "all",
-          "title": "Share your library, a person or an album",
-          "body": "Share your whole library or one person with another user, and let them add their photos to your albums. You decide what they see.",
-          "open_in_app": "/sharing",
-          "learn_more": "https://docs.librephotos.com/docs/user-guide/sharing#sharing-your-whole-library"
+      "translations": {
+        "de": {
+          "title": "1.5.1: Gesichter am richtigen Ort, ein Upgrade-Schritt, der auf SQLite fertig wird",
+          "summary": "Repariert einen Schritt des Upgrades auf 1.4.0, der auf SQLite immer wieder scheiterte, setzt Gesichter aus gedrehten Fotos auf das Gesicht und fragt nicht mehr bei jedem Lauf nach denselben Gesichtern.",
+          "highlights": [],
+          "after_update": [
+            {
+              "id": "retry-shutter-speeds",
+              "title": "Belichtungszeiten neu einlesen erneut versuchen",
+              "body": "Wenn dieser Schritt auf der Karte Upgrade abschließen stehen geblieben war, klicke daneben auf Erneut versuchen. Er wird jetzt auch auf SQLite fertig.",
+              "learn_more": "https://docs.librephotos.com/de/docs/installation/upgrading#refresh-exposure-time"
+            },
+            {
+              "id": "move-turned-faces",
+              "title": "Optional: Gesichter auf gedrehten Bildern verschieben",
+              "body": "Wenn die Karte Upgrade abschließen den Schritt aufführt, verschiebt Starten Gesichter, die eine Vierteldrehung neben dem Gesicht sitzen, auf das Gesicht.",
+              "learn_more": "https://docs.librephotos.com/de/docs/user-guide/job-system#repair-turned-faces"
+            }
+          ]
         },
-        {
-          "id": "faces-made-easier",
-          "audience": "all",
-          "title": "Faces, made easier",
-          "body": "Draw a rough box and the face is found in it. Similar faces sit together, and one label covers the whole burst.",
-          "learn_more": "https://docs.librephotos.com/docs/user-guide/face-recognition#add-a-face-the-scan-missed"
-        },
-        {
-          "id": "photos-on-the-map",
-          "audience": "all",
-          "title": "Photos on the map",
-          "body": "The Places map shows every photo where it was taken, and Add place names your own spots, like Home.",
-          "learn_more": "https://docs.librephotos.com/docs/user-guide/places#the-places-page"
-        },
-        {
-          "id": "photo-spheres",
-          "audience": "all",
-          "title": "360° photos, originals and oldest first",
-          "body": "Photo spheres open in a 360° view, zooming in loads the original, and your lists can run oldest first.",
-          "learn_more": "https://docs.librephotos.com/docs/user-guide/viewing-photos#photo-spheres"
-        },
-        {
-          "id": "updates-from-the-app",
-          "audience": "admin",
-          "title": "Updates from the app",
-          "body": "Admins see when a new release is out. The Windows app downloads it and restarts into it.",
-          "learn_more": "https://docs.librephotos.com/docs/installation/windows-standalone#update-from-the-app"
-        },
-        {
-          "id": "any-gpu",
-          "audience": "admin",
-          "title": "Any GPU, one image",
-          "body": "The regular Docker image runs faces, search and tags on Intel, AMD and NVIDIA GPUs. The separate GPU image is gone.",
-          "learn_more": "https://docs.librephotos.com/docs/installation/environment-variables#utilizing-gpu-acceleration"
+        "fr": {
+          "title": "1.5.1: Les visages au bon endroit, une étape de mise à jour qui se termine sur SQLite",
+          "summary": "Corrige une étape de la mise à jour 1.4.0 qui échouait sans cesse sur SQLite, place les visages des photos tournées sur le visage, et ne demande plus les mêmes visages à chaque passage.",
+          "highlights": [],
+          "after_update": [
+            {
+              "id": "retry-shutter-speeds",
+              "title": "Réessayez Relire les vitesses d’obturation",
+              "body": "Si cette étape s’était arrêtée sur la carte Terminer la mise à jour, cliquez sur Réessayer à côté. Elle se termine maintenant aussi sur SQLite.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/installation/upgrading#refresh-exposure-time"
+            },
+            {
+              "id": "move-turned-faces",
+              "title": "Facultatif : déplacer les visages marqués sur une image tournée",
+              "body": "Si la carte Terminer la mise à jour propose cette étape, Démarrer déplace sur le visage les visages placés à un quart de tour de celui-ci.",
+              "learn_more": "https://docs.librephotos.com/fr/docs/user-guide/job-system#repair-turned-faces"
+            }
+          ]
         }
-      ],
-      "after_update": [
-        {
-          "id": "rescan-once",
-          "audience": "all",
-          "title": "Recommended: rescan once",
-          "body": "Account menu > Library, arrow next to Scan > Rescan. Finds photo spheres, time zones and copyright in photos you already had.",
-          "open_in_app": "/library",
-          "learn_more": "https://docs.librephotos.com/docs/user-guide/library#library-actions"
-        },
-        {
-          "id": "windows-scans-of-1-4-0",
-          "audience": "all",
-          "title": "Windows app: click Scan once",
-          "body": "1.3.0 and 1.4.0 on Windows left new photos without date, place and camera. Account menu > Library > Scan reads them again.",
-          "open_in_app": "/library",
-          "learn_more": "https://docs.librephotos.com/docs/installation/upgrading#windows-1-4-0"
-        },
-        {
-          "id": "public-links-follow-switches",
-          "audience": "all",
-          "title": "Public links show only what you allow",
-          "body": "Public pages now follow your Public Sharing Defaults everywhere. Check them under Settings if visitors should see dates or places.",
-          "open_in_app": "/settings",
-          "learn_more": "https://docs.librephotos.com/docs/user-guide/sharing#photo-details"
-        }
-      ]
-    },
-    {
-      "release": "1.4.0",
-      "versions": [
-        "1.4.0"
-      ],
-      "date": "2026-10-17T12:00:00.000Z",
-      "title": "1.4.0: Edits written to your files, editing many photos at once, search filters",
-      "summary": "Your edits now reach your files, you can fix the date and place of many photos at once, and search has filters. Every instance should update; multi-user instances right away, for a security fix.",
-      "url": "https://docs.librephotos.com/blog/1-4-0",
-      "highlights": [
-        {
-          "id": "write-edits-to-files",
-          "audience": "all",
-          "title": "Your edits, in your files",
-          "body": "With Write edits to files on, tags, captions, locations and rotations now go into your files too. Write now writes the edits you made before.",
-          "learn_more": "https://docs.librephotos.com/docs/user-guide/exif-data#writing-the-edits-of-a-whole-library"
-        },
-        {
-          "id": "edit-many-photos",
-          "audience": "all",
-          "title": "Fix many photos at once",
-          "body": "Select photos and choose Change date and time or Set location to fix them all together.",
-          "learn_more": "https://docs.librephotos.com/docs/user-guide/viewing-photos#changing-the-date-of-many-photos"
-        },
-        {
-          "id": "search-filters",
-          "audience": "all",
-          "title": "Filter your search",
-          "body": "The Filters button on the search results narrows them by people, camera, date, place, rating and file type.",
-          "learn_more": "https://docs.librephotos.com/docs/user-guide/search#search-filters"
-        },
-        {
-          "id": "collections-archive",
-          "audience": "all",
-          "title": "Collections and Archive",
-          "body": "Group albums into collections, and archive photos to take them off the timeline while they stay in your albums.",
-          "learn_more": "https://docs.librephotos.com/docs/user-guide/albums#grouping-albums-into-collections"
-        },
-        {
-          "id": "finish-the-upgrade",
-          "audience": "admin",
-          "title": "Finish the upgrade card",
-          "body": "The work an update leaves now runs from a card in the Admin Area, with its progress, instead of commands in a terminal.",
-          "learn_more": "https://docs.librephotos.com/docs/installation/upgrading#finish-the-upgrade"
-        }
-      ],
-      "after_update": []
+      }
     }
   ]
 }

@@ -18,6 +18,7 @@ export type Result = {
 
 const WINDOWS_GUIDE = "/docs/installation/windows-standalone";
 const MAC_GUIDE = "/docs/installation/macos";
+export const LINUX_GUIDE = "/docs/installation/linux";
 export const DOCKER_GUIDE = "/docs/installation#docker";
 export const PHONE_GUIDE = "/docs/user-guide/mobile";
 export const VIEWER_PAGE = "/viewer";
@@ -56,7 +57,7 @@ function findsBody(): string {
   return translate({
     id: "download.result.find.body",
     message:
-      "It finds your photos by what is in them, such as a dog or the beach. You use it in your browser. Your photos stay on your computer.",
+      "It finds your photos by what is in them, such as a dog or the beach. Your photos stay on your computer.",
   });
 }
 
@@ -98,7 +99,7 @@ function serverWindows(): Result {
     }),
     next: translate({
       id: "download.result.serverWindows.next",
-      message: "Open the downloaded file and follow the steps. LibrePhotos then opens in your browser.",
+      message: "Open the downloaded file and follow the steps. LibrePhotos then opens in a window of its own.",
     }),
     notes: [
       translate({
@@ -129,12 +130,36 @@ function serverMac(): Result {
     next: translate({
       id: "download.result.serverMac.next",
       message:
-        "Open the downloaded file, drag LibrePhotos Server onto Applications and start it there. LibrePhotos then opens in your browser.",
+        "Open the downloaded file, drag LibrePhotos Server onto Applications and start it there. LibrePhotos then opens in a window of its own.",
     }),
     notes: [],
     links: [
       { label: translate({ id: "download.link.stepByStep", message: "Step by step" }), to: `${MAC_GUIDE}#installing` },
     ],
+  };
+}
+
+function serverLinux(): Result {
+  return {
+    eyebrow: youNeed(),
+    title: translate({ id: "download.result.serverLinux.title", message: "LibrePhotos for Linux" }),
+    body: findsBody(),
+    action: {
+      label: translate({ id: "download.action.linux", message: "Install on Linux" }),
+      to: `${LINUX_GUIDE}#installing`,
+    },
+    isDownload: true,
+    requirement: translate({
+      id: "download.result.serverLinux.requirement",
+      message: "Free. For Ubuntu 22.04, Debian 12, Fedora 36 and other systems of that age or newer.",
+    }),
+    next: translate({
+      id: "download.result.serverLinux.next",
+      message:
+        "The guide has one command for the terminal. LibrePhotos then opens in your browser and is in your app menu.",
+    }),
+    notes: [],
+    links: [dockerLink()],
   };
 }
 
@@ -162,7 +187,7 @@ function viewerLimits(): string {
   return translate({
     id: "download.result.viewer.body",
     message:
-      "It opens your pictures and shows your folders by date. It is in English only. It does not find a dog or the beach in them.",
+      "It opens your pictures and shows your folders by date. It is in English, German and French. It does not find a dog or the beach in them.",
   });
 }
 
@@ -209,6 +234,29 @@ function viewerMac(): Result {
   };
 }
 
+function viewerLinux(): Result {
+  return {
+    eyebrow: youNeed(),
+    title: "LibrePhotos Viewer",
+    body: viewerLimits(),
+    action: {
+      label: translate({ id: "download.action.viewerLinux", message: "Choose a package" }),
+      to: `${VIEWER_PAGE}#download`,
+    },
+    isDownload: true,
+    requirement: translate({
+      id: "download.result.viewerLinux.requirement",
+      message: "Free. For Linux on 64-bit Intel and AMD computers.",
+    }),
+    next: translate({
+      id: "download.result.viewerLinux.next",
+      message: "Take the .deb for Ubuntu and Debian, the .rpm for Fedora, or the AppImage for every other system.",
+    }),
+    notes: [],
+    links: [viewerLink()],
+  };
+}
+
 function viewerMacInsteadOfServer(): Result {
   return {
     ...viewerMac(),
@@ -217,7 +265,7 @@ function viewerMacInsteadOfServer(): Result {
     body: translate({
       id: "download.result.intelFind.body",
       message:
-        "The program that finds a dog or the beach does not run on Macs with an Intel chip. The Viewer does. It finds pictures by file name, folder, date and keyword, and it is in English only.",
+        "The program that finds a dog or the beach does not run on Macs with an Intel chip. The Viewer does. It finds pictures by file name, folder, date and keyword, and it is in English, German and French.",
     }),
     notes: [
       translate({
@@ -294,7 +342,7 @@ function dockerInsteadOfViewer(): Result {
     body: translate({
       id: "download.result.dockerLook.body",
       message:
-        "The Viewer runs on Windows and Mac only. With a NAS or a server, you look at your pictures in the browser, with LibrePhotos.",
+        "The Viewer is a program for your own computer. With a NAS or a server, you look at your pictures in the browser, with LibrePhotos.",
     }),
     links: [viewerLink()],
   };
@@ -305,8 +353,11 @@ const RESULTS: Record<Recommendation, () => Result> = {
   serverWindowsShared: () => shared(serverWindows(), `${WINDOWS_GUIDE}#other-devices`),
   serverMac,
   serverMacShared: () => shared(serverMac(), `${MAC_GUIDE}#other-devices`),
+  serverLinux,
+  serverLinuxShared: () => shared(serverLinux(), `${LINUX_GUIDE}#other-devices`),
   viewerWindows,
   viewerMac,
+  viewerLinux,
   viewerMacInsteadOfServer,
   otherComputer,
   docker,

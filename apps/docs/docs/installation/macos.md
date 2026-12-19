@@ -28,16 +28,37 @@ Viewer](../user-guide/desktop/index.md) is enough. [Which program do I need?](/d
 ## How do I install it? {#installing}
 
 1. Download `LibrePhotos-Server-macos-arm64.dmg` (see above) and open it.
-2. Drag **LibrePhotos Server** onto the **Applications** folder in the window that opens.
+2. Drag **LibrePhotos Server** onto the **Applications** folder in the window that opens. <Since version="1.9.0" /> An
+   arrow shows where.
+
+   ![The window of the disk image: LibrePhotos Server on the left, an arrow, and the Applications folder on the right. Above it: Drag LibrePhotos onto the folder](/img/guide/mac-disk-image.webp)
+
 3. Eject the disk image: click the eject button next to **LibrePhotos Server** in the Finder sidebar.
 4. Open **LibrePhotos Server** from Applications or Launchpad. The first time, see [Opening it the first
    time](#first-start).
 
 To find it again quickly, drag **LibrePhotos Server** from the Applications folder into the Dock.
 
+<Since version="1.9.0" /> You can also double-click **LibrePhotos Server** in that window instead of dragging it. It asks
+**Install LibrePhotos on this Mac?** Click **Install**: LibrePhotos puts itself into Applications, opens from there
+and ejects the disk image. The same question comes when you open it in your Downloads folder.
+
+Up to 1.8.0 it did not ask. It started from the disk image and was gone once the disk image was ejected or the Mac
+restarted, see [I opened LibrePhotos before and cannot find it](#cannot-find-it).
+
 If you are not an administrator of your Mac, drag the app into the **Applications** folder in your home folder
 (`~/Applications`) instead. LibrePhotos can then update itself, which it cannot do in the main Applications folder
 without an administrator.
+
+### Can I use it without installing it? {#without-installing}
+
+<Since version="1.9.0" /> Yes. Double-click **LibrePhotos Server** in the window of the disk image and choose **Open
+just this once**. Your library is kept on your Mac, so it is there again the next time, also when you install LibrePhotos
+later. Until you install it:
+
+- you need the disk image each time you want to open it,
+- it cannot update itself, and
+- it cannot [start with your Mac](#open-at-login).
 
 ### Opening it the first time {#first-start}
 
@@ -70,7 +91,7 @@ If the page says something else, see [What if it does not start?](#if-it-does-no
 You can look at them while it reads. [First steps](../user-guide/first-steps.md#first-time-setup-wizard) has more
 about the questions.
 
-To recognise what is in your photos, LibrePhotos downloads about 1 GB once. After that you can type what you are
+To recognise what is in your photos, LibrePhotos downloads about 650 MB once. After that you can type what you are
 looking for into the search box at the top:
 
 <Screenshot id="search-results" />
@@ -109,6 +130,15 @@ start the app with `run --browser-tab` or with the environment variable `LIBREPH
 [Running a command](#running-a-command). If the window cannot open, LibrePhotos uses an app window of Microsoft Edge,
 Google Chrome or Brave, and without any of them a tab of your web browser.
 
+## How do I use a password saved in Apple Passwords? {#saved-passwords}
+
+<Since version="1.9.0" /> Click the key in the name or password field and choose your LibrePhotos login. macOS asks for
+Touch ID or the password of your Mac first. The list shows all your logins; search for `127.0.0.1` or for the name you saved it
+under.
+
+The window cannot save a new password for you. Add it in the **Passwords** app, or choose **Open in browser** in the menu
+bar menu and sign in with Safari once, which offers to save it.
+
 ## How do I quit LibrePhotos? {#quitting}
 
 Click the LibrePhotos icon in the menu bar and choose **Quit LibrePhotos**.
@@ -140,6 +170,15 @@ app again.
 <Since version="1.8.0" /> When you open a bookmark of LibrePhotos while it is closed, the page says **LibrePhotos is
 closed** and how to open it. It goes on by itself once LibrePhotos runs again. This works in a browser on this Mac
 in which you have opened LibrePhotos before. Any other browser shows its own error page.
+
+## I opened LibrePhotos before and cannot find it {#cannot-find-it}
+
+Look in the **Applications** folder, or press **Cmd+Space** and type **LibrePhotos**. The app is called **LibrePhotos
+Server**. LibrePhotos Viewer is [another program](/download).
+
+If it is not there, it was opened from the disk image and never installed. [Install it](#installing) now. Your library is
+kept apart from the app, so your albums, people and settings are there again, and you do not have to set it up a second
+time.
 
 ## Which folder do I choose? {#photo-folder}
 
@@ -211,11 +250,12 @@ your photos and folders.
 <Since version="1.8.0" /> LibrePhotos only opens on this Mac until you let others in. For a phone, a
 tablet or another computer in your home network:
 
-1. Open **Account menu > Admin area** on this Mac. Under **Phone and other devices**, click **Show
-   how**.
+1. <Since version="1.9.0" /> Click the phone icon (**Phone and family**) at the top right on this Mac. Up to 1.8.0, open **Account menu > Admin
+   area** and click **Show how** under **Phone and other devices**.
 2. Choose a password if you have none, and click **Open it for other devices**. If macOS asks whether
    **LibrePhotos Server** may accept incoming network connections, click **Allow**.
-3. Point the camera of your phone at the code on the page, and sign in with your name and password.
+3. Point the camera of your phone at the code on the page, and sign in with your name and password. The page
+   also says how to [back up the phone](../user-guide/other-devices.md#back-up-your-phone).
 
 It stays that way, also with **Start when the computer starts**. [Phone and other
 devices](../user-guide/other-devices.md) says what to do when the phone cannot connect, how to close it
@@ -248,7 +288,8 @@ inside the app. What an update does next to the app is in [The files of an updat
 
 1. Quit LibrePhotos (menu bar: **Quit LibrePhotos**).
 2. Download the new disk image and drag **LibrePhotos Server** onto **Applications** again; choose
-   **Replace**.
+   **Replace**. <Since version="1.9.0" /> Or double-click it in that window and click **Replace**. The older version
+   stays next to it as the way [back](#going-back).
 3. Open it. A version that changes the database backs it up into `db/backups` in the data folder
    first.
 
@@ -287,6 +328,15 @@ Your photos in your own folders are not touched. Your library stays in the data 
 again when you install it later. To delete the library too: in the Finder, choose **Go > Go to Folder...**, paste
 `~/Library/Application Support` and press Return, then drag the folder **LibrePhotos** to the Trash.
 
+| What | What happens to it |
+| --- | --- |
+| Your photos in your own folders | They stay, always. |
+| Your library: albums, names of people, settings, small copies of your photos | It stays until you delete the folder **LibrePhotos** as above. |
+| The disk image in your Downloads folder | You can delete it. |
+
+If macOS says that the app is in use, LibrePhotos is still open: quit it in the menu bar and try again. If you only ever
+opened LibrePhotos from the disk image, there is no app to remove, only the library.
+
 There is also [an uninstaller for the Terminal](#uninstaller).
 
 ## For administrators {#administrators}
@@ -310,11 +360,11 @@ under the GPL (version 2 or later), the same build the [Windows app](windows-sta
 
 The services that need no model choice run from the start, as on Windows: metadata (ExifTool),
 thumbnails, similar photos and the tags, search and similarity model. Faces and captions are on by
-default too. Text recognition starts once you choose a model for it in the **Admin area**.
+default too, and <Since version="1.9.0" /> so is text recognition.
 
 <Since version="1.8.0" /> The menu bar, the notifications, the message boxes and the pages LibrePhotos shows while it starts
-or after a failed start use the language of the Mac, in English or German so far; any other language gets English.
-`LIBREPHOTOS_LANGUAGE=en` or `=de` overrides it. The language of LibrePhotos itself is in **Settings**, and the logs
+or after a failed start use the language of the Mac, in English, German or French so far; any other language gets English.
+`LIBREPHOTOS_LANGUAGE=en`, `=de` or `=fr` overrides it. The language of LibrePhotos itself is in **Settings**, and the logs
 stay in English. Up to 1.7.0 all of these were only in English. How to add a language:
 [Texts outside the web app](../development/contribution/app-texts.md).
 
@@ -350,11 +400,16 @@ cd "/Applications/LibrePhotos Server.app/Contents/MacOS"
 ./"LibrePhotos Server" --data-dir "/Volumes/Photos/LibrePhotos" run
 ./"LibrePhotos Server" run --browser-tab
 ./"LibrePhotos Server" start-at-login on
+"/Volumes/LibrePhotos Server/LibrePhotos Server.app/Contents/MacOS/LibrePhotos Server" install
 ```
 
 Quit the app from the menu bar first when you start it by hand, or use another data folder.
 `manage <command>` runs any `manage.py` command against the same data folder; options such as
 `--data-dir` come before `manage`. `start-at-login` takes `on`, `off` or `status`.
+
+<Since version="1.9.0" /> `install`, run from the app on the disk image, does what **Install** does, without asking: it
+copies the app into `/Applications`, or into `~/Applications` when you may not write there, opens it and ejects the disk
+image. An older version there becomes `LibrePhotos Server.app-old`. It does nothing while that older version is open.
 
 <Since version="1.8.0" /> `run --browser-tab`, or the environment variable `LIBREPHOTOS_OPEN_IN=browser`, opens
 LibrePhotos in a tab of your web browser instead of [a window of its own](#app-window). To keep that for every start,
@@ -370,7 +425,7 @@ folders in the home folder could be chosen without `--photos`.
 LibrePhotos shows its pages on port 8000. <Since version="1.8.0" /> When another program uses that
 port, LibrePhotos takes a free one by itself, opens the right address, and keeps that port for the
 next time. Once port 8000 is free again, LibrePhotos answers on both, so every bookmark you saved
-works. [How the port is chosen](windows-standalone.md#using-another-port) is the same as on Windows. Up to 1.7.0
+works. [How the port is chosen](windows-administrators.md#using-another-port) is the same as on Windows. Up to 1.7.0
 LibrePhotos did not start while another program used port 8000.
 
 To choose the port yourself, for example for a bookmark that must never change:

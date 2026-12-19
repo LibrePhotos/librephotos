@@ -95,6 +95,15 @@ describe("DefaultHeader counter", () => {
     );
   });
 
+  it("counts only the days with a date, not the group without one", async () => {
+    expect((await render({ numPhotosetItems: 3, numDatedDays: 2, numPhotos: 9 })).textContent).toContain(
+      "9 photos · 2 days"
+    );
+    const undated = (await render({ numPhotosetItems: 1, numDatedDays: 0, numPhotos: 4 })).textContent;
+    expect(undated).toContain("4 photos");
+    expect(undated).not.toContain("day");
+  });
+
   it("leaves out the days when every item is its own group", async () => {
     const text = (await render({ numPhotosetItems: 5, numPhotos: 5 })).textContent;
     expect(text).toContain("5 photos");
@@ -145,16 +154,24 @@ describe("DefaultHeader view switcher", () => {
     expect(heading.textContent).toContain("Photos");
   });
 
-  it("lists Not in an album right after Without Location and marks it on /noalbum", async () => {
-    route.pathname = "/noalbum";
-    const el = await render({ title: "Photos not in an album" });
+  it("lists the photo pages, and none that only filters the photos", async () => {
+    route.pathname = "/recent";
+    const el = await render({ title: "Recently Added" });
     await act(async () => defined(el.querySelector<HTMLButtonElement>("h1 button")).click());
 
     const items = [...document.querySelectorAll('[role="menuitem"]')];
-    const labels = items.map(item => item.textContent);
-    expect(labels.indexOf(i18n.t("sidemenu.notinalbum"))).toBe(labels.indexOf(i18n.t("sidemenu.withoutlocation")) + 1);
+    expect(items.map(item => item.textContent)).toEqual([
+      "Photos",
+      "Recently added",
+      "Memories",
+      "Hidden",
+      "Archive",
+      "My public photos",
+      "Duplicates",
+      "Stacks",
+    ]);
     const current = items.filter(item => item.querySelector(".tabler-icon-check"));
-    expect(current.map(item => item.textContent)).toEqual([i18n.t("sidemenu.notinalbum")]);
+    expect(current.map(item => item.textContent)).toEqual(["Recently added"]);
   });
 });
 

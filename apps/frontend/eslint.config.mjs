@@ -203,6 +203,20 @@ export const syntaxBans = [
     message:
       "keepMounted={false} on Tabs.Panel does nothing: <Tabs> keeps panels mounted by default and wins. Hidden panels render under React <Activity mode='hidden'> (no effects, no fetches, state kept); to unmount them set keepMounted={false} on <Tabs>.",
   },
+  {
+    id: "i18n-language-tag",
+    selector: "MemberExpression[object.name='i18n'][property.name=/^(language|resolvedLanguage)$/]",
+    message:
+      "i18next codes like zh_Hans and pt_BR are not BCP 47 tags, and Intl throws a RangeError on them. Format with useFormatLocale() or i18nResolvedLanguage().",
+    allowIn: [
+      "src/i18n.ts",
+      "src/hooks/useFormatLocale.ts",
+      "src/components/settings/LanguageSelect.tsx",
+      "src/components/charts/LocationLink.tsx",
+      "src/api_client/search/hooks/useSearchPhotosQuery.ts",
+      ...TEST_FILES,
+    ],
+  },
   // Dates: util/dateUtils is the one module that parses and formats them (AGENTS.md).
   {
     // Parsing a wall-clock exif_timestamp as an instant shifts it by the viewer's offset; the
@@ -528,15 +542,6 @@ function banConfigs() {
   }
   return [{ name: "ban/plugin", plugins: { ban: { meta: { name: "ban" }, rules } } }, ...blocks];
 }
-
-// ---------------------------------------------------------------------------------------------------
-// Size (AGENTS.md): an app source file has at most SIZE_LIMITS.lines lines and a function at most
-// SIZE_LIMITS.function, blank lines and comments not counted. A file that was over when the limits came
-// in is listed in eslint-size-baseline.json with its measured size, which becomes its own limit: it
-// can shrink, never grow. eslint.config.test.mjs fails while an entry is above the file's real size,
-// and `UPDATE_SIZE_BASELINE=1 yarn test eslint.config.test.mjs` lowers it (and drops the entry once
-// the file is under the default). Nothing ever adds an entry: extract before you add.
-// ---------------------------------------------------------------------------------------------------
 
 export const SIZE_LIMITS = { lines: 400, function: 250 };
 export const SIZE_FILES = ["src/**/*.{ts,tsx}"];

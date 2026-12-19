@@ -29,7 +29,9 @@ FEATURE_KEYS = {
     "scene_classification",
     "video_previews",
     "face_detection_in_videos",
+    "nature_pack",
 }
+OPT_IN_KEYS = {"nature_pack"}
 
 
 class FeaturesVisibilityTest(TestCase):
@@ -57,7 +59,7 @@ class FeaturesVisibilityTest(TestCase):
         self.assertEqual(set(body["features"]), FEATURE_KEYS)
         for key, state in body["features"].items():
             with self.subTest(key=key):
-                self.assertTrue(state["enabled"])
+                self.assertEqual(state["enabled"], key not in OPT_IN_KEYS)
                 self.assertFalse(state["locked"])
         self.assertIsNone(body["model_download"])
 
@@ -215,7 +217,12 @@ class FeatureSwitchPostTest(TestCase):
         state = self.client.get("/api/sitesettings").json()["features"]
         self.assertEqual(
             state["video_previews"],
-            {"enabled": False, "locked": True, "model_ready": None},
+            {
+                "enabled": False,
+                "locked": True,
+                "model_ready": None,
+                "download_size": None,
+            },
         )
         response = self.post({"video_previews_enabled": True})
         self.assertEqual(response.status_code, 400)

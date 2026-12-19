@@ -16,6 +16,11 @@
 (* HttpError    the model server answers with an error page: not retried.  *)
 (* SsoLogin     the sign-in provider does not answer while the login view  *)
 (*              reads its configuration (api/views/sso.py _oidc_view).     *)
+(* ShutdownCut  uvicorn stops while a response still streams to a viewer   *)
+(*              that stopped reading (a paused video): after               *)
+(*              --timeout-graceful-shutdown it logs "Cancel N running      *)
+(*              task(s)" and the CancelledError of the request.            *)
+(* ServerError  any other error uvicorn.error logs for a request.          *)
 (* Report       api/error_reports/capture.py _drop_noise decides on an     *)
 (*              ERROR record.                                              *)
 (*                                                                         *)
@@ -24,14 +29,18 @@
 (* ExhaustedAsWarning: a failure of the network after the last attempt is *)
 (* a warning, not an error. SsoRedirect: the login view sends the browser *)
 (* to the login page with sso_error=provider_unreachable, else it is a     *)
-(* server error.                                                           *)
+(* server error. FilterShutdown: _drop_noise drops uvicorn.error's         *)
+(* graceful-shutdown cancellation. FilterServerLogger: it drops every      *)
+(* uvicorn.error record.                                                   *)
 (***************************************************************************)
 EXTENDS Integers, FiniteSets
 
-CONSTANTS Attempts, FilterConnect, FilterAllOperational, ExhaustedAsWarning, SsoRedirect
+CONSTANTS Attempts, FilterConnect, FilterAllOperational, ExhaustedAsWarning, SsoRedirect,
+          FilterShutdown, FilterServerLogger
 
-Kinds == {"dbConnect", "dbQuery", "network", "httpError", "ssoUnreachable"}
-Environment == {"dbConnect", "network", "ssoUnreachable"}
+Kinds == {"dbConnect", "dbQuery", "network", "httpError", "ssoUnreachable",
+          "shutdownCut", "serverError"}
+Environment == {"dbConnect", "network", "ssoUnreachable", "shutdownCut"}
 
 VARIABLES logged, reports, tries, download, jobMessage, page, happened
 
@@ -83,9 +92,21 @@ SsoLogin ==
        ELSE page' = "serverError" /\ logged' = logged \cup {"ssoUnreachable"}
   /\ UNCHANGED <<reports, tries, download, jobMessage>>
 
+ShutdownCut ==
+  /\ "shutdownCut" \notin happened
+  /\ LogError("shutdownCut")
+  /\ UNCHANGED <<reports, tries, download, jobMessage, page>>
+
+ServerError ==
+  /\ "serverError" \notin happened
+  /\ LogError("serverError")
+  /\ UNCHANGED <<reports, tries, download, jobMessage, page>>
+
 Dropped(kind) ==
   \/ kind = "dbConnect" /\ (FilterConnect \/ FilterAllOperational)
   \/ kind = "dbQuery" /\ FilterAllOperational
+  \/ kind = "shutdownCut" /\ (FilterShutdown \/ FilterServerLogger)
+  \/ kind = "serverError" /\ FilterServerLogger
 
 Report ==
   /\ \E kind \in logged :
@@ -93,7 +114,8 @@ Report ==
        /\ reports' = IF Dropped(kind) THEN reports ELSE reports \cup {kind}
   /\ UNCHANGED <<tries, download, jobMessage, page, happened>>
 
-Next == DbDown \/ QueryFails \/ Attempt \/ Exhausted \/ HttpError \/ SsoLogin \/ Report
+Next == DbDown \/ QueryFails \/ Attempt \/ Exhausted \/ HttpError \/ SsoLogin
+        \/ ShutdownCut \/ ServerError \/ Report
 
 Spec == Init /\ [][Next]_vars /\ WF_vars(Report) /\ WF_vars(Exhausted)
 
@@ -114,5 +136,5 @@ SaysWhy ==
 
 \* An error of LibrePhotos' own still becomes a report.
 CodeErrorsReported ==
-  \A kind \in {"dbQuery", "httpError"} : kind \in happened ~> kind \in reports
+  \A kind \in {"dbQuery", "httpError", "serverError"} : kind \in happened ~> kind \in reports
 =============================================================================

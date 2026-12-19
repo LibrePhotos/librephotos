@@ -606,6 +606,15 @@ class AdapterProvisioningTest(TestCase):
         self.assertFalse(user.is_superuser)
         self.assertFalse(user.is_staff)
 
+    def test_provisioned_user_gets_the_administrators_time_zone(self):
+        create_test_user(is_admin=True, default_timezone="Asia/Tokyo")
+        sociallogin = _make_social_login(email="new@example.com", verified=True)
+        sociallogin.user = User(username="newcomer", email="new@example.com")
+
+        user = self.adapter.save_user(self.request, sociallogin)
+
+        self.assertEqual("Asia/Tokyo", User.objects.get(pk=user.pk).default_timezone)
+
 
 class AllauthSurfaceTest(TestCase):
     """allauth is here to broker OIDC, not to add a second way to log in."""

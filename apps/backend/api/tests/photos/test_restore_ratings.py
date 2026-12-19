@@ -30,13 +30,11 @@ class RestorePhotoRatingsTest(TestCase):
             format="json",
         ).json()
 
-    def _undo(self, changed: dict) -> dict:
+    def _undo(self, changed: dict, rated_as: str = "new_ratings") -> dict:
+        field = {"new_ratings": "new_ratings", "rated_as": "new_rating"}[rated_as]
         response = self.client.post(
             URL,
-            {
-                "ratings": changed["previous_ratings"],
-                "rated_as": changed["new_rating"],
-            },
+            {"ratings": changed["previous_ratings"], rated_as: changed[field]},
             format="json",
         )
         self.assertEqual(200, response.status_code, response.content)
@@ -52,6 +50,30 @@ class RestorePhotoRatingsTest(TestCase):
         self.assertEqual([-1, 3, 0, 3], self._ratings(photos))
         self.assertEqual(4, body["count"])
         self.assertCountEqual([p.image_hash for p in photos], body["updated_hashes"])
+
+    def test_a_client_that_sends_the_one_new_rating(self) -> None:
+        photos = self._photos(-1, 3)
+        changed = self._favorite(photos)
+        Photo.objects.filter(pk=photos[1].pk).update(rating=5)
+
+        body = self._undo(changed, "rated_as")
+
+        self.assertEqual([-1, 5], self._ratings(photos))
+        self.assertEqual([photos[0].image_hash], body["updated_hashes"])
+        self.assertEqual([photos[1].image_hash], body["not_updated_hashes"])
+
+    def test_photos_that_got_different_ratings(self) -> None:
+        photos = self._photos(1, 2, 5, 3)
+        self._favorite(photos[:2])
+        self._favorite(photos[3:])
+
+        changed = self._favorite(photos, favorite=False)
+        self.assertEqual([1, 2, 0, 3], self._ratings(photos))
+        Photo.objects.filter(pk=photos[3].pk).update(rating=1)
+        body = self._undo(changed)
+
+        self.assertEqual([4, 4, 5, 1], self._ratings(photos))
+        self.assertEqual([photos[3].image_hash], body["not_updated_hashes"])
 
     def test_undoing_the_removal_of_a_favorite_gives_the_file_rating_back(self) -> None:
         photos = self._photos(99, 5)
@@ -96,7 +118,12 @@ class RestorePhotoRatingsTest(TestCase):
     def test_another_users_photo_is_left_alone(self) -> None:
         theirs = create_test_photo(owner=create_test_user(), rating=4)
 
-        body = self._undo({"previous_ratings": {theirs.image_hash: 1}, "new_rating": 4})
+        body = self._undo(
+            {
+                "previous_ratings": {theirs.image_hash: 1},
+                "new_ratings": {theirs.image_hash: 4},
+            }
+        )
 
         self.assertEqual([4], self._ratings([theirs]))
         self.assertEqual(([], []), (body["updated_hashes"], body["not_updated_hashes"]))
@@ -111,6 +138,10 @@ class RestorePhotoRatingsTest(TestCase):
             {"ratings": {photo.image_hash: 2**31}, "rated_as": 4},
             {"ratings": [photo.image_hash], "rated_as": 4},
             {"ratings": {f"{photo.image_hash}\x00": 1}, "rated_as": 4},
+            {"ratings": {photo.image_hash: 1}, "new_ratings": {}},
+            {"ratings": {photo.image_hash: 1}, "new_ratings": {}, "rated_as": 4},
+            {"ratings": {photo.image_hash: 1}, "new_ratings": {photo.image_hash: "4"}},
+            {"ratings": {photo.image_hash: 1}, "new_ratings": 4},
         ):
             with self.subTest(body=body):
                 response = self.client.post(URL, body, format="json")

@@ -4,6 +4,7 @@ import dataclasses
 import datetime
 import json
 import logging
+import platform
 import re
 import uuid
 from collections.abc import Mapping
@@ -38,14 +39,17 @@ WINDOWS_ASSET = "librephotos-windows-x64.zip"
 
 WINDOWS, DOCKER, SOURCE = "windows", "docker", "source"
 MACOS = release_layout.MACOS_ARM64.install_type
+LINUX = release_layout.LINUX_X64.install_type
 STANDALONE_ASSETS = {
     WINDOWS: WINDOWS_ASSET,
     MACOS: release_layout.MACOS_ARM64.archive_name,
+    LINUX: release_layout.layout_for("linux", platform.machine()).archive_name,
 }
 _DOCS = "https://docs.librephotos.com/docs/installation/"
 HOW_TO_UPDATE_URLS = {
     WINDOWS: _DOCS + "windows-standalone#updating",
     MACOS: _DOCS + "macos#updating",
+    LINUX: _DOCS + "linux#updating",
     DOCKER: _DOCS + "upgrading",
     SOURCE: _DOCS + "upgrading",
 }
@@ -136,8 +140,12 @@ def update_check_enabled() -> bool:
     return not update_check_locked() and bool(site_config.UPDATE_CHECK)
 
 
+def update_check_count_locked() -> bool:
+    return update_check_locked() or not settings.UPDATE_CHECK_COUNT_ALLOWED
+
+
 def update_check_counts() -> bool:
-    return bool(settings.UPDATE_CHECK_COUNT_ALLOWED)
+    return not update_check_count_locked() and bool(site_config.UPDATE_CHECK_COUNT)
 
 
 def instance_id() -> str:

@@ -2,7 +2,7 @@ import React, { type ReactNode } from "react";
 import Link from "@docusaurus/Link";
 import Translate, { translate } from "@docusaurus/Translate";
 import { downloadUrl, VIEWER_STORE_URL } from "@site/src/data/downloads";
-import { DOCKER_GUIDE, PHONE_GUIDE, VIEWER_PAGE, type ResultLink } from "./results";
+import { DOCKER_GUIDE, LINUX_GUIDE, PHONE_GUIDE, VIEWER_PAGE, type ResultLink } from "./results";
 import styles from "./styles.module.css";
 
 type Program = {
@@ -32,7 +32,7 @@ function programs(): Program[] {
       runsOn: translate({
         id: "download.overview.server.runsOn",
         message:
-          "Windows 10 and 11 (64-bit), and Macs with an Apple chip and macOS 14 or newer. There it is called LibrePhotos Server.",
+          "Windows 10 and 11 (64-bit), and Macs with an Apple chip and macOS 14 or newer. There it is called LibrePhotos Server. Linux from version 1.9.0 on.",
       }),
       language: translate({
         id: "download.overview.server.language",
@@ -47,6 +47,7 @@ function programs(): Program[] {
           label: translate({ id: "download.overview.server.mac", message: "Download for Mac (Apple chip)" }),
           to: downloadUrl("serverMac"),
         },
+        { label: translate({ id: "download.overview.server.linux", message: "Guide for Linux" }), to: LINUX_GUIDE },
       ],
     },
     {
@@ -64,7 +65,7 @@ function programs(): Program[] {
         id: "download.overview.viewer.runsOn",
         message: "Windows 10 and 11 (64-bit), and every Mac with macOS 12 or newer, also with an Intel chip",
       }),
-      language: translate({ id: "download.overview.viewer.language", message: "English only" }),
+      language: translate({ id: "download.overview.viewer.language", message: "English, German and French" }),
       links: [
         {
           label: translate({ id: "download.action.store", message: "Get it from Microsoft Store" }),

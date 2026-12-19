@@ -13,14 +13,13 @@ import { PersonShareReviewBanner } from "../../../components/album/PersonShareRe
 import { usePersonBirthDate } from "../../../components/album/usePersonBirthDate";
 import { useListFailure } from "../../../components/common/useListFailure";
 import type { CollectionHeader } from "../../../components/photolist/DefaultHeader";
-import { mediaTypeToBulkQuery, validateMediaSearch } from "../../../components/photolist/mediaTypeFilter";
 import { PhotoListView } from "../../../components/photolist/PhotoListView";
+import { validatePhotoSearch } from "../../../components/photolist/photoSearch";
 import { useGroupedPhotos } from "../../../components/photolist/useGroupedPhotos";
-import { useMediaTypeFilter } from "../../../components/photolist/useMediaTypeFilter";
 
 export const Route = createFileRoute("/_protected/album/persons/$id")({
   component: AlbumPersonGallery,
-  validateSearch: validateMediaSearch,
+  validateSearch: validatePhotoSearch,
 });
 
 // A person's page heads like an album's: the collection title (34px) beside their face, and the
@@ -30,7 +29,6 @@ const PERSON_COLLECTION: CollectionHeader = {};
 function AlbumPersonGallery(): React.JSX.Element {
   const { id } = Route.useParams();
   const { t } = useTranslation();
-  const mediaType = useMediaTypeFilter();
   const personId = Number(id);
   // The person itself, not a search of the People list: that missed anyone past its first page
   // and showed "Loading" for good for a deleted person (#2207).
@@ -44,7 +42,6 @@ function AlbumPersonGallery(): React.JSX.Element {
   const photosQuery = useFetchDateAlbumsQuery({
     photosetType: Photoset.PERSON,
     person_id: personNumber,
-    mediaType,
   });
   const { data: photosGroupedByDate, isLoading } = photosQuery;
   const photosFailure = useListFailure(photosQuery);
@@ -56,7 +53,6 @@ function AlbumPersonGallery(): React.JSX.Element {
   const getAlbums = useDateAlbumDayPages({
     photosetType: Photoset.PERSON,
     person_id: personNumber,
-    mediaType,
   });
 
   return (
@@ -84,10 +80,8 @@ function AlbumPersonGallery(): React.JSX.Element {
         idx2hash={photosFlat}
         updateGroups={getAlbums}
         selectable
-        // No photo filter for a person who is not there
-        mediaType={notFound ? undefined : mediaType}
         albumID={id}
-        photosetQuery={{ person: personNumber, ...mediaTypeToBulkQuery(mediaType) }}
+        photosetQuery={{ person: personNumber }}
       />
       {person && (
         <PersonBirthDateModal opened={birthDate.opened} onClose={birthDate.close} person={person} groups={groups} />

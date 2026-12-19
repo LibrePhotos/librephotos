@@ -200,6 +200,7 @@ class LeaseStateConstraintTest(TestCase):
         self.assert_refused(dirty=True)
 
 
+@override_config(OCR_MODEL="None")
 class RunUploadFollowupsTest(TestCase):
     def setUp(self):
         self.user = create_test_user()

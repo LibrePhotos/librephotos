@@ -66,6 +66,10 @@ def get_default_public_sharing_settings() -> dict[str, bool]:
     }
 
 
+def get_new_user_public_sharing_settings() -> dict[str, bool]:
+    return {**get_default_public_sharing_settings(), "share_timestamps": True}
+
+
 def public_sharing_settings(owner: object) -> dict[str, bool]:
     """What ``owner``'s public pages share: the system defaults (all off)
     under the owner's own defaults.
@@ -110,8 +114,6 @@ class User(AbstractUser):
     )
 
     class RatingMode(models.TextChoices):
-        # A favorite toggle: favoriting sets the rating to favorite_min_rating,
-        # removing a favorite sets it to 0 (#2202, option A).
         FAVORITE = "favorite"
         # 1-5 stars set through /photosedit/rating/; the web never calls
         # /photosedit/favorite/ in this mode.
@@ -138,7 +140,7 @@ class User(AbstractUser):
     default_timezone = models.TextField(default="UTC", validators=[validate_time_zone])
     public_sharing = models.BooleanField(default=False)
     public_sharing_defaults = models.JSONField(
-        default=get_default_public_sharing_settings
+        default=get_new_user_public_sharing_settings
     )
     # Whether the users this user shares photos or albums with see the names
     # of the people the user named on those photos (#2722). Off by default:
@@ -226,6 +228,19 @@ class User(AbstractUser):
     # after an update at all. The account menu opens it either way.
     last_seen_release = models.CharField(max_length=32, blank=True, default="")
     show_whats_new = models.BooleanField(default=True)
+    show_memories_in_timeline = models.BooleanField(default=True)
+
+    class PhotoLabels(models.TextChoices):
+        AUTO = "auto"
+        ON = "on"
+        OFF = "off"
+
+    photo_labels = models.CharField(
+        max_length=4,
+        choices=PhotoLabels.choices,
+        db_default=PhotoLabels.AUTO,
+        default=PhotoLabels.AUTO,
+    )
     # Support prompts: whether this admin has seen the one-time thank-you
     # dialog after their library was first processed, and the last year whose
     # Rewind (the year in photos, shown around Christmas) this user saw; 0

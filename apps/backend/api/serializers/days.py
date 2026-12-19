@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
+from api.albums.timeline_filter import PICK_FILTERS
 from api.drf.params import TristateFlagField
 from api.models import User
+from api.models.photo_labels import ColorLabel
 from api.serializers.photos import PhotoSummarySerializer
 
 #: Photos a page holds unless ``limit`` says otherwise, and at most.
@@ -75,6 +77,14 @@ class DayQuery(PublicViewQuery):
     is_document = TristateFlagField(help_text="Only documents (false: no documents)")
     hide_screenshots = TristateFlagField()
     hide_documents = TristateFlagField()
+    color_label = serializers.ChoiceField(
+        choices=ColorLabel.values, required=False, help_text="Only this colour label"
+    )
+    pick = serializers.ChoiceField(
+        choices=list(PICK_FILTERS),
+        required=False,
+        help_text="Only picked or rejected photos, or none of the rejected ones",
+    )
     archived = TristateFlagField(
         help_text="Only archived photos (false: no archived photos, the "
         "timeline); absent: archived or not"
@@ -136,6 +146,8 @@ PUBLIC_VIEW_NEUTRAL: dict[str, object] = {
     "in_trashcan": False,
     "folder": "",
     "favorite": None,
+    "color_label": None,
+    "pick": None,
     "archived": None,
     "libraries": False,
 }

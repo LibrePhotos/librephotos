@@ -1,6 +1,6 @@
 # caches
 
-TLA+ models of files the backend derives from a photo and serves from a cache: the disk cache of transcoded videos, and the thumbnails an editor save makes again against the browser's year-long cache of a `?v=` thumbnail. The other derived data (rotation, ML results, the similarity index, download archives) is modelled in `derived/`.
+TLA+ models of files the backend derives from a photo and serves from a cache: the disk cache of transcoded videos, and the thumbnails an editor save makes again against the browser's year-long cache of a `?v=` thumbnail, and a video whose cut changes under its URL. The other derived data (rotation, ML results, the similarity index, download archives) is modelled in `derived/`.
 
 Run one model from this folder:
 
@@ -65,3 +65,22 @@ Constants: `MaxSaves`, `CanKill`, `Fix` (a proposed fix, not in the code: the re
 | EditThumbCacheRenamed | 2 | TRUE | TRUE | model of the proposed fix | ok | |
 
 - #4 (open): an editor save killed before its commit leaves the thumbnails showing an edit that does not exist, and a grid fetch during a save that then rolls back or is killed keeps that picture under the current `?v=` for a year. The renditions themselves are fenced by version since 1.8.0 (`metadata/EditorVersions.tla`); the thumbnails still need file names that change with the committed row.
+
+## VideoCutCache
+
+Promise: a person a video is shared with plays the file its URL serves now, never a cut the owner has replaced.
+
+| Action | Backend |
+|---|---|
+| `Change` | a trim's cut becomes ready or the trim is reverted: `/media/photos/<image_hash>` serves another file (`apps/backend/api/editing/trims.py` `video_source`), with another ETag (`api/serving/caching.py` `file_etag`, or nginx's own behind `X-Accel-Redirect`) |
+| `Play` | the browser plays the URL: with `Revalidate` (`api/views/media.py` `_video_response` and `_library_copy_response` -> `caching.revalidated`, `private, no-cache`, which nginx keeps through `X-Accel-Redirect`) it asks with `If-None-Match` and gets a 304 or the new file; without it a kept copy may be used as it is |
+| `Expire` | a heuristic freshness runs out |
+
+| Config | MaxChanges | Revalidate | Kind | Expected |
+|---|---|---|---|---|
+| VideoCutCache | 3 | TRUE | current code | ok |
+| VideoCutCacheHeuristic | 3 | FALSE | the code before 1.10.0's fix | PlayShowsServed |
+
+Not modelled: two files with the same mtime and size, which would share an ETag; a live conversion, which is `no-store`.
+
+Last confirmed against the code at the commit that added it (1.10.0).

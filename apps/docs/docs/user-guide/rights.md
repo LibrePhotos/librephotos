@@ -75,8 +75,8 @@ When some of the selected photos have rights from their files, the dialog offers
 ## On public pages {#on-public-pages}
 
 A license is your deliberate statement of what others may do with a photo, so a public album, a
-[public photo](./sharing.md#making-individual-photos-public) and a
-[photo link](./sharing.md#revocable-photo-links) show the rights of a photo **that has a license**,
+[public photo](./public-links.md#making-individual-photos-public) and a
+[photo link](./public-links.md#revocable-photo-links) show the rights of a photo **that has a license**,
 whatever the sharing switches say: the license, and with it the copyright notice and the creator. A
 photo without a license shows visitors no rights at all, not even a copyright or creator its file
 carries: cameras and apps often write your full name there, and you never chose to publish it. The

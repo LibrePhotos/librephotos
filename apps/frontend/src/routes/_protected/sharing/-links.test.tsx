@@ -56,6 +56,7 @@ vi.mock("../../../api_client/user/hooks", () => {
     useFetchUserSelfDetailsQuery: () => self,
     useFetchUserListQuery: () => ({ data: [] }),
     useUpdateUserMutation: () => ({ mutate: () => {} }),
+    useRefreshUserSelfDetails: () => () => Promise.resolve(),
   };
 });
 vi.mock("../../../api_client/albums/hooks", () => {

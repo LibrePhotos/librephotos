@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from contextlib import contextmanager
 from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
@@ -34,9 +35,21 @@ FAKE_COMPILED = SimpleNamespace(
 )
 
 
-def as_compiled():
+@contextmanager
+def as_compiled(binary=FAKE_COMPILED.original_argv0):
     """Make librephotos.standalone look compiled by Nuitka in standalone mode."""
-    return patch.object(standalone, "__compiled__", FAKE_COMPILED, create=True)
+    compiled = SimpleNamespace(standalone=True, original_argv0=binary)
+    with (
+        patch.object(standalone, "__compiled__", compiled, create=True),
+        patch.object(standalone, "OWN_PROGRAM", binary),
+    ):
+        yield
+
+
+START_HERE = {
+    "win32": lambda build: build.START_HERE_TEXT,
+    "linux": lambda build: build.LINUX_START_HERE_TEXT,
+}
 
 
 def load_build_script():
@@ -49,9 +62,7 @@ def load_build_script():
     return build
 
 
-WINDOWS_PAGE = (
-    REPO_ROOT / "apps" / "docs" / "docs" / "installation" / "windows-standalone.md"
-)
+INSTALLATION_DOCS = REPO_ROOT / "apps" / "docs" / "docs" / "installation"
 
 
 class StartHereTextTest(SimpleTestCase):
@@ -81,18 +92,22 @@ class StartHereTextTest(SimpleTestCase):
         )
         self.assertLessEqual({"updating", "backing-up", "uninstalling"}, anchors)
 
-    @skipUnless(WINDOWS_PAGE.is_file(), "needs the repository checkout (apps/docs)")
-    def test_every_linked_section_exists_on_the_windows_page(self):
+    @skipUnless(INSTALLATION_DOCS.is_dir(), "needs the repository checkout (apps/docs)")
+    def test_every_linked_section_exists_on_its_page(self):
         # Docusaurus checks links but not anchors, so a renamed heading would
         # leave the zip pointing at the top of the page.
-        page = WINDOWS_PAGE.read_text(encoding="utf-8")
-        anchors = re.findall(
-            re.escape(self.build.WINDOWS_DOCS_URL) + r"#([a-z0-9-]+)", self.text
+        links = re.findall(
+            r"https://docs\.librephotos\.com/docs/installation/([a-z-]+)#([a-z0-9-]+)",
+            self.text,
         )
-        self.assertTrue(anchors)
-        for anchor in anchors:
-            with self.subTest(anchor=anchor):
-                self.assertIn(f"{{#{anchor}}}", page)
+        self.assertEqual(
+            {"windows-standalone", "windows-administrators"},
+            {page for page, _ in links},
+        )
+        for page, anchor in links:
+            with self.subTest(page=page, anchor=anchor):
+                text = (INSTALLATION_DOCS / f"{page}.md").read_text(encoding="utf-8")
+                self.assertIn(f"{{#{anchor}}}", text)
 
 
 class StageRuntimeFilesTest(SimpleTestCase):
@@ -137,7 +152,7 @@ class StageRuntimeFilesTest(SimpleTestCase):
             dist = self.stage(Path(tmp))
 
             self.assertEqual(
-                self.build.START_HERE_TEXT,
+                START_HERE[sys.platform](self.build),
                 (dist / "START_HERE.txt").read_text(encoding="utf-8"),
             )
             info = json.loads((dist / "build_info.json").read_text(encoding="utf-8"))
@@ -207,8 +222,24 @@ class NuitkaCommandTest(SimpleTestCase):
 
         command = build.nuitka_command(Path("out"), None, "0.0.0")
 
-        for package in ("django", "allauth", "rest_framework"):
+        for package in (
+            "django",
+            "allauth",
+            "rest_framework",
+            "numpy",
+            "PIL",
+            "sentry_sdk",
+        ):
             self.assertIn(f"--noinclude-custom-mode={package}:bytecode", command)
+
+    def test_only_linux_leaves_out_the_tray_code_it_never_loads(self):
+        build = load_build_script()
+        for platform, left_out in (("linux", True), ("darwin", False)):
+            with patch.object(build.sys, "platform", platform):
+                command = build.nuitka_command(Path("out"), None, "0.0.0")
+            with self.subTest(platform=platform):
+                self.assertIs("--nofollow-import-to=Xlib" in command, left_out)
+                self.assertNotIn("--nofollow-import-to=pystray._dummy", command)
 
     def test_our_own_code_stays_compiled(self):
         # api, librephotos and the sidecars keep Nuitka's compiled C; only
@@ -220,6 +251,33 @@ class NuitkaCommandTest(SimpleTestCase):
         self.assertEqual(
             [name for name in build.BYTECODE_MODULES if name.split(".")[0] in ours],
             [],
+        )
+
+    def test_migrations_ship_as_bytecode(self):
+        build = load_build_script()
+
+        command = build.nuitka_command(Path("out"), None, "0.0.0")
+
+        self.assertIn("--noinclude-custom-mode=api.migrations:bytecode", command)
+        self.assertNotIn("--noinclude-custom-mode=api:bytecode", command)
+
+    def test_link_time_optimization_stays_off(self):
+        build = load_build_script()
+
+        self.assertIn("--lto=no", build.nuitka_command(Path("out"), None, "0.0.0"))
+
+    def test_the_compilation_report_is_written_on_request(self):
+        build = load_build_script()
+
+        self.assertFalse(
+            any(
+                part.startswith("--report=")
+                for part in build.nuitka_command(Path("out"), None, "0.0.0")
+            )
+        )
+        self.assertIn(
+            f"--report={Path('report.xml')}",
+            build.nuitka_command(Path("out"), None, "0.0.0", report=Path("report.xml")),
         )
 
     def test_caches_stay_on_unless_turned_off(self):
@@ -234,6 +292,14 @@ class NuitkaCommandTest(SimpleTestCase):
             "--disable-cache=all",
             build.nuitka_command(Path("out"), None, "0.0.0", cache=False),
         )
+
+    def test_every_time_zone_folder_ships_as_a_package(self):
+        build = load_build_script()
+
+        command = build.nuitka_command(Path("out"), None, "0.0.0")
+
+        self.assertIn("--include-package=tzdata", command)
+        self.assertIn("--include-package-data=tzdata", command)
 
     def test_optional_bloat_is_not_followed(self):
         build = load_build_script()
@@ -295,6 +361,7 @@ class ArchiveTest(SimpleTestCase):
             (dist / "librephotos.exe").write_bytes(b"MZ")
             with (
                 patch.object(self.build, "platform_suffix", return_value="windows-x64"),
+                patch.object(self.build, "checksums_name", return_value="SHA256SUMS"),
                 patch("builtins.print"),
             ):
                 zips = self.build.archive(dist, output, "1.4.0")
@@ -583,10 +650,7 @@ class NamedExecutableTest(SimpleTestCase):
         self.exe = os.path.join(self.root.name, "librephotos.exe")
         with open(self.exe, "wb") as handle:
             handle.write(b"binary")
-        compiled = SimpleNamespace(standalone=True, original_argv0=self.exe)
-        patcher = patch.object(standalone, "__compiled__", compiled, create=True)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.enterContext(as_compiled(self.exe))
 
     def test_none_from_source(self):
         with patch.object(standalone, "standalone_executable", return_value=None):

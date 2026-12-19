@@ -4,11 +4,15 @@ description: "How to upload photos to LibrePhotos"
 sidebar_position: 13
 ---
 
-In the top right corner of the web interface, there is an upload button. Clicking it will open a file picker. You can select multiple files and upload them.
+On a phone or tablet, tap the upload icon at the top right and pick your photos and videos. You can select multiple files.
 
-You can also drag photos and videos from your computer onto any page of the app. <Since version="1.4.0" /> Up to 1.3.0 only the upload button took dropped files. While you drag, the whole window shows where the files will go: *Drop photos and videos to upload*, or *Add to the running upload* when an upload is already in progress, in which case the new files join the end of the queue. On the profile page, dropping an image on your avatar still sets your avatar instead.
+On a computer, drag photos and videos onto any page of the app. <Since version="1.4.0" /> Up to 1.3.0 only the upload button took dropped files. While you drag, the whole window shows where the files will go: *Drop photos and videos to upload*, or *Add to the running upload* when an upload is already in progress, in which case the new files join the end of the queue. On the profile page, dropping an image on your avatar still sets your avatar instead.
 
 <Screenshot id="upload-drop" />
+
+### Backing up your phone {#backing-up-your-phone}
+
+<Since version="1.9.0" /> On a computer, click the phone icon (**Phone and family**) at the top right. The page shows a code to scan with your phone, the app that backs up an Android phone by itself, and what to do on an iPhone. See [Phone and other devices](./other-devices.md#back-up-your-phone). Up to 1.8.0 the upload icon was there on a computer too.
 
 ### Uploading into an album {#uploading-into-an-album}
 
@@ -78,15 +82,15 @@ The upload behavior depends on whether the user has a scan directory configured:
 #### When scan directory is NOT configured: {#when-scan-directory-is-not-configured}
 Uploads are blocked and nothing is written to disk.
 
-- If your account has no scan directory set, the upload button is disabled and shows the tooltip *"Scan directory not configured - contact administrator"*. Files dragged onto the app are not uploaded; the overlay says *Uploading is not set up yet*.
-- If a scan directory is set but the path does not exist on the server, the button stays active, but the upload is rejected once the final chunk is submitted.
+- If your account has no scan directory set, the upload icon on your phone is disabled, and **Back up your phone** shows *"Scan directory not configured - contact administrator"*. Files dragged onto the app are not uploaded; the overlay says *Uploading is not set up yet*.
+- If a scan directory is set but the path does not exist on the server, the upload icon stays active, but the upload is rejected once the final chunk is submitted.
 - In both cases the API responds with HTTP 400 and says what to do. No file is saved. When the folder is on a drive that is not connected, the message is *"The drive with your photos is not connected. Plug it in and try again."* <Since version="1.8.0" />
 
 ### Prerequisites for upload {#prerequisites-for-upload}
 
 To use the upload feature properly, you **must** have:
 
-1. **Upload feature enabled**: Turn on **Allow uploads** in the admin area. Docker Compose users can pre-enable it by adding `allowUpload=true` to their `.env` before the first start. Compose passes it to the backend as `ALLOW_UPLOAD` (note the variable in `.env` is `allowUpload`, not `ALLOW_UPLOAD`)
+1. **Upload feature enabled**: <Since version="1.9.0" /> It is on in a new installation. An admin can turn **Allow uploads** off and on in the admin area. Docker Compose users can start with uploads off by adding `allowUpload=false` to their `.env` before the first start. Compose passes it to the backend as `ALLOW_UPLOAD` (note the variable in `.env` is `allowUpload`, not `ALLOW_UPLOAD`)
 2. **Scan directory configured**: Every user must have a scan directory set up by an admin
 
 ### How to configure scan directory {#how-to-configure-scan-directory}
@@ -111,8 +115,8 @@ After upload, you can scan the uploaded photos in two ways:
 
 ### Troubleshooting {#troubleshooting}
 
-#### Upload button is greyed out {#upload-button-is-greyed-out}
-**Cause**: Your account has no scan directory configured. Hovering the button shows *"Scan directory not configured - contact administrator"*.
+#### Upload icon is greyed out {#upload-button-is-greyed-out}
+**Cause**: Your account has no scan directory configured.
 **Solution**: Ask an admin to set your scan directory (see [How to configure scan directory](#how-to-configure-scan-directory)).
 
 #### Upload fails with "Scan directory does not exist" {#upload-fails-with-scan-directory-does-not-exist}
@@ -127,6 +131,6 @@ After upload, you can scan the uploaded photos in two ways:
 **Cause**: The container doesn't have write permissions to the scan directory.
 **Solution**: Check the directory permissions and ensure the container can write to the mounted directory.
 
-#### Upload button not visible {#upload-button-not-visible}
-**Cause**: Upload feature is disabled.
+#### Upload icon or phone icon not visible {#upload-button-not-visible}
+**Cause**: Upload feature is disabled. On a computer, admins still see the phone icon, and its page says *Uploads are turned off*.
 **Solution**: Toggle **Allow uploads** on in the admin area. Note that the `allowUpload` environment variable only supplies the *default* value: once the setting has been saved from the admin area (or, up to 1.7.0, the first-time setup), the value lives in the database and changing the env var has no effect.

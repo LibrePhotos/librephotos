@@ -106,7 +106,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml build backend
 
 The base image is published to Docker Hub by `.github/workflows/image-backend-base.yml`, which runs on pushes to `dev` that touch `deploy/docker/backend/base/**`, and by hand (**Run workflow** on `dev`) to take newer Wolfi packages. A pull request that touches the base or the backend requirements runs `.github/workflows/image-backend-check.yml`, which builds the base and the backend image on amd64 and arm64 without pushing, checks that every Vulkan driver in the base resolves all its libraries and that every ICD file names an existing driver, and scans both images with Trivy.
 
-Compiling Mesa takes about an hour per architecture on a GitHub runner, so both workflows keep the BuildKit cache of every stage in the GitHub Actions cache (`type=gha`, `mode=max`, scopes `librephotos-base-amd64` and `librephotos-base-arm64`). A pull request reads the cache `dev` wrote, so a requirements bump reuses the `mesa-vulkan` and `perl-brotli` stages and only rebuilds them when one of their `ARG`s or the `wolfi-base` digest changes. The final stage is named `runtime` and is never taken from the cache (`no-cache-filters`), so every build installs the current Wolfi packages. `image-backend-check` allows 120 minutes for a build without a cache. The unified image (`deploy/docker/unified/`) also builds `FROM` this base, so a base change affects it too. A release does not rebuild the base: it promotes the current `:dev` to `:<release-tag>`, and the release builds of the backend and unified images pass `BASE_TAG=<release-tag>`, so a published release keeps the base it shipped with.
+Compiling Mesa takes 10 to 15 minutes per architecture on a GitHub runner, so `image-backend-base` pushes the BuildKit cache of every stage to Docker Hub next to the image (`type=registry`, `mode=max`, tags `reallibrephotos/librephotos-base:buildcache-amd64` and `:buildcache-arm64`). It is a registry cache and not the GitHub Actions cache because the repository's Actions cache is capped at 10 GB and evicts the oldest entries, which left pull requests compiling Mesa again. `image-backend-check` reads the same tags without logging in, so a fork's pull request gets them too, and a requirements bump reuses the `mesa-vulkan` and `perl-brotli` stages; it only rebuilds them when one of their `ARG`s or the `wolfi-base` digest changes, and it writes no cache. The final stage is named `runtime` and is never taken from the cache (`no-cache-filters`), so every build installs the current Wolfi packages. `image-backend-check` allows 120 minutes for a build without a cache. The unified image (`deploy/docker/unified/`) also builds `FROM` this base, so a base change affects it too. A release does not rebuild the base: it promotes the current `:dev` to `:<release-tag>`, and the release builds of the backend and unified images pass `BASE_TAG=<release-tag>`, so a published release keeps the base it shipped with.
 
 ### Modifying the Frontend Dockerfile
 
@@ -135,7 +135,7 @@ Environment variables are loaded from the `.env` file. Key variables for Docker:
 | `scanDirectory` | Path to photo library | - |
 | `data` | Path to persistent data | - |
 
-The dev overlay bind-mounts `apps/backend`, `apps/frontend` and `packages` (the frontend compiles the shared `packages/api-client` from source) by path relative to `deploy/compose/`, so there is no environment variable for the source-code location.
+The dev overlay bind-mounts `apps/backend`, `apps/frontend` and `packages` (the frontend compiles the shared `packages/api-client` and `packages/photo-editor` from source) by path relative to `deploy/compose/`, so there is no environment variable for the source-code location.
 
 ## Testing Changes
 
@@ -147,12 +147,12 @@ Before submitting a PR, from `deploy/compose/`. Include the dev overlay on every
 4. **Test basic functionality**: Upload a photo, trigger a scan, verify it works
 
 :::note
-On a fresh stack, uploads are **off** by default: `librephotos.env` ships without an `allowUpload` entry, so `docker-compose.yml` passes `ALLOW_UPLOAD=false` and the upload button is hidden in the UI entirely. Enable it by adding `allowUpload=true` to your `.env` before the first start, or by turning on **Allow uploads** under the app's Admin → Site Settings.
+<Since version="1.9.0" /> On a fresh stack, uploads are on. Start with them off by adding `allowUpload=false` to your `.env` before the first start, or turn off **Allow uploads** under **Admin area > Site settings**; the upload icon (on a phone) is hidden then, and on a computer only admins still see the phone icon in its place.
 :::
 
 ## GPU Support
 
-<Since version="1.5.0" /> There is no separate GPU image. The backend and unified images ship ONNX Runtime's WebGPU plugin (`onnxruntime-ep-webgpu` in `apps/backend/requirements.txt`), and their base image installs the Vulkan loader and Mesa's Vulkan drivers for Intel, AMD and the CPU (lavapipe). `apps/backend/service/onnx_session.py` puts every model on the GPU when the plugin finds one, and on the CPU otherwise. To try a GPU, give the `backend` service `/dev/dri` (Intel, AMD) or an NVIDIA device reservation with `NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics`, as [Utilizing GPU Acceleration](../../installation/environment-variables.md#utilizing-gpu-acceleration) shows. The base image change only reaches a local build after you rebuild the base (see [Modifying the Backend Base Image](#modifying-the-backend-base-image)).
+<Since version="1.5.0" /> There is no separate GPU image. The backend and unified images ship ONNX Runtime's WebGPU plugin (`onnxruntime-ep-webgpu` in `apps/backend/requirements.txt`), and their base image installs the Vulkan loader and Mesa's Vulkan drivers for Intel, AMD and the CPU (lavapipe). `apps/backend/service/onnx_session.py` puts every model on the GPU when the plugin finds one, and on the CPU otherwise. To try a GPU, give the `backend` service `/dev/dri` (Intel, AMD) or an NVIDIA device reservation with `NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics`, as [Utilizing GPU Acceleration](../../installation/gpu.md) shows. The base image change only reaches a local build after you rebuild the base (see [Modifying the Backend Base Image](#modifying-the-backend-base-image)).
 
 Up to 1.4.0, `deploy/docker/backend-gpu/` built a separate NVIDIA-only image, `reallibrephotos/librephotos-gpu`, on CUDA 12.1.1 and Ubuntu 22.04 (Python 3.10). It is gone, and so is the Python 3.10 floor it set.
 

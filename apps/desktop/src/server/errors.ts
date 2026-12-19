@@ -1,4 +1,5 @@
 import { ApiError, ForeignAnswerError, isForeignAnswer, ResponseParseError, serverAnswers, type ApiClient } from "@librephotos/api-client/core";
+import { t } from "../i18n";
 
 type Listener = (error: ResponseParseError) => void;
 
@@ -21,12 +22,12 @@ export function reportContractError(error: unknown): void {
 }
 
 export function contractErrorText(error: ResponseParseError): string {
-  return `The server's answer to "${error.context}" doesn't match the LibrePhotos API this app speaks. Details are in the console.`;
+  return t("errors.contract", { request: error.context });
 }
 
 export class ContractError extends Error {
   constructor(readonly parseError: ResponseParseError) {
-    super(`unexpected answer to "${parseError.context}" (details in the console)`, { cause: parseError });
+    super(t("errors.unexpectedAnswerDetails", { request: parseError.context }), { cause: parseError });
     this.name = "ContractError";
   }
 }
@@ -52,15 +53,15 @@ export async function isUnreachable(error: unknown, api: ApiClient): Promise<boo
 
 export class NotSignedIn extends Error {
   constructor() {
-    super("not signed in");
+    super(t("errors.notSignedIn"));
     this.name = "NotSignedIn";
   }
 }
 
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.serverMessage ? `HTTP ${error.status}: ${error.serverMessage}` : `HTTP ${error.status}`;
-  if (error instanceof ResponseParseError) return `unexpected answer to "${error.context}"`;
+  if (error instanceof ResponseParseError) return t("errors.unexpectedAnswer", { request: error.context });
   if (error instanceof ContractError) return error.message;
   if (error instanceof Error) return error.message;
-  return typeof error === "string" ? error : "unknown error";
+  return typeof error === "string" ? error : t("errors.unknown");
 }

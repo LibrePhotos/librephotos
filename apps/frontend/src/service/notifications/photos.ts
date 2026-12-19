@@ -153,6 +153,10 @@ function setPhotosRating(numberOfPhotos: number, rating: number) {
   toast.success(message);
 }
 
+function photosLabelled(numberOfPhotos: number) {
+  toast.success(i18n.t("toasts.labelled", { count: numberOfPhotos }));
+}
+
 function keepNewerRatings(count: number) {
   toast.info(i18n.t("toasts.keepnewerratings", { count }));
 }
@@ -394,6 +398,7 @@ export const photos = {
   setPhotosCategory,
   keepNewerRatings,
   setPhotosRating,
+  photosLabelled,
   startCaptionsJob,
   startFullOcrScan,
   startFullPhotoScan,

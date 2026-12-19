@@ -85,3 +85,5 @@ A scatter plot of every detected face in your library. Each dot is one face, pos
 - **Filter by person** — Click a name badge above the plot to highlight that person's faces and dim everyone else's. The badges list the people with the most detected faces, plus **All** to clear the filter and **Not recognised yet** for faces not yet assigned to anyone (shown only when you have unlabeled faces). Click the active badge again to deselect.
 - **Summary** — The cards below the plot show how many people were identified and the total number of faces in the plot.
 - Useful for spotting clustering errors or finding unlabeled faces
+
+<Since version="1.9.0" /> In the dark theme the selected **All** chip has dark text on its light background; up to 1.8.0 its white text could not be read. The same goes for every filled button or badge in a colour of its own.

@@ -1,16 +1,8 @@
-// The styling rules (AGENTS.md, Styling) as a ratchet. Per source file it counts what the rules
-// retire: colour literals, `!important`, a component stylesheet imported as global CSS, and inline
-// `style={{`. stylesBaseline.json holds the count each file had when the rules came in; a file may
-// not go above its count, and a file that is not listed may have none. The baseline only shrinks:
-// when a count goes down the test fails until the baseline is lowered in the same change, which
-//
-//   UPDATE_STYLES_BASELINE=1 yarn test src/architecture/styles.test.ts
-//
-// does. It lowers counts and drops files at zero; it never raises a count or adds a file.
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { appSources } from "./sources.test-utils";
 
 const METRICS = ["colours", "paletteColours", "important", "globalCss", "inlineStyles"] as const;
 type Metric = (typeof METRICS)[number];
@@ -21,10 +13,10 @@ type CountsByFile = Record<string, Counts>;
 // the theme's dark scale, and the app's CSS variables (scrims, shadows; loaded
 // from src/index.tsx).
 const COLOUR_HOMES = new Set([
-  "src/theme/chartColors.ts",
-  "src/theme/mapColors.ts",
-  "src/theme/palette.ts",
-  "src/theme/colors.css",
+  "apps/frontend/src/theme/chartColors.ts",
+  "apps/frontend/src/theme/mapColors.ts",
+  "apps/frontend/src/theme/palette.ts",
+  "apps/frontend/src/theme/colors.css",
 ]);
 
 const HEX = /(?<![\w&.#])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])/g;
@@ -65,7 +57,7 @@ function measure(path: string, source: string): Counts {
   return counts;
 }
 
-function measureAll(sources: Record<string, string>): CountsByFile {
+function measureAll(sources: Readonly<Record<string, string>>): CountsByFile {
   const counted: CountsByFile = {};
   for (const [path, source] of Object.entries(sources)) {
     const counts = measure(path, source);
@@ -126,19 +118,7 @@ const baselineSchema = z.record(
 const BASELINE_PATH = resolve("src/architecture/stylesBaseline.json");
 const baseline = baselineSchema.parse(JSON.parse(readFileSync(BASELINE_PATH, "utf8")));
 
-const globbed = import.meta.glob<string>(
-  [
-    "/src/**/*.{ts,tsx,css}",
-    "!/src/**/*.test.{ts,tsx}",
-    "!/src/**/*.test-utils.{ts,tsx}",
-    "!/src/__repro__/**",
-    "!/src/setupTests.ts",
-    "!/src/routeTree.gen.ts",
-  ],
-  { query: "?raw", import: "default", eager: true }
-);
-// Keys as the baseline writes them: "src/components/...".
-const actual = measureAll(Object.fromEntries(Object.entries(globbed).map(([path, source]) => [path.slice(1), source])));
+const actual = measureAll(appSources);
 
 describe("styling ratchet (stylesBaseline.json)", () => {
   it("no file has more colour literals, !important, global stylesheets or inline styles than its baseline", () => {
@@ -163,44 +143,51 @@ describe("the style counts", () => {
   const planted = (path: string, source: string) => compare(measureAll({ [path]: source }), {}).over;
 
   it("flag a colour literal in a component", () => {
-    expect(planted("src/components/Foo.tsx", `const style = { color: "#ff0000" };`)).toEqual([
-      "src/components/Foo.tsx: colours 1 (baseline 0)",
+    expect(planted("apps/frontend/src/components/Foo.tsx", `const style = { color: "#ff0000" };`)).toEqual([
+      "apps/frontend/src/components/Foo.tsx: colours 1 (baseline 0)",
     ]);
-    expect(planted("src/components/Foo.tsx", "const shadow = `0 1px 2px rgba(0, 0, 0, 0.2)`;")).toHaveLength(1);
+    expect(
+      planted("apps/frontend/src/components/Foo.tsx", "const shadow = `0 1px 2px rgba(0, 0, 0, 0.2)`;")
+    ).toHaveLength(1);
   });
 
   it("flag !important in a CSS module", () => {
-    expect(planted("src/components/Foo.module.css", ".title {\n  font-size: 18px !important;\n}\n")).toEqual([
-      "src/components/Foo.module.css: important 1 (baseline 0)",
-    ]);
+    expect(
+      planted("apps/frontend/src/components/Foo.module.css", ".title {\n  font-size: 18px !important;\n}\n")
+    ).toEqual(["apps/frontend/src/components/Foo.module.css: important 1 (baseline 0)"]);
   });
 
   it("flag a component stylesheet imported as global CSS, not a CSS module or a package stylesheet", () => {
-    expect(planted("src/components/Foo.tsx", `import "./Foo.css";`)).toEqual([
-      "src/components/Foo.tsx: globalCss 1 (baseline 0)",
-    ]);
-    expect(
-      planted("src/components/Foo.tsx", `import classes from "./Foo.module.css";\nimport "@mantine/core/styles.css";`)
-    ).toEqual([]);
-    expect(planted("src/index.tsx", `import "./theme/colors.css";`)).toEqual([]);
-  });
-
-  it("flag a palette hue in a CSS module, not a role or the primary", () => {
-    expect(planted("src/components/Foo.module.css", ".a {\n  color: var(--mantine-color-teal-6);\n}\n")).toEqual([
-      "src/components/Foo.module.css: paletteColours 1 (baseline 0)",
+    expect(planted("apps/frontend/src/components/Foo.tsx", `import "./Foo.css";`)).toEqual([
+      "apps/frontend/src/components/Foo.tsx: globalCss 1 (baseline 0)",
     ]);
     expect(
       planted(
-        "src/components/Foo.module.css",
+        "apps/frontend/src/components/Foo.tsx",
+        `import classes from "./Foo.module.css";\nimport "@mantine/core/styles.css";`
+      )
+    ).toEqual([]);
+    expect(planted("apps/frontend/src/index.tsx", `import "./theme/colors.css";`)).toEqual([]);
+  });
+
+  it("flag a palette hue in a CSS module, not a role or the primary", () => {
+    expect(
+      planted("apps/frontend/src/components/Foo.module.css", ".a {\n  color: var(--mantine-color-teal-6);\n}\n")
+    ).toEqual(["apps/frontend/src/components/Foo.module.css: paletteColours 1 (baseline 0)"]);
+    expect(
+      planted(
+        "apps/frontend/src/components/Foo.module.css",
         ".a {\n  color: var(--mantine-primary-color-filled);\n  border-color: var(--mantine-color-red-6);\n}\n"
       )
     ).toEqual([]);
-    expect(planted("src/theme/colors.css", ":root {\n  --app-folder: var(--mantine-color-yellow-7);\n}\n")).toEqual([]);
+    expect(
+      planted("apps/frontend/src/theme/colors.css", ":root {\n  --app-folder: var(--mantine-color-yellow-7);\n}\n")
+    ).toEqual([]);
   });
 
   it("flag an inline style object", () => {
-    expect(planted("src/components/Foo.tsx", `<Box style={{ marginTop: 8 }} />`)).toEqual([
-      "src/components/Foo.tsx: inlineStyles 1 (baseline 0)",
+    expect(planted("apps/frontend/src/components/Foo.tsx", `<Box style={{ marginTop: 8 }} />`)).toEqual([
+      "apps/frontend/src/components/Foo.tsx: inlineStyles 1 (baseline 0)",
     ]);
   });
 
@@ -211,12 +198,17 @@ describe("the style counts", () => {
       `const fill = "var(--mantine-color-red-6)"; // not #fff`,
       `const link = "https://example.com/#top";`,
     ].join("\n");
-    expect(planted("src/components/Foo.tsx", source)).toEqual([]);
+    expect(planted("apps/frontend/src/components/Foo.tsx", source)).toEqual([]);
     expect(
-      planted("src/components/Foo.module.css", "/* #fff */\n.a {\n  color: var(--mantine-color-white);\n}\n")
+      planted(
+        "apps/frontend/src/components/Foo.module.css",
+        "/* #fff */\n.a {\n  color: var(--mantine-color-white);\n}\n"
+      )
     ).toEqual([]);
-    expect(planted("src/theme/chartColors.ts", `export const PALETTE = ["#ff0000"];`)).toEqual([]);
-    expect(planted("src/theme/colors.css", ":root {\n  --app-scrim-black-20: rgba(0, 0, 0, 0.2);\n}\n")).toEqual([]);
+    expect(planted("apps/frontend/src/theme/chartColors.ts", `export const PALETTE = ["#ff0000"];`)).toEqual([]);
+    expect(
+      planted("apps/frontend/src/theme/colors.css", ":root {\n  --app-scrim-black-20: rgba(0, 0, 0, 0.2);\n}\n")
+    ).toEqual([]);
   });
 
   it("report a count that went down as stale, and lowering never raises or adds a file", () => {

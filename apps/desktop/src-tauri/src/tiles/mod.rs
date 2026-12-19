@@ -116,7 +116,7 @@ type EncodeJob = (
     mpsc::Sender<(usize, Result<Encoded, String>)>,
 );
 
-const TILE_FORMAT: u8 = 2;
+const TILE_FORMAT: u8 = 3;
 
 fn image_id(path: &Path, mtime: i64, size: u64) -> u64 {
     let mut h: u64 = 0xcbf29ce484222325 ^ TILE_FORMAT as u64;
@@ -925,7 +925,11 @@ mod tests {
             .save(&p)
             .unwrap();
         let svc = TileService::new(None, 0);
-        let other = PathBuf::from(p.to_string_lossy().replace('\\', "/").to_uppercase());
+        let other = if cfg!(any(windows, target_os = "macos")) {
+            PathBuf::from(p.to_string_lossy().replace('\\', "/").to_uppercase())
+        } else {
+            dir.join("..").join(dir.file_name().unwrap()).join("a.png")
+        };
         let a = svc.inner.image(&p).unwrap();
         let b = svc.inner.image(&other).unwrap();
         assert_eq!(a.name, b.name);

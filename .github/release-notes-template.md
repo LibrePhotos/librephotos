@@ -128,7 +128,9 @@ after the first start). Steps for admins get `audience: admin`. Steps that must 
 `node scripts/check-release-posts.mjs` (from `apps/docs`, also run by the docs workflow) validates the
 front matter, rejects em dashes, and from 1.3.0 on requires "Who should update", "**Upstream:**" and,
 for a release that is not a patch release, "What's new for you" and `highlights`. Every `shot` must
-exist, and after the build every `learn_more` page and anchor must exist too.
+exist, and after the build every `learn_more` page and anchor must exist too. It also fails when a
+release the **What's new** window shows has no German or French translation in
+`apps/docs/src/data/whats-new/de.json` and `fr.json` (see step 2).
 
 ## Pictures in release posts
 
@@ -164,12 +166,17 @@ Do them in this order, so the docs and their pictures are live before the releas
    only when a shot changed; close and reopen that PR to start its checks. Until the sample library
    of #2306 exists it runs on the e2e stack, whose eight photos have no faces, places or events, so
    leave the landing page tour (`timeline`, `lightbox`, `faces`, `places`, `events`) out of it.
-2. Write the post and its front matter as above, in a PR against `dev`.
+2. Write the post and its front matter as above, in a PR against `dev`. Translate its title, `summary`
+   and the `title` and `body` of every `highlights` and `after_update` id into German ("du") and French
+   ("vous") in `apps/docs/src/data/whats-new/de.json` and `fr.json`, keyed by the release, as plain
+   text. A button or page the text names gets the label the app shows in that language
+   (`apps/frontend/src/locales/<lang>/translation.json`). The app and the landing page show them to
+   people who use LibrePhotos in German or French.
 3. In `apps/docs`, run `node scripts/build-releases.mjs` and commit `src/data/releases.json` and
    `apps/frontend/src/components/whatsnew/releases.json`. The first is what flips the
    `<Since version="<tag>" />` markers and the "New in" block; the second is what the app's
    **What's new** card shows after the update (`summary`, `after_update` and the `highlights`, the 5
-   newest releases). Then run `node scripts/social-cards.mjs` and commit
+   newest releases), both with the German and French translations. Then run `node scripts/social-cards.mjs` and commit
    `apps/docs/static/img/social/<slug>.jpg`, the picture a shared link to the post shows.
 4. Run `node scripts/check-release-posts.mjs`, `bun run build` and `node scripts/check-release-posts.mjs --build build`.
 5. Merge the PR. The docs deploy from that push to `dev`.
@@ -189,10 +196,17 @@ Do them in this order, so the docs and their pictures are live before the releas
    better shipped as a point release.
 9. The same release also starts the `desktop` workflow (about 30 minutes). After its install, launch and
    uninstall smoke test it attaches `librephotos-desktop-<tag>-windows-x64-setup.exe`,
-   `librephotos-desktop-windows-x64-setup.exe` and `SHA256SUMS-desktop`; it never changes which release is
+   `librephotos-desktop-windows-x64-setup.exe` and `SHA256SUMS-desktop`, and for Linux the `.deb`, `.rpm` and
+   `.AppImage` of `librephotos-desktop-<tag>-linux-x64` with `SHA256SUMS-desktop-linux`; it never changes which release is
    latest. If it fails, it opens an issue "Desktop installer failed for <tag>"; re-run the failed job, or
    dispatch `gh workflow run desktop.yml --ref <tag> -f tag=<tag>` (with `-f replace_asset=true` if some
    assets were attached already).
+10. It also starts the `standalone-linux` workflow. After its smoke tests it attaches
+   `librephotos-<tag>-linux-x64.zip`, `librephotos-<tag>-linux-arm64.zip`, `SHA256SUMS-linux-x64`,
+   `SHA256SUMS-linux-arm64` and `install-linux.sh`; it never changes which release is latest. The install
+   command in the docs points at the latest release, so it gives a 404 until these are attached. If it fails,
+   it opens an issue; re-run the failed job, or dispatch
+   `gh workflow run standalone-linux.yml --ref <tag> -f tag=<tag>`.
 
 A release created without `--latest=false` breaks nothing else: GitHub marks it latest at once, and the
 download link gives a 404 until the zip is attached.

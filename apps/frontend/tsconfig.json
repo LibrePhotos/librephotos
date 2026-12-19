@@ -28,11 +28,18 @@
     "paths": {
       "@librephotos/api-client": ["../../packages/api-client/src/index.ts"],
       "@librephotos/api-client/*": ["../../packages/api-client/src/*"],
+      "@librephotos/photo-editor-host": ["./src/components/editor/photoEditorHost.ts"],
+      "@librephotos/photo-editor/*": ["../../packages/photo-editor/src/*"],
+      "@tabler/icons-react": ["./node_modules/@tabler/icons-react"],
+      "i18next": ["./node_modules/i18next"],
+      "jsdom": ["./node_modules/jsdom"],
       "@tanstack/react-query": ["./node_modules/@tanstack/react-query"],
       "react": ["./node_modules/@types/react"],
       "react/*": ["./node_modules/@types/react/*"],
+      "react-i18next": ["./node_modules/react-i18next"],
+      "vitest": ["./node_modules/vitest"],
       "zod": ["./node_modules/zod"]
     }
   },
-  "include": ["./src"]
+  "include": ["./src", "../../packages/photo-editor/src"]
 }

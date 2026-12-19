@@ -1,0 +1,100 @@
+from django.db.models import QuerySet
+
+from api.models import Photo, User
+from api.search.semantic import TAG_THING_TYPE
+
+NATURE_SECTIONS = ("animal", "plant")
+NATURE_THINGS = frozenset(
+    {
+        "ant",
+        "bamboo",
+        "bear",
+        "bee",
+        "bird",
+        "bush",
+        "butterfly",
+        "cactus",
+        "cat",
+        "chicken",
+        "coral",
+        "coral reef",
+        "cow",
+        "crab",
+        "daisy",
+        "deer",
+        "dog",
+        "dolphin",
+        "dragonfly",
+        "duck",
+        "eagle",
+        "elephant",
+        "fern",
+        "fish",
+        "flamingo",
+        "flower",
+        "fox",
+        "frog",
+        "giraffe",
+        "goat",
+        "gorilla",
+        "grass",
+        "hamster",
+        "hawk",
+        "hedge",
+        "hedgehog",
+        "horse",
+        "insect",
+        "jellyfish",
+        "kitten",
+        "ladybug",
+        "lavender",
+        "leaf",
+        "lily",
+        "lion",
+        "lizard",
+        "moss",
+        "octopus",
+        "orchid",
+        "owl",
+        "palm tree",
+        "panda",
+        "parrot",
+        "peacock",
+        "penguin",
+        "pig",
+        "pine tree",
+        "puppy",
+        "rabbit",
+        "raccoon",
+        "rose",
+        "seal",
+        "seaweed",
+        "shark",
+        "sheep",
+        "snail",
+        "snake",
+        "spider",
+        "squirrel",
+        "sunflower",
+        "swan",
+        "tiger",
+        "tree",
+        "tulip",
+        "turtle",
+        "vine",
+        "whale",
+        "wolf",
+        "zebra",
+    }
+)
+
+
+def nature_photos(user: User) -> QuerySet[Photo]:
+    return (
+        Photo.visible.owned_by(user)
+        .filter(
+            albumthing__thing_type=TAG_THING_TYPE,
+            albumthing__title__in=NATURE_THINGS,
+        )
+        .distinct()
+    )

@@ -31,7 +31,7 @@ from api.drf.exceptions import JobAlreadyRunning
 from api.faces import photo_faces
 from api.faces.classify import cluster_all_faces
 from api.faces.photo_faces import extract_faces
-from api.faces.recognition import face_model_name
+from api.faces.recognition import FaceModelMissingError, face_model_name
 from api.geocode.photo_location import (
     HAS_POSITION,
     geolocate_photo,
@@ -64,6 +64,8 @@ from api.runtime.ml_models import (
     SEARCH_MODEL_MISSING,
     captioning_model_exists,
     ocr_model_exists,
+    ocr_model_out_of_reach,
+    ocr_model_prerequisites,
     search_model_exists,
 )
 from api.runtime.planner_stats import refresh_planner_stats
@@ -89,6 +91,8 @@ def _encode_face(face: Face, job_id: UUID | str) -> None:
         logger.info("face %s: the face model found no face in its box", face.id)
         update_batch_counter(job_id, 1, {"unmatched": 1}, [])
         return
+    except FaceModelMissingError:
+        raise
     except Exception as err:
         logger.exception("Could not generate an encoding for face %s", face.id)
         error = f"Face {face.id}: {str(err)}\n{traceback.format_exc()}"
@@ -174,9 +178,16 @@ def generate_face_embeddings(
         if not queued:
             lrj.cancel()
         raise
+    except FaceModelMissingError as err:
+        _stop_without_face_model(lrj, err)
     except Exception as err:
         logger.exception("An error occurred: ")
         lrj.fail(error=err)
+
+
+def _stop_without_face_model(lrj: LongRunningJob, error: FaceModelMissingError) -> None:
+    logger.warning("job %s stopped: %s", lrj.job_id, error)
+    lrj.fail(error=error)
 
 
 def _limit_to_photos_added_since_last_scan(
@@ -584,9 +595,12 @@ def needs_ocr(ocr_model: str) -> Q:
 
 
 def ocr_has_work(user: User) -> bool:
-    """Whether an OCR model is selected and some photo of ``user`` needs it."""
     ocr_model = active_ocr_model()
-    return ocr_model is not None and photos_needing_ocr(user, ocr_model).exists()
+    return (
+        ocr_model is not None
+        and photos_needing_ocr(user, ocr_model).exists()
+        and not ocr_model_out_of_reach()
+    )
 
 
 def queue_ocr_followup(user: User) -> bool:
@@ -595,7 +609,13 @@ def queue_ocr_followup(user: User) -> bool:
     For the scan and upload follow-ups. Returns whether a job was queued.
     """
     try:
-        enqueue_job(user, LongRunningJob.JOB_GENERATE_OCR, generate_ocr, user)
+        enqueue_job(
+            user,
+            LongRunningJob.JOB_GENERATE_OCR,
+            generate_ocr,
+            user,
+            prerequisites=ocr_model_prerequisites(user),
+        )
     except JobAlreadyRunning:
         return False
     return True
@@ -1154,6 +1174,8 @@ def _extract_faces_for_photo(photo: Photo, job_id: UUID | str) -> Exception | No
     error = None
     try:
         extract_faces(photo)
+    except FaceModelMissingError:
+        raise
     except Exception as err:
         failure = err
         error = _record_photo_error(photo, err)
@@ -1266,7 +1288,11 @@ def scan_faces_chunk(
         if photo is None:
             update_scan_counter(job_id, item=items[pk])
             continue
-        failure = _extract_faces_for_photo(photo, job_id)
+        try:
+            failure = _extract_faces_for_photo(photo, job_id)
+        except FaceModelMissingError as err:
+            _stop_without_face_model(lrj, err)
+            return
         down = isinstance(failure, requests.ConnectionError | requests.Timeout)
         if down or unreachable:
             unreachable = unreachable + 1 if down else 0

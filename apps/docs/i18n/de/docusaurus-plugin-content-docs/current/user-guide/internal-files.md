@@ -48,7 +48,13 @@ Damit alle Dateien angezeigt werden können, erstellen wir Vorschaubilder für s
 
 <Since version="1.7.0" />
 
-Die bearbeiteten Bilder der Fotos, die du in LibrePhotos bearbeitet hast: `<hash>.jpg` ist das bearbeitete Foto in voller Größe, das die Fotoansicht, Downloads eines einzelnen Fotos und Freigaben zeigen, und `<hash>.preview.jpg` ein kleineres Bild, aus dem die Vorschaubilder gemacht werden, solange das in voller Größe erstellt wird. Deine Originaldateien werden nie geändert. Die Dateien eines Fotos hier verschwinden, wenn du seine Bearbeitung rückgängig machst oder das Foto löschst. Die Bearbeitungen selbst sind in der Datenbank: Wenn du diesen Ordner löschst, werden die Vorschaubilder neu erstellt, sobald sie das nächste Mal gemacht werden. Die Ansicht in voller Größe zeigt aber das Original, bis das Foto im Editor erneut gespeichert wird.
+Die bearbeiteten Bilder der Fotos, die du in LibrePhotos bearbeitet hast: `<hash>.jpg` ist das bearbeitete Foto in voller Größe, das die Fotoansicht, Downloads eines einzelnen Fotos und Freigaben zeigen, und `<hash>.preview.jpg` ein kleineres Bild, aus dem die Vorschaubilder gemacht werden, solange das in voller Größe erstellt wird. Deine Originaldateien werden nie geändert. Die Dateien eines Fotos hier verschwinden, wenn du seine Bearbeitung rückgängig machst oder das Foto löschst. Die Bearbeitungen selbst sind in der Datenbank: Wenn du diesen Ordner löschst, werden die Vorschaubilder neu erstellt, sobald sie das nächste Mal gemacht werden. Die Ansicht in voller Größe zeigt aber das Original, bis das Foto im Editor erneut gespeichert wird. <Since version="1.10.0" /> `<hash>.trim<number>.mp4` ist die getrimmte Kopie eines [Videos, das du getrimmt hast](./editing-videos.md#trim-a-video). Sie verschwindet, wenn du den Trim zurücksetzt.
+
+### /movies {#movies}
+
+<Since version="1.10.0" />
+
+Ein Ordner für jeden deiner [Filme](./editing-videos.md#make-a-movie), mit seiner Musik und, solange sein Video gemacht wird, den Teilen dieses Videos. Ein Ordner verschwindet, wenn du seinen Film löschst. Die fertigen Videos sind in deiner Bibliothek, nicht hier.
 
 ### /chunked_uploads {#chunked_uploads}
 
@@ -60,7 +66,7 @@ Hier speichern wir die Vorschaubilder aller Gesichter, damit ihre Anzeige schnel
 
 ### /data_models {#data_models}
 
-Hier liegen alle Modelle für maschinelles Lernen: das Modell LFM2.5-VL für Bildbeschreibungen, OpenCLIP ViT-B/32 für Tags und die semantische Suche und die InsightFace-Modelle zur Gesichtserkennung. Sie sind nicht im Image eingebaut, sondern werden vom Job „Modelle herunterladen“ heruntergeladen, oder wenn du in der **Administration** ein neues Modell wählst (zum Beispiel bei der Einstellung **Modell für Bildbeschreibungen**). Deshalb wächst dieser Ordner nur, wenn du Funktionen einschaltest. Er ist aber meistens mit Abstand der größte Ordner in `/protected_media`: insgesamt mehrere GB.
+Hier liegen alle Modelle für maschinelles Lernen: das Modell LFM2.5-VL für Bildbeschreibungen, OpenCLIP ViT-B/32 für Tags und die semantische Suche und die InsightFace-Modelle zur Gesichtserkennung und die PP-OCRv6-Modelle zur Texterkennung. Sie sind nicht im Image eingebaut, sondern werden vom Job „Modelle herunterladen“ heruntergeladen, oder wenn du in der **Administration** ein neues Modell wählst (zum Beispiel bei der Einstellung **Modell für Bildbeschreibungen**). Deshalb wächst dieser Ordner nur, wenn du Funktionen einschaltest. Er ist aber meistens mit Abstand der größte Ordner in `/protected_media`: mit den Standardmodellen etwa 650 MB, und 370 MB mehr, sobald jemand eine Bildbeschreibung angefordert hat.
 
 Du kannst ihn gefahrlos löschen: Die Modelle werden beim nächsten Bedarf einfach wieder heruntergeladen. Wenn dein Server keinen Internetzugang hat, siehe [Offline-Nutzung](./offline-setup.md), wie du die Dateien von Hand ablegst.
 

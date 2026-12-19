@@ -3,7 +3,7 @@
     "message": "Herunterladen: Welches Programm brauche ich?"
   },
   "download.description": {
-    "message": "LibrePhotos für Windows und Mac, LibrePhotos Viewer, das Handy und Docker im Vergleich. Beantworte zwei oder drei kurze Fragen und bekomme den passenden Download für deinen Computer."
+    "message": "LibrePhotos für Windows, Mac und Linux, LibrePhotos Viewer, das Handy und Docker im Vergleich. Beantworte zwei oder drei kurze Fragen und bekomme den passenden Download für deinen Computer."
   },
   "download.heading": {
     "message": "Welches Programm brauche ich?"
@@ -159,7 +159,7 @@
     "message": "Lizenz, für immer"
   },
   "sponsor.fact.trackers": {
-    "message": "Tracker, nichts wird nach Hause gemeldet"
+    "message": "Werbung, Tracker oder verkaufte Daten"
   },
   "sponsor.fact.investors": {
     "message": "Investoren"
@@ -245,11 +245,14 @@
   "download.computer.mac": {
     "message": "Mac"
   },
+  "download.computer.linux": {
+    "message": "Linux"
+  },
   "download.computer.docker": {
     "message": "Ein NAS oder ein Server"
   },
   "download.computer.docker.sub": {
-    "message": "Ich kenne mich mit Docker aus. Auch für Linux."
+    "message": "Ich kenne mich mit Docker aus."
   },
   "download.chip.apple": {
     "message": "Apple"
@@ -271,6 +274,9 @@
   },
   "download.computer.recognised.mac": {
     "message": "Du bist gerade an einem Mac, deshalb ist er schon ausgewählt."
+  },
+  "download.computer.recognised.linux": {
+    "message": "Du bist gerade an einem Linux-Computer, deshalb ist er schon ausgewählt."
   },
   "download.result.next": {
     "message": "So geht es weiter:"
@@ -345,7 +351,7 @@
     "message": "Was auf einem Bild ist, Orte, Daten und Dateinamen. Auch Personen, sobald du ihnen einen Namen gegeben hast."
   },
   "download.overview.server.runsOn": {
-    "message": "Windows 10 und 11 (64 Bit) und Macs mit Apple-Chip und macOS 14 oder neuer. Dort heißt es LibrePhotos Server."
+    "message": "Windows 10 und 11 (64 Bit) und Macs mit Apple-Chip und macOS 14 oder neuer. Dort heißt es LibrePhotos Server. Linux ab Version 1.9.0."
   },
   "download.overview.server.language": {
     "message": "Deutsch, Englisch, Französisch und viele mehr"
@@ -355,6 +361,9 @@
   },
   "download.overview.server.mac": {
     "message": "Für Mac herunterladen (Apple-Chip)"
+  },
+  "download.overview.server.linux": {
+    "message": "Anleitung für Linux"
   },
   "download.overview.viewer.purpose": {
     "message": "Öffnet Bilder auf diesem Computer, ohne alles andere."
@@ -366,7 +375,7 @@
     "message": "Windows 10 und 11 (64 Bit) und jeder Mac mit macOS 12 oder neuer, auch mit Intel-Chip"
   },
   "download.overview.viewer.language": {
-    "message": "Nur Englisch"
+    "message": "Englisch, Deutsch und Französisch"
   },
   "download.action.store": {
     "message": "Aus dem Microsoft Store installieren"
@@ -414,7 +423,7 @@
     "message": "Du brauchst"
   },
   "download.result.find.body": {
-    "message": "Es findet deine Fotos nach dem, was darauf ist, zum Beispiel ein Hund oder der Strand. Du benutzt es in deinem Browser. Deine Fotos bleiben auf deinem Computer."
+    "message": "Es findet deine Fotos nach dem, was darauf ist, zum Beispiel ein Hund oder der Strand. Deine Fotos bleiben auf deinem Computer."
   },
   "download.result.share.body": {
     "message": "Es läuft auf deinem Computer. Dein Handy und deine Familie öffnen die Fotos in ihrem Browser, zu Hause im selben WLAN."
@@ -432,7 +441,7 @@
     "message": "Kostenlos. Für Windows 10 und 11, 64 Bit."
   },
   "download.result.serverWindows.next": {
-    "message": "Öffne die heruntergeladene Datei und folge den Schritten. Danach öffnet sich LibrePhotos in deinem Browser."
+    "message": "Öffne die heruntergeladene Datei und folge den Schritten. Danach öffnet sich LibrePhotos in einem eigenen Fenster."
   },
   "download.result.serverWindows.warning": {
     "message": "Windows sagt vielleicht, dass es deinen PC geschützt hat. Klicke auf Weitere Informationen und dann auf Trotzdem ausführen."
@@ -447,7 +456,19 @@
     "message": "Kostenlos. Für Macs mit Apple-Chip und macOS 14 oder neuer."
   },
   "download.result.serverMac.next": {
-    "message": "Öffne die heruntergeladene Datei, zieh LibrePhotos Server in den Ordner Programme und starte es dort. Danach öffnet sich LibrePhotos in deinem Browser."
+    "message": "Öffne die heruntergeladene Datei, zieh LibrePhotos Server in den Ordner Programme und starte es dort. Danach öffnet sich LibrePhotos in einem eigenen Fenster."
+  },
+  "download.result.serverLinux.title": {
+    "message": "LibrePhotos für Linux"
+  },
+  "download.action.linux": {
+    "message": "Unter Linux installieren"
+  },
+  "download.result.serverLinux.requirement": {
+    "message": "Kostenlos. Für Ubuntu 22.04, Debian 12, Fedora 36 und andere Systeme, die so alt oder neuer sind."
+  },
+  "download.result.serverLinux.next": {
+    "message": "In der Anleitung steht ein Befehl für das Terminal. Danach öffnet sich LibrePhotos in deinem Browser und steht in deinem Anwendungsmenü."
   },
   "download.result.share.next": {
     "message": "Installiere es und lass dann deine anderen Geräte hinein. Dieser Schritt ist noch etwas technisch, die Anleitung zeigt ihn."
@@ -456,7 +477,7 @@
     "message": "Andere Geräte hineinlassen"
   },
   "download.result.viewer.body": {
-    "message": "Es öffnet deine Bilder und zeigt deine Ordner nach Datum. Es ist nur auf Englisch. Es findet keinen Hund und keinen Strand darauf."
+    "message": "Es öffnet deine Bilder und zeigt deine Ordner nach Datum. Es gibt es auf Englisch, Deutsch und Französisch. Es findet keinen Hund und keinen Strand darauf."
   },
   "download.result.viewerWindows.requirement": {
     "message": "Kostenlos. Für Windows 10 und 11, 64 Bit."
@@ -470,6 +491,15 @@
   "download.result.viewerMac.next": {
     "message": "Öffne die heruntergeladene Datei, zieh LibrePhotos Viewer in den Ordner Programme und starte ihn dort."
   },
+  "download.action.viewerLinux": {
+    "message": "Ein Paket auswählen"
+  },
+  "download.result.viewerLinux.requirement": {
+    "message": "Kostenlos. Für Linux auf Computern mit Intel oder AMD, 64 Bit."
+  },
+  "download.result.viewerLinux.next": {
+    "message": "Nimm das .deb für Ubuntu und Debian, das .rpm für Fedora oder das AppImage für jedes andere System."
+  },
   "download.result.intelFind.eyebrow": {
     "message": "Was auf deinem Mac geht"
   },
@@ -477,7 +507,7 @@
     "message": "LibrePhotos Viewer, mit einer Einschränkung"
   },
   "download.result.intelFind.body": {
-    "message": "Das Programm, das einen Hund oder den Strand findet, läuft nicht auf Macs mit Intel-Chip. Der Viewer schon. Er findet Bilder nach Dateiname, Ordner, Datum und Stichwort, und er ist nur auf Englisch."
+    "message": "Das Programm, das einen Hund oder den Strand findet, läuft nicht auf Macs mit Intel-Chip. Der Viewer schon. Er findet Bilder nach Dateiname, Ordner, Datum und Stichwort, und es gibt ihn auf Englisch, Deutsch und Französisch."
   },
   "download.result.intelFind.note": {
     "message": "Um nach dem zu suchen, was auf einem Bild ist, brauchst du LibrePhotos auf einem Windows-PC oder einem Mac mit Apple-Chip. Wenn du dich mit Docker auskennst, läuft es auch auf deinem Mac."
@@ -510,7 +540,7 @@
     "message": "Kopiere den Befehl oder die Compose-Datei aus der Anleitung, trag deinen Fotoordner ein und starte es."
   },
   "download.result.dockerLook.body": {
-    "message": "Der Viewer läuft nur auf Windows und Mac. Mit einem NAS oder einem Server schaust du deine Bilder im Browser an, mit LibrePhotos."
+    "message": "Der Viewer ist ein Programm für deinen eigenen Computer. Mit einem NAS oder einem Server schaust du deine Bilder im Browser an, mit LibrePhotos."
   },
   "docs.englishOnly.development": {
     "message": "Dieser Teil ist für Entwickler und nur auf Englisch verfügbar."
@@ -1006,14 +1036,17 @@
   "viewer.hero.eyebrow": {
     "message": "Windows und macOS · Kostenlos · Open Source"
   },
+  "viewer.hero.eyebrow.linux": {
+    "message": "Windows, macOS und Linux · Kostenlos · Open Source"
+  },
   "viewer.hero.title": {
     "message": "LibrePhotos Viewer, der Fotobetrachter für deine eigenen Ordner."
   },
   "viewer.hero.lead": {
     "message": "Öffne RAW-Fotos von Kameras, HEIC, AVIF und JPEG XL. Bewerte und beschrifte sie in XMP-Sidecar-Dateien, die andere Foto-Apps lesen. Durchstöbere deine Ordner als Zeitleiste, die du durchsuchen kannst. Kein Konto, kein Import, keine Cloud."
   },
-  "viewer.hero.download": {
-    "message": "Installationsprogramm und Mac-Download"
+  "viewer.hero.downloads": {
+    "message": "Alle Downloads"
   },
   "viewer.hero.note": {
     "message": "Eine Vorschau auf die LibrePhotos-Desktop-App. {since} Die App funktioniert für sich allein und mit deinem {server}, wenn du einen betreibst."
@@ -1214,15 +1247,24 @@
     "message": "Kostenlos und quelloffen unter der MIT-Lizenz. Das Installationsprogramm und das Datenträgerabbild hängen ab {since} an jeder LibrePhotos-Version. {installing} nennt die Schritte und die Prüfsummen."
   },
   "viewer.download.englishOnly": {
-    "message": "Die App gibt es nur auf Englisch. Ohne LibrePhotos-Server sucht sie nicht danach, was auf einem Foto zu sehen ist, zum Beispiel ein Hund, ein Strand oder eine Person."
+    "message": "Die App gibt es auf Englisch, Deutsch und Französisch. Ohne LibrePhotos-Server sucht sie nicht danach, was auf einem Foto zu sehen ist, zum Beispiel ein Hund, ein Strand oder eine Person."
   },
-  "viewer.download.linux": {
-    "message": "Für Linux gibt es noch keine Version. Wenn du die App selbst bauen willst, siehe {development} und den {source}."
+  "viewer.download.packages": {
+    "message": "Linux-Pakete"
   },
-  "viewer.download.linux.development": {
+  "viewer.download.packages.body": {
+    "message": "Ein .deb für Ubuntu, Debian und Linux Mint, ein .rpm für Fedora und openSUSE und ein AppImage für andere Systeme, von GitHub. Für Prozessoren von Intel und AMD."
+  },
+  "viewer.download.packages.cta": {
+    "message": "Paket auswählen"
+  },
+  "viewer.download.source": {
+    "message": "Wenn du die App selbst bauen willst, siehe {development} und den {source}."
+  },
+  "viewer.download.source.development": {
     "message": "Entwicklung: Desktop-App"
   },
-  "viewer.download.linux.source": {
+  "viewer.download.source.code": {
     "message": "Quellcode"
   },
   "viewer.faq.server": {

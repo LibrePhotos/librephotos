@@ -2,7 +2,13 @@
  * @jest-environment node
  */
 import { createTestDb, type TestDb } from "../testing";
-import { timelineBuckets, timelineCursorFor, timelinePage } from "../queries/timeline";
+import {
+  timelineBuckets,
+  timelineCursorFor,
+  timelinePage,
+  undatedTimelineCount,
+  undatedTimelineRows,
+} from "../queries/timeline";
 import { insertLocalAlbum, insertLocalAsset, remotePhoto, seedRemotePhotos } from "../fixtures";
 
 const D = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d);
@@ -303,6 +309,32 @@ describe("merged timeline", () => {
       await seedRemotePhotos(t.db, [remotePhoto({ id: "hid", imageHash: "hh", timestamp: D(2024, 1, 1), hidden: true })]);
       expect(await timelineCursorFor(t.db, "hid")).toBeNull();
       expect(await timelineCursorFor(t.db, "ghost")).toBeNull();
+    });
+  });
+  describe("undated tail", () => {
+    it("lists visible undated photos newest-added first and counts them", async () => {
+      await seedRemotePhotos(t.db, [
+        remotePhoto({ id: "dated", timestamp: D(2024, 1, 1) }),
+        remotePhoto({ id: "u1", timestamp: null, addedOn: 1000 }),
+        remotePhoto({ id: "u2", timestamp: null, addedOn: 2000, type: "video" }),
+        remotePhoto({ id: "uh", timestamp: null, hidden: true }),
+        remotePhoto({ id: "ua", timestamp: null, archived: true }),
+        remotePhoto({ id: "ut", timestamp: null, inTrashcan: true }),
+      ]);
+      expect((await undatedTimelineRows(t.db, { limit: 10 })).map((r) => r.remote_id)).toEqual(["u2", "u1"]);
+      expect(await undatedTimelineCount(t.db)).toBe(2);
+      const videos = { media: "videos", favorites: false, hideScreenshots: false, hideDocuments: false } as const;
+      expect((await undatedTimelineRows(t.db, { limit: 10, filter: videos })).map((r) => r.remote_id)).toEqual(["u2"]);
+      expect(await undatedTimelineCount(t.db, videos)).toBe(1);
+    });
+
+    it("leaves out an undated photo whose camera-roll copy the timeline already shows", async () => {
+      await seedRemotePhotos(t.db, [remotePhoto({ id: "u1", imageHash: "shared", timestamp: null })]);
+      await insertLocalAsset(t.db, { id: "L1", hash: "shared", createdAt: D(2024, 2, 2) });
+      await insertLocalAlbum(t.db, { id: "cam", backupSelection: 1, assetIds: ["L1"] });
+      expect((await timelinePage(t.db, { limit: 10 })).rows.map((r) => r.local_id)).toEqual(["L1"]);
+      expect(await undatedTimelineRows(t.db, { limit: 10 })).toEqual([]);
+      expect(await undatedTimelineCount(t.db)).toBe(0);
     });
   });
 });

@@ -51,6 +51,9 @@ class CaptureTime:
     utc_offset: int | None = None
     rule_id: int | None = None
 
+    def instant(self) -> datetime:
+        return self.local_time - timedelta(minutes=self.utc_offset or 0)
+
 
 def _regexp_group_range(a: int, b: int) -> str:
     return "(" + "|".join(f"{i:02}" for i in range(a, b)) + ")"
@@ -258,6 +261,12 @@ class RuleTypes:
     USER_DEFINED = "user_defined"
     # The capture time (UTC) in a Google Takeout JSON next to the file (#2270).
     TAKEOUT_JSON = "takeout_json"
+
+
+FILE_TIMES: dict[str, Callable[[str], float]] = {
+    "mtime": os.path.getmtime,
+    "ctime": os.path.getctime,
+}
 
 
 class TimeExtractionRule:
@@ -480,7 +489,16 @@ class TimeExtractionRule:
         found = self._apply_by_type(path, exif_tags, context)
         if found is None:
             return None
+        return self._signed(found)
+
+    def _signed(self, found: CaptureTime) -> CaptureTime:
         return replace(found, rule_id=_storable_rule_id(self.params.get("id")))
+
+    def file_time(self, at: datetime, context: RuleContext) -> CaptureTime | None:
+        found = self._transform_tz(
+            at, context.gps_lat, context.gps_lon, context.user_default_tz
+        )
+        return None if found is None else self._signed(found)
 
     def _apply_by_type(
         self, path: str, exif_tags: dict[str, object], context: RuleContext
@@ -613,13 +631,13 @@ class TimeExtractionRule:
         gps_lon: float | None,
         user_default_tz: str,
     ) -> CaptureTime | None:
-        file_property = self.params.get("file_property")
-        if file_property == "mtime":
-            dt = datetime.fromtimestamp(os.path.getmtime(path), UTC)
-        elif file_property == "ctime":
-            dt = datetime.fromtimestamp(os.path.getctime(path), UTC)
-        else:
+        file_property = str(self.params.get("file_property"))
+        if file_property not in FILE_TIMES:
             raise ValueError(f"Unknown file_property {file_property}")
+        try:
+            dt = datetime.fromtimestamp(FILE_TIMES[file_property](path), UTC)
+        except OSError:
+            return None
         return self._transform_tz(dt, gps_lat, gps_lon, user_default_tz)
 
     def _apply_takeout_json(self, context: RuleContext) -> CaptureTime | None:
@@ -789,15 +807,6 @@ DEFAULT_RULES_PARAMS: list[dict[str, Any]] = [
         "rule_type": RuleTypes.PATH,
         "predefined_regexp": "whatsapp",
     },
-]
-
-OTHER_RULES_PARAMS: list[dict[str, Any]] = [
-    {
-        "id": 6,
-        "name": "Video creation datetime in UTC timezone (can't find out actual timezone)",
-        "rule_type": RuleTypes.EXIF,
-        "exif_tag": Tags.QUICKTIME_CREATE_DATE,
-    },
     {
         "id": 7,
         "name": "File modified time in user default timezone",
@@ -806,6 +815,15 @@ OTHER_RULES_PARAMS: list[dict[str, Any]] = [
         "transform_tz": 1,
         "source_tz": "utc",
         "report_tz": "user_default",
+    },
+]
+
+OTHER_RULES_PARAMS: list[dict[str, Any]] = [
+    {
+        "id": 6,
+        "name": "Video creation datetime in UTC timezone (can't find out actual timezone)",
+        "rule_type": RuleTypes.EXIF,
+        "exif_tag": Tags.QUICKTIME_CREATE_DATE,
     },
     {
         "id": 8,
@@ -877,6 +895,15 @@ ALL_TIME_ZONES_JSON = rules_json(list(ALL_TIME_ZONES))
 
 def as_rules(configs: list[dict[str, Any]]) -> list[TimeExtractionRule]:
     return list(map(TimeExtractionRule, configs))
+
+
+def file_time_rule(
+    rules: list[TimeExtractionRule], rule_id: int | None
+) -> TimeExtractionRule | None:
+    file_times = (rule for rule in rules if rule.rule_type == RuleTypes.FILESYSTEM)
+    if rule_id is None:
+        return None
+    return next((rule for rule in file_times if rule.params.get("id") == rule_id), None)
 
 
 ExifGetter = Callable[[list[str]], Sequence[object]]

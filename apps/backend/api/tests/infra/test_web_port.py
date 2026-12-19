@@ -2,9 +2,12 @@ import errno
 import json
 import os
 import socket
+import sys
 import threading
+import time
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from unittest import skipUnless
 from unittest.mock import MagicMock, patch
 
 from django.test import SimpleTestCase
@@ -161,11 +164,15 @@ class ListenTest(SimpleTestCase):
         real = web_port._listening_socket
 
         def only_ipv4(
-            family: int, kind: int, proto: int, address: web_port.Address
+            family: int,
+            kind: int,
+            proto: int,
+            address: web_port.Address,
+            shared: bool,
         ) -> socket.socket:
             if family != socket.AF_INET:
                 raise OSError(errno.EADDRNOTAVAIL, "no")
-            return real(family, kind, proto, address)
+            return real(family, kind, proto, address, shared)
 
         found = [
             (socket.AF_INET6, socket.SOCK_STREAM, 0, "", ("::1", 0, 0, 0)),
@@ -178,6 +185,26 @@ class ListenTest(SimpleTestCase):
             opened = web_port.listen("localhost", 0)
         self.assertEqual(len(opened), 1)
         opened[0].close()
+
+
+@skipUnless(sys.platform == "linux", "the other systems share ports in their own way")
+class SharedPortTest(SimpleTestCase):
+    def test_everybody_gets_the_port_this_computer_already_has(self) -> None:
+        [own] = web_port.listen(HOST, 0)
+        claim = web_port.Claim(port_of(own), [own])
+        self.addCleanup(claim.close)
+        with self.assertRaises(OSError):
+            web_port.listen("0.0.0.0", claim.port, shared=True)
+        self.assertTrue(claim.hold_own_address())
+        [everybody] = web_port.listen("0.0.0.0", claim.port, shared=True)
+        self.addCleanup(everybody.close)
+        with self.assertRaises(OSError):
+            web_port.listen(HOST, claim.port)
+        own.settimeout(3)
+        with socket.create_connection((HOST, claim.port), 3) as visitor:
+            accepted, peer = own.accept()
+            accepted.close()
+            self.assertEqual(peer, visitor.getsockname())
 
 
 class ClaimPortTest(SimpleTestCase):
@@ -254,6 +281,12 @@ class StartupTest(SimpleTestCase):
         (port,) = free_ports(1)
         self.startup.claim = web_port.claim_given(HOST, port)
         return standalone.web_address(HOST, port)
+
+    def wait_for(self, condition: Callable[[], bool]) -> None:
+        deadline = time.monotonic() + 5
+        while not condition():
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.01)
 
     def opened(self, act: Callable[[], None]) -> list[str]:
         seen: list[str] = []
@@ -346,6 +379,7 @@ class StartupTest(SimpleTestCase):
         self.startup.arrive(url, open_browser=False)
         self.assertFalse(self.startup.a_page_is_open())
         requests.get(url, timeout=5)
+        self.wait_for(self.startup.a_page_is_open)
 
         def read_later() -> None:
             requests.get(f"{url}api/healthz/ready/?page=visible", timeout=5)

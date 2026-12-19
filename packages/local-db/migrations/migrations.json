@@ -112,5 +112,206 @@
       "ALTER TABLE `local_album_asset` ADD `seen_round` integer;",
       "ALTER TABLE `local_asset` ADD `uploaded_hash` text;"
     ]
+  },
+  {
+    "tag": "0008_local_asset_size",
+    "statements": [
+      "CREATE INDEX `idx_local_asset_size` ON `local_asset` (`size_bytes`,`id`);"
+    ]
+  },
+  {
+    "tag": "0009_local_asset_added",
+    "statements": [
+      "ALTER TABLE `local_asset` ADD `added_at` integer;",
+      "UPDATE `local_asset` SET `added_at` = (SELECT MIN(l.`added_at`) FROM `local_album_asset` laa JOIN `local_album` l ON l.`id` = laa.`album_id` WHERE laa.`asset_id` = `local_asset`.`id` AND l.`source` = 'folder') WHERE `added_at` IS NULL;",
+      "CREATE INDEX `idx_local_asset_added` ON `local_asset` (`added_at`,`id`);"
+    ]
+  },
+  {
+    "tag": "0010_local_asset_camera_parts",
+    "statements": [
+      "ALTER TABLE `local_asset` ADD `camera_make` text;",
+      "ALTER TABLE `local_asset` ADD `camera_model` text;",
+      "UPDATE `local_asset` SET `meta_state` = 'pending' WHERE `meta_state` = 'done' AND `uri` IS NOT NULL AND `camera` IS NOT NULL;"
+    ]
+  },
+  {
+    "tag": "0011_local_asset_exposure",
+    "statements": [
+      "ALTER TABLE `local_asset` ADD `iso` integer;",
+      "ALTER TABLE `local_asset` ADD `aperture` real;",
+      "ALTER TABLE `local_asset` ADD `focal_length` real;",
+      "ALTER TABLE `local_asset` ADD `focal_length_35mm` integer;",
+      "ALTER TABLE `local_asset` ADD `shutter_seconds` real;",
+      "UPDATE `local_asset` SET `meta_state` = 'pending' WHERE `meta_state` = 'done' AND `uri` IS NOT NULL AND ((COALESCE(`type`, 'image') <> 'video' AND (`camera` IS NOT NULL OR `lens` IS NOT NULL)) OR (`type` = 'video' AND `latitude` IS NULL));"
+    ]
+  },
+  {
+    "tag": "0012_photo_thumbhash",
+    "statements": [
+      "ALTER TABLE `remote_photo` ADD `thumbhash` text;",
+      "UPDATE `sync_state` SET `cursor_id` = NULL, `cursor_modified` = NULL, `status` = 'idle', `sweep` = 1 WHERE `entity` = 'photo';",
+      "DELETE FROM `sync_seen` WHERE `entity` = 'photo';"
+    ]
+  },
+  {
+    "tag": "0013_local_my_album",
+    "statements": [
+      "CREATE TABLE `local_my_album` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,\n\t`title` text NOT NULL,\n\t`title_key` text NOT NULL,\n\t`cover_asset_id` text,\n\t`created_at` integer NOT NULL,\n\t`modified_at` integer NOT NULL\n);",
+      "CREATE UNIQUE INDEX `idx_local_my_album_title_key` ON `local_my_album` (`title_key`);",
+      "CREATE TABLE `local_my_album_asset` (\n\t`album_id` integer NOT NULL,\n\t`asset_id` text NOT NULL,\n\t`added_at` integer NOT NULL,\n\t`size_bytes` integer,\n\t`modified_at` integer,\n\tPRIMARY KEY(`album_id`, `asset_id`)\n);",
+      "CREATE INDEX `idx_local_my_album_asset_asset` ON `local_my_album_asset` (`asset_id`);",
+      "CREATE INDEX `idx_local_my_album_asset_file` ON `local_my_album_asset` (`size_bytes`,`modified_at`);",
+      "CREATE TRIGGER `local_my_album_cover_gone` AFTER DELETE ON `local_my_album_asset` BEGIN\n  UPDATE `local_my_album` SET `cover_asset_id` = NULL WHERE `id` = OLD.`album_id` AND `cover_asset_id` = OLD.`asset_id`;\nEND;",
+      "CREATE TRIGGER `local_my_album_asset_file` AFTER UPDATE OF `size_bytes`, `modified_at` ON `local_asset`\nWHEN EXISTS (SELECT 1 FROM `local_my_album_asset` m WHERE m.`asset_id` = NEW.`id`) BEGIN\n  UPDATE `local_my_album_asset` SET `size_bytes` = NEW.`size_bytes`, `modified_at` = NEW.`modified_at` WHERE `asset_id` = NEW.`id`;\nEND;",
+      "CREATE TRIGGER `local_my_album_asset_moved` AFTER DELETE ON `local_album_asset`\nWHEN EXISTS (SELECT 1 FROM `local_my_album_asset` m WHERE m.`asset_id` = OLD.`asset_id`)\n  AND NOT EXISTS (SELECT 1 FROM `local_album_asset` r WHERE r.`asset_id` = OLD.`asset_id`) BEGIN\n  UPDATE `local_my_album` SET `cover_asset_id` = COALESCE((SELECT n.`id` FROM `local_asset` o JOIN `local_asset` n\n        ON n.`size_bytes` = o.`size_bytes` AND n.`modified_at` = o.`modified_at` AND n.`id` <> o.`id`\n      WHERE o.`id` = OLD.`asset_id` AND n.`uri` IS NOT NULL\n        AND (n.`hash` IS NULL OR o.`hash` IS NULL OR n.`hash` = o.`hash`)\n        AND EXISTS (SELECT 1 FROM `local_album_asset` r WHERE r.`asset_id` = n.`id`)\n      ORDER BY n.`name` IS o.`name` DESC, n.`added_at` DESC, n.`id` LIMIT 1), `cover_asset_id`)\n    WHERE `cover_asset_id` = OLD.`asset_id`;\n  UPDATE OR IGNORE `local_my_album_asset` SET `asset_id` = COALESCE((SELECT n.`id` FROM `local_asset` o JOIN `local_asset` n\n        ON n.`size_bytes` = o.`size_bytes` AND n.`modified_at` = o.`modified_at` AND n.`id` <> o.`id`\n      WHERE o.`id` = OLD.`asset_id` AND n.`uri` IS NOT NULL\n        AND (n.`hash` IS NULL OR o.`hash` IS NULL OR n.`hash` = o.`hash`)\n        AND EXISTS (SELECT 1 FROM `local_album_asset` r WHERE r.`asset_id` = n.`id`)\n      ORDER BY n.`name` IS o.`name` DESC, n.`added_at` DESC, n.`id` LIMIT 1), `asset_id`)\n    WHERE `asset_id` = OLD.`asset_id`;\n  DELETE FROM `local_my_album_asset` WHERE `asset_id` = OLD.`asset_id` AND (SELECT n.`id` FROM `local_asset` o JOIN `local_asset` n\n        ON n.`size_bytes` = o.`size_bytes` AND n.`modified_at` = o.`modified_at` AND n.`id` <> o.`id`\n      WHERE o.`id` = OLD.`asset_id` AND n.`uri` IS NOT NULL\n        AND (n.`hash` IS NULL OR o.`hash` IS NULL OR n.`hash` = o.`hash`)\n        AND EXISTS (SELECT 1 FROM `local_album_asset` r WHERE r.`asset_id` = n.`id`)\n      ORDER BY n.`name` IS o.`name` DESC, n.`added_at` DESC, n.`id` LIMIT 1) IS NOT NULL;\nEND;",
+      "CREATE TRIGGER `local_my_album_asset_reused` AFTER INSERT ON `local_asset`\nWHEN EXISTS (SELECT 1 FROM `local_my_album_asset` m WHERE m.`asset_id` = NEW.`id`) BEGIN\n  UPDATE `local_my_album` SET `cover_asset_id` = NULL\n    WHERE `cover_asset_id` = NEW.`id`\n      AND EXISTS (SELECT 1 FROM `local_my_album_asset` m WHERE m.`album_id` = `local_my_album`.`id` AND m.`asset_id` = NEW.`id`\n                    AND (m.`size_bytes` IS NOT NEW.`size_bytes` OR m.`modified_at` IS NOT NEW.`modified_at`));\n  UPDATE OR IGNORE `local_my_album_asset` SET `asset_id` = '~' || `asset_id` || '#' || lower(hex(randomblob(6)))\n    WHERE `asset_id` = NEW.`id` AND (`size_bytes` IS NOT NEW.`size_bytes` OR `modified_at` IS NOT NEW.`modified_at`);\n  DELETE FROM `local_my_album_asset`\n    WHERE `asset_id` = NEW.`id` AND (`size_bytes` IS NOT NEW.`size_bytes` OR `modified_at` IS NOT NEW.`modified_at`);\nEND;",
+      "CREATE TRIGGER `local_my_album_asset_back` AFTER INSERT ON `local_album_asset`\nWHEN NOT EXISTS (SELECT 1 FROM `local_album_asset` r WHERE r.`asset_id` = NEW.`asset_id` AND r.`album_id` <> NEW.`album_id`)\n  AND EXISTS (SELECT 1 FROM `local_my_album_asset` m WHERE m.`size_bytes` = (SELECT la.`size_bytes` FROM `local_asset` la WHERE la.`id` = NEW.`asset_id`) AND m.`modified_at` = (SELECT la.`modified_at` FROM `local_asset` la WHERE la.`id` = NEW.`asset_id`) AND m.`asset_id` <> NEW.`asset_id`) BEGIN\n  UPDATE `local_my_album` SET `cover_asset_id` = NEW.`asset_id`\n    WHERE EXISTS (SELECT 1 FROM `local_my_album_asset` m\n                  WHERE m.`album_id` = `local_my_album`.`id` AND m.`asset_id` = `local_my_album`.`cover_asset_id`\n                    AND m.`asset_id` <> NEW.`asset_id` AND m.`size_bytes` = (SELECT la.`size_bytes` FROM `local_asset` la WHERE la.`id` = NEW.`asset_id`) AND m.`modified_at` = (SELECT la.`modified_at` FROM `local_asset` la WHERE la.`id` = NEW.`asset_id`)\n                    AND NOT EXISTS (SELECT 1 FROM `local_asset` o WHERE o.`id` = m.`asset_id` AND o.`hash` <> (SELECT la.`hash` FROM `local_asset` la WHERE la.`id` = NEW.`asset_id`)) AND NOT EXISTS (SELECT 1 FROM `local_album_asset` r WHERE r.`asset_id` = m.`asset_id`));\n  UPDATE OR IGNORE `local_my_album_asset` SET `asset_id` = NEW.`asset_id`\n    WHERE `asset_id` <> NEW.`asset_id` AND `size_bytes` = (SELECT la.`size_bytes` FROM `local_asset` la WHERE la.`id` = NEW.`asset_id`) AND `modified_at` = (SELECT la.`modified_at` FROM `local_asset` la WHERE la.`id` = NEW.`asset_id`)\n      AND NOT EXISTS (SELECT 1 FROM `local_asset` o WHERE o.`id` = `local_my_album_asset`.`asset_id` AND o.`hash` <> (SELECT la.`hash` FROM `local_asset` la WHERE la.`id` = NEW.`asset_id`)) AND NOT EXISTS (SELECT 1 FROM `local_album_asset` r WHERE r.`asset_id` = `local_my_album_asset`.`asset_id`);\n  DELETE FROM `local_my_album_asset`\n    WHERE `asset_id` <> NEW.`asset_id` AND `size_bytes` = (SELECT la.`size_bytes` FROM `local_asset` la WHERE la.`id` = NEW.`asset_id`) AND `modified_at` = (SELECT la.`modified_at` FROM `local_asset` la WHERE la.`id` = NEW.`asset_id`)\n      AND NOT EXISTS (SELECT 1 FROM `local_asset` o WHERE o.`id` = `local_my_album_asset`.`asset_id` AND o.`hash` <> (SELECT la.`hash` FROM `local_asset` la WHERE la.`id` = NEW.`asset_id`)) AND NOT EXISTS (SELECT 1 FROM `local_album_asset` r WHERE r.`asset_id` = `local_my_album_asset`.`asset_id`);\nEND;"
+    ]
+  },
+  {
+    "tag": "0014_local_asset_places",
+    "statements": [
+      "ALTER TABLE `local_asset` ADD `place_town` text;",
+      "ALTER TABLE `local_asset` ADD `place_subregion` text;",
+      "ALTER TABLE `local_asset` ADD `place_region` text;",
+      "ALTER TABLE `local_asset` ADD `place_country` text;",
+      "ALTER TABLE `local_asset` ADD `geocoded_lat` real;",
+      "ALTER TABLE `local_asset` ADD `geocoded_lon` real;",
+      "CREATE INDEX `idx_local_asset_place_pending` ON `local_asset` (`id`) WHERE latitude IS NOT geocoded_lat OR longitude IS NOT geocoded_lon;",
+      "CREATE INDEX `idx_local_asset_place` ON `local_asset` (`place_country`,`place_region`,`place_town`) WHERE place_country IS NOT NULL;",
+      "DROP TRIGGER IF EXISTS `local_asset_fts_update`;",
+      "DROP VIEW IF EXISTS `local_asset_search_terms`;",
+      "CREATE VIEW `local_asset_search_terms` AS\nSELECT la.rowid AS asset_rowid,\n       COALESCE(la.name, '')\n       || ' ' || CASE la.type WHEN 'raw' THEN 'raw photo' WHEN 'video' THEN 'video movie' ELSE 'photo picture image' END\n       || ' ' || COALESCE(la.folder, '')\n       || ' ' || COALESCE(\n            (SELECT substr(d.day, 1, 4)\n                    || ' ' || CASE substr(d.day, 6, 2)\n                         WHEN '01' THEN 'january jan' WHEN '02' THEN 'february feb' WHEN '03' THEN 'march mar'\n                         WHEN '04' THEN 'april apr' WHEN '05' THEN 'may may' WHEN '06' THEN 'june jun'\n                         WHEN '07' THEN 'july jul' WHEN '08' THEN 'august aug' WHEN '09' THEN 'september sep'\n                         WHEN '10' THEN 'october oct' WHEN '11' THEN 'november nov' WHEN '12' THEN 'december dec'\n                         ELSE '' END\n                    || ' ' || substr(d.day, 1, 7) || ' ' || d.day\n             FROM (SELECT COALESCE(la.bucket_day,\n                                   strftime('%Y-%m-%d', la.created_at / 1000, 'unixepoch', 'localtime')) AS day) d\n             WHERE d.day IS NOT NULL),\n            '')\n       || CASE WHEN la.meta_state = 'done' AND la.taken_at IS NULL THEN ' undated' ELSE '' END\n       || ' ' || COALESCE(la.format, '')\n       || ' ' || COALESCE(la.camera, '')\n       || ' ' || COALESCE(la.lens, '')\n       || ' ' || COALESCE(la.caption, '')\n       || ' ' || COALESCE(la.keywords, '')\n       || ' ' || COALESCE(la.place_town, '')\n       || ' ' || COALESCE(la.place_subregion, '')\n       || ' ' || COALESCE(la.place_region, '')\n       || ' ' || COALESCE(la.place_country, '') AS terms\nFROM local_asset la;",
+      "CREATE TRIGGER `local_asset_fts_update`\nAFTER UPDATE OF name, type, folder, bucket_day, created_at, meta_state, taken_at, format, camera, lens, caption, keywords, place_town, place_subregion, place_region, place_country ON `local_asset` BEGIN\n  DELETE FROM local_asset_fts WHERE rowid = OLD.rowid;\n  INSERT INTO local_asset_fts(rowid, terms)\n  SELECT asset_rowid, terms FROM local_asset_search_terms WHERE asset_rowid = NEW.rowid;\nEND;"
+    ]
+  },
+  {
+    "tag": "0016_local_asset_flags",
+    "statements": [
+      "ALTER TABLE `local_asset` ADD `hidden` integer DEFAULT 0 NOT NULL;",
+      "ALTER TABLE `local_asset` ADD `archived` integer DEFAULT 0 NOT NULL;",
+      "ALTER TABLE `local_asset` ADD `trashed_at` integer;",
+      "ALTER TABLE `local_asset` ADD `screenshot` integer;",
+      "ALTER TABLE `local_asset` ADD `flag_sync` integer DEFAULT 0 NOT NULL;",
+      "CREATE INDEX `idx_local_asset_trashed` ON `local_asset` (`trashed_at`) WHERE trashed_at IS NOT NULL;",
+      "CREATE INDEX `idx_local_asset_flag_sync` ON `local_asset` (`id`) WHERE flag_sync <> 0;",
+      "CREATE INDEX `idx_local_asset_unclassified` ON `local_asset` (`id`) WHERE screenshot IS NULL AND uri IS NOT NULL AND meta_state IN ('done', 'failed');"
+    ]
+  },
+  {
+    "tag": "0017_duplicates_stacks",
+    "statements": [
+      "CREATE TABLE `local_duplicate_dismissal` (\n\t`group_key` text PRIMARY KEY NOT NULL,\n\t`dismissed_at` integer NOT NULL\n);",
+      "CREATE TABLE `local_stack` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`kind` text NOT NULL,\n\t`primary_id` text NOT NULL,\n\t`photo_count` integer NOT NULL\n);",
+      "CREATE UNIQUE INDEX `idx_local_stack_primary` ON `local_stack` (`primary_id`);",
+      "CREATE TABLE `local_stack_member` (\n\t`asset_id` text PRIMARY KEY NOT NULL,\n\t`stack_id` text NOT NULL,\n\t`position` integer NOT NULL\n);",
+      "CREATE INDEX `idx_local_stack_member_stack` ON `local_stack_member` (`stack_id`,`position`);",
+      "CREATE TABLE `local_variant` (\n\t`asset_id` text PRIMARY KEY NOT NULL,\n\t`main_id` text NOT NULL\n);",
+      "CREATE INDEX `idx_local_variant_main` ON `local_variant` (`main_id`);",
+      "ALTER TABLE `local_asset` ADD `md5` text;",
+      "ALTER TABLE `local_asset` ADD `phash` text;",
+      "ALTER TABLE `local_asset` ADD `phash_state` text;",
+      "ALTER TABLE `local_asset` ADD `subsec` text;",
+      "ALTER TABLE `local_asset` ADD `serial_number` text;",
+      "ALTER TABLE `local_asset` ADD `image_number` integer;",
+      "ALTER TABLE `local_asset` ADD `burst_mode` integer;",
+      "ALTER TABLE `local_asset` ADD `continuous_drive` integer;",
+      "ALTER TABLE `local_asset` ADD `sequence_number` integer;",
+      "CREATE INDEX `idx_local_asset_md5` ON `local_asset` (`md5`);",
+      "CREATE INDEX `idx_local_asset_fingerprint_pending` ON `local_asset` (`modified_at`) WHERE (md5 IS NULL AND hash_state IS NULL) OR (phash IS NULL AND phash_state IS NULL AND type IN ('image', 'raw'));",
+      "UPDATE `local_asset` SET `md5` = substr(`hash`, 1, 32) WHERE `hash` IS NOT NULL AND length(`hash`) > 32 AND substr(`hash`, 33) NOT GLOB '*[^0-9]*' AND `uri` IS NOT NULL;",
+      "UPDATE `local_asset` SET `meta_state` = 'pending' WHERE `meta_state` = 'done' AND `uri` IS NOT NULL AND `type` IN ('image', 'raw') AND (`camera_make` LIKE 'canon%' OR `camera_make` LIKE 'panasonic%' OR `camera_make` LIKE 'sony%' OR `camera_make` LIKE 'fujifilm%');"
+    ]
+  },
+  {
+    "tag": "0018_local_events",
+    "statements": [
+      "CREATE TABLE `local_event` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,\n\t`start_at` integer NOT NULL,\n\t`end_at` integer NOT NULL,\n\t`photo_count` integer NOT NULL,\n\t`shown_count` integer DEFAULT 0 NOT NULL,\n\t`cover_asset_id` text,\n\t`places` text DEFAULT '[]' NOT NULL,\n\t`created_at` integer NOT NULL\n);",
+      "CREATE INDEX `idx_local_event_start` ON `local_event` (`start_at`);",
+      "CREATE INDEX `idx_local_event_end` ON `local_event` (`end_at`);",
+      "CREATE TABLE `local_event_build` (\n\t`chain` integer PRIMARY KEY NOT NULL,\n\t`start_at` integer NOT NULL,\n\t`end_at` integer NOT NULL,\n\t`photo_count` integer NOT NULL,\n\t`shown_count` integer NOT NULL,\n\t`cover_asset_id` text,\n\t`first_id` integer,\n\t`second_id` integer,\n\t`pick_id` integer,\n\t`last_id` integer,\n\t`event_id` integer\n);",
+      "CREATE TABLE `local_event_dirty` (\n\t`at` integer PRIMARY KEY NOT NULL\n);",
+      "CREATE TABLE `local_event_old` (\n\t`id` integer PRIMARY KEY NOT NULL,\n\t`start_at` integer NOT NULL,\n\t`end_at` integer NOT NULL,\n\t`created_at` integer NOT NULL\n);",
+      "CREATE INDEX `idx_local_event_old_end` ON `local_event_old` (`end_at`);",
+      "CREATE TABLE `local_event_open` (\n\t`event_id` integer PRIMARY KEY NOT NULL,\n\t`last_id` integer\n);",
+      "CREATE TABLE `local_event_place` (\n\t`event_id` integer NOT NULL,\n\t`name` text NOT NULL,\n\t`photo_count` integer NOT NULL,\n\t`first_at` integer NOT NULL,\n\tPRIMARY KEY(`event_id`, `name`)\n);",
+      "CREATE TABLE `local_event_range` (\n\t`id` integer PRIMARY KEY NOT NULL,\n\t`lo` integer NOT NULL,\n\t`p_at` integer,\n\t`hold_id` integer,\n\t`hold_start` integer,\n\t`hold_end` integer,\n\t`hold_count` integer,\n\t`hold_shown` integer,\n\t`hold_cover` text,\n\t`hold_open` integer,\n\t`hold_last` integer,\n\t`seeded` integer DEFAULT 0 NOT NULL,\n\t`from_at` integer,\n\t`count_from` integer,\n\t`nth_at` integer,\n\t`cut` integer,\n\t`hik` integer,\n\t`stop_at` integer,\n\t`open_chain` integer,\n\t`pending` integer DEFAULT 0 NOT NULL,\n\t`keep_from` integer,\n\t`mark` integer DEFAULT 0 NOT NULL\n);",
+      "CREATE TABLE `local_event_read` (\n\t`at` integer NOT NULL,\n\t`asset_id` text NOT NULL,\n\t`town` text,\n\t`shown` integer NOT NULL,\n\t`starts` integer NOT NULL,\n\t`chain` integer NOT NULL,\n\tPRIMARY KEY(`at`, `asset_id`)\n);",
+      "CREATE TRIGGER `local_event_dirty_asset_insert` AFTER INSERT ON `local_asset`\nWHEN NEW.`taken_at` IS NOT NULL AND NEW.`created_at` IS NOT NULL BEGIN\n  INSERT OR IGNORE INTO `local_event_dirty` (`at`) VALUES (NEW.`created_at`);\nEND;",
+      "CREATE TRIGGER `local_event_dirty_asset_time` AFTER UPDATE OF `taken_at`, `created_at`, `uri` ON `local_asset`\nWHEN OLD.`created_at` IS NOT NEW.`created_at` OR (OLD.`taken_at` IS NULL) <> (NEW.`taken_at` IS NULL)\n  OR (OLD.`uri` IS NULL) <> (NEW.`uri` IS NULL) BEGIN\n  INSERT OR IGNORE INTO `local_event_dirty` (`at`) SELECT OLD.`created_at` WHERE OLD.`taken_at` IS NOT NULL AND OLD.`created_at` IS NOT NULL;\n  INSERT OR IGNORE INTO `local_event_dirty` (`at`) SELECT NEW.`created_at` WHERE NEW.`taken_at` IS NOT NULL AND NEW.`created_at` IS NOT NULL;\n  INSERT OR IGNORE INTO `local_event_dirty` (`at`)\n  SELECT d.`created_at` FROM `local_asset` d\n  WHERE d.`taken_at` IS NOT NULL AND d.`created_at` IS NOT NULL\n    AND (d.`id` IN (SELECT v.`asset_id` FROM `local_variant` v WHERE v.`main_id` = NEW.`id`)\n      OR d.`id` IN (SELECT m.`asset_id` FROM `local_stack` s JOIN `local_stack_member` m ON m.`stack_id` = s.`id`\n                    WHERE s.`primary_id` = NEW.`id` AND m.`asset_id` <> NEW.`id`));\nEND;",
+      "CREATE TRIGGER `local_event_dirty_asset_place` AFTER UPDATE OF `place_town`, `latitude`, `longitude`, `geocoded_lat`, `geocoded_lon` ON `local_asset`\nWHEN NEW.`taken_at` IS NOT NULL AND NEW.`created_at` IS NOT NULL\n  AND (CASE WHEN OLD.`latitude` IS NOT NULL AND OLD.`longitude` = OLD.`geocoded_lon`\n      AND (OLD.`latitude` = OLD.`geocoded_lat` OR COALESCE(abs(OLD.`geocoded_lat` - 1000 - OLD.`latitude`) < 1e-9, 0))\n    THEN OLD.`place_town` END) IS NOT (CASE WHEN NEW.`latitude` IS NOT NULL AND NEW.`longitude` = NEW.`geocoded_lon`\n      AND (NEW.`latitude` = NEW.`geocoded_lat` OR COALESCE(abs(NEW.`geocoded_lat` - 1000 - NEW.`latitude`) < 1e-9, 0))\n    THEN NEW.`place_town` END) BEGIN\n  INSERT OR IGNORE INTO `local_event_dirty` (`at`) VALUES (NEW.`created_at`);\nEND;",
+      "CREATE TRIGGER `local_event_dirty_asset_shown` AFTER UPDATE OF `hidden`, `trashed_at` ON `local_asset`\nWHEN (OLD.`hidden` = 0 AND OLD.`trashed_at` IS NULL) <> (NEW.`hidden` = 0 AND NEW.`trashed_at` IS NULL) BEGIN\n  INSERT OR IGNORE INTO `local_event_dirty` (`at`) SELECT NEW.`created_at` WHERE NEW.`taken_at` IS NOT NULL AND NEW.`created_at` IS NOT NULL;\n  INSERT OR IGNORE INTO `local_event_dirty` (`at`)\n  SELECT d.`created_at` FROM `local_asset` d\n  WHERE d.`taken_at` IS NOT NULL AND d.`created_at` IS NOT NULL\n    AND (d.`id` IN (SELECT v.`asset_id` FROM `local_variant` v WHERE v.`main_id` = NEW.`id`)\n      OR d.`id` IN (SELECT m.`asset_id` FROM `local_stack` s JOIN `local_stack_member` m ON m.`stack_id` = s.`id`\n                    WHERE s.`primary_id` = NEW.`id` AND m.`asset_id` <> NEW.`id`));\nEND;",
+      "CREATE TRIGGER `local_event_dirty_asset_delete` AFTER DELETE ON `local_asset` BEGIN\n  INSERT OR IGNORE INTO `local_event_dirty` (`at`) SELECT OLD.`created_at` WHERE OLD.`taken_at` IS NOT NULL AND OLD.`created_at` IS NOT NULL;\n  INSERT OR IGNORE INTO `local_event_dirty` (`at`)\n  SELECT d.`created_at` FROM `local_asset` d\n  WHERE d.`taken_at` IS NOT NULL AND d.`created_at` IS NOT NULL\n    AND (d.`id` IN (SELECT v.`asset_id` FROM `local_variant` v WHERE v.`main_id` = OLD.`id`)\n      OR d.`id` IN (SELECT m.`asset_id` FROM `local_stack` s JOIN `local_stack_member` m ON m.`stack_id` = s.`id`\n                    WHERE s.`primary_id` = OLD.`id` AND m.`asset_id` <> OLD.`id`));\nEND;",
+      "CREATE TRIGGER `local_event_dirty_library_in` AFTER INSERT ON `local_album_asset` BEGIN\n  INSERT OR IGNORE INTO `local_event_dirty` (`at`)\n  SELECT la.`created_at` FROM `local_asset` la WHERE la.`id` = NEW.`asset_id` AND la.`taken_at` IS NOT NULL AND la.`created_at` IS NOT NULL;\n  INSERT OR IGNORE INTO `local_event_dirty` (`at`)\n  SELECT d.`created_at` FROM `local_asset` d\n  WHERE d.`taken_at` IS NOT NULL AND d.`created_at` IS NOT NULL\n    AND (d.`id` IN (SELECT v.`asset_id` FROM `local_variant` v WHERE v.`main_id` = NEW.`asset_id`)\n      OR d.`id` IN (SELECT m.`asset_id` FROM `local_stack` s JOIN `local_stack_member` m ON m.`stack_id` = s.`id`\n                    WHERE s.`primary_id` = NEW.`asset_id` AND m.`asset_id` <> NEW.`asset_id`));\nEND;",
+      "CREATE TRIGGER `local_event_dirty_library_out` AFTER DELETE ON `local_album_asset` BEGIN\n  INSERT OR IGNORE INTO `local_event_dirty` (`at`)\n  SELECT la.`created_at` FROM `local_asset` la WHERE la.`id` = OLD.`asset_id` AND la.`taken_at` IS NOT NULL AND la.`created_at` IS NOT NULL;\n  INSERT OR IGNORE INTO `local_event_dirty` (`at`)\n  SELECT d.`created_at` FROM `local_asset` d\n  WHERE d.`taken_at` IS NOT NULL AND d.`created_at` IS NOT NULL\n    AND (d.`id` IN (SELECT v.`asset_id` FROM `local_variant` v WHERE v.`main_id` = OLD.`asset_id`)\n      OR d.`id` IN (SELECT m.`asset_id` FROM `local_stack` s JOIN `local_stack_member` m ON m.`stack_id` = s.`id`\n                    WHERE s.`primary_id` = OLD.`asset_id` AND m.`asset_id` <> OLD.`asset_id`));\nEND;",
+      "CREATE TRIGGER `local_event_dirty_folder_gone` AFTER DELETE ON `local_album`\nWHEN OLD.`source` = 'folder' BEGIN\n  INSERT OR IGNORE INTO `local_event_dirty` (`at`)\n  SELECT la.`created_at` FROM `local_album_asset` laa JOIN `local_asset` la ON la.`id` = laa.`asset_id`\n  WHERE laa.`album_id` = OLD.`id` AND la.`taken_at` IS NOT NULL AND la.`created_at` IS NOT NULL;\nEND;",
+      "CREATE TRIGGER `local_event_dirty_variant_in` AFTER INSERT ON `local_variant` BEGIN\n  INSERT OR IGNORE INTO `local_event_dirty` (`at`)\n  SELECT la.`created_at` FROM `local_asset` la WHERE la.`id` = NEW.`asset_id` AND la.`taken_at` IS NOT NULL AND la.`created_at` IS NOT NULL;\nEND;",
+      "CREATE TRIGGER `local_event_dirty_variant_out` AFTER DELETE ON `local_variant` BEGIN\n  INSERT OR IGNORE INTO `local_event_dirty` (`at`)\n  SELECT la.`created_at` FROM `local_asset` la WHERE la.`id` = OLD.`asset_id` AND la.`taken_at` IS NOT NULL AND la.`created_at` IS NOT NULL;\nEND;",
+      "CREATE TRIGGER `local_event_dirty_stack_in` AFTER INSERT ON `local_stack_member` BEGIN\n  INSERT OR IGNORE INTO `local_event_dirty` (`at`)\n  SELECT la.`created_at` FROM `local_asset` la WHERE la.`id` = NEW.`asset_id` AND la.`taken_at` IS NOT NULL AND la.`created_at` IS NOT NULL;\nEND;",
+      "CREATE TRIGGER `local_event_dirty_stack_out` AFTER DELETE ON `local_stack_member` BEGIN\n  INSERT OR IGNORE INTO `local_event_dirty` (`at`)\n  SELECT la.`created_at` FROM `local_asset` la WHERE la.`id` = OLD.`asset_id` AND la.`taken_at` IS NOT NULL AND la.`created_at` IS NOT NULL;\nEND;",
+      "INSERT OR IGNORE INTO `local_event_dirty` (`at`)\nSELECT `created_at` FROM `local_asset` WHERE `taken_at` IS NOT NULL AND `created_at` IS NOT NULL;"
+    ]
+  },
+  {
+    "tag": "0019_local_asset_position",
+    "statements": [
+      "CREATE INDEX `idx_local_asset_position` ON `local_asset` (`latitude`,`longitude`) WHERE latitude IS NOT NULL;"
+    ]
+  },
+  {
+    "tag": "0020_local_asset_smart",
+    "statements": [
+      "CREATE TABLE `local_asset_embedding` (\n\t`seq` integer PRIMARY KEY AUTOINCREMENT NOT NULL,\n\t`asset_id` text NOT NULL,\n\t`model` text NOT NULL,\n\t`size_bytes` integer,\n\t`modified_at` integer,\n\t`embedding` blob NOT NULL\n);",
+      "CREATE UNIQUE INDEX `local_asset_embedding_asset_id_unique` ON `local_asset_embedding` (`asset_id`);",
+      "CREATE TABLE `local_asset_smart` (\n\t`asset_id` text PRIMARY KEY NOT NULL,\n\t`state` text DEFAULT 'pending' NOT NULL,\n\t`created_at` integer,\n\t`shown` integer DEFAULT 1 NOT NULL\n);",
+      "CREATE INDEX `idx_local_asset_smart_pending` ON `local_asset_smart` (`created_at`) WHERE state = 'pending' AND shown = 1;",
+      "CREATE INDEX `idx_local_asset_smart_retry` ON `local_asset_smart` (`asset_id`) WHERE state = 'retry';",
+      "CREATE INDEX `idx_local_asset_smart_unshown` ON `local_asset_smart` (`asset_id`) WHERE shown = 0;",
+      "CREATE TABLE `local_asset_thing` (\n\t`asset_id` text NOT NULL,\n\t`position` integer NOT NULL,\n\t`thing` text NOT NULL,\n\t`created_at` integer,\n\tPRIMARY KEY(`asset_id`, `position`)\n);",
+      "CREATE INDEX `idx_local_asset_thing_thing` ON `local_asset_thing` (`thing`,`created_at`,`asset_id`);",
+      "INSERT INTO `local_asset_smart` (asset_id, state, created_at, shown)\nSELECT la.id, 'pending', la.created_at, la.hidden = 0 AND la.trashed_at IS NULL\nFROM local_asset la\nWHERE EXISTS (SELECT 1 FROM local_album_asset laa JOIN local_album l ON l.id = laa.album_id\n              WHERE laa.asset_id = la.id AND l.source = 'folder');",
+      "CREATE TRIGGER `local_asset_smart_join` AFTER INSERT ON `local_album_asset`\nWHEN EXISTS (SELECT 1 FROM local_album l WHERE l.id = NEW.album_id AND l.source = 'folder') BEGIN\n  INSERT OR IGNORE INTO local_asset_smart (asset_id, state, created_at, shown)\n  SELECT la.id, 'pending', la.created_at, la.hidden = 0 AND la.trashed_at IS NULL\n  FROM local_asset la WHERE la.id = NEW.asset_id;\nEND;",
+      "CREATE TRIGGER `local_asset_smart_leave` AFTER DELETE ON `local_album_asset`\nWHEN EXISTS (SELECT 1 FROM local_asset_smart s WHERE s.asset_id = OLD.asset_id)\n AND NOT EXISTS (SELECT 1 FROM local_album_asset laa JOIN local_album l ON l.id = laa.album_id\n                 WHERE laa.asset_id = OLD.asset_id AND l.source = 'folder') BEGIN\n  DELETE FROM local_asset_smart WHERE asset_id = OLD.asset_id;\n  DELETE FROM local_asset_embedding WHERE asset_id = OLD.asset_id;\n  DELETE FROM local_asset_thing WHERE asset_id = OLD.asset_id;\nEND;",
+      "CREATE TRIGGER `local_asset_smart_delete` AFTER DELETE ON `local_asset` BEGIN\n  DELETE FROM local_asset_smart WHERE asset_id = OLD.id;\n  DELETE FROM local_asset_embedding WHERE asset_id = OLD.id;\n  DELETE FROM local_asset_thing WHERE asset_id = OLD.id;\nEND;",
+      "CREATE TRIGGER `local_asset_smart_file` AFTER UPDATE OF `size_bytes`, `modified_at` ON `local_asset`\nWHEN NEW.size_bytes IS NOT OLD.size_bytes OR NEW.modified_at IS NOT OLD.modified_at BEGIN\n  UPDATE local_asset_smart SET state = 'pending' WHERE asset_id = NEW.id AND state <> 'pending';\nEND;",
+      "CREATE TRIGGER `local_asset_smart_time` AFTER UPDATE OF `created_at` ON `local_asset`\nWHEN NEW.created_at IS NOT OLD.created_at BEGIN\n  UPDATE local_asset_smart SET created_at = NEW.created_at WHERE asset_id = NEW.id;\n  UPDATE local_asset_thing SET created_at = NEW.created_at WHERE asset_id = NEW.id;\nEND;",
+      "CREATE TRIGGER `local_asset_smart_shown` AFTER UPDATE OF `hidden`, `trashed_at` ON `local_asset`\nWHEN (NEW.hidden = 0 AND NEW.trashed_at IS NULL) <> (OLD.hidden = 0 AND OLD.trashed_at IS NULL) BEGIN\n  UPDATE local_asset_smart SET shown = NEW.hidden = 0 AND NEW.trashed_at IS NULL WHERE asset_id = NEW.id;\nEND;"
+    ]
+  },
+  {
+    "tag": "0021_local_photo_edit",
+    "statements": [
+      "CREATE TABLE `local_photo_edit` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`uri` text NOT NULL,\n\t`detached` integer DEFAULT 0 NOT NULL,\n\t`recipe` text NOT NULL,\n\t`history` text NOT NULL,\n\t`history_cursor` integer NOT NULL,\n\t`version` integer NOT NULL,\n\t`width` integer,\n\t`height` integer,\n\t`size_bytes` integer NOT NULL,\n\t`modified_at` integer NOT NULL,\n\t`md5` text,\n\t`updated_at` integer NOT NULL\n);",
+      "CREATE UNIQUE INDEX `idx_local_photo_edit_shown` ON `local_photo_edit` (`uri`) WHERE detached = 0;",
+      "CREATE INDEX `idx_local_photo_edit_uri` ON `local_photo_edit` (`uri`);",
+      "CREATE INDEX `idx_local_photo_edit_file` ON `local_photo_edit` (`size_bytes`,`modified_at`);"
+    ]
+  },
+  {
+    "tag": "0022_local_asset_text",
+    "statements": [
+      "CREATE TABLE `local_asset_text` (\n\t`seq` integer PRIMARY KEY AUTOINCREMENT NOT NULL,\n\t`asset_id` text NOT NULL,\n\t`size_bytes` integer,\n\t`modified_at` integer,\n\t`text` text NOT NULL,\n\t`blocks` text NOT NULL,\n\t`text_area` real NOT NULL\n);",
+      "CREATE UNIQUE INDEX `local_asset_text_asset_id_unique` ON `local_asset_text` (`asset_id`);",
+      "CREATE TABLE `local_document` (\n\t`asset_id` text PRIMARY KEY NOT NULL\n);",
+      "ALTER TABLE `local_asset_smart` ADD `text_state` text DEFAULT 'pending' NOT NULL;",
+      "ALTER TABLE `local_asset_smart` ADD `document_due` integer DEFAULT 0 NOT NULL;",
+      "CREATE INDEX `idx_local_asset_smart_text_pending` ON `local_asset_smart` (`created_at`) WHERE text_state = 'pending' AND shown = 1;",
+      "CREATE INDEX `idx_local_asset_smart_text_retry` ON `local_asset_smart` (`asset_id`) WHERE text_state = 'retry';",
+      "CREATE INDEX `idx_local_asset_smart_document_due` ON `local_asset_smart` (`asset_id`) WHERE document_due > 0;",
+      "CREATE VIRTUAL TABLE `local_text_fts` USING fts5(text, tokenize = 'unicode61 remove_diacritics 2');",
+      "CREATE TRIGGER `local_asset_text_insert` AFTER INSERT ON `local_asset_text` BEGIN\n  INSERT INTO local_text_fts(rowid, text) VALUES (NEW.seq, NEW.text);\nEND;",
+      "CREATE TRIGGER `local_asset_text_delete` AFTER DELETE ON `local_asset_text` BEGIN\n  DELETE FROM local_text_fts WHERE rowid = OLD.seq;\nEND;",
+      "UPDATE `local_asset_smart` SET text_state = 'skipped'\nWHERE EXISTS (SELECT 1 FROM local_asset la WHERE la.id = local_asset_smart.asset_id AND la.type = 'video');",
+      "UPDATE `local_asset_smart` SET document_due = 1 WHERE asset_id IN (SELECT h.asset_id FROM local_asset_thing h);",
+      "DROP TRIGGER `local_asset_smart_join`;",
+      "CREATE TRIGGER `local_asset_smart_join` AFTER INSERT ON `local_album_asset`\nWHEN EXISTS (SELECT 1 FROM local_album l WHERE l.id = NEW.album_id AND l.source = 'folder') BEGIN\n  INSERT OR IGNORE INTO local_asset_smart (asset_id, state, created_at, shown, text_state)\n  SELECT la.id, 'pending', la.created_at, la.hidden = 0 AND la.trashed_at IS NULL,\n         CASE WHEN la.type IS 'video' THEN 'skipped' ELSE 'pending' END\n  FROM local_asset la WHERE la.id = NEW.asset_id;\nEND;",
+      "DROP TRIGGER `local_asset_smart_leave`;",
+      "CREATE TRIGGER `local_asset_smart_leave` AFTER DELETE ON `local_album_asset`\nWHEN EXISTS (SELECT 1 FROM local_asset_smart s WHERE s.asset_id = OLD.asset_id)\n AND NOT EXISTS (SELECT 1 FROM local_album_asset laa JOIN local_album l ON l.id = laa.album_id\n                 WHERE laa.asset_id = OLD.asset_id AND l.source = 'folder') BEGIN\n  DELETE FROM local_asset_smart WHERE asset_id = OLD.asset_id;\n  DELETE FROM local_asset_embedding WHERE asset_id = OLD.asset_id;\n  DELETE FROM local_asset_thing WHERE asset_id = OLD.asset_id;\n  DELETE FROM local_asset_text WHERE asset_id = OLD.asset_id;\n  DELETE FROM local_document WHERE asset_id = OLD.asset_id;\nEND;",
+      "DROP TRIGGER `local_asset_smart_delete`;",
+      "CREATE TRIGGER `local_asset_smart_delete` AFTER DELETE ON `local_asset` BEGIN\n  DELETE FROM local_asset_smart WHERE asset_id = OLD.id;\n  DELETE FROM local_asset_embedding WHERE asset_id = OLD.id;\n  DELETE FROM local_asset_thing WHERE asset_id = OLD.id;\n  DELETE FROM local_asset_text WHERE asset_id = OLD.id;\n  DELETE FROM local_document WHERE asset_id = OLD.id;\nEND;",
+      "CREATE TRIGGER `local_asset_text_file` AFTER UPDATE OF `size_bytes`, `modified_at` ON `local_asset`\nWHEN NEW.size_bytes IS NOT OLD.size_bytes OR NEW.modified_at IS NOT OLD.modified_at BEGIN\n  UPDATE local_asset_smart SET text_state = 'pending' WHERE asset_id = NEW.id AND text_state IN ('done', 'failed', 'retry');\nEND;",
+      "CREATE TRIGGER `local_asset_text_type` AFTER UPDATE OF `type` ON `local_asset`\nWHEN (NEW.type IS 'video') <> (OLD.type IS 'video') BEGIN\n  UPDATE local_asset_smart SET text_state = CASE WHEN NEW.type IS 'video' THEN 'skipped' ELSE 'pending' END,\n                               document_due = document_due + 1 WHERE asset_id = NEW.id;\n  DELETE FROM local_asset_text WHERE asset_id = NEW.id;\nEND;"
+    ]
   }
 ]

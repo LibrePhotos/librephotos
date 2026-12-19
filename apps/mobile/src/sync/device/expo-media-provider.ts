@@ -4,9 +4,10 @@
  * throw at runtime in SDK 57). App-only: imported solely by sync/run, never by
  * the pure device-sync module or the Node tests.
  */
-import { Platform } from "react-native";
+import { PermissionsAndroid, Platform, type Permission } from "react-native";
 import * as MediaLibrary from "expo-media-library/legacy";
 import { isRecord } from "@/lib/guards";
+import { photoAccessOnly, readsLocation } from "./android-media-access";
 import type {
   LocalMediaType,
   MediaAlbum,
@@ -41,7 +42,21 @@ function mapPermission(p: MediaLibrary.PermissionResponse): MediaPermission {
   return { granted: p.granted, canAskAgain: p.canAskAgain, accessPrivileges: access };
 }
 
+function checkAndroid(permission: Permission): Promise<boolean> {
+  return PermissionsAndroid.check(permission);
+}
+
+async function withLocation(p: MediaLibrary.PermissionResponse): Promise<MediaPermission> {
+  if (Platform.OS !== "android") return mapPermission(p);
+  const sdk = Number(Platform.Version);
+  if (await readsLocation(checkAndroid, sdk)) return { ...mapPermission(p), location: true };
+  const access = await photoAccessOnly(checkAndroid, sdk);
+  return { granted: access !== "none", canAskAgain: p.canAskAgain, accessPrivileges: access, location: false };
+}
+
 const MEDIA_TYPES = [MediaLibrary.MediaType.photo, MediaLibrary.MediaType.video];
+
+export const READ_PERMISSIONS: MediaLibrary.GranularPermission[] = ["photo", "video"];
 
 const ASSET_NOT_FOUND = "ERR_ASSET_NOT_FOUND";
 
@@ -120,7 +135,7 @@ async function locateOnIos(
     if (isGone(err)) return null;
     throw err;
   }
-  const { accessPrivileges } = mapPermission(await MediaLibrary.getPermissionsAsync());
+  const { accessPrivileges } = mapPermission(await MediaLibrary.getPermissionsAsync(false, READ_PERMISSIONS));
   const holding = accessPrivileges === "all" ? (await asset.getAlbums()).map((a) => a.id) : null;
   const listed = created == null ? null : await listedAt(assetId, created);
   return {
@@ -135,10 +150,10 @@ export function createExpoMediaProvider(
 ): MediaProvider {
   return {
     async getPermissions() {
-      return mapPermission(await MediaLibrary.getPermissionsAsync());
+      return withLocation(await MediaLibrary.getPermissionsAsync(false, READ_PERMISSIONS));
     },
     async requestPermissions() {
-      return mapPermission(await MediaLibrary.requestPermissionsAsync());
+      return withLocation(await MediaLibrary.requestPermissionsAsync(false, READ_PERMISSIONS));
     },
     async getAlbums() {
       // `includeSmartAlbums` is deliberately OFF. iOS returns ~20 overlapping

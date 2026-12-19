@@ -1,13 +1,5 @@
 name: screenshots
 
-# Refreshes the docs and release screenshots in apps/docs/static/img/shots/ (#2307):
-# builds the e2e stack from the chosen branch, runs the screens run of
-# apps/frontend/e2e (`yarn screens`, shots listed in e2e/screens/manifest.ts) inside
-# the Playwright container, so fonts and rendering match from run to run, uploads the
-# shots as an artifact, and opens a PR with the files that changed. A shot that looks
-# the same as the committed file keeps that file, so a run without UI changes opens
-# no PR. Started by hand only.
-#
 # Two jobs, so the write token never meets code from the repository: "shots" runs the
 # stack and the Playwright suite with a read-only token; "pr" only copies the
 # artifact into a checkout, commits, pushes a branch and opens the PR with the
@@ -30,7 +22,7 @@ on:
       shots:
         description: Shot ids from apps/frontend/e2e/screens/manifest.ts, comma-separated (empty takes every shot)
         required: false
-        default: timeline-filter,category-badge
+        default: timeline,category-badge
       version:
         description: Version the app shows in the sidebar (empty takes the latest release)
         required: false
@@ -86,11 +78,11 @@ jobs:
         working-directory: .
         shell: bash
         run: npm install -g "bun@$(cat .bun-version)"
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
         with:
           path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('apps/frontend/e2e/bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-
+          key: bun-frontend-${{ runner.os }}-${{ hashFiles('apps/frontend/bun.lock', 'apps/frontend/e2e/bun.lock') }}
+          restore-keys: bun-frontend-${{ runner.os }}-
 
       # @playwright/test is plain JavaScript: installed here, run in the container below,
       # whose browsers belong to the same Playwright version.
@@ -110,7 +102,7 @@ jobs:
             --user "$(id -u):$(id -g)" -e HOME=/tmp \
             -e CI=true -e E2E_BASE_URL=http://localhost:8080 -e SHOTS \
             -v "$GITHUB_WORKSPACE:/repo" -w /repo/apps/frontend/e2e \
-            mcr.microsoft.com/playwright:v1.65.2-noble \
+            mcr.microsoft.com/playwright:v1.66.1-noble \
             node node_modules/@playwright/test/cli.js test -c playwright.screens.config.ts --project screens
 
       # Every run, also when no file changed or a shot failed: the images to look at.

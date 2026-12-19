@@ -415,6 +415,10 @@ def _route(session: ort.InferenceSession) -> str | None:
     return None
 
 
+class FaceModelPackMissingError(FileNotFoundError):
+    pass
+
+
 class FaceAnalysis:
     """The detector and recognizer of one model pack (a directory of .onnx files)."""
 
@@ -424,7 +428,7 @@ class FaceAnalysis:
         new_session: Callable[[str], ort.InferenceSession] = inference_session,
     ) -> None:
         if not os.path.isdir(model_dir):
-            raise FileNotFoundError(f"no face model pack at {model_dir}")
+            raise FaceModelPackMissingError(f"no face model pack at {model_dir}")
         ort.set_default_logger_severity(3)
         detector: Detector | None = None
         recognizer: Recognizer | None = None
@@ -439,7 +443,7 @@ class FaceAnalysis:
             else:
                 log.debug("face model %s not used (%s)", onnx_file, task)
         if detector is None or recognizer is None:
-            raise FileNotFoundError(
+            raise FaceModelPackMissingError(
                 f"face model pack {model_dir} lacks a detector or a recognizer"
             )
         self.detector = detector

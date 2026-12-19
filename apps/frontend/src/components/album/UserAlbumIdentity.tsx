@@ -6,6 +6,7 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { DisabledReason } from "../common/DisabledReason";
 import { ModalAlbumShare } from "../sharing/ModalAlbumShare";
+import { useShowsSharing } from "../sharing/useShowsSharing";
 import type { AlbumUpload } from "../upload/useAlbumUpload";
 import { AlbumMembers } from "./AlbumMembers";
 import classes from "./UserAlbumIdentity.module.css";
@@ -28,6 +29,7 @@ const ACTION_HEIGHT = 32;
  */
 export function UserAlbumIdentity({ album, own, upload }: Props) {
   const { t } = useTranslation();
+  const showsSharing = useShowsSharing();
   const [shareOpened, share] = useDisclosure(false);
   const sharedTo = album.shared_to ?? [];
   const members =
@@ -40,21 +42,23 @@ export function UserAlbumIdentity({ album, own, upload }: Props) {
         onOpen={share.open}
       />
     ) : null;
-  if (!own) return members ? <div className={classes.row}>{members}</div> : null;
+  if (!own || (!showsSharing && !upload)) return members ? <div className={classes.row}>{members}</div> : null;
 
   return (
     <div className={classes.row}>
       {members}
       <div className={classes.actions}>
-        <Button
-          variant="light"
-          size="sm"
-          h={ACTION_HEIGHT}
-          leftSection={album.public ? <IconLink size={16} /> : <IconShare size={16} />}
-          onClick={share.open}
-        >
-          {t("useralbum.share")}
-        </Button>
+        {showsSharing ? (
+          <Button
+            variant="light"
+            size="sm"
+            h={ACTION_HEIGHT}
+            leftSection={album.public ? <IconLink size={16} /> : <IconShare size={16} />}
+            onClick={share.open}
+          >
+            {t("useralbum.share")}
+          </Button>
+        ) : null}
         {upload ? (
           <DisabledReason reason={upload.reason}>
             <Button

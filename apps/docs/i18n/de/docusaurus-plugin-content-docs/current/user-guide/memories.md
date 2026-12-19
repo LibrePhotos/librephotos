@@ -10,6 +10,8 @@ Die Seite **Erinnerungen** beantwortet die Frage „Was habe ich vor einem Jahr 
 
 Öffne sie über **Alle ansehen** in der Reihe mit Erinnerungen über der Zeitleiste, über **Erinnerungen** im Auswahlmenü im Titel der Seite **Fotos** oder indem du „Erinnerungen“ in die [Schnellsuche](./search.md) eintippst (die Schnellsuche kennt auch die englischen Wörter „on this day“ und „years ago“). <Since version="1.6.0" /> Damit sie nur einen Klick entfernt ist, heftest du sie an: **Seitenleiste anpassen** unter den Seiten der Seitenleiste. Dann setzt du den Haken bei **Erinnerungen**.
 
+<Since version="1.8.0" /> Wenn du eine ruhigere Zeitleiste bevorzugst, schalte **Erinnerungen über der Zeitleiste anzeigen** unter [**Einstellungen → Sprache und Aussehen**](./settings/index.md#interface) aus. Die eigene Seite **Erinnerungen** bleibt jederzeit erreichbar.
+
 ---
 
 ## Was du siehst {#what-you-see}
@@ -47,6 +49,16 @@ Eine Erinnerung entsteht aus den Tagen, unter denen die Zeitleiste die Fotos sch
 - **Dieses Jahr ist ausgeschlossen.** Fotos vom Jahrestag in diesem Jahr stehen noch weit oben in deiner Zeitleiste. Deshalb sind sie noch keine Erinnerung.
 - **Der 29. Februar** weicht in Jahren ohne diesen Tag auf den 28. aus.
 - **Dein Tag, nicht der des Servers.** Der Jahrestag richtet sich nach deiner eigenen Zeitzone (**Einstellungen → Fotos → Erweitert → Zeitzone**). Erinnerungen wechseln also um deine Mitternacht und nicht um die des Servers.
+
+### Geburtstage {#birthdays}
+
+<Since version="1.9.0" /> Jede deiner Personen mit einem [Geburtsdatum](./albums.md#birth-date-and-age) bekommt Geburtstags-Erinnerungen: Von 3 Tagen vor ihrem Geburtstag bis 3 Tage danach beginnen die Reihe der Erinnerungen und die Seite Erinnerungen mit einer Kachel für jedes frühere Jahr, in dem es Fotos dieser Person innerhalb von 3 Tagen um ihren Geburtstag gibt. Das nächstliegende Jahr steht zuerst. Die Kachel nennt den Geburtstag der Person, das Alter, das sie in dem Jahr wurde, und das Jahr („5 Jahre · 2024“). Das Jahr ihrer Geburt heißt „Neugeboren“. Beim Abspielen siehst du nur die Fotos, auf denen die Person ist, und die Diashow zeigt ihr Alter auf jedem Foto.
+
+- Die Fotos kommen aus deiner eigenen Bibliothek, über die Gesichter, die mit dieser Person benannt sind. Ein gelöschtes Gesicht zählt nicht. Eine [ausgeblendete Person](./albums.md#hiding-people) bekommt keine Geburtstags-Erinnerungen.
+- Der Geburtstag in diesem Jahr ist noch keine Erinnerung, wie bei den anderen Erinnerungen.
+- Ein Geburtstag am 29. Februar ist in anderen Jahren der 28.
+- Eine Person ohne Geburtsdatum hat keine Geburtstags-Erinnerungen, und niemand außer dir sieht sie.
+- Ein Foto, das in einer Geburtstags-Erinnerung und in einer gewöhnlichen Erinnerung derselben Tage ist, wird in **Galerie** und **Alle abspielen** nur einmal gezeigt und gezählt.
 
 ### Was ausgelassen wird {#what-is-left-out}
 

@@ -7,12 +7,14 @@ type DownloadResult = { uri: string; status: number; headers: Record<string, str
 // `mock`-prefixed so jest's hoisted factories may reference them.
 const mockDownloadAsync = jest.fn<Promise<DownloadResult>, [url: string, dest: string]>();
 const mockMoveAsync = jest.fn<Promise<void>, [move: { from: string; to: string }]>(async () => {});
-const mockGetAssetInfoAsync = jest.fn<Promise<{ localUri?: string }>, [id: string]>();
+const mockGetAssetInfoAsync = jest.fn<Promise<{ localUri?: string } | null>, [id: string]>();
+const mockCopyAsync = jest.fn<Promise<void>, [copy: { from: string; to: string }]>(async () => {});
 
 jest.mock("expo-file-system/legacy", () => ({
   cacheDirectory: "file:///cache/",
   downloadAsync: (url: string, dest: string) => mockDownloadAsync(url, dest),
   moveAsync: (move: { from: string; to: string }) => mockMoveAsync(move),
+  copyAsync: (copy: { from: string; to: string }) => mockCopyAsync(copy),
   deleteAsync: jest.fn(async () => {}),
   makeDirectoryAsync: jest.fn(async () => {}),
 }));
@@ -33,6 +35,7 @@ describe("shareMedia", () => {
     mockDownloadAsync.mockReset();
     mockMoveAsync.mockClear();
     mockGetAssetInfoAsync.mockReset();
+    mockCopyAsync.mockClear();
   });
 
   it("downloads a server original under its own name and shares it", async () => {
@@ -120,6 +123,37 @@ describe("shareMedia", () => {
     expect(result).toBe("shared");
     expect(mockDownloadAsync).not.toHaveBeenCalled();
     expect(jest.mocked(Sharing.shareAsync).mock.lastCall?.[0]).toBe("file:///var/IMG_7.HEIC");
+  });
+
+  it("copies a photo shared to LibrePhotos from its content:// uri and shares the copy", async () => {
+    const result = await shareMedia({
+      target: {
+        kind: "local",
+        localId: "shared:content://media/picker/0/42:0",
+        uri: "content://media/picker/0/42",
+        filename: "IMG_0042.jpg",
+      },
+      serverAddress: SERVER,
+      accessToken: null,
+    });
+    expect(result).toBe("shared");
+    expect(mockGetAssetInfoAsync).not.toHaveBeenCalled();
+    expect(mockCopyAsync).toHaveBeenCalledWith({
+      from: "content://media/picker/0/42",
+      to: "file:///cache/share/IMG_0042.jpg",
+    });
+    expect(jest.mocked(Sharing.shareAsync).mock.lastCall?.[0]).toBe("file:///cache/share/IMG_0042.jpg");
+  });
+
+  it("fails without sharing when the phone no longer finds a photo", async () => {
+    mockGetAssetInfoAsync.mockResolvedValueOnce(null);
+    const result = await shareMedia({
+      target: { kind: "local", localId: "A7", uri: "ph://A7" },
+      serverAddress: SERVER,
+      accessToken: null,
+    });
+    expect(result).toBe("failed");
+    expect(Sharing.shareAsync).not.toHaveBeenCalled();
   });
 
   it("says so when the device cannot share", async () => {
