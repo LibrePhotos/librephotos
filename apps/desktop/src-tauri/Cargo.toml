@@ -38,7 +38,7 @@ notify = "8"
 md-5 = "0.11"
 reqwest = { version = "0.13", default-features = false, features = ["native-tls"] }
 rayon = "1"
-moxcms = "0.8"
+moxcms = "0.9"
 jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tz-fat", "tzdb-bundle-platform", "tzdb-zoneinfo", "tzdb-concatenated"] }
 tokio = { version = "1", features = ["time", "sync", "rt", "macros"] }
 sha2 = "0.10"
