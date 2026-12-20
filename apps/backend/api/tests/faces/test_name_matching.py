@@ -297,7 +297,8 @@ class NameMatchingScaleTest(NameMatchingCase):
 
     def test_a_group_of_faces_from_two_models_has_no_name(self):
         gerda = self.named(self.anna, "Gerda", axis(0))
-        self.face(self.anna, axis(0), "buffalo_l", person=gerda)
+        for _ in range(3):
+            self.face(self.anna, axis(0), "buffalo_l", person=gerda)
         faces = self.unnamed_group(*[near(0, 0.45, other=n) for n in range(20, 26)])
         self.assertEqual(6, len(self.match()))
 
