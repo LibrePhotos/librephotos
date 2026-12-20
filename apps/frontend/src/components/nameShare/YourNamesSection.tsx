@@ -1,27 +1,26 @@
 import type { NameShare } from "@librephotos/api-client";
-import { Badge, Button, Group, Stack, Text } from "@mantine/core";
+import { Button, Group, Stack, Text } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { IconTag } from "@tabler/icons-react";
-import React, { useState } from "react";
+import { IconFaceId } from "@tabler/icons-react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFetchUserListQuery } from "../../api_client/user/hooks";
 import { ErrorState } from "../common/ErrorState";
 import { useListFailure } from "../common/useListFailure";
 import { UserAvatar } from "../common/UserAvatar";
 import { firstName, personName } from "../libraryShare/libraryShareFields";
+import { ShareChip } from "../sharing/ShareChip";
 import { SharingRow } from "../sharing/SharingRow";
 import { ChangeNamesModal, ShareNamesModal } from "./ShareNamesModal";
 import { useNameShares } from "./useNameShares";
+
+const FOCUS_LOST_AFTER_MS = 50;
 
 function NameChips({ share }: Readonly<{ share: NameShare }>) {
   const { t } = useTranslation();
   const groups = share.groups ?? [];
   if (!share.everyone && groups.length === 0) {
-    return (
-      <Badge size="sm" variant="light" color="gray" tt="none">
-        {t("nameSharing.noOne")}
-      </Badge>
-    );
+    return <ShareChip shared={false}>{t("nameSharing.noOne")}</ShareChip>;
   }
   const chips = share.everyone
     ? [{ key: "everyone", label: t("facesdashboard.everyone") }]
@@ -29,9 +28,9 @@ function NameChips({ share }: Readonly<{ share: NameShare }>) {
   return (
     <Group gap={4}>
       {chips.map(chip => (
-        <Badge key={chip.key} size="sm" variant="light" color="green" tt="none">
+        <ShareChip key={chip.key} shared>
           {chip.label}
-        </Badge>
+        </ShareChip>
       ))}
     </Group>
   );
@@ -63,9 +62,25 @@ function RecipientRow({ share, onChange }: Readonly<{ share: NameShare; onChange
   );
 }
 
+function useFocusWhenOneEnds(shares: number) {
+  const button = useRef<HTMLButtonElement>(null);
+  const before = useRef(shares);
+  useEffect(() => {
+    const ended = shares < before.current;
+    before.current = shares;
+    if (!ended) return undefined;
+    const timer = setTimeout(() => {
+      if (document.activeElement === document.body) button.current?.focus();
+    }, FOCUS_LOST_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [shares]);
+  return button;
+}
+
 export function YourNamesSection() {
   const { t } = useTranslation();
-  const { query, given, selfId } = useNameShares();
+  const { query, given, received, selfId } = useNameShares();
+  const shareButton = useFocusWhenOneEnds(given.length + received.length);
   const { data: users = [] } = useFetchUserListQuery();
   const failure = useListFailure(query);
   const [shareOpened, shareDialog] = useDisclosure(false);
@@ -80,12 +95,12 @@ export function YourNamesSection() {
   return (
     <>
       <SharingRow
-        icon={<IconTag size={24} stroke={1.5} />}
+        icon={<IconFaceId size={24} stroke={1.5} />}
         title={t("nameSharing.names")}
         description={t("nameSharing.intro")}
         action={
           candidates.length > 0 && !query.isLoading && !failure ? (
-            <Button size="sm" variant="light" onClick={shareDialog.open}>
+            <Button ref={shareButton} size="sm" variant="light" onClick={shareDialog.open}>
               {t("nameSharing.share")}
             </Button>
           ) : null

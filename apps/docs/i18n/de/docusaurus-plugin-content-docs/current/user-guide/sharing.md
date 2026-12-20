@@ -205,10 +205,12 @@ Auf einem Familienfest weiß oft nur eine Person, wer der entfernte Verwandte is
 
 1. Öffne **Teilen** und klicke in der Zeile **Namen** auf **Namen teilen**.
 2. Wähle unter **Mit**, wer deine Namen bekommt.
-3. Wähle unter **Wessen Namen** entweder **Alle** oder **Gruppen** und die [Personengruppen](./albums.md#groups-of-people), die du teilen willst.
+3. Wähle unter **Wessen Namen** entweder **Alle** oder **Gruppen** und die [Personengruppen](./albums.md#groups-of-people), die du teilen willst. **Neue Gruppe** legt gleich dort eine an. Eine leere Gruppe lässt sich nicht wählen.
 4. Klicke auf **Mit Ben teilen** (mit dem Namen der Person).
 
-Die Vorschläge erscheinen kurz danach auf der Seite **Gesichter** der anderen Person, siehe [Namen von anderen](./face-suggestions.md#names-from-others). Das gilt nur in eine Richtung. Willst du auch die Namen der anderen Person, muss sie ihre mit dir teilen.
+Hast du noch niemanden benannt, führt der Dialog stattdessen mit **Personen benennen** zu deinen Gesichtern.
+
+Die Vorschläge erscheinen nach ein, zwei Minuten auf der Seite **Gesichter** der anderen Person. Ein Punkt an **Teilen** weist sie darauf hin, bis sie nachgesehen hat. **Prüfen** neben **Namen von Anna** öffnet die Gesichter, die auf eine Antwort warten, siehe [Namen von anderen](./face-suggestions.md#names-from-others). Namen, die du später vergibst, und Fotos, die sie hinzufügt, kommen ebenso schnell von selbst dazu. Das gilt nur in eine Richtung. Willst du auch die Namen der anderen Person, muss sie ihre mit dir teilen.
 
 ### Was die andere Person erfahren kann {#what-they-can-learn}
 
@@ -219,7 +221,7 @@ Personen, die du [ausgeblendet](./albums.md#hiding-people) hast, und Gruppen wie
 
 ### Ändern oder beenden {#changing-or-stopping-names}
 
-Klicke in der Zeile **Namen** neben einer Person auf **Ändern**, um andere Gruppen zu wählen, oder auf **Teilen beenden**. Beides gilt sofort. Auch wer die Namen bekommt, kann es beenden: mit **Beenden** neben **Namen von Anna**.
+Klicke in der Zeile **Namen** neben einer Person auf **Ändern**, um andere Gruppen zu wählen, oder auf **Teilen beenden**, das noch einmal nachfragt. Beides gilt sofort. Auch wer die Namen bekommt, kann es beenden: mit **Beenden** neben **Namen von Anna**.
 
 Vorschläge ohne Antwort verschwinden. **Namen mit einem Ja bleiben**: Das sind jetzt eigene Namen der anderen Person auf ihren eigenen Fotos, und du kannst sie nicht zurücknehmen.
 

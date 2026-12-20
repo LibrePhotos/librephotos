@@ -205,10 +205,12 @@ Pour quitter une bibliothèque, ouvrez-la, cliquez sur le **⋮** à droite de s
 
 1. Ouvrez **Partage** et cliquez sur **Partager des noms** dans la ligne **Noms**.
 2. Choisissez sous **Avec** qui reçoit vos noms.
-3. Sous **Noms de qui**, choisissez **Tout le monde**, ou **Groupes** et les [groupes de personnes](./albums.md#groups-of-people) à partager.
+3. Sous **Noms de qui**, choisissez **Tout le monde**, ou **Groupes** et les [groupes de personnes](./albums.md#groups-of-people) à partager. **Nouveau groupe** en crée un sur place ; un groupe vide ne peut pas être choisi.
 4. Cliquez sur **Partager avec Ben** (avec son nom).
 
-Les suggestions apparaissent peu après sur sa page **Visages**, voir [Noms venant d’autres personnes](./face-suggestions.md#names-from-others). Cela va dans un seul sens : pour recevoir aussi ses noms, cette personne doit partager les siens avec vous.
+Si vous n’avez encore nommé personne, la fenêtre mène plutôt à vos visages avec **Nommer des personnes**.
+
+Les suggestions apparaissent en une minute ou deux sur sa page **Visages**, et un point sur **Partage** le lui signale jusqu’à ce qu’elle ait regardé. **Vérifier** à côté de **Noms d’Anna** ouvre les visages qui attendent une réponse, voir [Noms venant d’autres personnes](./face-suggestions.md#names-from-others). Les noms que vous donnez plus tard et les photos qu’elle ajoute suivent d’eux-mêmes aussi vite. Cela va dans un seul sens : pour recevoir aussi ses noms, cette personne doit partager les siens avec vous.
 
 ### Ce que l’autre personne peut apprendre {#what-they-can-learn}
 
@@ -219,7 +221,7 @@ Les personnes que vous avez [masquées](./albums.md#hiding-people) et les groupe
 
 ### Modifier ou arrêter {#changing-or-stopping-names}
 
-Cliquez sur **Modifier** à côté d’une personne dans la ligne **Noms** pour choisir d’autres groupes, ou sur **Arrêter le partage**. Les deux s’appliquent aussitôt. La personne qui reçoit les noms peut aussi y mettre fin, avec **Arrêter** à côté de **Noms d’Anna**.
+Cliquez sur **Modifier** à côté d’une personne dans la ligne **Noms** pour choisir d’autres groupes, ou sur **Arrêter le partage**, qui demande confirmation. Les deux s’appliquent aussitôt. La personne qui reçoit les noms peut aussi y mettre fin, avec **Arrêter** à côté de **Noms d’Anna**.
 
 Les suggestions sans réponse disparaissent. **Les noms acceptés par un oui restent** : ce sont désormais ses propres noms sur ses propres photos, et vous ne pouvez pas les reprendre.
 

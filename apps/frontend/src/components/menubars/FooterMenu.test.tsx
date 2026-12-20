@@ -13,6 +13,7 @@ const stubs = vi.hoisted(() => ({
   queue: { items: [], run: "idle" } as QueueState,
   openImports: [] as ImportJob[],
   canQuit: false,
+  newNames: false,
   requestQuit: vi.fn<() => void>(),
 }));
 
@@ -33,6 +34,7 @@ vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({
   useCurrentUserSelfDetailsQuery: () => ({ data: { username: "admin", is_superuser: false } }),
 }));
 vi.mock("../../hooks/useAuth", () => ({ useAuth: () => ({ isAuthenticated: true }) }));
+vi.mock("../nameShare/useNewNames", () => ({ useHasNewNames: () => stubs.newNames }));
 vi.mock("../demo/useDemoSite", () => ({ useDemoSite: () => null }));
 vi.mock("../upload/uploadQueueStore", async importOriginal => ({
   ...(await importOriginal<typeof import("../upload/uploadQueueStore")>()),
@@ -105,6 +107,20 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
+});
+
+describe("FooterMenu marks Sharing", () => {
+  afterEach(() => {
+    stubs.newNames = false;
+  });
+
+  it.each([true, false])("while names from someone wait to be looked at (%s)", async waiting => {
+    stubs.newNames = waiting;
+    await openMenu();
+
+    const marked = [...container.querySelectorAll("a")].filter(link => link.textContent?.includes("New names"));
+    expect(marked.map(link => link.textContent)).toEqual(waiting ? ["SharingNew names"] : []);
+  });
 });
 
 describe("FooterMenu log out", () => {

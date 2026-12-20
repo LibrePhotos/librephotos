@@ -30,6 +30,7 @@ export function UserSelect({ users, value, error, onChange }: Props) {
         </Group>
       )}
       searchable
+      comboboxProps={{ floatingStrategy: "fixed" }}
       allowDeselect={false}
       nothingFoundMessage={t("nameSharing.noUserFound")}
       value={value || null}

@@ -205,10 +205,12 @@ At a family party, often only one person knows who the distant relative is. Shar
 
 1. Open **Sharing** and click **Share names** in the **Names** row.
 2. Choose who gets your names under **With**.
-3. Under **Whose names**, choose **Everyone**, or **Groups** and the [groups of people](./albums.md#groups-of-people) to share.
+3. Under **Whose names**, choose **Everyone**, or **Groups** and the [groups of people](./albums.md#groups-of-people) to share. **New group** makes one right there; an empty group cannot be chosen.
 4. Click **Share with Ben** (with their name).
 
-The suggestions show up a little later on their **Faces** page, see [Names from others](./face-suggestions.md#names-from-others). It goes one way: to get their names too, they share theirs with you.
+If you have not named anyone yet, the dialog leads to your faces with **Name people** instead.
+
+The suggestions show up within a minute or two on their **Faces** page, and a dot on **Sharing** tells them so until they looked. **Review** next to **Names from Anna** opens the faces that wait for an answer, see [Names from others](./face-suggestions.md#names-from-others). Names you give later, and photos they add, follow by themselves as quickly. It goes one way: to get their names too, they share theirs with you.
 
 ### What they can learn {#what-they-can-learn}
 
@@ -219,7 +221,7 @@ People you [hid](./albums.md#hiding-people) and groups such as *Unnamed person 1
 
 ### Changing or stopping {#changing-or-stopping-names}
 
-Click **Change** next to a person in the **Names** row to pick other groups, or **Stop sharing**. Both work at once. The person who gets the names can end it too, with **Stop** next to **Names from Anna**.
+Click **Change** next to a person in the **Names** row to pick other groups, or **Stop sharing**, which asks first. Both work at once. The person who gets the names can end it too, with **Stop** next to **Names from Anna**.
 
 Suggestions that have no answer yet disappear. **Names they said yes to stay**: those are now their own names on their own photos, and you cannot take them back.
 

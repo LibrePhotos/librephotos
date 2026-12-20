@@ -1,8 +1,10 @@
-import type { ListUser, NameShare } from "@librephotos/api-client";
+import type { ListUser, NameShare, PersonGroup } from "@librephotos/api-client";
 import { MantineProvider } from "@mantine/core";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { Person, useCreatePersonGroupMutation } from "../../api_client/albums/hooks";
+import type { CompletePersonFaceList } from "../../api_client/faces";
 import type {
   useCreateNameShareMutation,
   useDeleteNameShareMutation,
@@ -10,18 +12,33 @@ import type {
 } from "../../api_client/nameShares/hooks";
 import i18n from "../../i18n";
 import { defined } from "../../util/defined.test-utils";
+import { sharedGroup } from "../facedashboard/sharedNames.test-utils";
 import { NamesFromOthersSection } from "./NamesFromOthersSection";
 import { YourNamesSection } from "./YourNamesSection";
 
 type Create = ReturnType<typeof useCreateNameShareMutation>["mutate"];
 type Update = ReturnType<typeof useUpdateNameShareMutation>["mutate"];
+type CreateGroup = ReturnType<typeof useCreatePersonGroupMutation>["mutateAsync"];
 type Remove = ReturnType<typeof useDeleteNameShareMutation>["mutate"];
 
 const ME = { id: 1, username: "anna", first_name: "Anna", last_name: "Keller" };
 const BEN = { id: 2, username: "ben", first_name: "Ben", last_name: "Keller" };
 const MILA = { id: 3, username: "mila", first_name: "Mila", last_name: "Keller" };
-const FAMILY = { id: 11, name: "Family" };
-const WORK = { id: 12, name: "Work" };
+const FAMILY = { id: 11, name: "Family", person_count: 3 };
+const WORK = { id: 12, name: "Work", person_count: 1 };
+const EMPTY = { id: 13, name: "School", person_count: 0 };
+const person = (id: number, name: string): Person => ({
+  id: String(id),
+  name,
+  face_url: "",
+  face_count: 4,
+  face_photo_url: "",
+  video: false,
+  group_ids: [],
+  birth_date: null,
+  hidden: false,
+});
+const GERDA = person(40, "Gerda");
 
 const share = (overrides: Partial<NameShare> = {}): NameShare => ({
   id: 7,
@@ -34,12 +51,21 @@ const share = (overrides: Partial<NameShare> = {}): NameShare => ({
 });
 
 const stubs = vi.hoisted(() => {
-  const state: { shares: NameShare[]; users: Partial<ListUser>[]; groups: { id: number; name: string }[] } = {
-    shares: [],
-    users: [],
-    groups: [],
+  const none = (): {
+    shares: NameShare[];
+    users: Partial<ListUser>[];
+    groups: PersonGroup[];
+    people: Person[];
+    names: CompletePersonFaceList;
+  } => ({ shares: [], users: [], groups: [], people: [], names: [] });
+  return {
+    none,
+    state: none(),
+    create: vi.fn<Create>(),
+    update: vi.fn<Update>(),
+    remove: vi.fn<Remove>(),
+    createGroup: vi.fn<CreateGroup>(),
   };
-  return { state, create: vi.fn<Create>(), update: vi.fn<Update>(), remove: vi.fn<Remove>() };
 });
 
 vi.mock("@tanstack/react-router", () => ({
@@ -67,6 +93,12 @@ vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({
 }));
 vi.mock("../../api_client/albums/hooks", () => ({
   useFetchPersonGroupsQuery: () => ({ data: stubs.state.groups }),
+  useFetchPeopleAlbumsQuery: () => ({ data: stubs.state.people }),
+  useCreatePersonGroupMutation: () => ({ mutateAsync: stubs.createGroup, isPending: false }),
+  shownPeople: (people: Person[]) => people,
+}));
+vi.mock("../../api_client/faces/hooks", () => ({
+  useFetchSharedNamesQuery: () => ({ data: stubs.state.names }),
 }));
 
 let root: Root | undefined;
@@ -95,13 +127,13 @@ beforeAll(async () => {
 afterEach(async () => {
   await act(async () => root?.unmount());
   root = undefined;
-  stubs.state = Object.assign(stubs.state, { shares: [], users: [], groups: [] });
+  Object.assign(stubs.state, stubs.none());
   vi.clearAllMocks();
   document.body.innerHTML = "";
 });
 
 async function render(section: React.ReactNode, state: Partial<typeof stubs.state>) {
-  Object.assign(stubs.state, state);
+  Object.assign(stubs.state, { people: [GERDA] }, state);
   const container = document.createElement("div");
   document.body.appendChild(container);
   const mounted = createRoot(container);
@@ -117,6 +149,25 @@ const named = (name: string) =>
       (element instanceof HTMLInputElement && element.labels?.[0]?.textContent === name)
   );
 const click = (name: string) => act(async () => defined(named(name), name).click());
+const clickLast = (name: string) =>
+  act(async () =>
+    defined(Array.from(document.querySelectorAll("button")).findLast(button => button.textContent === name)).click()
+  );
+const choose = (name: string) =>
+  act(async () =>
+    defined(
+      Array.from(document.querySelectorAll<HTMLElement>("[role=option]")).find(option =>
+        option.textContent?.endsWith(name)
+      ),
+      name
+    ).click()
+  );
+const type = (label: string, value: string) =>
+  act(async () => {
+    const input = defined(named(label), label);
+    defined(Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set).call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
 const text = () => {
   const copy = document.createElement("div");
   copy.innerHTML = document.body.innerHTML;
@@ -151,18 +202,54 @@ describe("the Names row on the Sharing page (#632)", () => {
     expect(stubs.create).not.toHaveBeenCalled();
     expect(text()).toContain("Choose at least one group");
 
-    await click("Work");
+    await click("Work1");
     await click("Share with Ben");
     expect(defined(stubs.create.mock.calls[0])[0].choice).toEqual({ everyone: false, group_ids: [12] });
   });
 
-  it("offers no choice between groups to someone who has none", async () => {
-    await render(<YourNamesSection />, { users: [ME, BEN] });
+  it("shows how many people a group has, and does not offer an empty one", async () => {
+    await render(<YourNamesSection />, { users: [ME, BEN], groups: [FAMILY, EMPTY] });
+    await click("Share names");
+    await click("Groups");
+
+    expect(defined(named("Family3")).matches(":disabled")).toBe(false);
+    expect(defined(named("School0")).matches(":disabled")).toBe(true);
+  });
+
+  it("makes a group on the way, and comes back with it chosen", async () => {
+    stubs.createGroup.mockResolvedValue({ id: 14, name: "Cousins", person_count: 1 });
+    await render(<YourNamesSection />, { users: [ME, BEN, MILA] });
+    await click("Share names");
+    await act(async () =>
+      defined(document.querySelector<HTMLElement>("[role=combobox], [aria-haspopup=listbox]")).click()
+    );
+    await choose("Ben Keller");
+    await click("Groups");
+    await click("New group");
+    await click("Create group");
+    expect(text()).toContain("Choose at least one person");
+
+    await type("Group name", "Cousins");
+    await act(async () => defined(named("People")).click());
+    await choose("Gerda");
+    await click("Create group");
+    expect(stubs.createGroup).toHaveBeenCalledWith({ name: "Cousins", personIds: [40] });
+
+    await click("Share with Ben");
+    expect(defined(stubs.create.mock.calls[0])[0]).toEqual({
+      recipientId: 2,
+      recipientName: "Ben",
+      choice: { everyone: false, group_ids: [14] },
+    });
+  });
+
+  it("leads someone who named nobody to their faces instead", async () => {
+    await render(<YourNamesSection />, { users: [ME, BEN], people: [] });
     await click("Share names");
 
-    expect(named("Groups")).toBeUndefined();
-    expect(text()).toContain("Everyone you named.");
-    expect(document.querySelector("a[href='/album/persons']")?.textContent).toBe("Make a group to share only some");
+    expect(text()).toContain("You have not named anyone yet");
+    expect(document.querySelector("a[href='/faces']")?.textContent).toBe("Name people");
+    expect(named("Share with Ben")).toBeUndefined();
   });
 
   it("asks who before it shares when there are several accounts", async () => {
@@ -180,7 +267,7 @@ describe("the Names row on the Sharing page (#632)", () => {
     expect(named("Share names")).toBeUndefined();
 
     await click("Change: Ben");
-    await click("Work");
+    await click("Work1");
     await click("Save");
     expect(defined(stubs.update.mock.calls[0])[0]).toEqual({
       shareId: 7,
@@ -188,6 +275,9 @@ describe("the Names row on the Sharing page (#632)", () => {
     });
 
     await click("Stop sharing");
+    expect(stubs.remove).not.toHaveBeenCalled();
+    expect(text()).toContain("Stop sharing with Ben?");
+    await clickLast("Stop sharing");
     expect(defined(stubs.remove.mock.calls[0])[0]).toEqual({ shareId: 7, side: "owner", name: "Ben" });
   });
 
@@ -214,8 +304,25 @@ describe("names from others on the Sharing page (#632)", () => {
     expect(text()).toContain("The ones you said yes to stay.");
     expect(stubs.remove).not.toHaveBeenCalled();
 
-    const stop = Array.from(document.querySelectorAll("button")).filter(button => button.textContent === "Stop");
-    await act(async () => defined(stop.at(-1)).click());
+    await clickLast("Stop");
     expect(defined(stubs.remove.mock.calls[0])[0]).toEqual({ shareId: 8, side: "recipient", name: "Mila" });
+  });
+
+  it("offers to review the faces that wait for an answer, and only then", async () => {
+    await render(<NamesFromOthersSection />, { shares: [received] });
+    expect(document.querySelector("a")).toBeNull();
+    await act(async () => root?.unmount());
+
+    const from = { ...MILA };
+    const names = [sharedGroup(50, "Gerda", 2), sharedGroup(51, "Otto", 1)].map(group => ({
+      ...group,
+      sharedName: { ...group.sharedName, from },
+    }));
+    await render(<NamesFromOthersSection />, { shares: [received], names: [...names, sharedGroup(52, "Ida", 4)] });
+    const review = defined(document.querySelector("a[href='/faces']"));
+    expect([review.textContent, review.getAttribute("aria-label")]).toEqual([
+      "Review 3",
+      "Review 3 faces named by Mila",
+    ]);
   });
 });

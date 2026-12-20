@@ -1,16 +1,21 @@
 import type { NameShare } from "@librephotos/api-client";
 import { Button } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
+import { Link } from "@tanstack/react-router";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { useDeleteNameShareMutation } from "../../api_client/nameShares/hooks";
 import { UserAvatar } from "../common/UserAvatar";
+import { FACES_SEARCH_DEFAULTS } from "../facedashboard/facesTab";
 import { firstName, personName } from "../libraryShare/libraryShareFields";
 import { ConfirmModal } from "../modals/ConfirmModal";
 import { SharingRow } from "../sharing/SharingRow";
 import { useNameShares } from "./useNameShares";
+import { useFacesNamedBy } from "./useNewNames";
 
-function NamesFrom({ share }: Readonly<{ share: NameShare }>) {
+const SUGGESTIONS = { ...FACES_SEARCH_DEFAULTS, tab: "inferred" } as const;
+
+function NamesFrom({ share, waiting }: Readonly<{ share: NameShare; waiting: number }>) {
   const { t } = useTranslation();
   const [asking, ask] = useDisclosure(false);
   const remove = useDeleteNameShareMutation();
@@ -22,9 +27,20 @@ function NamesFrom({ share }: Readonly<{ share: NameShare }>) {
         title={t("nameSharing.namesFrom", { name: personName(share.owner) })}
         description={t("nameSharing.fromIntro")}
         action={
-          <Button size="sm" variant="default" aria-label={t("nameSharing.stopTitle", { name })} onClick={ask.open}>
-            {t("nameSharing.stop")}
-          </Button>
+          <>
+            {waiting > 0 && (
+              <Button
+                size="sm"
+                aria-label={t("nameSharing.reviewFrom", { count: waiting, name })}
+                renderRoot={props => <Link {...props} to="/faces" search={SUGGESTIONS} />}
+              >
+                {t("nameSharing.review", { count: waiting })}
+              </Button>
+            )}
+            <Button size="sm" variant="default" aria-label={t("nameSharing.stopTitle", { name })} onClick={ask.open}>
+              {t("nameSharing.stop")}
+            </Button>
+          </>
         }
       />
       <ConfirmModal
@@ -42,5 +58,6 @@ function NamesFrom({ share }: Readonly<{ share: NameShare }>) {
 
 export function NamesFromOthersSection() {
   const { received } = useNameShares();
-  return received.map(share => <NamesFrom key={share.id} share={share} />);
+  const facesNamedBy = useFacesNamedBy(received.length > 0);
+  return received.map(share => <NamesFrom key={share.id} share={share} waiting={facesNamedBy(share.owner.id)} />);
 }
