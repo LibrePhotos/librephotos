@@ -3,6 +3,7 @@ from unittest.mock import patch
 from django.db import transaction
 
 from api.faces import labels
+from api.faces.merge import merge_people
 from api.models import Face, Person, User
 from api.tests.utils import (
     create_test_face,
@@ -244,6 +245,19 @@ class NameAnswerTest(NameSuggestionCase):
         self.assertEqual(200, self.answer("reject").status_code)
 
         self.assertEqual([], list(refused.rejected_persons.all()))
+
+    def test_a_no_after_a_merge_counts_for_the_person_of_the_yes(self):
+        other = create_test_shared_person(self.anna, "Oma Gerda")
+        target = create_test_person(cluster_owner=self.ben, name="Grandma")
+        yes, no = self.suggested(), self.suggested()
+        accepted = self.answer("accept", face_ids=[yes.pk]).json()["person"]["id"]
+
+        merge_people(self.anna, self.gerda, other)
+        merge_people(self.ben, Person.objects.get(pk=accepted), target)
+        refused = self.answer("reject", other.pk, face_ids=[no.pk])
+
+        self.assertEqual(200, refused.status_code, refused.content)
+        self.assertEqual([target], list(no.rejected_persons.all()))
 
     def test_a_no_outlives_another_name_the_face_had_at_the_yes(self):
         karl = create_test_person(cluster_owner=self.ben, name="Karl")
