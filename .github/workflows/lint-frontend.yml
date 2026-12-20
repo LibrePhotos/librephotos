@@ -16,6 +16,7 @@ on:
       - 'apps/docs/static/img/shots/**'
       - '.github/workflows/screenshots.yml'
       - '.github/workflows/lint-frontend.yml'
+      - '.bun-version'
   pull_request:
     paths:
       - 'apps/frontend/**'
@@ -30,6 +31,7 @@ on:
       - 'apps/docs/static/img/shots/**'
       - '.github/workflows/screenshots.yml'
       - '.github/workflows/lint-frontend.yml'
+      - '.bun-version'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -52,13 +54,17 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: apps/frontend/.nvmrc
-      - name: restore the Yarn cache
-        id: yarn-cache
+      - name: install bun
+        working-directory: .
+        shell: bash
+        run: npm install -g "bun@$(cat .bun-version)"
+      - name: restore the Bun cache
+        id: bun-cache
         uses: actions/cache/restore@v6
         with:
-          path: ~/.cache/yarn
-          key: yarn-frontend-${{ runner.os }}-${{ hashFiles('apps/frontend/yarn.lock', 'apps/frontend/e2e/yarn.lock') }}
-          restore-keys: yarn-frontend-${{ runner.os }}-
+          path: ~/.bun/install/cache
+          key: bun-frontend-${{ runner.os }}-${{ hashFiles('apps/frontend/bun.lock', 'apps/frontend/e2e/bun.lock') }}
+          restore-keys: bun-frontend-${{ runner.os }}-
       # packages/api-client's peer ranges against the zod, React and React Query
       # this app and the mobile app install (no install needed). api-client.yml
       # runs the same check.
@@ -68,47 +74,39 @@ jobs:
           node --test scripts/check-shared-deps.test.mjs
           node scripts/check-shared-deps.mjs
       - name: install dependencies
-        run: yarn install --frozen-lockfile --network-timeout 1000000
-      # Prettier over the web app and packages/api-client (one config for both).
+        run: bun install --frozen-lockfile
       # Runs before the e2e install so e2e/node_modules does not exist yet.
       - name: format
-        run: yarn run format:check
+        run: bun run format:check
       # lint:error also lints e2e/, whose types come from its own dependencies.
       - name: install e2e dependencies
-        run: yarn --cwd e2e install --frozen-lockfile --network-timeout 1000000
+        run: bun install --cwd e2e --frozen-lockfile
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
-      - name: save the Yarn cache
-        if: github.event_name == 'push' && steps.yarn-cache.outputs.cache-hit != 'true'
+      - name: save the Bun cache
+        if: github.event_name == 'push' && steps.bun-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
-          path: ~/.cache/yarn
-          key: ${{ steps.yarn-cache.outputs.cache-primary-key }}
+          path: ~/.bun/install/cache
+          key: ${{ steps.bun-cache.outputs.cache-primary-key }}
       - name: lint
-        run: yarn run lint:error
+        run: bun run lint:error
       # Unused dependencies, files and exports (knip.json). Zero findings; knip is pinned in package.json.
       - name: unused code (knip)
-        run: yarn run knip
-      # tsc over the e2e suite, with the e2e dependencies installed above.
+        run: bun run knip
       - name: typecheck e2e
-        run: yarn run typecheck:e2e
-      # The helpers of the screens run (e2e/screens/*.test.ts, `yarn screens:unit`), without a
-      # running LibrePhotos; one of them decodes WebP images in Chromium.
+        run: bun run typecheck:e2e
       - name: test e2e screens helpers
+        working-directory: apps/frontend/e2e
         run: |
-          yarn --cwd e2e playwright install --with-deps --only-shell chromium
-          yarn --cwd e2e screens:unit
+          bun x playwright install --with-deps --only-shell chromium
+          bun run screens:unit
       - name: build
-        run: yarn run build
+        run: bun run build
 
   test:
-    name: test (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
     defaults:
       run:
         working-directory: apps/frontend
@@ -119,16 +117,16 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: apps/frontend/.nvmrc
+      - name: install bun
+        working-directory: .
+        shell: bash
+        run: npm install -g "bun@$(cat .bun-version)"
       - uses: actions/cache/restore@v6
         with:
-          path: ~/.cache/yarn
-          key: yarn-frontend-${{ runner.os }}-${{ hashFiles('apps/frontend/yarn.lock', 'apps/frontend/e2e/yarn.lock') }}
-          restore-keys: yarn-frontend-${{ runner.os }}-
+          path: ~/.bun/install/cache
+          key: bun-frontend-${{ runner.os }}-${{ hashFiles('apps/frontend/bun.lock', 'apps/frontend/e2e/bun.lock') }}
+          restore-keys: bun-frontend-${{ runner.os }}-
       - name: install dependencies
-        run: yarn install --frozen-lockfile --network-timeout 1000000
-      # Two vitest projects: the web app's suite, and packages/api-client's
-      # suite under this app's zod and React Query (api-client.yml runs it under
-      # the mobile app's).
+        run: bun install --frozen-lockfile
       - name: test
-        run: yarn run test --shard=${{ matrix.shard }}/3
-
+        run: bun run test

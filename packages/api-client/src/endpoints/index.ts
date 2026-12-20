@@ -3605,3 +3605,51 @@ export async function startMovieExport(
 export async function cancelMovieExport(client: ApiClient, movieId: string): Promise<void> {
   await client.delete(`${moviePath(movieId)}export/`);
 }
+
+const photoBooksPath = "/photo-books/";
+const photoBookPath = (bookId: string) => `${photoBooksPath}${encodeURIComponent(bookId)}/`;
+
+export async function fetchPhotoBooks(client: ApiClient): Promise<S.PhotoBookListResponse> {
+  const res = await client.get<unknown>(photoBooksPath);
+  return parseResponse(S.PhotoBookListResponse, res, "photo books");
+}
+
+export async function fetchPhotoBook(client: ApiClient, bookId: string): Promise<S.PhotoBook> {
+  const res = await client.get<unknown>(photoBookPath(bookId));
+  return parseResponse(S.PhotoBook, res, "photo book");
+}
+
+export async function createPhotoBook(client: ApiClient, book: S.PhotoBookCreate): Promise<S.PhotoBook> {
+  const res = await client.post<unknown>(photoBooksPath, book);
+  return parseResponse(S.PhotoBook, res, "photo book");
+}
+
+export async function savePhotoBook(client: ApiClient, bookId: string, book: S.PhotoBookUpdate): Promise<S.PhotoBook> {
+  const res = await client.request<unknown>(photoBookPath(bookId), { method: "PUT", body: book });
+  return parseResponse(S.PhotoBook, res, "photo book");
+}
+
+export async function deletePhotoBook(client: ApiClient, bookId: string): Promise<void> {
+  await client.delete(photoBookPath(bookId));
+}
+
+export async function duplicatePhotoBook(
+  client: ApiClient,
+  bookId: string,
+  copy: S.PhotoBookDuplicate = {}
+): Promise<S.PhotoBook> {
+  const res = await client.post<unknown>(`${photoBookPath(bookId)}duplicate/`, copy);
+  return parseResponse(S.PhotoBook, res, "photo book");
+}
+
+export async function fetchPhotoBookPhotos(
+  client: ApiClient,
+  photoIds: readonly string[]
+): Promise<S.PhotoBookPhotosResponse> {
+  const res = await client.post<unknown>(`${photoBooksPath}photos/`, { photo_ids: photoIds });
+  return parseResponse(S.PhotoBookPhotosResponse, res, "photo book photos");
+}
+
+export async function fetchPhotoBookPicture(client: ApiClient, photoId: string): Promise<Blob> {
+  return client.getBlob(`${photoBooksPath}pictures/${encodeURIComponent(photoId)}/`);
+}

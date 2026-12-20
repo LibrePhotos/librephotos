@@ -550,13 +550,17 @@ it says that the drive is not connected. A drive that goes after the save is the
 
 ## MovieAutosave
 
+The movie editor and the photo book editor share this machine (`videoeditor/persistence/autosave.ts`, `useAutosave.ts`;
+the book wires it in `photobook/editor/useBookEditor.ts` and `bookSaver.ts` against `PUT /api/photo-books/<id>/`, whose
+409 is `photo_book_moved_on`). The model names the movie; the book behaves the same.
+
 Promises: when the movie editor says `saved` and no other tab saved the movie since, the server holds what is on screen
 (`SavedMeansStored`); this tab never overwrites a movie another tab saved unless the user chose to keep this tab's
 version or loaded the stored one first (`NoSilentOverwrite`); one save is in flight at a time (`OneInFlight`).
 
 | Action | Code |
 |---|---|
-| `Edit` | `movieAutosave.ts` `edit(draft)`: `autosaveReducer` `edited` |
+| `Edit` | `autosave.ts` `edit(draft)`: `autosaveReducer` `edited` |
 | `Send` | the debounce timer, the retry timer or `flush()` call `send()`, which goes only when `canSend` (nothing in flight, no conflict, something unsaved) |
 | `Accept` | `PUT /api/movies/<id>/` with `base_version` equal to the stored version stores the draft and answers the new version |
 | `Refuse` | the same PUT with another `base_version`: 409 `movie_moved_on` naming the stored version |
@@ -577,6 +581,73 @@ Bounds: 3 edits, 2 saves by another tab, the server's version up to 7.
 A save whose answer is lost after the server stored it leaves the base behind, so the next save gets a 409 against this
 tab's own movie and the editor asks; keeping this tab's version is then right. Not modelled: the title, which is saved
 with the document; the export, which flushes first.
+
+Last confirmed against the code with the PR that added it.
+
+## BookDrafts
+
+The photo book editor holds three kinds of draft that the document does not have yet: the text box being typed in
+(`photobook/canvas/TextEditor.tsx`, `textDraft.ts`), the photo being repositioned (`canvas/useModeCommit.ts`) and a
+slider run (`toolbar/liveRun.ts`, open until 0.7 s after the release). Each registers with
+`photobook/workspace/drafts.ts`; `settleDrafts()` (`useBookViewState.ts`) commits them all with `flushSync`, so the
+document holds them when it returns. Undo (`useBookViewState.ts` `undo`) first calls `drafts.discard()`: the text and
+the crop drop their pending change and that undo ends there; the slider run has no discard and is settled into the
+history, then undone.
+
+Promises: what is on screen when the user leaves the editor is what the autosave sends (`NothingTypedLost`); outside an
+open draft the screen shows the document, also after undo (`ScreenIsDocument`); undo never leaves a committed step out
+of both the undo and the redo list (`UndoKeepsSteps`).
+
+| Action | Code |
+|---|---|
+| `Type` | a key in the text box, a drag of the crop or a slider step: the draft moves on, the document does not |
+| `Commit` | blur, Enter, Esc or a click elsewhere (`textDraftChange`, `useRepositionCommit`); for a run the 0.7 s timer, a pointer press or another key |
+| `Undo` | undo with no draft pending: one step back, the step goes to redo, the text box adjusts its draft to `item.text` |
+| `Drop` | undo with a text or crop pending: `drafts.discard()` drops it, the history is not touched |
+| `Leave` | `BookWorkspace.tsx`: the leave guard's `flush` calls `settleDrafts()` and then `autosave.flush()`; `useDraftsUnload.ts` settles on `beforeunload` |
+| `Unmount` | each draft's effect cleanup commits into a document that is no longer saved |
+
+Bounds: three drafts (a text, a crop, a slider run), 2 changes each.
+
+| Config | SettleFirst | DraftFollows | DropFirst | Registered | Kind | Expected |
+|---|---|---|---|---|---|---|
+| BookDrafts | TRUE | TRUE | TRUE | all | current code | ok |
+| BookDraftsFlushFirst | FALSE | TRUE | TRUE | all | mutation | NothingTypedLost |
+| BookDraftsOwnDraft | TRUE | FALSE | TRUE | all | mutation | ScreenIsDocument |
+| BookDraftsUndoCommits | TRUE | TRUE | FALSE | all | mutation | UndoKeepsSteps |
+| BookDraftsRunUnregistered | TRUE | TRUE | TRUE | text, crop | mutation | NothingTypedLost |
+
+Not modelled: the autosave itself (MovieAutosave), the font fit on open, which takes the fitted document as the saved
+one when nothing else changed (`fitBaseline.ts`), and the drag store, whose live values are only drawn and are
+committed in one `commands.change` on pointer up.
+
+## PdfSaved
+
+The photo book editor's PDF popover (`photobook/export/useDownloadPdf.ts`, `pdfFlow.ts`). After a download it says
+"Saved ... Download again" from the run's state; `shownRun` shows the options instead as soon as the book, its title or
+the choices differ from the source the file was made from, which `start` takes after `settleDrafts()`. Quality, bleed
+and marks are stored in the browser (`StoredPdfChoices`); the part choice is editor state and starts on the whole book.
+
+Promises: "Saved" stands only for the book and choices the file holds (`SavedIsCurrent`); a freshly opened editor
+downloads the whole book until a part is picked (`FreshIsWhole`).
+
+| Action | Code |
+|---|---|
+| `Edit` | any `commands` change or a rename |
+| `Choose` | the part segmented control (`setChoices({ pages })`) |
+| `Start` | `start()`: source from the settled document |
+| `Finish` | the `finish` event carries that source into the `done` state |
+| `Reopen` | the editor unmounts and mounts again: run and part choice are new |
+
+Bounds: 3 edits.
+
+| Config | CheckSource | ForgetPart | Kind | Expected |
+|---|---|---|---|---|
+| PdfSaved | TRUE | TRUE | current code | ok |
+| PdfSavedStale | FALSE | TRUE | mutation | SavedIsCurrent |
+| PdfSavedKeepPart | TRUE | FALSE | mutation | FreshIsWhole |
+
+Not modelled: Cancel and failure, which leave no "Saved"; the stored choices, which are plain values.
 
 Last confirmed against the code with the PR that added it.
 

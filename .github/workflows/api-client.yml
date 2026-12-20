@@ -1,10 +1,5 @@
 name: api-client
 
-# packages/api-client is shared by the web app (compiled from source) and the
-# mobile app (npm workspace). Its tooling follows apps/frontend: same
-# TypeScript, ESLint and vitest majors; formatting is checked by
-# lint-frontend.yml (`yarn format:check` covers this package).
-#
 # This job tests the package against the root lockfile, i.e. the mobile app's
 # zod, React and React Query; lint-frontend.yml runs the same tests against the
 # web app's. scripts/check-shared-deps.mjs keeps both inside the peer ranges.

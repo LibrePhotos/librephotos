@@ -1,6 +1,6 @@
-import { useMoviesQuery } from "@librephotos/api-client";
+import { useMoviesQuery, usePhotoBooksQuery } from "@librephotos/api-client";
 import { Skeleton, Stack, Text } from "@mantine/core";
-import { IconFolder, IconMovie, IconSettingsAutomation, IconTag, IconTags } from "@tabler/icons-react";
+import { IconBook, IconFolder, IconMovie, IconSettingsAutomation, IconTag, IconTags } from "@tabler/icons-react";
 import { createFileRoute } from "@tanstack/react-router";
 import clsx from "clsx";
 import React from "react";
@@ -26,6 +26,7 @@ import { useListFailure } from "../../../components/common/useListFailure";
 import { moviePreview } from "../../../components/movies/moviePreview";
 import { PageBody } from "../../../components/PageBody";
 import { PageHeader } from "../../../components/PageHeader";
+import { photoBookPreview } from "../../../components/photobooks/photoBookPreview";
 import { ModalAlbumShare } from "../../../components/sharing/ModalAlbumShare";
 import { useEventTitle } from "../../../hooks/useEventTitle";
 
@@ -56,6 +57,7 @@ function AlbumExplore() {
   const { data: autoAlbums, isLoading: isLoadingAuto } = useFetchAutoAlbumsQuery();
   const { data: tags, isLoading: isLoadingTags } = useFetchTagsQuery();
   const { data: movies, isLoading: isLoadingMovies } = useMoviesQuery();
+  const { data: photoBooks, isLoading: isLoadingPhotoBooks } = usePhotoBooksQuery();
 
   // Transform albums to AlbumPreview format
   const thingsPreview = (thingsAlbums ?? []).map(album => ({
@@ -96,6 +98,7 @@ function AlbumExplore() {
   }));
 
   const moviesPreview = (movies ?? []).map(moviePreview);
+  const photoBooksPreview = (photoBooks ?? []).map(photoBookPreview);
 
   return (
     <>
@@ -159,7 +162,7 @@ function AlbumExplore() {
           <div className={classes.section}>
             <AlbumSectionHeading
               title={t("explore.collections")}
-              summary={t("explore.collectionCount", { count: 6 })}
+              summary={t("explore.collectionCount", { count: 7 })}
             />
             <div className={clsx(classes.hubGrid, classes.hubCollections)}>
               <AlbumSection
@@ -212,6 +215,16 @@ function AlbumExplore() {
                 isLoading={isLoadingMovies}
                 count={movies?.length}
                 countLabel={t("movies.count", { count: movies?.length ?? 0 })}
+                variant="card"
+              />
+              <AlbumSection
+                title={t("photoBooks.title")}
+                icon={<IconBook size={20} stroke={1.5} />}
+                albums={photoBooksPreview}
+                viewAllLink="/photo-books"
+                isLoading={isLoadingPhotoBooks}
+                count={photoBooks?.length}
+                countLabel={t("photoBooks.count", { count: photoBooks?.length ?? 0 })}
                 variant="card"
               />
             </div>

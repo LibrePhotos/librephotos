@@ -4372,6 +4372,66 @@
    }
   },
   {
+   "id": "photo_books",
+   "name": "Photo books",
+   "category": "editing",
+   "cells": {
+    "librephotos": {
+     "s": "yes",
+     "n": "Photo book editor in the browser that fills a book from an album and downloads a print PDF with bleed (from 1.10.0)"
+    },
+    "immich": {
+     "s": "no",
+     "n": "None built in; the community tool immich-book makes books from albums"
+    },
+    "photoprism": {
+     "s": "no",
+     "n": "No photo book or print layout tool"
+    },
+    "photoview": {
+     "s": "no"
+    },
+    "lychee": {
+     "s": "no"
+    },
+    "piwigo": {
+     "s": "unknown"
+    },
+    "pigallery2": {
+     "s": "no"
+    },
+    "photofield": {
+     "s": "no"
+    },
+    "photonix": {
+     "s": "no"
+    },
+    "damselfly": {
+     "s": "no"
+    },
+    "lomorage": {
+     "s": "no"
+    },
+    "photostructure": {
+     "s": "no"
+    },
+    "orchard_photos": {
+     "s": "no"
+    },
+    "digikam": {
+     "s": "unknown",
+     "n": "Has a Print Creator for page layouts; no photo book editor known"
+    },
+    "synology_photos": {
+     "s": "unknown"
+    },
+    "google_photos": {
+     "s": "paid",
+     "n": "Printed photo books ordered from the app, in some countries"
+    }
+   }
+  },
+  {
    "id": "ai_editing",
    "name": "AI editing",
    "category": "editing",

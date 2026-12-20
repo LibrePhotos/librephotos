@@ -16,7 +16,6 @@ import { describe, expect, it } from "vitest";
 import { appSources } from "./architecture/sources.test-utils";
 import translationEn from "./locales/en/translation.json";
 
-// `yarn test` runs from apps/frontend, which is where src/ is.
 const BASELINE = resolve("src/locales/unusedKeysBaseline.txt");
 const PLURAL_SUFFIX = /_(zero|one|two|few|many|other)$/;
 

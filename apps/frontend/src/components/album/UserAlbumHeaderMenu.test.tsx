@@ -48,6 +48,9 @@ vi.mock("../../api_client/albums/hooks", () => ({
   useToggleUserAlbumLockedMutation: () => ({ mutate: stubs.toggleLocked }),
   useSetUserAlbumCoverMutation: () => ({ mutate: stubs.setCover }),
 }));
+vi.mock("../photobooks/AlbumNewPhotoBook", () => ({
+  useAlbumNewPhotoBook: () => ({ item: null, dialog: null }),
+}));
 vi.mock("../modals/AlbumCoverPickerModal", () => ({
   AlbumCoverPickerModal: (props: CoverProps) => {
     stubs.cover = props;

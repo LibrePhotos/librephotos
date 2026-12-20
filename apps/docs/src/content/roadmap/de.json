@@ -31,6 +31,10 @@
     "title": "Freigabelinks mit Passwort",
     "body": "Ein öffentlicher Link, der nach einem Passwort fragt, bevor er das Album oder Foto zeigt."
   },
+  "photo-books": {
+    "title": "Fotobücher",
+    "body": "Ein Album auf die Seiten eines Buchs legen, Text hinzufügen und ein PDF für die Druckerei herunterladen."
+  },
   "video-editor": {
     "title": "Videos trimmen und Filme machen",
     "body": "Den Anfang und das Ende eines Videos abschneiden oder Clips und Fotos zu einem kurzen Film verbinden, ohne die Originale zu ändern."

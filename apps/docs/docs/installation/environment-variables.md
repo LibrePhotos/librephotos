@@ -199,7 +199,7 @@ Because it is applied when the frontend is **built**, the prebuilt images are se
 
 ```bash
 # building the frontend directly
-VITE_PUBLIC_URL=/photos yarn build
+VITE_PUBLIC_URL=/photos bun run build
 ```
 
 :::note

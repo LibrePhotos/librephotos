@@ -6,7 +6,7 @@ module.exports = {
   singleQuote: false,
   trailingComma: "es5",
   arrowParens: "avoid",
-  plugins: [require.resolve("@ianvs/prettier-plugin-sort-imports")],
+  plugins: ["@ianvs/prettier-plugin-sort-imports"],
   importOrder: ["wdyr", "<THIRD_PARTY_MODULES>", "^[./]"],
   overrides: [
     {

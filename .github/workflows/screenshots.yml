@@ -1,13 +1,5 @@
 name: screenshots
 
-# Refreshes the docs and release screenshots in apps/docs/static/img/shots/ (#2307):
-# builds the e2e stack from the chosen branch, runs the screens run of
-# apps/frontend/e2e (`yarn screens`, shots listed in e2e/screens/manifest.ts) inside
-# the Playwright container, so fonts and rendering match from run to run, uploads the
-# shots as an artifact, and opens a PR with the files that changed. A shot that looks
-# the same as the committed file keeps that file, so a run without UI changes opens
-# no PR. Started by hand only.
-#
 # Two jobs, so the write token never meets code from the repository: "shots" runs the
 # stack and the Playwright suite with a read-only token; "pr" only copies the
 # artifact into a checkout, commits, pushes a branch and opens the PR with the
@@ -82,14 +74,21 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 26
-          cache: yarn
-          cache-dependency-path: apps/frontend/e2e/yarn.lock
+      - name: install bun
+        working-directory: .
+        shell: bash
+        run: npm install -g "bun@$(cat .bun-version)"
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-frontend-${{ runner.os }}-${{ hashFiles('apps/frontend/bun.lock', 'apps/frontend/e2e/bun.lock') }}
+          restore-keys: bun-frontend-${{ runner.os }}-
 
       # @playwright/test is plain JavaScript: installed here, run in the container below,
       # whose browsers belong to the same Playwright version.
       - name: Install the e2e package
         working-directory: apps/frontend/e2e
-        run: yarn install --frozen-lockfile
+        run: bun install --frozen-lockfile
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
 
@@ -103,7 +102,7 @@ jobs:
             --user "$(id -u):$(id -g)" -e HOME=/tmp \
             -e CI=true -e E2E_BASE_URL=http://localhost:8080 -e SHOTS \
             -v "$GITHUB_WORKSPACE:/repo" -w /repo/apps/frontend/e2e \
-            mcr.microsoft.com/playwright:v1.66.0-noble \
+            mcr.microsoft.com/playwright:v1.66.1-noble \
             node node_modules/@playwright/test/cli.js test -c playwright.screens.config.ts --project screens
 
       # Every run, also when no file changed or a shot failed: the images to look at.

@@ -1,12 +1,3 @@
-// The styling rules (AGENTS.md, Styling) as a ratchet. Per source file it counts what the rules
-// retire: colour literals, `!important`, a component stylesheet imported as global CSS, and inline
-// `style={{`. stylesBaseline.json holds the count each file had when the rules came in; a file may
-// not go above its count, and a file that is not listed may have none. The baseline only shrinks:
-// when a count goes down the test fails until the baseline is lowered in the same change, which
-//
-//   UPDATE_STYLES_BASELINE=1 yarn test src/architecture/styles.test.ts
-//
-// does. It lowers counts and drops files at zero; it never raises a count or adds a file.
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -124,7 +115,6 @@ const baselineSchema = z.record(
   z.strictObject({ colours: count, paletteColours: count, important: count, globalCss: count, inlineStyles: count })
 );
 
-// `yarn test` runs from apps/frontend.
 const BASELINE_PATH = resolve("src/architecture/stylesBaseline.json");
 const baseline = baselineSchema.parse(JSON.parse(readFileSync(BASELINE_PATH, "utf8")));
 
@@ -145,7 +135,7 @@ describe("styling ratchet (stylesBaseline.json)", () => {
       return;
     }
     const { stale } = compare(actual, baseline);
-    expect(stale, "Lower the baseline: UPDATE_STYLES_BASELINE=1 yarn test src/architecture/styles.test.ts").toEqual([]);
+    expect(stale, "Lower the baseline: UPDATE_STYLES_BASELINE=1 bun test src/architecture/styles.test.ts").toEqual([]);
   });
 });
 

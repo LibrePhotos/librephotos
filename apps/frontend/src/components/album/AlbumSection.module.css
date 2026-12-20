@@ -145,7 +145,7 @@
 
 .hubCollections {
   @media (min-width: 75em) {
-    --hub-columns: 6;
+    --hub-columns: 7;
   }
 }
 

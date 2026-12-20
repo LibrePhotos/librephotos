@@ -22,6 +22,7 @@ on:
       - "deploy/docker/backend/Dockerfile"
       - "deploy/docker/backend/entrypoint.sh"
       - ".github/workflows/e2e.yml"
+      - ".bun-version"
 
 permissions:
   contents: read
@@ -60,23 +61,27 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 26
+      - name: install bun
+        working-directory: .
+        shell: bash
+        run: npm install -g "bun@$(cat .bun-version)"
       - uses: actions/cache/restore@v6
         with:
-          path: ~/.cache/yarn
-          key: yarn-frontend-${{ runner.os }}-${{ hashFiles('apps/frontend/yarn.lock', 'apps/frontend/e2e/yarn.lock') }}
-          restore-keys: yarn-frontend-${{ runner.os }}-
+          path: ~/.bun/install/cache
+          key: bun-frontend-${{ runner.os }}-${{ hashFiles('apps/frontend/bun.lock', 'apps/frontend/e2e/bun.lock') }}
+          restore-keys: bun-frontend-${{ runner.os }}-
 
       - name: Install Playwright
         working-directory: apps/frontend/e2e
         run: |
-          yarn install --frozen-lockfile
-          yarn playwright install --with-deps chromium
+          bun install --frozen-lockfile
+          bun x playwright install --with-deps chromium
 
       - name: Run the suite
         working-directory: apps/frontend/e2e
         env:
           E2E_BASE_URL: http://localhost:8080
-        run: yarn test
+        run: bun run test
 
       # packages/api-client's live contract test: every read endpoint against
       # the seeded stack, parsed by the zod schemas. It sees values the

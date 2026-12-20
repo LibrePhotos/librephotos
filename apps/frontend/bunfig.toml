@@ -1,0 +1,6 @@
+[test]
+preload = ["./bunTestPreload.ts", "./src/setupTests.ts"]
+environment = "jsdom"
+globals = "vitest"
+pathIgnorePatterns = ["e2e/**", "dist/**"]
+coverageSkipTestFiles = true

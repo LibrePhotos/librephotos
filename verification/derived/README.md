@@ -521,6 +521,29 @@ A process killed between the link and the commit leaves the copy's folder withou
 
 Last confirmed against the code at the commit that added it (1.10.0).
 
+## PhotoBookSave
+
+Promise: two editors of one photo book never lose a save under each other: a save is stored only over the version it was made from, each stored save gets the next version, and a stale one is answered 409 with the version stored.
+
+| Action | Backend (`apps/backend/api/photo_books/`) |
+|---|---|
+| `Load(c)` | `GET /api/photo-books/<id>/`, or the book a save answers: the editor's `base_version` |
+| `Send(c)` | the editor's autosave sends `{title, document, base_version}` |
+| `Save(c)` | `store.py` `save_book`: one transaction, the row under `select_for_update`, `base_version` compared with `version` (else `PhotoBookMovedOnError(version)`, 409 `photo_book_moved_on`), the photos checked, the document written and `version + 1` |
+| `Check(c)`, `Write(c)` | only without `Locked`: the comparison on a row read outside the lock, the write from that read later |
+| `Reload(c)` | after a 409 the editor loads the book again |
+
+Constants: `Clients` (editors), `MaxVersion`; `Locked` is TRUE in the code.
+
+| Config | Clients | MaxVersion | Kind | Expected |
+|---|---|---|---|---|
+| PhotoBookSave | {c1, c2} | 5 | current code | ok |
+| PhotoBookSaveUnlocked | {c1, c2} | 5 | mutation: the version compared outside the row lock | NoLostUpdate |
+
+Not modelled: `duplicate_book`, which reads the source row once and creates a new one (a save at the same time gives the copy the document before or after it, both stored versions), `delete_book` (a save after it is a 404), and the browser's autosave, which is the editor's model. `check_photos` runs inside the lock and also accepts a photo id the stored document already had, so a photo deleted since the last save does not refuse the next one.
+
+Last confirmed against the code at the commit that added it (1.10.0).
+
 ## Not modelled
 
 - The memory-mapped copies of the ONNX models (`_write_mapped` in `apps/backend/service/onnx_session.py`) are staged in a folder named after the process id and put in place by two renames, the weights and then the model. Two processes write the same bytes; two containers on one data folder can have the same process id and then share the staging folder, which is not covered.

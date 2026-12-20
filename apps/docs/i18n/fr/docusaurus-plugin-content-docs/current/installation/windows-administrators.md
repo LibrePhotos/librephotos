@@ -526,7 +526,7 @@ py -3.14 -m venv .venv
 .\.venv\Scripts\python scripts\build_standalone.py --zip
 ```
 
-Cela construit le frontend (Node 26 et Yarn dans le PATH ; `--skip-frontend` réutilise `apps/frontend/dist`),
+Cela construit le frontend (Node 26 et Bun dans le PATH ; `--skip-frontend` réutilise `apps/frontend/dist`),
 rassemble les fichiers statiques et compile le backend ; Nuitka a besoin des outils de build C++ de Visual Studio et
 télécharge le reste lui-même. Comptez bien plus d’une heure pour le premier build, les suivants sont beaucoup
 plus rapides grâce au cache de Nuitka. Le résultat arrive dans `apps\backend\build\standalone\librephotos\`.

@@ -2,7 +2,7 @@ Django==6.1.4
 whitenoise==6.12.0
 # socialaccount: the OIDC provider (allauth.socialaccount.providers.openid_connect)
 # needs requests and PyJWT with its crypto extra.
-django-allauth[socialaccount]==65.23.1
+django-allauth[socialaccount]==65.23.2
 django-constance==4.5.0
 django-cors-headers==4.9.0
 djangorestframework==3.18.3
@@ -11,7 +11,7 @@ drf-spectacular==0.30.0
 geopy==2.5.0
 # uvicorn picks httptools and uvloop up when they are installed. watchfiles (--reload with
 # DEBUG=1) is in requirements.dev.txt; without it --reload polls the files.
-uvicorn==0.56.0
+uvicorn==0.58.0
 httptools==0.9.0
 uvloop==0.24.0; sys_platform == "linux"
 # Runs the WSGI app under uvicorn with real streaming; Django's ASGI handler would buffer
@@ -37,7 +37,7 @@ psycopg[binary]==3.3.10
 # numpy through onnxruntime and opencv. opencv-python-headless 5 needs numpy >= 2.
 requests==2.34.2
 Brotli==1.2.1
-urllib3==2.8.0
+urllib3==2.8.1
 cryptography==50.0.2
 numpy==2.5.5
 tzdata==2026.6

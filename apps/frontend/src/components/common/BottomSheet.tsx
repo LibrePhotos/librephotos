@@ -15,6 +15,7 @@ type Props = Readonly<{
   size?: "auto" | "tall";
   /** Stays at the bottom while the content scrolls (e.g. "Show 12 photos"). */
   footer?: React.ReactNode;
+  zIndex?: number;
   children: React.ReactNode;
 }>;
 
@@ -23,7 +24,7 @@ type Props = Readonly<{
  * handle, the heading and its close button fixed while the content scrolls, an optional footer.
  * Dragging the handle or the heading down closes it; a short drag springs back.
  */
-export function BottomSheet({ opened, onClose, title, label, size = "auto", footer, children }: Props) {
+export function BottomSheet({ opened, onClose, title, label, size = "auto", footer, zIndex, children }: Props) {
   const { t } = useTranslation();
   const { sheet, handlers, reset } = useSheetDrag<HTMLDivElement>(onClose);
 
@@ -34,6 +35,7 @@ export function BottomSheet({ opened, onClose, title, label, size = "auto", foot
       position="bottom"
       size={size === "tall" ? "85dvh" : "auto"}
       onExitTransitionEnd={reset}
+      zIndex={zIndex}
     >
       <Drawer.Overlay backgroundOpacity={0.4} />
       <Drawer.Content

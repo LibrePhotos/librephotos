@@ -30,6 +30,7 @@ Neu hier? Beginne mit [Erste Schritte](first-steps.md).
 
 - [Fotos bearbeiten](editing-photos.md): Fotos zuschneiden, begradigen und anpassen, ohne die Originaldatei zu ändern.
 - [Videos bearbeiten](editing-videos.md): Videos trimmen und aus Videos und Fotos kurze Filme machen.
+- [Fotobücher](photo-books.md): Fotos auf die Seiten eines Buchs legen und ein PDF zum Drucken herunterladen.
 - [Alben](albums.md): deine eigenen Alben und die Alben, die LibrePhotos für Personen, Orte, Ereignisse und Dinge erstellt.
 - [Tags](tags.md): deine eigenen Wörter auf Fotos setzen.
 - [Gesichtserkennung](face-recognition.md): die Personen auf deinen Fotos benennen.

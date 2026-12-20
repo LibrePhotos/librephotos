@@ -183,8 +183,11 @@ jobs:
         if: env.REUSE_BUILD_FROM_RUN == ''
         with:
           node-version: 26
-          cache: yarn
-          cache-dependency-path: apps/frontend/yarn.lock
+      - name: install bun
+        if: env.REUSE_BUILD_FROM_RUN == ''
+        working-directory: .
+        shell: bash
+        run: npm install -g "bun@$(cat .bun-version)"
       - uses: actions/setup-python@v7
         if: env.REUSE_BUILD_FROM_RUN == ''
         with:

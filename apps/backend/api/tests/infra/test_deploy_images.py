@@ -326,8 +326,8 @@ class DeployImageDetectionTest(SimpleTestCase):
         )
 
     def test_frontend_builders_compare_instructions_not_aliases(self):
-        a = "FROM node:24-slim as builder\nWORKDIR /src\nRUN yarn build\nFROM nginx:1.30\n"
-        b = "FROM node:24-slim AS frontend-builder\nWORKDIR /src\nRUN yarn build\nFROM x:1\nRUN y\n"
+        a = "FROM node:24-slim as builder\nWORKDIR /src\nRUN bun run build\nFROM nginx:1.30\n"
+        b = "FROM node:24-slim AS frontend-builder\nWORKDIR /src\nRUN bun run build\nFROM x:1\nRUN y\n"
         self.assertEqual(frontend_builder(a), frontend_builder(b))
         self.assertNotEqual(
             frontend_builder(a), frontend_builder(a.replace("/src", "/app"))

@@ -30,6 +30,7 @@ Vous débutez ? Commencez par les [Premiers pas](first-steps.md).
 
 - [Modifier des photos](editing-photos.md) : recadrer, redresser et ajuster des photos sans changer le fichier d’origine.
 - [Modifier des vidéos](editing-videos.md) : découper des vidéos et faire de petits films avec des vidéos et des photos.
+- [Livres photo](photo-books.md) : mettre des photos en page dans un livre et télécharger un PDF à imprimer.
 - [Albums](albums.md) : vos propres albums, et les albums que LibrePhotos crée pour les personnes, les lieux, les événements et les objets.
 - [Étiquettes](tags.md) : mettre vos propres mots sur les photos.
 - [Reconnaissance faciale](face-recognition.md) : nommer les personnes de vos photos.

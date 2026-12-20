@@ -44,6 +44,8 @@ import { Route as ProtectedJobsIdRouteImport } from './routes/_protected/jobs/$i
 import { Route as ProtectedMoviesIndexRouteImport } from './routes/_protected/movies.index'
 import { Route as ProtectedMoviesIdRouteImport } from './routes/_protected/movies.$id'
 import { Route as ProtectedOrganizingTabRouteImport } from './routes/_protected/organizing.$tab'
+import { Route as ProtectedPhotoBooksIndexRouteImport } from './routes/_protected/photo-books.index'
+import { Route as ProtectedPhotoBooksIdRouteImport } from './routes/_protected/photo-books.$id'
 import { Route as ProtectedPhotoIdRouteImport } from './routes/_protected/photo.$id'
 import { Route as ProtectedSearchIndexRouteImport } from './routes/_protected/search.index'
 import { Route as ProtectedSearchQueryRouteImport } from './routes/_protected/search.$query'
@@ -266,6 +268,17 @@ const ProtectedMoviesIdRoute = ProtectedMoviesIdRouteImport.update({
 const ProtectedOrganizingTabRoute = ProtectedOrganizingTabRouteImport.update({
   id: '/organizing/$tab',
   path: '/organizing/$tab',
+  getParentRoute: () => ProtectedRouteRoute,
+} as any)
+const ProtectedPhotoBooksIndexRoute =
+  ProtectedPhotoBooksIndexRouteImport.update({
+    id: '/photo-books/',
+    path: '/photo-books/',
+    getParentRoute: () => ProtectedRouteRoute,
+  } as any)
+const ProtectedPhotoBooksIdRoute = ProtectedPhotoBooksIdRouteImport.update({
+  id: '/photo-books/$id',
+  path: '/photo-books/$id',
   getParentRoute: () => ProtectedRouteRoute,
 } as any)
 const ProtectedPhotoIdRoute = ProtectedPhotoIdRouteImport.update({
@@ -511,6 +524,7 @@ export interface FileRoutesByFullPath {
   '/jobs/$id': typeof ProtectedJobsIdRoute
   '/movies/$id': typeof ProtectedMoviesIdRoute
   '/organizing/$tab': typeof ProtectedOrganizingTabRoute
+  '/photo-books/$id': typeof ProtectedPhotoBooksIdRoute
   '/photo/$id': typeof ProtectedPhotoIdRoute
   '/search/$query': typeof ProtectedSearchQueryRoute
   '/sharing/links': typeof ProtectedSharingLinksRoute
@@ -527,6 +541,7 @@ export interface FileRoutesByFullPath {
   '/album/': typeof ProtectedAlbumIndexRoute
   '/jobs/': typeof ProtectedJobsIndexRoute
   '/movies/': typeof ProtectedMoviesIndexRoute
+  '/photo-books/': typeof ProtectedPhotoBooksIndexRoute
   '/search/': typeof ProtectedSearchIndexRoute
   '/sharing/': typeof ProtectedSharingIndexRoute
   '/statistics/': typeof ProtectedStatisticsIndexRoute
@@ -585,6 +600,7 @@ export interface FileRoutesByTo {
   '/jobs/$id': typeof ProtectedJobsIdRoute
   '/movies/$id': typeof ProtectedMoviesIdRoute
   '/organizing/$tab': typeof ProtectedOrganizingTabRoute
+  '/photo-books/$id': typeof ProtectedPhotoBooksIdRoute
   '/photo/$id': typeof ProtectedPhotoIdRoute
   '/search/$query': typeof ProtectedSearchQueryRoute
   '/sharing/links': typeof ProtectedSharingLinksRoute
@@ -601,6 +617,7 @@ export interface FileRoutesByTo {
   '/album': typeof ProtectedAlbumIndexRoute
   '/jobs': typeof ProtectedJobsIndexRoute
   '/movies': typeof ProtectedMoviesIndexRoute
+  '/photo-books': typeof ProtectedPhotoBooksIndexRoute
   '/search': typeof ProtectedSearchIndexRoute
   '/sharing': typeof ProtectedSharingIndexRoute
   '/statistics': typeof ProtectedStatisticsIndexRoute
@@ -663,6 +680,7 @@ export interface FileRoutesById {
   '/_protected/jobs/$id': typeof ProtectedJobsIdRoute
   '/_protected/movies/$id': typeof ProtectedMoviesIdRoute
   '/_protected/organizing/$tab': typeof ProtectedOrganizingTabRoute
+  '/_protected/photo-books/$id': typeof ProtectedPhotoBooksIdRoute
   '/_protected/photo/$id': typeof ProtectedPhotoIdRoute
   '/_protected/search/$query': typeof ProtectedSearchQueryRoute
   '/_protected/sharing/links': typeof ProtectedSharingLinksRoute
@@ -679,6 +697,7 @@ export interface FileRoutesById {
   '/_protected/album/': typeof ProtectedAlbumIndexRoute
   '/_protected/jobs/': typeof ProtectedJobsIndexRoute
   '/_protected/movies/': typeof ProtectedMoviesIndexRoute
+  '/_protected/photo-books/': typeof ProtectedPhotoBooksIndexRoute
   '/_protected/search/': typeof ProtectedSearchIndexRoute
   '/_protected/sharing/': typeof ProtectedSharingIndexRoute
   '/_protected/statistics/': typeof ProtectedStatisticsIndexRoute
@@ -741,6 +760,7 @@ export interface FileRouteTypes {
     | '/jobs/$id'
     | '/movies/$id'
     | '/organizing/$tab'
+    | '/photo-books/$id'
     | '/photo/$id'
     | '/search/$query'
     | '/sharing/links'
@@ -757,6 +777,7 @@ export interface FileRouteTypes {
     | '/album/'
     | '/jobs/'
     | '/movies/'
+    | '/photo-books/'
     | '/search/'
     | '/sharing/'
     | '/statistics/'
@@ -815,6 +836,7 @@ export interface FileRouteTypes {
     | '/jobs/$id'
     | '/movies/$id'
     | '/organizing/$tab'
+    | '/photo-books/$id'
     | '/photo/$id'
     | '/search/$query'
     | '/sharing/links'
@@ -831,6 +853,7 @@ export interface FileRouteTypes {
     | '/album'
     | '/jobs'
     | '/movies'
+    | '/photo-books'
     | '/search'
     | '/sharing'
     | '/statistics'
@@ -892,6 +915,7 @@ export interface FileRouteTypes {
     | '/_protected/jobs/$id'
     | '/_protected/movies/$id'
     | '/_protected/organizing/$tab'
+    | '/_protected/photo-books/$id'
     | '/_protected/photo/$id'
     | '/_protected/search/$query'
     | '/_protected/sharing/links'
@@ -908,6 +932,7 @@ export interface FileRouteTypes {
     | '/_protected/album/'
     | '/_protected/jobs/'
     | '/_protected/movies/'
+    | '/_protected/photo-books/'
     | '/_protected/search/'
     | '/_protected/sharing/'
     | '/_protected/statistics/'
@@ -1205,6 +1230,20 @@ declare module '@tanstack/react-router' {
       path: '/organizing/$tab'
       fullPath: '/organizing/$tab'
       preLoaderRoute: typeof ProtectedOrganizingTabRouteImport
+      parentRoute: typeof ProtectedRouteRoute
+    }
+    '/_protected/photo-books/': {
+      id: '/_protected/photo-books/'
+      path: '/photo-books'
+      fullPath: '/photo-books/'
+      preLoaderRoute: typeof ProtectedPhotoBooksIndexRouteImport
+      parentRoute: typeof ProtectedRouteRoute
+    }
+    '/_protected/photo-books/$id': {
+      id: '/_protected/photo-books/$id'
+      path: '/photo-books/$id'
+      fullPath: '/photo-books/$id'
+      preLoaderRoute: typeof ProtectedPhotoBooksIdRouteImport
       parentRoute: typeof ProtectedRouteRoute
     }
     '/_protected/photo/$id': {
@@ -1517,6 +1556,7 @@ interface ProtectedRouteRouteChildren {
   ProtectedJobsIdRoute: typeof ProtectedJobsIdRoute
   ProtectedMoviesIdRoute: typeof ProtectedMoviesIdRoute
   ProtectedOrganizingTabRoute: typeof ProtectedOrganizingTabRoute
+  ProtectedPhotoBooksIdRoute: typeof ProtectedPhotoBooksIdRoute
   ProtectedPhotoIdRoute: typeof ProtectedPhotoIdRoute
   ProtectedSearchQueryRoute: typeof ProtectedSearchQueryRoute
   ProtectedSharingLinksRoute: typeof ProtectedSharingLinksRoute
@@ -1530,6 +1570,7 @@ interface ProtectedRouteRouteChildren {
   ProtectedAlbumIndexRoute: typeof ProtectedAlbumIndexRoute
   ProtectedJobsIndexRoute: typeof ProtectedJobsIndexRoute
   ProtectedMoviesIndexRoute: typeof ProtectedMoviesIndexRoute
+  ProtectedPhotoBooksIndexRoute: typeof ProtectedPhotoBooksIndexRoute
   ProtectedSearchIndexRoute: typeof ProtectedSearchIndexRoute
   ProtectedSharingIndexRoute: typeof ProtectedSharingIndexRoute
   ProtectedStatisticsIndexRoute: typeof ProtectedStatisticsIndexRoute
@@ -1581,6 +1622,7 @@ const ProtectedRouteRouteChildren: ProtectedRouteRouteChildren = {
   ProtectedJobsIdRoute: ProtectedJobsIdRoute,
   ProtectedMoviesIdRoute: ProtectedMoviesIdRoute,
   ProtectedOrganizingTabRoute: ProtectedOrganizingTabRoute,
+  ProtectedPhotoBooksIdRoute: ProtectedPhotoBooksIdRoute,
   ProtectedPhotoIdRoute: ProtectedPhotoIdRoute,
   ProtectedSearchQueryRoute: ProtectedSearchQueryRoute,
   ProtectedSharingLinksRoute: ProtectedSharingLinksRoute,
@@ -1594,6 +1636,7 @@ const ProtectedRouteRouteChildren: ProtectedRouteRouteChildren = {
   ProtectedAlbumIndexRoute: ProtectedAlbumIndexRoute,
   ProtectedJobsIndexRoute: ProtectedJobsIndexRoute,
   ProtectedMoviesIndexRoute: ProtectedMoviesIndexRoute,
+  ProtectedPhotoBooksIndexRoute: ProtectedPhotoBooksIndexRoute,
   ProtectedSearchIndexRoute: ProtectedSearchIndexRoute,
   ProtectedSharingIndexRoute: ProtectedSharingIndexRoute,
   ProtectedStatisticsIndexRoute: ProtectedStatisticsIndexRoute,

@@ -429,6 +429,14 @@ export const movieKeys = {
   media: (photoIds: readonly string[]) => [...movieRoot, "media", ...photoIds] as const,
 };
 
+const photoBookRoot = ["photoBooks"] as const;
+
+export const photoBookKeys = {
+  all: photoBookRoot,
+  list: () => [...photoBookRoot, "list"] as const,
+  detail: (bookId: string) => [...photoBookRoot, "detail", bookId] as const,
+};
+
 // Search results are a grid: photoGridKeys.search.
 const searchRoot = ["search"] as const;
 
