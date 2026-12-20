@@ -47,8 +47,8 @@ class NameShareLeaksTest(NameSuggestionCase):
         own = [
             f"/api/photos/{self.face.photo_id}/",
             f"/api/faces/?suggested_name={self.gerda.pk}&min_confidence=0.7",
-            "/api/faces/?person=0&inferred=true",
-            "/api/faces/incomplete/?inferred=true",
+            "/api/faces/?person=0&inferred=true&shared_names=true",
+            "/api/faces/incomplete/?inferred=true&shared_names=true",
             "/api/persons/?visibility=all",
         ]
         paths = sorted(set(plain_paths(get_resolver().url_patterns)))
@@ -116,8 +116,9 @@ class NameShareLeaksTest(NameSuggestionCase):
                 self.names()
                 self.faces(suggested_name=self.gerda.pk)
                 self.faces(person=0, inferred="true")
-                self.client_ben.get("/api/faces/incomplete/", {"inferred": "true"})
-                self.client_ben.get("/api/faces/review-count/")
+                flags = {"inferred": "true", "shared_names": "true"}
+                self.client_ben.get("/api/faces/incomplete/", flags)
+                self.client_ben.get("/api/faces/review-count/", flags)
             return len(asked)
 
         few = queries()

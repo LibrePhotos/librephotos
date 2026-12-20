@@ -48,7 +48,8 @@ class NameSuggestionCase(TestCase):
         return self.client_ben.post(f"{URL}{source}/{action}/", body, format="json")
 
     def faces(self, **params):
-        return self.client_ben.get("/api/faces/", {"min_confidence": 0.7, **params})
+        view = {"min_confidence": 0.7, "shared_names": "true"}
+        return self.client_ben.get("/api/faces/", {**view, **params})
 
     def ids(self, response) -> list[int]:
         self.assertEqual(200, response.status_code, response.content)
@@ -138,8 +139,9 @@ class NameSuggestionListTest(NameSuggestionCase):
         self.assertEqual(0, self.review_count())
         self.assertFalse(NameRejection.objects.exists())
 
-    def review_count(self) -> int:
-        response = self.client_ben.get("/api/faces/review-count/")
+    def review_count(self, **params) -> int:
+        params = {"shared_names": "true", **params}
+        response = self.client_ben.get("/api/faces/review-count/", params)
         return response.json()["suggested"]
 
     def test_somebody_elses_suggestion_is_not_there(self):
@@ -199,13 +201,27 @@ class NameSuggestionListTest(NameSuggestionCase):
         self.assertEqual([kept.pk], self.ids(self.faces(person=group.pk)))
         self.assertEqual([unknown.pk], self.ids(self.faces(person=0)))
         self.assertEqual(3, self.review_count())
-        counts = self.client_ben.get(
-            "/api/faces/incomplete/", {"inferred": "true", "min_confidence": 0.7}
+        self.assertEqual({group.pk: 1, 0: 1}, self.incomplete("true"))
+
+    def incomplete(self, shared_names: str) -> dict[int, int]:
+        params = {"inferred": "true", "min_confidence": 0.7}
+        rows = self.client_ben.get(
+            "/api/faces/incomplete/", {**params, "shared_names": shared_names}
         )
+        return {row["id"]: row["face_count"] for row in rows.json()}
+
+    def test_a_client_that_does_not_ask_for_shared_names_loses_no_face(self):
+        group = create_test_person(cluster_owner=self.ben, kind=Person.KIND_CLUSTER)
+        grouped = self.suggested(cluster_person=group, cluster_probability=0.9)
+        alone = self.suggested()
+
         self.assertEqual(
-            {group.pk: 1, 0: 1},
-            {row["id"]: row["face_count"] for row in counts.json()},
+            [grouped.pk], self.ids(self.faces(person=group.pk, shared_names=""))
         )
+        self.assertEqual([alone.pk], self.ids(self.faces(person=0, shared_names="")))
+        self.assertEqual({group.pk: 1, 0: 1}, self.incomplete(""))
+        self.assertEqual(1, self.review_count(shared_names=""))
+        self.assertEqual(2, self.review_count())
 
 
 class NameAnswerTest(NameSuggestionCase):

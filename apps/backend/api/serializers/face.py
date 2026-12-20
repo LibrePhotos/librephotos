@@ -115,6 +115,14 @@ class FaceListSerializer(serializers.ModelSerializer):
             return "Unknown - Other"
 
 
+def _shared_names_field() -> QueryFlagField:
+    return QueryFlagField(
+        true_values={"true"},
+        help_text="true takes the names other users share into account: their faces "
+        "are listed with suggested_name only, and the review count counts them",
+    )
+
+
 class FaceListQuery(serializers.Serializer[None]):
     person = serializers.IntegerField(
         default=0, help_text="Person id; 0 lists the faces of no one"
@@ -145,6 +153,7 @@ class FaceListQuery(serializers.Serializer[None]):
         help_text="Lists the faces another user's name is suggested for: an id of "
         "/api/faces/name-suggestions/; person, inferred and deleted are ignored then",
     )
+    shared_names = _shared_names_field()
 
 
 class FaceIncompleteListQuery(serializers.Serializer[None]):
@@ -167,6 +176,7 @@ class FaceIncompleteListQuery(serializers.Serializer[None]):
         help_text="Only the people in this group of yours (#1126); the "
         "Unknown - Other entry still comes last",
     )
+    shared_names = _shared_names_field()
 
 
 class FacesReviewCountQuery(serializers.Serializer[None]):
@@ -185,6 +195,7 @@ class FacesReviewCountQuery(serializers.Serializer[None]):
         min_value=1,
         help_text="Only the faces suggested for the people in this group of yours",
     )
+    shared_names = _shared_names_field()
 
 
 class FacesReviewCountResponse(serializers.Serializer[None]):

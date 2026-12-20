@@ -363,16 +363,19 @@ class FacesReviewCountView(APIView):
         suggested = (
             Face.objects.owned_by(user)
             .on_shown_photos()
-            .filter(suggested_faces_q(params, people), no_shared_name_q(user, view))
-            .count()
+            .filter(suggested_faces_q(params, people))
         )
+        if not params["shared_names"]:
+            return Response({"suggested": suggested.count()})
+        suggested = suggested.filter(no_shared_name_q(user, view))
+        shared = 0
         if params.get("group") is None:
-            suggested += live_suggestions(user, view).count()
-        return Response({"suggested": suggested})
+            shared = live_suggestions(user, view).count()
+        return Response({"suggested": suggested.count() + shared})
 
 
 def _no_shared_name_q(user: User, params: dict[str, Any], through: str = "") -> Q:
-    if params["deleted"] or not params["inferred"]:
+    if not params["shared_names"] or params["deleted"] or not params["inferred"]:
         return Q()
     view = SuggestionView(params["analysis_method"], params["min_confidence"])
     return no_shared_name_q(user, view, through)

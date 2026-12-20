@@ -5198,6 +5198,15 @@
           },
           {
             "in": "query",
+            "name": "shared_names",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "true takes the names other users share into account: their faces are listed with suggested_name only, and the review count counts them"
+          },
+          {
+            "in": "query",
             "name": "suggested_name",
             "schema": {
               "type": "integer"
@@ -5279,6 +5288,15 @@
               "format": "double",
               "default": 0.0
             }
+          },
+          {
+            "in": "query",
+            "name": "shared_names",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "true takes the names other users share into account: their faces are listed with suggested_name only, and the review count counts them"
           }
         ],
         "tags": [
@@ -5576,6 +5594,15 @@
               "minimum": 0,
               "default": 0.7
             }
+          },
+          {
+            "in": "query",
+            "name": "shared_names",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "true takes the names other users share into account: their faces are listed with suggested_name only, and the review count counts them"
           }
         ],
         "tags": [
