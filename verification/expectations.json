@@ -11458,6 +11458,24 @@
       "mutation": "Yes asks whenever the list says the name is taken, also when the list was refreshed while the first Yes was still on its way"
     },
     {
+      "spec": "web-ui/SharedNameAnswers.tla",
+      "config": "web-ui/SharedNameAnswersKeepsUndone.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NameStands"
+      },
+      "mutation": "After Undo the card keeps the name its faces were answered with, and the next Yes goes to that person"
+    },
+    {
+      "spec": "web-ui/SharedNameAnswers.tla",
+      "config": "web-ui/SharedNameAnswersForgetsLeftover.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AsksOnlyAboutOthers"
+      },
+      "mutation": "Undo leaves the person a Yes made on the server without faces, and the next Yes asks whether they are the same person"
+    },
+    {
       "spec": "web-ui/ListSelection.tla",
       "config": "web-ui/ListSelection.cfg",
       "expect": "ok"
