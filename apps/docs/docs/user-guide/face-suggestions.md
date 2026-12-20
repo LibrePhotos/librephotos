@@ -33,6 +33,21 @@ With one face selected, the buttons ask about that face: **Confirm as _name_**, 
 
 On a phone or a narrow window, the selection buttons sit in a bar at the bottom of the screen, big enough for a thumb, and the bar also lists whose faces **Confirm** confirms.
 
+## Names from others {#names-from-others}
+
+<Since version="1.10.0" /> When another user [shares their names](./sharing.md#sharing-names) with you, the **Suggestions** tab starts with the people they know in your photos. A card asks, for example, **Gerda?**, with how many of your faces it is about and who the name comes from.
+
+- **Yes** names all faces of the card. They then belong to your own person Gerda, like any face you named yourself.
+- **No** means these faces are not Gerda. She is not suggested for them again, also after the next **Find more photos of these people**.
+- Click the name to write another one first, for example *Grandma* instead of *Gerda*.
+- To answer for single faces, use their ✓ and ✕, or select them, as with [other suggestions](#act-on-one-face).
+
+**Undo** in the message takes an answer back.
+
+If you already have someone with that name, LibrePhotos shows both faces and asks first: **Same person** adds the faces to your person, **Someone else** lets you type another name.
+
+Your own suggestions go first: a face that looks enough like a person you named yourself is suggested as that person. To get no more names from someone, open **Sharing** and click **Stop** next to **Names from Anna**.
+
 ## Browse people {#browse-people}
 
 <Since version="1.4.0" />

@@ -12,6 +12,7 @@ The **Sharing** page (**Sharing** in the sidebar, or the **Sharing** tab at the 
 
 - **Your library**: who you share your whole library with, and what each of them sees ([Sharing your whole library](#sharing-your-whole-library))
 - **Libraries shared with you**: the libraries other users share with you. This row only shows once someone does.
+- **Names**: <Since version="1.10.0" /> who gets your names for faces, and **Names from** someone who shares theirs with you ([Sharing names](#sharing-names))
 - **Public photos** — Other users on your instance who have made their profile public
 - **Shared with you** — Photos and albums that others have shared with you
 - **You shared** — Photos and albums you have shared with others
@@ -196,6 +197,32 @@ To leave a library, open it, click the **⋮** at the right of its title and cho
 
 <Since version="1.8.0" /> A page, a search or a photo's details from a shared library shows the photos as the share stood when it started loading. When you leave, or the owner stops sharing or turns a switch on, while one loads, it still shows the photos as the share was then, never with more than it allowed, and a motion photo's video still needs **Download original files**.
 
+## Sharing names {#sharing-names}
+
+<Since version="1.10.0" />
+
+At a family party, often only one person knows who the distant relative is. Share your names, and LibrePhotos suggests them for the same faces in someone else's photos. They answer **Yes** or **No**; nothing gets a name without their yes.
+
+1. Open **Sharing** and click **Share names** in the **Names** row.
+2. Choose who gets your names under **With**.
+3. Under **Whose names**, choose **Everyone**, or **Groups** and the [groups of people](./albums.md#groups-of-people) to share.
+4. Click **Share with Ben** (with their name).
+
+The suggestions show up a little later on their **Faces** page, see [Names from others](./face-suggestions.md#names-from-others). It goes one way: to get their names too, they share theirs with you.
+
+### What they can learn {#what-they-can-learn}
+
+- **That you named this person, and as what.** When someone in their photos looks like a person you named, they see your name for that person and that it comes from you. *Grandma's nurse* is shown as you wrote it. To keep someone out, share only groups they are not in.
+- **Nothing else.** They do not see your photos, your faces, how many photos you have of someone, or a list of your names. A name without a matching face in their photos never shows.
+
+People you [hid](./albums.md#hiding-people) and groups such as *Unnamed person 12* are never shared. A person counts once you named at least three of their faces.
+
+### Changing or stopping {#changing-or-stopping-names}
+
+Click **Change** next to a person in the **Names** row to pick other groups, or **Stop sharing**. Both work at once. The person who gets the names can end it too, with **Stop** next to **Names from Anna**.
+
+Suggestions that have no answer yet disappear. **Names they said yes to stay**: those are now their own names on their own photos, and you cannot take them back.
+
 ## What the users you share with see {#what-the-users-you-share-with-see}
 
 <Since version="1.5.0" />
@@ -292,7 +319,7 @@ Each person keeps their own library and shares the people the others care about,
 ### What is not possible yet {#what-is-not-possible-yet}
 
 - Owning photos together, or one library that several users scan and change: [#395](https://github.com/LibrePhotos/librephotos/issues/395). [Sharing your whole library](#sharing-your-whole-library) shares it read-only.
-- Adding the people someone shared with you to your own People page: [#632](https://github.com/LibrePhotos/librephotos/issues/632).
+- Adding the people someone shared with you to your own People page: they stay under **Shared with you**. You can get their names for the faces in your own photos, though: [Sharing names](#sharing-names).
 
 ## Earlier versions {#earlier-versions}
 

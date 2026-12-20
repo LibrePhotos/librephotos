@@ -12,6 +12,7 @@ Die Seite **Teilen** (**Teilen** in der Seitenleiste oder der Reiter **Teilen** 
 
 - **Deine Bibliothek**: mit wem du deine ganze Bibliothek teilst und was jeder davon sieht ([Deine ganze Bibliothek teilen](#sharing-your-whole-library))
 - **Mit dir geteilte Bibliotheken**: die Bibliotheken, die andere Benutzer mit dir teilen. Diese Zeile erscheint erst, wenn jemand etwas teilt.
+- **Namen**: <Since version="1.10.0" /> wer deine Namen für Gesichter bekommt, und **Namen von** jemandem, der seine mit dir teilt ([Namen teilen](#sharing-names))
 - **Öffentliche Fotos**: andere Benutzer deiner Installation, die ihr Profil öffentlich gemacht haben
 - **Mit dir geteilt**: Fotos und Alben, die andere mit dir geteilt haben
 - **Von dir geteilt**: Fotos und Alben, die du mit anderen geteilt hast
@@ -196,6 +197,32 @@ Um eine Bibliothek zu verlassen, öffne sie, klicke rechts neben ihrem Titel auf
 
 <Since version="1.8.0" /> Eine Seite, eine Suche oder die Details eines Fotos aus einer geteilten Bibliothek zeigen die Fotos so, wie die Freigabe war, als sie zu laden begann. Verlässt du die Bibliothek oder beendet der Besitzer das Teilen oder schaltet einen Schalter an, während etwas lädt, zeigt es weiter die Fotos, wie die Freigabe damals war. Es zeigt nie mehr, als sie erlaubte. Das Video eines Bewegungsfotos braucht weiterhin **Originaldateien herunterladen**.
 
+## Namen teilen {#sharing-names}
+
+<Since version="1.10.0" />
+
+Auf einem Familienfest weiß oft nur eine Person, wer der entfernte Verwandte ist. Teile deine Namen, und LibrePhotos schlägt sie für dieselben Gesichter in den Fotos von jemand anderem vor. Die Person antwortet mit **Ja** oder **Nein**. Ohne ihr Ja bekommt nichts einen Namen.
+
+1. Öffne **Teilen** und klicke in der Zeile **Namen** auf **Namen teilen**.
+2. Wähle unter **Mit**, wer deine Namen bekommt.
+3. Wähle unter **Wessen Namen** entweder **Alle** oder **Gruppen** und die [Personengruppen](./albums.md#groups-of-people), die du teilen willst.
+4. Klicke auf **Mit Ben teilen** (mit dem Namen der Person).
+
+Die Vorschläge erscheinen kurz danach auf der Seite **Gesichter** der anderen Person, siehe [Namen von anderen](./face-suggestions.md#names-from-others). Das gilt nur in eine Richtung. Willst du auch die Namen der anderen Person, muss sie ihre mit dir teilen.
+
+### Was die andere Person erfahren kann {#what-they-can-learn}
+
+- **Dass du diese Person benannt hast, und wie.** Sieht jemand auf ihren Fotos aus wie eine Person, die du benannt hast, sieht sie deinen Namen dafür und dass er von dir kommt. *Omas Pflegerin* erscheint so, wie du es geschrieben hast. Soll jemand nicht dabei sein, teile nur Gruppen, in denen er nicht ist.
+- **Sonst nichts.** Sie sieht weder deine Fotos noch deine Gesichter, nicht, wie viele Fotos du von jemandem hast, und keine Liste deiner Namen. Ein Name ohne passendes Gesicht auf ihren Fotos erscheint nie.
+
+Personen, die du [ausgeblendet](./albums.md#hiding-people) hast, und Gruppen wie *Unbenannte Person 12* werden nie geteilt. Eine Person zählt, sobald du mindestens drei ihrer Gesichter benannt hast.
+
+### Ändern oder beenden {#changing-or-stopping-names}
+
+Klicke in der Zeile **Namen** neben einer Person auf **Ändern**, um andere Gruppen zu wählen, oder auf **Teilen beenden**. Beides gilt sofort. Auch wer die Namen bekommt, kann es beenden: mit **Beenden** neben **Namen von Anna**.
+
+Vorschläge ohne Antwort verschwinden. **Namen mit einem Ja bleiben**: Das sind jetzt eigene Namen der anderen Person auf ihren eigenen Fotos, und du kannst sie nicht zurücknehmen.
+
 ## Was die Personen sehen, mit denen du teilst {#what-the-users-you-share-with-see}
 
 <Since version="1.5.0" />
@@ -292,7 +319,7 @@ Jeder behält seine eigene Bibliothek und teilt die Personen, die den anderen wi
 ### Was noch nicht möglich ist {#what-is-not-possible-yet}
 
 - Fotos gemeinsam besitzen oder eine Bibliothek, die mehrere Benutzer scannen und ändern: [#395](https://github.com/LibrePhotos/librephotos/issues/395). [Deine ganze Bibliothek teilen](#sharing-your-whole-library) teilt sie nur zum Ansehen.
-- Die Personen, die jemand mit dir geteilt hat, auf deine eigene Seite Personen übernehmen: [#632](https://github.com/LibrePhotos/librephotos/issues/632).
+- Die Personen, die jemand mit dir geteilt hat, auf deine eigene Seite Personen übernehmen: Sie bleiben unter **Mit dir geteilt**. Du kannst aber ihre Namen für die Gesichter auf deinen eigenen Fotos bekommen: [Namen teilen](#sharing-names).
 
 ## Frühere Versionen {#earlier-versions}
 
