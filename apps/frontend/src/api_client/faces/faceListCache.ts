@@ -61,7 +61,6 @@ export function fetchIncompletePeople(request: IncompletePersonFaceListRequest):
         inferred: request.inferred,
         orderBy: request.orderBy,
         analysisMethod: request.method,
-        // 0 is the server's default: left out, as it always was.
         minConfidence: request.minConfidence || undefined,
         deleted: request.deleted,
         group: request.group,

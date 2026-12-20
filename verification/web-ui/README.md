@@ -73,6 +73,38 @@ Every configuration sets the constants to TRUE but the one its mutation names.
 | FaceAnswersConfirmAllStale | SkipAnswered | mutation: Confirm all sends faces answered since the click | AnswersLiveFaces |
 | FaceAnswersNextPending | NextLive | mutation: after an answer the lightbox may move on to a face whose answer is on its way | MovesToLiveFace |
 
+## SharedNameAnswers
+
+Promises for the answers to one name another user shares (Faces > Suggestions): faces go to a person the user had before
+only after they said it is the same person (`NamesOldOnlyWhenTold`); the page never asks about the person an earlier Yes
+just made, unless that answer was lost on the way (`AsksOnlyAboutOthers`); a face is in one request at a time
+(`OneAnswerPerFace`); and a question is only about faces without an answer (`AsksAboutOpenFaces`). `old` is a person of
+that name the user had before, `made` the one a Yes creates, `oma` another name they type.
+
+| Action | Code |
+|---|---|
+| `ClickYes(F)` | `useSharedNames.ts` `accept`: opens the question when the list says the name is taken and no Yes for it is on its way (`isNaming`), otherwise `send` |
+| `ClickNo(F)` | `reject` |
+| `ClickName(F)` | `rename`: the question without a person to compare |
+| `SamePerson`, `SomeoneElse`, `Cancel` | the buttons of `SharedNameDialog.tsx` (`dialog.samePerson`, `nameAs`, `cancel`); one typed name stands for all |
+| `Send(i)` | `inTurn("shared-name-<id>")`: one answer per name at a time; `sendAccept` reads the person of an earlier Yes (`chosenNow`) when its turn comes |
+| `Serve(i)` | the server names the faces, makes the person, or refuses with `name_taken` |
+| `Answer(i)` | the answer reaches the page: `choose` keeps the person inside the turn, `name_taken` opens the question (`sharedNameQuestions.ts` `asking`) |
+| `Fail(i)` | no answer; with `Lose` the server may have handled the request |
+| `Refresh` | the list of shared names is fetched again and knows the person by now (`existing_person`) |
+
+Every configuration sets the constants to TRUE but the one its mutation names.
+
+| Config | Constant set to FALSE | Kind | Expected |
+|---|---|---|---|
+| SharedNameAnswers | none | current code | ok |
+| SharedNameAnswersNoAsk | Ask | mutation: a taken name is used without a question | NamesOldOnlyWhenTold |
+| SharedNameAnswersNoLine | InLine | mutation: the answers about a name go out side by side | AsksOnlyAboutOthers |
+| SharedNameAnswersPersonAtClick | ReadAtSend | mutation: the person as known at the click | AsksOnlyAboutOthers |
+| SharedNameAnswersAskUnderway | WaitForLine | mutation: asks also while a Yes for the name is on its way | AsksOnlyAboutOthers |
+
+Last confirmed against the code with the PR that added it.
+
 ## ChecklistSave
 
 Promises: once nothing is in flight, the dialog shows what the server stores (`ShownIsStored`), and without a refusal

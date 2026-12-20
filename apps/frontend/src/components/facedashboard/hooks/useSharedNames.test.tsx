@@ -180,6 +180,20 @@ describe("answering a shared name", () => {
     expect(defined(names).chosen.get(50)).toEqual({ id: 30, name: "Gerda" });
   });
 
+  it("does not ask about the person a Yes is just making, when the list knows them before the answer", async () => {
+    const group = sharedGroup(50, "Anna", 2);
+    const refreshed = { ...group, sharedName: { ...group.sharedName, existing: ANNA } };
+    let answerFirst: (answer: AcceptedNameSuggestion) => void = () => {};
+    accept.mockImplementationOnce(() => new Promise(resolve => (answerFirst = resolve)));
+    accept.mockResolvedValueOnce(accepted(ANNA, [2]));
+    await act(async () => answers().accept(group, [1]));
+    await act(async () => answers().accept(refreshed, [2]));
+    await act(async () => answerFirst(accepted(ANNA, [1])));
+
+    expect(dialogOpened()).toBe(false);
+    expect(choiceOf(1)).toEqual({ faceIds: [2], name: undefined, personId: ANNA.id, ...VIEW });
+  });
+
   it("offers Undo after a No, for the faces the server took", async () => {
     const reject = vi.spyOn(endpoints, "rejectNameSuggestion").mockResolvedValue({ face_ids: [1, 2] });
     const restore = vi.spyOn(endpoints, "restoreNameSuggestion").mockResolvedValue({ face_ids: [1, 2] });

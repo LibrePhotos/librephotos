@@ -38,6 +38,7 @@ export function useSharedNames(
   const [questions, setQuestions] = useState(NO_QUESTIONS);
   const [chosen, setChosen] = useState<ReadonlyMap<number, NamedPerson>>(() => new Map());
   const chosenNow = useRef(chosen);
+  const naming = useRef(new Set<Answer>());
 
   const choose = (suggestionId: number, person: NamedPerson | null) => {
     const next = new Map(chosenNow.current);
@@ -71,9 +72,14 @@ export function useSharedNames(
     const { group, faceIds } = answer;
     if (faceIds.length === 0) return;
     const { onSuccess, onError } = track(faceIds, () => dropFaces(faceIds));
+    naming.current.add(answer);
     settleEach((variables: Answer) => inTurn(lineOf(group), () => sendAccept(variables)), answer, {
-      onSuccess,
+      onSuccess: () => {
+        naming.current.delete(answer);
+        onSuccess();
+      },
       onError: error => {
+        naming.current.delete(answer);
         onError();
         const existing = nameTakenBy(error);
         if (existing) ask(group, faceIds, existing);
@@ -82,9 +88,11 @@ export function useSharedNames(
     });
   };
 
+  const isNaming = (group: SharedNameGroup) => [...naming.current].some(answer => answer.group.id === group.id);
+
   const accept = useCallbackRef((group: SharedNameGroup, faceIds: readonly number[]) => {
     const { existing } = group.sharedName;
-    if (existing) ask(group, faceIds, existing);
+    if (existing && !isNaming(group)) ask(group, faceIds, existing);
     else send({ group, faceIds });
   });
 
