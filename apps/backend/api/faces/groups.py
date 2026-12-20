@@ -1,13 +1,15 @@
 """Person groups (#1126): which of a user's groups a person is in."""
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 
 from django.db import transaction
 from django.utils import timezone
 
+from api.faces.labels import PersonGoneError
 from api.faces.name_matching import recipients_of_groups, request_name_matching
 from api.models.person import Person
 from api.models.person_group import PersonGroup
+from api.models.user import User
 
 
 @transaction.atomic
@@ -26,6 +28,19 @@ def set_person_groups(person: Person, groups: Iterable[PersonGroup]) -> list[int
     if changed:
         PersonGroup.objects.filter(pk__in=changed).update(last_modified=timezone.now())
     return sorted(wanted)
+
+
+@transaction.atomic
+def create_person_group(
+    owner: User, name: str, people: Collection[Person]
+) -> PersonGroup:
+    wanted = {person.pk for person in people}
+    there = Person.objects.owned_by(owner).filter(pk__in=wanted).lock_for_update()
+    if there != wanted:
+        raise PersonGoneError
+    group = PersonGroup.objects.create(owner=owner, name=name)
+    group.persons.set(wanted)
+    return group
 
 
 @transaction.atomic

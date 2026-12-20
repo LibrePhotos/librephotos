@@ -9099,17 +9099,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PersonGroupRequest"
+                "$ref": "#/components/schemas/CreatePersonGroupRequestRequest"
               }
             },
             "application/x-www-form-urlencoded": {
               "schema": {
-                "$ref": "#/components/schemas/PersonGroupRequest"
+                "$ref": "#/components/schemas/CreatePersonGroupRequestRequest"
               }
             },
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/PersonGroupRequest"
+                "$ref": "#/components/schemas/CreatePersonGroupRequestRequest"
               }
             }
           },
@@ -21677,6 +21677,29 @@
           "recipient_id"
         ]
       },
+      "CreatePersonGroupRequestRequest": {
+        "type": "object",
+        "description": "One group: create and rename write ``name``.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "person_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "writeOnly": true
+            },
+            "writeOnly": true,
+            "description": "Your named people to put in the group"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
       "CreatedFolder": {
         "type": "object",
         "description": "The folder ``POST /api/dirtree/folders/`` made, and its parent listed again.",
@@ -31185,20 +31208,6 @@
           "id",
           "name",
           "person_count"
-        ]
-      },
-      "PersonGroupRequest": {
-        "type": "object",
-        "description": "One group: create and rename write ``name``.",
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 128
-          }
-        },
-        "required": [
-          "name"
         ]
       },
       "PersonGroups": {
