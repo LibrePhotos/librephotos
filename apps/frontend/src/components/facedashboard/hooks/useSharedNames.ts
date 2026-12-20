@@ -22,8 +22,23 @@ export type SharedNameAnswers = Readonly<{
 
 export const useListsWithChosenNames = (
   lists: FacesTabLists,
-  chosen: ReadonlyMap<number, NamedPerson>
-): FacesTabLists => useMemo(() => ({ ...lists, inferred: withChosenNames(lists.inferred, chosen) }), [lists, chosen]);
+  { chosen, leftovers }: Readonly<Record<"chosen" | "leftovers", ReadonlyMap<number, NamedPerson>>>
+): FacesTabLists =>
+  useMemo(
+    () => ({ ...lists, inferred: withChosenNames(lists.inferred, chosen, leftovers) }),
+    [lists, chosen, leftovers]
+  );
+
+type Named = Readonly<{
+  suggestionId: number;
+  answer: Answer;
+  person: NamedPerson;
+  made: boolean;
+  undone: boolean;
+}>;
+
+const peopleOf = (named: readonly Named[], undone: boolean): ReadonlyMap<number, NamedPerson> =>
+  new Map(named.filter(entry => entry.undone === undone).map(({ suggestionId, person }) => [suggestionId, person]));
 
 const refused = (error: unknown) => error instanceof ApiError && error.status < 500;
 
@@ -36,33 +51,47 @@ export function useSharedNames(
   const { mutateAsync: acceptName } = useAcceptSharedNameMutation();
   const { mutateAsync: rejectName } = useRejectSharedNameMutation();
   const [questions, setQuestions] = useState(NO_QUESTIONS);
-  const [chosen, setChosen] = useState<ReadonlyMap<number, NamedPerson>>(() => new Map());
-  const chosenNow = useRef(chosen);
+  const [named, setNamed] = useState<readonly Named[]>([]);
+  const namedNow = useRef(named);
+  const chosen = useMemo(() => peopleOf(named, false), [named]);
+  const leftovers = useMemo(() => peopleOf(named, true), [named]);
   const naming = useRef(new Set<Answer>());
 
-  const choose = (suggestionId: number, person: NamedPerson | null) => {
-    const next = new Map(chosenNow.current);
-    if (person) next.set(suggestionId, person);
-    else next.delete(suggestionId);
-    chosenNow.current = next;
-    setChosen(next);
+  const remember = (next: readonly Named[]) => {
+    namedNow.current = next;
+    setNamed(next);
   };
+  const forget = (gone: (entry: Named) => boolean) => remember(namedNow.current.filter(entry => !gone(entry)));
+  const undo = (variables: Answer) =>
+    remember(
+      namedNow.current.flatMap(entry => {
+        if (entry.answer !== variables) return [entry];
+        return entry.made ? [{ ...entry, undone: true }] : [];
+      })
+    );
 
   const ask = (group: SharedNameGroup, faceIds: readonly number[], existing: NamedPerson | null) => {
     if (faceIds.length > 0) setQuestions(state => asking(state, { group, faceIds, existing }));
   };
 
-  const sendAccept = async ({ group, faceIds, newName, personId }: Answer) => {
-    const known = newName === undefined ? chosenNow.current.get(group.id)?.id : undefined;
+  const sendAccept = async (variables: Answer) => {
+    const { group, faceIds, newName, personId } = variables;
+    const earlier = (undone: boolean) =>
+      newName === undefined ? peopleOf(namedNow.current, undone).get(group.id)?.id : undefined;
+    const leftover = earlier(true);
+    const toPerson = personId ?? earlier(false) ?? leftover;
     const answer = await acceptName({
       suggestionId: group.id,
       name: group.name,
       faceIds,
       view,
       newName,
-      personId: personId ?? known,
+      personId: toPerson,
+      onUndone: () => undo(variables),
     });
-    choose(group.id, answer.person);
+    const made = newName === undefined && (toPerson === undefined || toPerson === leftover);
+    const entry = { suggestionId: group.id, answer: variables, person: answer.person, made, undone: false };
+    remember([...namedNow.current, entry]);
     return answer;
   };
 
@@ -83,7 +112,7 @@ export function useSharedNames(
         onError();
         const existing = nameTakenBy(error);
         if (existing) ask(group, faceIds, existing);
-        else if (refused(error)) choose(group.id, null);
+        else if (refused(error)) forget(entry => entry.suggestionId === group.id);
       },
     });
   };
@@ -118,6 +147,7 @@ export function useSharedNames(
   return {
     answers: useMemo<SharedNameAnswers>(() => ({ accept, reject, rename }), [accept, reject, rename]),
     chosen,
+    leftovers,
     dialog: {
       question,
       opened: questions.opened,

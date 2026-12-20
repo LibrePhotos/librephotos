@@ -39,10 +39,18 @@ describe("a shared name among the suggestions", () => {
   });
 
   it("goes by the person it was answered with, and no longer asks", () => {
-    const [group, own] = withChosenNames([SHARED, OWN], new Map([[50, { name: "Oma" }]]));
+    const [group, own] = withChosenNames([SHARED, OWN], new Map([[50, { id: 9, name: "Oma" }]]));
 
     expect(group).toMatchObject({ name: "Oma", sharedName: { existing: null } });
     expect(own).toBe(OWN);
+  });
+
+  it("does not ask about the person an undone Yes left behind, only about someone else of that name", () => {
+    const [left] = withChosenNames([SHARED], new Map(), new Map([[50, ANNA]]));
+    const [other] = withChosenNames([SHARED], new Map(), new Map([[50, { id: 8, name: "Anna" }]]));
+
+    expect(left).toMatchObject({ name: "Anna", sharedName: { existing: null } });
+    expect(other).toBe(SHARED);
   });
 
   it("gets a card wide enough for its answers with a single face", () => {

@@ -77,7 +77,8 @@ Every configuration sets the constants to TRUE but the one its mutation names.
 
 Promises for the answers to one name another user shares (Faces > Suggestions): faces go to a person the user had before
 only after they said it is the same person (`NamesOldOnlyWhenTold`); the page never asks about the person an earlier Yes
-just made, unless that answer was lost on the way (`AsksOnlyAboutOthers`); a face is in one request at a time
+just made, also after an Undo, unless that answer was lost on the way (`AsksOnlyAboutOthers`); the card goes by a name
+only while a face answered with it stands, so after Undo it is the card from before (`NameStands`); a face is in one request at a time
 (`OneAnswerPerFace`); and a question is only about faces without an answer (`AsksAboutOpenFaces`). `old` is a person of
 that name the user had before, `made` the one a Yes creates, `oma` another name they type.
 
@@ -87,10 +88,11 @@ that name the user had before, `made` the one a Yes creates, `oma` another name 
 | `ClickNo(F)` | `reject` |
 | `ClickName(F)` | `rename`: the question without a person to compare |
 | `SamePerson`, `SomeoneElse`, `Cancel` | the buttons of `SharedNameDialog.tsx` (`dialog.samePerson`, `nameAs`, `cancel`); one typed name stands for all |
-| `Send(i)` | `inTurn("shared-name-<id>")`: one answer per name at a time; `sendAccept` reads the person of an earlier Yes (`chosenNow`) when its turn comes |
+| `Send(i)` | `inTurn("shared-name-<id>")`: one answer per name at a time; `sendAccept` reads the person of an earlier Yes, or the one an undone Yes left (`peopleOf(namedNow)`), when its turn comes |
 | `Serve(i)` | the server names the faces, makes the person, or refuses with `name_taken` |
-| `Answer(i)` | the answer reaches the page: `choose` keeps the person inside the turn, `name_taken` opens the question (`sharedNameQuestions.ts` `asking`) |
+| `Answer(i)` | the answer reaches the page: the person joins `namedNow` inside the turn (`Chosen` is the last of them), `name_taken` opens the question (`sharedNameQuestions.ts` `asking`) |
 | `Fail(i)` | no answer; with `Lose` the server may have handled the request |
+| `Undo(i)` | Undo in the toast of an answer (`onUndone` → `undo`): its person leaves `namedNow`; one that a Yes made stays on the server without faces, and is kept as `leftovers` (`left`) |
 | `Refresh` | the list of shared names is fetched again and knows the person by now (`existing_person`) |
 
 Every configuration sets the constants to TRUE but the one its mutation names.
@@ -102,6 +104,8 @@ Every configuration sets the constants to TRUE but the one its mutation names.
 | SharedNameAnswersNoLine | InLine | mutation: the answers about a name go out side by side | AsksOnlyAboutOthers |
 | SharedNameAnswersPersonAtClick | ReadAtSend | mutation: the person as known at the click | AsksOnlyAboutOthers |
 | SharedNameAnswersAskUnderway | WaitForLine | mutation: asks also while a Yes for the name is on its way | AsksOnlyAboutOthers |
+| SharedNameAnswersKeepsUndone | Forget | mutation: the card keeps the name of an undone answer | NameStands |
+| SharedNameAnswersForgetsLeftover | KnowLeftover | mutation: the person an undone Yes made counts as one the user had before | AsksOnlyAboutOthers |
 
 Last confirmed against the code with the PR that added it.
 

@@ -10,6 +10,8 @@ import {
 import React, { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useFormatLocale } from "../../hooks/useFormatLocale";
+import { UserAvatar } from "../common/UserAvatar";
+import { firstName } from "../libraryShare/libraryShareFields";
 import { answersFor } from "./faceActionRules";
 import classes from "./FaceAnswerBar.module.css";
 import { answerLabels, answerQuestion } from "./faceAnswerLabels";
@@ -31,6 +33,7 @@ function Question({ item, tab }: Readonly<{ item: FaceItem; tab: FacesTab }>) {
   const { t } = useTranslation();
   const locale = useFormatLocale();
   const place = placeInGroup(item);
+  const from = item.group.sharedName?.from;
   const position =
     place.total > 1
       ? t("lightbox.position", {
@@ -45,6 +48,15 @@ function Question({ item, tab }: Readonly<{ item: FaceItem; tab: FacesTab }>) {
         <>
           <span aria-hidden="true">·</span>
           <span className={classes.position}>{position}</span>
+        </>
+      )}
+      {from && (
+        <>
+          <span aria-hidden="true">·</span>
+          <span className={classes.from} title={t("facesdashboard.sharedname.namedby", { name: firstName(from) })}>
+            <UserAvatar user={from} size={18} />
+            {firstName(from)}
+          </span>
         </>
       )}
     </div>

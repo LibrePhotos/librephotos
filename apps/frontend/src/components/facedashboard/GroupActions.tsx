@@ -10,6 +10,7 @@ import { canConfirmFace, canRestoreAll } from "./faceActionRules";
 import type { FacesTab } from "./facesTab";
 import classes from "./HeaderComponent.module.css";
 import type { GroupLoad } from "./hooks/useGroupLoads";
+import { isLoadedFace } from "./hooks/useVirtualizedGrid";
 import { isSharedName } from "./sharedNameGroups";
 
 export const CONFIRM_ALL_ASK_ABOVE = 100;
@@ -31,6 +32,10 @@ type Props = Readonly<{
   tabIndex?: number;
 }>;
 
+const ANSWER_PARTS = { section: classes.answerIcon };
+
+const showsFaces = (cell: CompletePersonFace) => cell.faces.some(isLoadedFace);
+
 function ConfirmAll({ cell, name, compact, loading, onConfirmAll, tabIndex }: Props & { onConfirmAll: () => void }) {
   const { t } = useTranslation();
   const [asking, ask] = useDisclosure(false);
@@ -38,6 +43,7 @@ function ConfirmAll({ cell, name, compact, loading, onConfirmAll, tabIndex }: Pr
   const shared = isSharedName(cell);
   const label = t(shared ? "facesdashboard.sharedname.yesall" : "facesdashboard.confirmallas", { count, name });
   const text = compact ? t("facesdashboard.count", { count }) : t("facesdashboard.confirmallcount", { count });
+  const waiting = shared && !showsFaces(cell);
   const confirm = () => (count > CONFIRM_ALL_ASK_ABOVE ? ask.open() : onConfirmAll());
   return (
     <>
@@ -50,8 +56,11 @@ function ConfirmAll({ cell, name, compact, loading, onConfirmAll, tabIndex }: Pr
         aria-label={label}
         loading={loading === "confirm"}
         tabIndex={tabIndex}
+        disabled={waiting}
+        data-answer="yes"
         onClick={confirm}
-        className={cx(classes.groupButton, classes.confirmAll)}
+        className={cx(classes.groupButton, classes.confirmAll, shared && classes.answer)}
+        classNames={shared ? ANSWER_PARTS : undefined}
       >
         {shared ? t("facesdashboard.sharedname.yes") : text}
       </Button>
@@ -81,8 +90,9 @@ function RejectAll({ cell, name, loading, onRejectAll, tabIndex }: Props) {
       aria-label={t("facesdashboard.sharedname.noall", { count: cell.faces.length, name })}
       loading={loading === "reject"}
       tabIndex={tabIndex}
+      disabled={!showsFaces(cell)}
       onClick={onRejectAll}
-      className={cx(classes.groupButton, classes.rejectAll)}
+      className={cx(classes.groupButton, classes.rejectAll, classes.answer)}
     >
       {t("facesdashboard.sharedname.no")}
     </Button>

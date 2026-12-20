@@ -35,14 +35,14 @@ On a phone or a narrow window, the selection buttons sit in a bar at the bottom 
 
 ## Names from others {#names-from-others}
 
-<Since version="1.10.0" /> When another user [shares their names](./sharing.md#sharing-names) with you, the **Suggestions** tab starts with the people they know in your photos. A card asks, for example, **Gerda?**, with how many of your faces it is about and who the name comes from.
+<Since version="1.10.0" /> When another user [shares their names](./sharing.md#sharing-names) with you, the **Suggestions** tab starts with the people they know in your photos. A card asks, for example, **Gerda?**, with how many of your faces it is about and who the name comes from. New names of theirs and new photos of yours show up here by themselves within a minute or two.
 
 - **Yes** names all faces of the card. They then belong to your own person Gerda, like any face you named yourself.
 - **No** means these faces are not Gerda. She is not suggested for them again, also after the next **Find more photos of these people**.
 - Click the name to write another one first, for example *Grandma* instead of *Gerda*.
 - To answer for single faces, use their ✓ and ✕, or select them, as with [other suggestions](#act-on-one-face).
 
-**Undo** in the message takes an answer back.
+**Undo** in the message takes an answer back; the card is then as it was before, with the name it asked about.
 
 If you already have someone with that name, LibrePhotos shows both faces and asks first: **Same person** adds the faces to your person, **Someone else** lets you type another name.
 

@@ -14,8 +14,9 @@ import { FacesEmptyState } from "./FacesEmptyState";
 
 type Navigate = (options: { to: string; search: Record<string, unknown> }) => Promise<void>;
 
-const stubs = vi.hoisted(() => ({ navigate: vi.fn<Navigate>(() => Promise.resolve()) }));
+const stubs = vi.hoisted(() => ({ navigate: vi.fn<Navigate>(() => Promise.resolve()), settling: false }));
 
+vi.mock("../../api_client/faces/hooks", () => ({ useFaceListsSettling: () => stubs.settling }));
 vi.mock("../preparation/LibraryEmptyState", async () => ({
   LibraryEmptyState: (await import("../common/EmptyState")).EmptyState,
 }));
@@ -71,6 +72,17 @@ async function render(props: React.ComponentProps<typeof FacesEmptyState>) {
 }
 
 describe("FacesEmptyState", () => {
+  it("does not say that nobody is named while a face that was just named is on its way", async () => {
+    stubs.settling = true;
+    await render({ activeTab: "labeled", lists: lists(0, 1, 0), fetching: false });
+    stubs.settling = false;
+    expect(document.body.textContent).not.toContain("You have not named anyone yet");
+
+    await act(async () => root?.unmount());
+    await render({ activeTab: "labeled", lists: lists(0, 1, 0), fetching: false });
+    expect(document.body.textContent).toContain("You have not named anyone yet");
+  });
+
   it("asks for a scan when no tab has a face", async () => {
     await render({ activeTab: "labeled", lists: lists(0, 0, 0), fetching: false });
     expect(document.body.textContent).toContain(i18n.t("emptystate.faces.title"));

@@ -45,7 +45,7 @@ function groupOfFace(groups: readonly CompletePersonFace[], faceId: number): Com
 export function useFaceAnswers(options: Options) {
   const { tab, method, scope, groups, rows, container, scrollToFace, faceActions, selectedFaces, dropFaces } = options;
   const { selection, requestPages, sharedNames } = options;
-  const { focusFace, answered } = useFaceFocus(container, scrollToFace, groups);
+  const { focusFace, answered, groupAnswered } = useFaceFocus(container, scrollToFace, groups);
   const plain = faceActions.actions;
 
   const sharedGroupOf = useCallbackRef((faceId: number) => {
@@ -127,6 +127,7 @@ export function useFaceAnswers(options: Options) {
     addToSelection: options.addToSelection,
     confirmFaces: selection.confirmFaces,
     sharedNames,
+    groupAnswered,
   });
 
   const only = selectedFaces.length === 1 ? selectedFaces[0] : undefined;

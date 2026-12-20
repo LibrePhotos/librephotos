@@ -32,6 +32,7 @@ type Options = Readonly<{
   addToSelection: (faces: readonly FaceSelection[], atVersion: number) => void;
   confirmFaces: (faceIds: readonly number[], personName: string) => void;
   sharedNames: SharedNameAnswers;
+  groupAnswered: (groupId: number) => void;
 }>;
 
 const SHARED_ANSWER = {
@@ -67,6 +68,7 @@ export function useGroupLoads(options: Options): GroupLoads {
       }
       return;
     }
+    if (kind !== "select") options.groupAnswered(group.id);
     const answered = new Set(faceActions.pendingFaceIds);
     const mark = faceActions.sendMark();
     const unanswered = (faces: readonly PersonFace[]) => {

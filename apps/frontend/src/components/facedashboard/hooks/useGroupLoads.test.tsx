@@ -62,6 +62,8 @@ const sharedNames = {
   rename: vi.fn<SharedNameAnswers["rename"]>(),
 };
 
+const groupAnswered = vi.fn<(groupId: number) => void>();
+
 const noRange = (): GridCell[] => [];
 
 function Host({ pending, scope }: Readonly<{ pending: ReadonlySet<number>; scope: string }>) {
@@ -80,6 +82,7 @@ function Host({ pending, scope }: Readonly<{ pending: ReadonlySet<number>; scope
     addToSelection: faceSelection.addToSelection,
     confirmFaces,
     sharedNames,
+    groupAnswered,
   });
   selected = faceSelection.selectedFaces;
   selection = faceSelection;

@@ -4,7 +4,10 @@ import type { CompletePersonFace } from "../../../api_client/faces/types";
 import { faceAfter } from "../faceNeighbours";
 import type { FaceCell } from "./useVirtualizedGrid";
 
-type NextFocus = Readonly<{ from: number; to: number }>;
+type NextFocus = Readonly<{ from: number; to: number }> | Readonly<{ fromGroup: number; toGroup: number }>;
+
+const isGone = (pending: NextFocus, groups: readonly CompletePersonFace[]) =>
+  "fromGroup" in pending ? groups.every(group => group.id !== pending.fromGroup) : !hasFace(groups, pending.from);
 
 const hasFace = (groups: readonly CompletePersonFace[], faceId: number) =>
   groups.some(group => group.faces.some(face => !face.isTemp && face.id === faceId));
@@ -40,14 +43,30 @@ export function useFaceFocus(
     nextFocus.current = next ? { from: face.id, to: next.id } : null;
   }, []);
 
+  const groupAnswered = useCallback((groupId: number) => {
+    const at = shownGroups.current.findIndex(group => group.id === groupId);
+    const next = shownGroups.current[at + 1] ?? shownGroups.current[at - 1];
+    nextFocus.current = at !== -1 && next ? { fromGroup: groupId, toGroup: next.id } : null;
+  }, []);
+
+  const focusGroup = useCallback(
+    (groupId: number) => {
+      const card = container.current?.querySelector(`[data-group-id="${groupId}"]`);
+      const button = card?.querySelector<HTMLElement>('[data-answer="yes"]') ?? card?.querySelector("button");
+      button?.focus();
+    },
+    [container]
+  );
+
   useLayoutEffect(() => {
     const pending = nextFocus.current;
-    if (!pending || hasFace(groups, pending.from)) return;
+    if (!pending || !isGone(pending, groups)) return;
     nextFocus.current = null;
     const active = document.activeElement;
     if (active && active !== document.body && !container.current?.contains(active)) return;
-    if (hasFace(groups, pending.to)) focusFace(pending.to);
-  }, [groups, focusFace, container]);
+    if ("toGroup" in pending) focusGroup(pending.toGroup);
+    else if (hasFace(groups, pending.to)) focusFace(pending.to);
+  }, [groups, focusFace, focusGroup, container]);
 
-  return { focusFace, answered };
+  return { focusFace, answered, groupAnswered };
 }

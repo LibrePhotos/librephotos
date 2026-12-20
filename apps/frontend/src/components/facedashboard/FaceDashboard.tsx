@@ -5,8 +5,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next";
 import { PAGE_GUTTER_PX, TOP_MENU_HEIGHT } from "../../uiConstants";
 import { usePersonGroupFilter } from "../album/usePersonGroupFilter";
+import { ErrorState } from "../common/ErrorState";
+import type { ListFailure } from "../common/useListFailure";
 import { Lightbox } from "../lightbox";
 import { ModalPersonEdit } from "../modals/ModalPersonEdit";
+import { useNamesLookedAt } from "../nameShare/useNewNames";
 import { PageHeader } from "../PageHeader";
 import { useContentBoxSize } from "../virtual/useContentBoxSize";
 import { FaceActionDialogs } from "./FaceActionDialogs";
@@ -43,6 +46,9 @@ function personFilterName(lists: FacesTabLists, person: number | undefined): str
   if (person === undefined) return undefined;
   return [...lists.labeled, ...lists.inferred, ...lists.deleted].find(group => group.id === person)?.name ?? "";
 }
+
+const FailureAboveFaces = ({ failure }: Readonly<{ failure: ListFailure | undefined }>) =>
+  failure ? <ErrorState failure={failure} compact /> : null;
 
 export function FaceDashboard() {
   // Columns are laid out in the grid's content box (the container pads it), so size them from that
@@ -83,6 +89,7 @@ export function FaceDashboard() {
     requestViewerPages,
     listsVersion,
     sharedNamesFailure,
+    namesFromOthers,
   } = useFaceDataFetching(
     groups,
     activeTab,
@@ -93,6 +100,8 @@ export function FaceDashboard() {
     groupId,
     search.person
   );
+
+  useNamesLookedAt(activeTab === "inferred" && namesFromOthers === "waiting");
 
   // Confirm, Not this person, Label as… and Delete on one face (#599)
   const faceActions = useFaceActions();
@@ -150,7 +159,7 @@ export function FaceDashboard() {
   const faceSelection = useFaceSelection(gridUtils.getFacesInRange, selectionScope);
   const { selectedFaces, handleCellClick, clearSelection, setSelectedFaces, dropFaces } = faceSelection;
   const sharedNames = useSharedNames(faceActions.track, dropFaces, { method: analysisMethod, minConfidence });
-  const lists = useListsWithChosenNames(loadedLists, sharedNames.chosen);
+  const lists = useListsWithChosenNames(loadedLists, sharedNames);
   const selectionActions = useSelectedFaceActions(
     selectedFaces,
     dropFaces,
@@ -270,11 +279,12 @@ export function FaceDashboard() {
             showGuide={hasAnyFace ? guide.show : undefined}
           />
         </Group>
-        {guide.shown && hasAnyFace && (
+        {guide.shownBeside(namesFromOthers) && hasAnyFace && (
           <Box px={PAGE_GUTTER_PX}>
             <NamingGuide activeTab={activeTab} lists={lists} onClose={closeGuide} />
           </Box>
         )}
+        <FailureAboveFaces failure={hasFaces && activeTab === "inferred" ? sharedNamesFailure : undefined} />
         {!isFetching && !hasFaces ? (
           <FacesEmptyState
             activeTab={activeTab}

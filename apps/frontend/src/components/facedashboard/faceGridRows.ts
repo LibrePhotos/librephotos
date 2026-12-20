@@ -15,9 +15,20 @@ const MAX_FACE = 128;
 const SCROLLBAR_ROOM = 16;
 const PHONE_WIDTH = 576;
 
-type Spacing = Readonly<{ smallestFace: number; padding: number; groupGap: number }>;
-const DESKTOP_SPACING: Spacing = { smallestFace: 104, padding: 12, groupGap: 16 };
-const PHONE_SPACING: Spacing = { smallestFace: 80, padding: 8, groupGap: 12 };
+type SharedHeader = Readonly<{ line: number; nameLines: number }>;
+type Spacing = Readonly<{ smallestFace: number; padding: number; groupGap: number; sharedHeader: SharedHeader }>;
+const DESKTOP_SPACING: Spacing = {
+  smallestFace: 104,
+  padding: 12,
+  groupGap: 16,
+  sharedHeader: { line: 36, nameLines: 1 },
+};
+const PHONE_SPACING: Spacing = {
+  smallestFace: 80,
+  padding: 8,
+  groupGap: 12,
+  sharedHeader: { line: 52, nameLines: 2 },
+};
 
 export type FaceGridLayout = Readonly<{
   width: number;
@@ -26,6 +37,7 @@ export type FaceGridLayout = Readonly<{
   cardFaceSize: number;
   padding: number;
   groupGap: number;
+  sharedHeader: SharedHeader;
 }>;
 
 export const layoutWidthOf = (gridWidth: number): number =>
@@ -48,6 +60,7 @@ export function faceGridLayout(width: number): FaceGridLayout {
     cardFaceSize: Math.min(faceSize, clampFace(twoCardsFit)),
     padding: spacing.padding,
     groupGap: spacing.groupGap,
+    sharedHeader: spacing.sharedHeader,
   };
 }
 
@@ -77,11 +90,21 @@ export function cardWidths(layout: FaceGridLayout, faceCounts: readonly number[]
   return natural.map((width, index) => width + share + (index === natural.length - 1 ? rest : 0));
 }
 
-export const cardHeight = (layout: FaceGridLayout): number =>
-  2 * GROUP_BORDER + layout.padding + HEADER_LINE + HEADER_GAP + layout.cardFaceSize + layout.padding;
+type Titled = Readonly<{ sharedName?: unknown }>;
 
-export const headerRowHeight = (layout: FaceGridLayout): number =>
-  GROUP_BORDER + layout.padding + HEADER_LINE + HEADER_GAP;
+const headerLine = (layout: FaceGridLayout, group: Titled): number =>
+  group.sharedName === undefined ? HEADER_LINE : layout.sharedHeader.line;
+
+export const cardHeight = (layout: FaceGridLayout, groups: readonly Titled[]): number =>
+  2 * GROUP_BORDER +
+  layout.padding +
+  Math.max(...groups.map(group => headerLine(layout, group))) +
+  HEADER_GAP +
+  layout.cardFaceSize +
+  layout.padding;
+
+export const headerRowHeight = (layout: FaceGridLayout, group: Titled): number =>
+  GROUP_BORDER + layout.padding + headerLine(layout, group) + HEADER_GAP;
 
 export type FaceRowKind = "tiles" | "header" | "faces" | "lastFaces";
 
@@ -134,12 +157,13 @@ export function faceRowKinds(rows: GridRows): FaceRowKind[] {
   });
 }
 
-function faceRowHeight(kind: FaceRowKind, layout: FaceGridLayout): number {
+function faceRowHeight(kind: FaceRowKind, row: GridRows[number], layout: FaceGridLayout): number {
+  const groups = row.filter(isPersonCell);
   switch (kind) {
     case "tiles":
-      return cardHeight(layout) + layout.groupGap;
+      return cardHeight(layout, groups) + layout.groupGap;
     case "header":
-      return headerRowHeight(layout);
+      return headerRowHeight(layout, groups[0] ?? {});
     case "faces":
       return layout.faceSize + FACE_GAP;
     case "lastFaces":
@@ -148,7 +172,7 @@ function faceRowHeight(kind: FaceRowKind, layout: FaceGridLayout): number {
 }
 
 export function faceRowHeights(rows: GridRows, layout: FaceGridLayout): number[] {
-  return faceRowKinds(rows).map(kind => faceRowHeight(kind, layout));
+  return faceRowKinds(rows).map((kind, index) => faceRowHeight(kind, rows[index] ?? [], layout));
 }
 
 export type PinnableGroup = Readonly<{ group: CompletePersonFace; top: number; bottom: number }>;
@@ -182,8 +206,8 @@ export function pinnedAt(
   scrollTop: number,
   layout: FaceGridLayout
 ): PinnedHeader | null {
-  const height = headerRowHeight(layout);
   const span = spans.find(candidate => candidate.top < scrollTop && scrollTop < candidate.bottom);
   if (!span) return null;
+  const height = headerRowHeight(layout, span.group);
   return { group: span.group, offset: Math.min(0, span.bottom - scrollTop - height) };
 }

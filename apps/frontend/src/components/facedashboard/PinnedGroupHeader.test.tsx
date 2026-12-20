@@ -26,7 +26,7 @@ vi.mock("../../api_client/faces/hooks", () => ({
 }));
 
 const LAYOUT = faceGridLayout(1184);
-const HEADER = headerRowHeight(LAYOUT);
+const HEADER = headerRowHeight(LAYOUT, {});
 
 const face = (id: number) => ({
   id,

@@ -1,3 +1,4 @@
+import type { NamedPerson } from "@librephotos/api-client";
 import type { CompletePersonFace, SharedName } from "../../api_client/faces/types";
 import type { FaceSelection } from "./hooks/useVirtualizedGrid";
 
@@ -44,14 +45,19 @@ export function splitBySharedName(
   return { own, shared: [...shared.values()] };
 }
 
+const NOBODY: ReadonlyMap<number, NamedPerson> = new Map();
+
 export function withChosenNames(
   groups: readonly CompletePersonFace[],
-  chosen: ReadonlyMap<number, Readonly<{ name: string }>>
+  chosen: ReadonlyMap<number, NamedPerson>,
+  leftovers: ReadonlyMap<number, NamedPerson> = NOBODY
 ): CompletePersonFace[] {
   return groups.map(group => {
+    if (!isSharedName(group)) return group;
     const person = chosen.get(group.id);
-    return person && group.sharedName
-      ? { ...group, name: person.name, sharedName: { ...group.sharedName, existing: null } }
-      : group;
+    const { existing } = group.sharedName;
+    const isLeftover = existing !== null && leftovers.get(group.id)?.id === existing.id;
+    if (!person && !isLeftover) return group;
+    return { ...group, name: person?.name ?? group.name, sharedName: { ...group.sharedName, existing: null } };
   });
 }

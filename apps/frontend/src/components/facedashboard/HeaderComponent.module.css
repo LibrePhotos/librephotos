@@ -31,6 +31,27 @@
   line-height: 1.25;
 }
 
+.askedName {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--name-lines, 1);
+  overflow-wrap: anywhere;
+  white-space: normal;
+
+  @media (min-width: 36em) {
+    word-break: break-all;
+  }
+}
+
+.questionMark {
+  flex-shrink: 0;
+  align-self: flex-end;
+  margin-inline-start: -5px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
 /* The name as text that edits in place: no box, a pencil on hover and keyboard focus */
 .nameButton {
   display: inline-flex;
@@ -67,6 +88,10 @@
   @media (hover: none) {
     opacity: 1;
   }
+}
+
+.pencil.pencilShown {
+  opacity: 1;
 }
 
 /* "Add a name" on a cluster nobody has named: a dimmed placeholder, its pencil always shown */
@@ -107,8 +132,21 @@
   flex-shrink: 0;
 }
 
-.confirmAll,
-.confirmAll:hover {
+.answer.answer {
+  @media (hover: none), (max-width: 36em) {
+    height: 36px;
+    padding-inline: 12px;
+  }
+}
+
+.answerIcon {
+  @media (max-width: 36em) {
+    display: none;
+  }
+}
+
+.confirmAll:not(:disabled),
+.confirmAll:not(:disabled):hover {
   border-color: light-dark(var(--mantine-color-green-9), var(--mantine-color-green-outline));
   color: light-dark(var(--mantine-color-green-9), var(--mantine-color-green-outline));
 }

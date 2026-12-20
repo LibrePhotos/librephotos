@@ -2,8 +2,10 @@ import { IconFaceId } from "@tabler/icons-react";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { useFaceListsSettling } from "../../api_client/faces/hooks";
 import { EmptyState } from "../common/EmptyState";
 import { ErrorState } from "../common/ErrorState";
+import { PageLoader } from "../common/PageLoader";
 import type { ListFailure } from "../common/useListFailure";
 import { LibraryEmptyState } from "../preparation/LibraryEmptyState";
 import type { FacesTabLists } from "./facesCounters";
@@ -28,7 +30,9 @@ export function FacesEmptyState({ activeTab, lists, fetching, failure = null }: 
   const { t } = useTranslation();
   const navigate = useNavigate();
   const search = routeApi.useSearch();
+  const settling = useFaceListsSettling();
   if (failure && activeTab === "inferred") return <ErrorState failure={failure} />;
+  if (settling && activeTab === "labeled") return <PageLoader />;
   const noFacesAtAll = !fetching && FacesTab.options.every(tab => lists[tab].length === 0);
   if (noFacesAtAll) {
     return (
