@@ -319,7 +319,10 @@ export type PersonFaceListRequest = {
   minConfidence?: number;
   /** The person's deleted faces (#127). */
   deleted?: boolean;
+  suggestedName?: number;
 };
+
+export type NameSuggestionListRequest = Pick<PersonFaceListRequest, "method" | "minConfidence">;
 
 /** The face dashboard's request for every person with their face count. */
 export type IncompletePersonFaceListRequest = {
@@ -350,6 +353,7 @@ export const faceKeys = {
   incompleteList: (request: IncompletePersonFaceListRequest) => [...faceKeys.incomplete(), request] as const,
   /** The people list as the server sends it. */
   incompleteListRaw: (inferred: boolean) => [...faceKeys.incomplete(), "raw", inferred] as const,
+  nameSuggestionList: (request: NameSuggestionListRequest) => [...faceKeys.incomplete(), "names", request] as const,
   clusters: () => [...faceRoot, "clusters"] as const,
   /**
    * How many faces wait for review (the People page's link, a pinned Faces row). Not under
@@ -558,6 +562,13 @@ const libraryShareRoot = ["libraryShares"] as const;
 export const libraryShareKeys = {
   all: libraryShareRoot,
   list: () => [...libraryShareRoot, "list"] as const,
+};
+
+const nameShareRoot = ["nameShares"] as const;
+
+export const nameShareKeys = {
+  all: nameShareRoot,
+  list: () => [...nameShareRoot, "list"] as const,
 };
 
 const userRoot = ["user"] as const;
