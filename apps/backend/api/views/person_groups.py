@@ -12,6 +12,7 @@ from rest_framework.serializers import BaseSerializer
 
 from api.drf.pagination import DefaultPagination
 from api.drf.request_user import request_user
+from api.faces.groups import delete_person_group
 from api.models import PersonGroup, User
 from api.serializers.person_group import (
     PersonGroupSerializer,
@@ -48,3 +49,6 @@ class PersonGroupViewSet(
         group = serializer.save(owner=request_user(self.request))
         # The answer carries the group's person count, which a new row lacks.
         serializer.instance = self.get_queryset().get(pk=group.pk)
+
+    def perform_destroy(self, instance: PersonGroup) -> None:
+        delete_person_group(instance)

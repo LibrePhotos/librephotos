@@ -36,7 +36,7 @@ from api.faces.geometry import (
     relative_size,
 )
 from api.faces.picture import FacePicture, load_photo, lock_picture, picture_of
-from api.faces.recognition import get_face_encodings
+from api.faces.recognition import face_model_name, get_face_encodings
 from api.faces.sharpness import sharpness_of
 from api.lazy_import import LazyModule
 from api.metadata.file_claim import file_free
@@ -507,8 +507,9 @@ def _give_detection_to_overlapping_face(
         return
     if detected.encoding is not None and not best_face.encoding:
         best_face.encoding = detected.encoding.tobytes().hex()
+        best_face.encoded_by = face_model_name()
         best_face.unmatched_by = ""
-        best_face.save(update_fields=["encoding", "unmatched_by"])
+        best_face.save(update_fields=["encoding", "encoded_by", "unmatched_by"])
     if detected.det_score is None:
         return
     rows = api.models.face.Face.objects.filter(pk=best_face.pk)
@@ -621,6 +622,7 @@ def save_detected_face(
         location_left=left,
         # As generate_face_encoding stores it.
         encoding="" if encoding is None else encoding.tobytes().hex(),
+        encoded_by="" if encoding is None else face_model_name(),
         person=person,
         cluster=cluster,
         video_time=detected.video_time,
@@ -778,7 +780,12 @@ def generate_face_encoding(face: api.models.face.Face) -> None:
             )
         return
     _store_encoding_result(
-        face, box, picture, encoding=encodings[0].tobytes().hex(), unmatched_by=""
+        face,
+        box,
+        picture,
+        encoding=encodings[0].tobytes().hex(),
+        encoded_by=picture.face_model,
+        unmatched_by="",
     )
 
 

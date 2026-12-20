@@ -183,6 +183,7 @@ def _merge(stale: Face, turned_box: FaceBox, found: Face, cut: _Cut) -> int:
         stale.location_left,
     ) = turned_box
     stale.encoding = found.encoding
+    stale.encoded_by = found.encoded_by
     # A new box and encoding: the face model's earlier "no face here" was
     # about the box a quarter turn off (#2888).
     stale.unmatched_by = ""
@@ -194,6 +195,7 @@ def _merge(stale: Face, turned_box: FaceBox, found: Face, cut: _Cut) -> int:
         update_fields=[
             *FACE_BOX_FIELDS,
             "encoding",
+            "encoded_by",
             "unmatched_by",
             "det_score",
             "sharpness",

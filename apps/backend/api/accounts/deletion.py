@@ -31,6 +31,8 @@ from api.models import (
     Face,
     LibraryShare,
     LongRunningJob,
+    NameRejection,
+    NameSuggestion,
     Person,
     Photo,
     PhotoShare,
@@ -138,6 +140,12 @@ def _lock_library(user: User) -> None:
     Person.objects.owned_by(user).lock_for_update()
 
 
+def _forget_shared_names(user: User) -> None:
+    for rows in (NameSuggestion.objects.all(), NameRejection.objects.all()):
+        rows.named_by(user).delete()
+        rows.owned_by(user).delete()
+
+
 def _hand_over_unknown_cluster(user: User, deleted_user: User) -> None:
     unknown = Cluster.objects.filter(cluster_id=UNKNOWN_CLUSTER_ID)
     held = unknown.owned_by(deleted_user).first()
@@ -241,6 +249,7 @@ def prepare_user_deletion(
     deleted_user = get_deleted_user()
     _hand_over_unique_rows(instance, deleted_user)
     _lock_library(instance)
+    _forget_shared_names(instance)
     _hand_over_unknown_cluster(instance, deleted_user)
     others = (_going(instance, origin) | {deleted_user.pk}) - {instance.pk}
     for other in User.objects.filter(pk__in=others):

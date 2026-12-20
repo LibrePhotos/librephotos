@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from django.db import transaction
 
 from api.faces.labels import PersonGoneError, index_missing_photos, relabel_faces
+from api.faces.name_answers import move_shared_name
+from api.faces.name_matching import recipients_of, request_name_matching
 from api.faces.people import lock_faces_of
 from api.models.cluster import Cluster
 from api.models.different_people import different_partners, move_different_people
@@ -58,6 +60,7 @@ def merge_people(user: User, source: Person, target: Person) -> MergeResult:
 
 def _merge_once(user: User, source: Person, target: Person) -> MergeResult:
     with transaction.atomic():
+        request_name_matching(recipients_of(user))
         partners = _lock_merged_people(user, source, target)
         lock_faces_of([source.pk])
         result = relabel_faces(
@@ -78,6 +81,7 @@ def _merge_once(user: User, source: Person, target: Person) -> MergeResult:
         )
         _move_suggestions(user, source, target)
         move_rejections(user, source, target)
+        move_shared_name(source, target)
         move_different_people(user, target, partners)
         recount_people([target.pk])
         Cluster.objects.owned_by(user).filter(person=source).update(person=target)

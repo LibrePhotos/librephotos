@@ -47,7 +47,7 @@ from api.faces.labels import (
     restore_faces,
     restore_labels,
 )
-from api.faces.people import person_named
+from api.faces.people import is_cluster_label, person_named
 from api.faces.photo_faces import (
     DetectedFace,
     overlaps_existing_face,
@@ -55,6 +55,11 @@ from api.faces.photo_faces import (
 )
 from api.faces.picture import lock_picture, picture_of
 from api.faces.recognition import FaceModelMissingError
+from api.faces.shared_names import (
+    SuggestionView,
+    live_suggestions,
+    no_shared_name_q,
+)
 from api.faces.similarity import similarity_ranks
 from api.faces.twins import twin_faces
 from api.jobs.payload import Queueable
@@ -68,6 +73,7 @@ from api.photos.library_files import in_library
 from api.runtime.features import feature_enabled
 from api.runtime.ml_models import missing_models_prerequisites
 from api.serializers.face import (
+    SHARED_NAME,
     AddFaceRequest,
     AddFaceResponse,
     DeleteFacesResponse,
@@ -198,6 +204,8 @@ class FaceListView(ListViewSet):
         if getattr(self, "swagger_fake_view", False):
             return Face.objects.none()
         params = parse_query(self.request, FaceListQuery)
+        if params.get("suggested_name") is not None:
+            return _faces_with_suggested_name(request_user(self.request), params)
         personid: int | None = params["person"] or None
         analysis_method: str | None = params["analysis_method"]
         min_confidence = params["min_confidence"]
@@ -240,8 +248,10 @@ class FaceListView(ListViewSet):
             sort = ["photo__exif_timestamp", *order_by]
         if params["order_by"].lower() == "newest":
             sort = [F("photo__exif_timestamp").desc(nulls_last=True), *order_by]
+        user = request_user(self.request)
+        conditional_filter &= _no_shared_name_q(user, params)
         return (
-            Face.objects.owned_by(self.request.user)
+            Face.objects.owned_by(user)
             .on_shown_photos()
             .filter(Q(deleted=deleted), conditional_filter)
             .annotate(analysis_method=Value(analysis_method, output_field=CharField()))
@@ -252,6 +262,26 @@ class FaceListView(ListViewSet):
     @extend_schema(parameters=[FaceListQuery])
     def list(self, *args: Any, **kwargs: Any) -> Response:
         return super().list(*args, **kwargs)
+
+
+def _faces_with_suggested_name(user: User, params: dict[str, Any]) -> QuerySet[Face]:
+    view = SuggestionView(params["analysis_method"], params["min_confidence"])
+    live = live_suggestions(user, view).filter(source_person=params["suggested_name"])
+    if not live.exists():
+        raise NotFound("No such suggested name")
+    dates: dict[str, OrderBy] = {
+        "date": F("photo__exif_timestamp").asc(),
+        "newest": F("photo__exif_timestamp").desc(nulls_last=True),
+    }
+    by_date = dates.get(params["order_by"].lower())
+    newest_face = F("pk").desc()
+    return (
+        Face.objects.owned_by(user)
+        .filter(pk__in=live.values("face"))
+        .annotate(analysis_method=Value(SHARED_NAME, output_field=CharField()))
+        .prefetch_related("photo")
+        .order_by(*([by_date] if by_date else []), newest_face)
+    )
 
 
 class FaceIncompleteListViewSet(ListViewSet):
@@ -297,7 +327,7 @@ class FaceIncompleteListViewSet(ListViewSet):
         unknown_faces_count = (
             Face.objects.owned_by(user)
             .on_shown_photos()
-            .filter(_unknown_faces_filter(params))
+            .filter(_unknown_faces_filter(params), _no_shared_name_q(user, params))
             .count()
         )
         if unknown_faces_count > 0:
@@ -329,13 +359,23 @@ class FacesReviewCountView(APIView):
         people = Person.objects.owned_by(user)
         if params.get("group") is not None:
             people = people.in_group(user, params["group"])
+        view = SuggestionView(params["analysis_method"], params["min_confidence"])
         suggested = (
             Face.objects.owned_by(user)
             .on_shown_photos()
-            .filter(suggested_faces_q(params, people))
+            .filter(suggested_faces_q(params, people), no_shared_name_q(user, view))
             .count()
         )
+        if params.get("group") is None:
+            suggested += live_suggestions(user, view).count()
         return Response({"suggested": suggested})
+
+
+def _no_shared_name_q(user: User, params: dict[str, Any], through: str = "") -> Q:
+    if params["deleted"] or not params["inferred"]:
+        return Q()
+    view = SuggestionView(params["analysis_method"], params["min_confidence"])
+    return no_shared_name_q(user, view, through)
 
 
 def suggested_faces_q(params: dict[str, Any], people: QuerySet[Person]) -> Q:
@@ -378,6 +418,7 @@ def _viewable_face_count(user: User, params: dict[str, Any]) -> Count:
     through, condition = _viewable_face_condition(params)
     condition &= Face.objects.owner_q(user, through=through)
     condition &= face_photo_shown_q(through)
+    condition &= _no_shared_name_q(user, params, through)
     return Count(Case(When(condition, then=1), output_field=IntegerField()))
 
 
@@ -439,14 +480,7 @@ class SetFacePersonLabel(APIView):
             # kind that gets a person album and trains the classifier, and move
             # the face onto it. The face dashboard has always hidden confirm for
             # these kinds; the photo's own face list had not.
-            if (
-                Person.objects.owned_by(user)
-                .filter(
-                    name=person_name,
-                    kind__in=(Person.KIND_CLUSTER, Person.KIND_UNKNOWN),
-                )
-                .exists()
-            ):
+            if is_cluster_label(user, person_name):
                 raise ValidationError(
                     {
                         "person_name": (

@@ -5,6 +5,8 @@ from api.models import Face, Person
 from api.photos.library_files import MAX_REQUESTED
 from api.serializers.fields import declare_fields
 
+SHARED_NAME = "shared_name"
+
 
 class PersonFaceListSerializer(serializers.ModelSerializer):
     face_url = serializers.SerializerMethodField()
@@ -32,6 +34,8 @@ class PersonFaceListSerializer(serializers.ModelSerializer):
 
     def get_person_label_probability(self, obj: Face) -> float:
         # analysis_method is annotated by FaceListView's queryset; not a model field.
+        if getattr(obj, "analysis_method") == SHARED_NAME:
+            return 0.0
         if getattr(obj, "analysis_method") == "clustering":
             return obj.cluster_probability
         else:
@@ -135,6 +139,11 @@ class FaceListQuery(serializers.Serializer[None]):
         true_values={"true"},
         help_text="true lists the person's deleted faces (person 0: deleted faces "
         "of no one); inferred and analysis_method are ignored then",
+    )
+    suggested_name = serializers.IntegerField(
+        required=False,
+        help_text="Lists the faces another user's name is suggested for: an id of "
+        "/api/faces/name-suggestions/; person, inferred and deleted are ignored then",
     )
 
 

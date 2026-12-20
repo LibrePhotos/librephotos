@@ -5195,6 +5195,14 @@
               "default": 0
             },
             "description": "Person id; 0 lists the faces of no one"
+          },
+          {
+            "in": "query",
+            "name": "suggested_name",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Lists the faces another user's name is suggested for: an id of /api/faces/name-suggestions/; person, inferred and deleted are ignored then"
           }
         ],
         "tags": [
@@ -5293,6 +5301,235 @@
                   "items": {
                     "$ref": "#/components/schemas/IncompletePersonFaceList"
                   }
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/faces/name-suggestions/": {
+      "get": {
+        "operationId": "api_faces_name_suggestions_retrieve",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "analysis_method",
+            "schema": {
+              "enum": [
+                "clustering",
+                "classification"
+              ],
+              "type": "string",
+              "default": "clustering",
+              "minLength": 1
+            },
+            "description": "Whose own suggestions go before a shared name\n\n* `clustering` - clustering\n* `classification` - classification"
+          },
+          {
+            "in": "query",
+            "name": "min_confidence",
+            "schema": {
+              "type": "number",
+              "format": "double",
+              "default": 0.7
+            },
+            "description": "The confidence from which an own suggestion goes first"
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NameSuggestionListResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/faces/name-suggestions/{source_id}/accept/": {
+      "post": {
+        "operationId": "api_faces_name_suggestions_accept_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptNameRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptNameRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptNameRequestRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptNameResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "description": "name_taken: one of the requester's people has this name; the entry's existing_person says who"
+          }
+        }
+      }
+    },
+    "/api/faces/name-suggestions/{source_id}/reject/": {
+      "post": {
+        "operationId": "api_faces_name_suggestions_reject_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectNameRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectNameRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectNameRequestRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NameAnswerResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/faces/name-suggestions/{source_id}/restore/": {
+      "post": {
+        "operationId": "api_faces_name_suggestions_restore_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreNameRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreNameRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreNameRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NameAnswerResponse"
                 }
               }
             },
@@ -8198,6 +8435,188 @@
               }
             },
             "description": ""
+          }
+        }
+      }
+    },
+    "/api/name-shares/": {
+      "get": {
+        "operationId": "api_name_shares_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "A page number within the paginated result set.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "page_size",
+            "required": false,
+            "in": "query",
+            "description": "Number of results to return per page.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedNameShareList"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "post": {
+        "operationId": "api_name_shares_create",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateNameShareRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateNameShareRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateNameShareRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NameShare"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/name-shares/{id}/": {
+      "patch": {
+        "operationId": "api_name_shares_partial_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "A unique integer value identifying this name share.",
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedUpdateNameShareRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedUpdateNameShareRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedUpdateNameShareRequestRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NameShare"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "delete": {
+        "operationId": "api_name_shares_destroy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "A unique integer value identifying this name share.",
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No response body"
           }
         }
       }
@@ -19050,6 +19469,70 @@
   },
   "components": {
     "schemas": {
+      "AcceptNameRequestRequest": {
+        "type": "object",
+        "properties": {
+          "analysis_method": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisMethodEnum"
+              }
+            ],
+            "default": "clustering",
+            "description": "Whose own suggestions go before a shared name\n\n* `clustering` - clustering\n* `classification` - classification"
+          },
+          "min_confidence": {
+            "type": "number",
+            "format": "double",
+            "default": 0.7,
+            "description": "The confidence from which an own suggestion goes first"
+          },
+          "face_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "Only these faces; every suggested one without it"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Another name for the person; the shared one without it",
+            "maxLength": 128
+          },
+          "person_id": {
+            "type": "integer",
+            "description": "Put the faces on this person of the requester"
+          }
+        }
+      },
+      "AcceptNameResponse": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "$ref": "#/components/schemas/NamedPerson"
+          },
+          "face_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "The named faces, the same face in other frames of a burst too"
+          },
+          "previous": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FaceLabels"
+            },
+            "description": "Each face's people before this request; POST them to /api/restore-face-labels/ to undo it"
+          }
+        },
+        "required": [
+          "face_ids",
+          "person",
+          "previous"
+        ]
+      },
       "AddFaceRequestRequest": {
         "type": "object",
         "properties": {
@@ -20275,6 +20758,14 @@
           "title"
         ]
       },
+      "AnalysisMethodEnum": {
+        "enum": [
+          "clustering",
+          "classification"
+        ],
+        "type": "string",
+        "description": "* `clustering` - clustering\n* `classification` - classification"
+      },
       "AnswerEnum": {
         "enum": [
           "opened",
@@ -21136,6 +21627,27 @@
           "photo_count",
           "stack_id",
           "status"
+        ]
+      },
+      "CreateNameShareRequestRequest": {
+        "type": "object",
+        "properties": {
+          "recipient_id": {
+            "type": "integer"
+          },
+          "everyone": {
+            "type": "boolean",
+            "default": false
+          },
+          "group_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          }
+        },
+        "required": [
+          "recipient_id"
         ]
       },
       "CreatedFolder": {
@@ -28158,6 +28670,145 @@
         "type": "string",
         "description": "* `owner` - owner\n* `contributor` - contributor\n* `viewer` - viewer\n* `none` - none"
       },
+      "NameAnswerResponse": {
+        "type": "object",
+        "properties": {
+          "face_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          }
+        },
+        "required": [
+          "face_ids"
+        ]
+      },
+      "NameShare": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "owner": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SimpleUser"
+              }
+            ],
+            "readOnly": true
+          },
+          "recipient": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SimpleUser"
+              }
+            ],
+            "readOnly": true
+          },
+          "everyone": {
+            "type": "boolean",
+            "nullable": true,
+            "readOnly": true,
+            "description": "Whether every named person is shared; null for the recipient"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SharedNameGroup"
+            },
+            "nullable": true,
+            "readOnly": true,
+            "description": "The shared person groups; null for the recipient"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          }
+        },
+        "required": [
+          "created_at",
+          "everyone",
+          "groups",
+          "id",
+          "owner",
+          "recipient"
+        ]
+      },
+      "NameSuggestion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Which shared name; answers go to it"
+          },
+          "name": {
+            "type": "string"
+          },
+          "face_count": {
+            "type": "integer",
+            "description": "How many of the requester's faces have this name suggested"
+          },
+          "existing_person": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NamedPerson"
+              }
+            ],
+            "nullable": true,
+            "description": "The requester's own person with this name, in any letter case"
+          },
+          "from": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SimpleUser"
+              }
+            ],
+            "description": "Who shares the name"
+          }
+        },
+        "required": [
+          "existing_person",
+          "face_count",
+          "from",
+          "id",
+          "name"
+        ]
+      },
+      "NameSuggestionListResponse": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NameSuggestion"
+            }
+          }
+        },
+        "required": [
+          "results"
+        ]
+      },
+      "NamedPerson": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
       "NextStepEnum": {
         "enum": [
           "library"
@@ -28783,6 +29434,54 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MetadataEdit"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "example": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "example": 100
+          },
+          "num_pages": {
+            "type": "integer",
+            "example": 2
+          }
+        }
+      },
+      "PaginatedNameShareList": {
+        "type": "object",
+        "required": [
+          "count",
+          "next",
+          "previous",
+          "results",
+          "page",
+          "page_size",
+          "num_pages"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "example": 123
+          },
+          "next": {
+            "type": "string",
+            "nullable": true,
+            "format": "uri",
+            "example": "http://api.example.org/accounts/?page=4"
+          },
+          "previous": {
+            "type": "string",
+            "nullable": true,
+            "format": "uri",
+            "example": "http://api.example.org/accounts/?page=2"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NameShare"
             }
           },
           "page": {
@@ -30035,6 +30734,20 @@
           },
           "share_originals": {
             "type": "boolean"
+          }
+        }
+      },
+      "PatchedUpdateNameShareRequestRequest": {
+        "type": "object",
+        "properties": {
+          "everyone": {
+            "type": "boolean"
+          },
+          "group_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
           }
         }
       },
@@ -34546,6 +35259,33 @@
           "reason"
         ]
       },
+      "RejectNameRequestRequest": {
+        "type": "object",
+        "properties": {
+          "analysis_method": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisMethodEnum"
+              }
+            ],
+            "default": "clustering",
+            "description": "Whose own suggestions go before a shared name\n\n* `clustering` - clustering\n* `classification` - classification"
+          },
+          "min_confidence": {
+            "type": "number",
+            "format": "double",
+            "default": 0.7,
+            "description": "The confidence from which an own suggestion goes first"
+          },
+          "face_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "Only these faces; every suggested one without it"
+          }
+        }
+      },
       "RejectedPerson": {
         "type": "object",
         "description": "A named person a face was sent away from (\"Not Anna\", #2747).",
@@ -34948,6 +35688,21 @@
         "required": [
           "restored_ids",
           "write_error"
+        ]
+      },
+      "RestoreNameRequestRequest": {
+        "type": "object",
+        "properties": {
+          "face_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "The faces whose No is taken back"
+          }
+        },
+        "required": [
+          "face_ids"
         ]
       },
       "RestorePhotoRatingsRequestRequest": {
@@ -36813,6 +37568,23 @@
         "required": [
           "image_hash",
           "video"
+        ]
+      },
+      "SharedNameGroup": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "id",
+          "name"
         ]
       },
       "SharedPerson": {

@@ -3,6 +3,7 @@ from collections.abc import Collection
 from django.db import transaction
 from django.db.models import Count
 
+from api.faces.name_matching import recipients_of, request_name_matching
 from api.models import User
 from api.models.face import Face
 from api.models.person import Person, PersonQuerySet, counted_face_q
@@ -13,6 +14,7 @@ def set_people_hidden(user: User, person_ids: Collection[int], hidden: bool) -> 
         kind=Person.KIND_USER, pk__in=person_ids
     )
     with transaction.atomic():
+        request_name_matching(recipients_of(user))
         locked = people.lock_for_update()
         Person.objects.filter(pk__in=locked).exclude(hidden=hidden).update(
             hidden=hidden

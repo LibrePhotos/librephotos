@@ -27,6 +27,7 @@ from api.faces.clustering_gate import (
     newer_clustering_recorded,
     record_clustering,
 )
+from api.faces.name_matching import request_after_training
 from api.faces.people import delete_people, lock_faces, referencing
 from api.jobs.queue import enqueue_followup
 from api.lazy_import import LazyModule
@@ -806,7 +807,9 @@ def train_faces(user: User, job_id: uuid.UUID | str) -> bool:
         return False
     lrj.update_progress(current=1, target=2)
     try:
-        return train_and_predict(user, lrj)
+        trained = train_and_predict(user, lrj)
+        request_after_training(user)
+        return trained
     except JobCancelledError:
         logger.info("Face training job %s was cancelled", lrj.job_id)
         return False

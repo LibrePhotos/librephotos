@@ -79,6 +79,8 @@ from api.views import (
     media,
     memories,
     movies,
+    name_shares,
+    name_suggestions,
     own_computer,
     parallel_workers,
     password_reset,
@@ -389,6 +391,9 @@ router.register(
     basename="library_shares",
 )
 router.register(
+    r"api/name-shares", name_shares.NameShareViewSet, basename="name_shares"
+)
+router.register(
     r"api/photos/shared/fromme",
     sharing.SharedFromMePhotoSuperSimpleListViewSet,
     basename="shared_from_me_photo",
@@ -537,6 +542,19 @@ urlpatterns = [
     ),
     # Before the router: its faces prefix would otherwise be tried first.
     path("api/faces/review-count/", faces.FacesReviewCountView.as_view()),
+    path("api/faces/name-suggestions/", name_suggestions.NameSuggestionsView.as_view()),
+    path(
+        "api/faces/name-suggestions/<int:source_id>/accept/",
+        name_suggestions.AcceptNameView.as_view(),
+    ),
+    path(
+        "api/faces/name-suggestions/<int:source_id>/reject/",
+        name_suggestions.RejectNameView.as_view(),
+    ),
+    path(
+        "api/faces/name-suggestions/<int:source_id>/restore/",
+        name_suggestions.RestoreNameView.as_view(),
+    ),
     re_path(r"^", include(router.urls)),
     # Health probes - unauthenticated, and under /api/ because the proxy only
     # forwards ^/(api|media)/ to the backend. Must stay ahead of the
