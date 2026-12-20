@@ -2,7 +2,7 @@ import type { NameShare } from "@librephotos/api-client";
 import { Button, Group, Stack, Text } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { IconFaceId } from "@tabler/icons-react";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useFetchUserListQuery } from "../../api_client/user/hooks";
 import { ErrorState } from "../common/ErrorState";
@@ -36,8 +36,9 @@ function NameChips({ share }: Readonly<{ share: NameShare }>) {
   );
 }
 
-function RecipientRow({ share, onChange }: Readonly<{ share: NameShare; onChange: () => void }>) {
+function RecipientRow({ share }: Readonly<{ share: NameShare }>) {
   const { t } = useTranslation();
+  const [changing, change] = useDisclosure(false);
   return (
     <Group justify="space-between" wrap="nowrap" gap="xs">
       <Group gap="sm" wrap="nowrap" miw={0}>
@@ -54,10 +55,11 @@ function RecipientRow({ share, onChange }: Readonly<{ share: NameShare; onChange
         variant="default"
         flex="none"
         aria-label={t("nameSharing.changeFor", { name: firstName(share.recipient) })}
-        onClick={onChange}
+        onClick={change.open}
       >
         {t("nameSharing.change")}
       </Button>
+      <ChangeNamesModal opened={changing} onClose={change.close} share={share} />
     </Group>
   );
 }
@@ -84,9 +86,6 @@ export function YourNamesSection() {
   const { data: users = [] } = useFetchUserListQuery();
   const failure = useListFailure(query);
   const [shareOpened, shareDialog] = useDisclosure(false);
-  const [changed, setChanged] = useState<number | null>(null);
-  const [changeOpened, changeDialog] = useDisclosure(false);
-  const changedShare = given.find(share => share.id === changed);
   const sharedWith = new Set(given.map(share => share.recipient.id));
   const others = users.filter(user => user.id !== selfId);
   const candidates = others.filter(user => !sharedWith.has(user.id));
@@ -110,20 +109,12 @@ export function YourNamesSection() {
           <Stack gap="sm">
             {failure && <ErrorState failure={failure} compact />}
             {given.map(share => (
-              <RecipientRow
-                key={share.id}
-                share={share}
-                onChange={() => {
-                  setChanged(share.id);
-                  changeDialog.open();
-                }}
-              />
+              <RecipientRow key={share.id} share={share} />
             ))}
           </Stack>
         ) : null}
       </SharingRow>
       <ShareNamesModal opened={shareOpened} onClose={shareDialog.close} users={candidates} />
-      {changedShare && <ChangeNamesModal opened={changeOpened} onClose={changeDialog.close} share={changedShare} />}
     </>
   );
 }

@@ -21,7 +21,7 @@ type Props = Readonly<{
 
 export function NewGroupForm({ people, existingNames, onCreated, onBack }: Props) {
   const { t } = useTranslation();
-  const create = useCreatePersonGroupMutation({ reportsErrors: true });
+  const create = useCreatePersonGroupMutation({ reportsErrors: true, announced: false });
   const nameInput = useFocusOnMount<HTMLInputElement>(true, nothingMore);
   const initialValues: { name: string; personIds: string[] } = { name: "", personIds: [] };
   const form = useForm({

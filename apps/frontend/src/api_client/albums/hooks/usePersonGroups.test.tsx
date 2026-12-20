@@ -98,11 +98,13 @@ describe("person group mutations", () => {
 
   it("creates a group with its people, whose lists hold the groups too", async () => {
     stubs.createPersonGroup.mockResolvedValue({ id: 5, name: "Club", person_count: 2 });
-    const calls = await run(useCreatePersonGroupMutation, mutation =>
-      mutation.mutateAsync({ name: "Club", personIds: [7, 8] })
+    const calls = await run(
+      () => useCreatePersonGroupMutation({ announced: false }),
+      mutation => mutation.mutateAsync({ name: "Club", personIds: [7, 8] })
     );
 
     expect(stubs.createPersonGroup).toHaveBeenCalledWith(expect.anything(), "Club", [7, 8]);
+    expect(stubs.createPersonGroupToast).not.toHaveBeenCalled();
     expect(calls).toEqual([{ queryKey: albumKeys.peopleAlbums() }]);
   });
 

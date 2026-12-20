@@ -281,6 +281,23 @@ describe("the Names row on the Sharing page (#632)", () => {
     expect(defined(stubs.remove.mock.calls[0])[0]).toEqual({ shareId: 7, side: "owner", name: "Ben" });
   });
 
+  it("returns the focus to Change when its dialog closes, also the first time", async () => {
+    await render(<YourNamesSection />, { shares: [share()], users: [ME, BEN], groups: [FAMILY] });
+    const change = defined(named("Change: Ben"));
+    change.focus();
+    await click("Change: Ben");
+    expect(document.activeElement).not.toBe(change);
+
+    await act(async () => {
+      defined(document.querySelector("[role=dialog]")).dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+      );
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+    expect(document.querySelector("[role=dialog]")).toBeNull();
+    expect(document.activeElement).toBe(change);
+  });
+
   it("says so when the shared groups are all gone", async () => {
     await render(<YourNamesSection />, { shares: [share({ groups: [] })], users: [ME, BEN] });
 
