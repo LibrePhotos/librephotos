@@ -69,6 +69,8 @@ vi.mock("../../../components/gallery/GalleryLinkCard", () => ({ GalleryLinkCard:
 vi.mock("../../../components/libraryShare/LibrariesSharedWithYouSection", () => ({
   LibrariesSharedWithYouSection: () => null,
 }));
+vi.mock("../../../components/nameShare/YourNamesSection", () => ({ YourNamesSection: () => null }));
+vi.mock("../../../components/nameShare/NamesFromOthersSection", () => ({ NamesFromOthersSection: () => null }));
 vi.mock("../../../components/sharing/useShowsSharing", () => ({ useShowsSharing: () => stubs.showsSharing }));
 vi.mock("../../../api_client/user/hooks", () => ({
   useFetchUserListQuery: () => answer(stubs.users),
