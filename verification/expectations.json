@@ -11299,6 +11299,47 @@
       "mutation": "after Confirm or Not in the lightbox, the next face it shows may be one whose answer is still on its way"
     },
     {
+      "spec": "web-ui/SharedNameAnswers.tla",
+      "config": "web-ui/SharedNameAnswers.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/SharedNameAnswers.tla",
+      "config": "web-ui/SharedNameAnswersNoAsk.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NamesOldOnlyWhenTold"
+      },
+      "mutation": "Yes on a name the user already has sends the faces to that person without asking whether it is the same one"
+    },
+    {
+      "spec": "web-ui/SharedNameAnswers.tla",
+      "config": "web-ui/SharedNameAnswersNoLine.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AsksOnlyAboutOthers"
+      },
+      "mutation": "The answers about one name go out side by side: the second Yes reaches the server before the first answer, is refused because the name is now taken, and asks about the person the first one made"
+    },
+    {
+      "spec": "web-ui/SharedNameAnswers.tla",
+      "config": "web-ui/SharedNameAnswersPersonAtClick.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AsksOnlyAboutOthers"
+      },
+      "mutation": "An answer takes the person as known at the click instead of when its turn comes, so a second Yes clicked before the first answer is refused and asks"
+    },
+    {
+      "spec": "web-ui/SharedNameAnswers.tla",
+      "config": "web-ui/SharedNameAnswersAskUnderway.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AsksOnlyAboutOthers"
+      },
+      "mutation": "Yes asks whenever the list says the name is taken, also when the list was refreshed while the first Yes was still on its way"
+    },
+    {
       "spec": "web-ui/ListSelection.tla",
       "config": "web-ui/ListSelection.cfg",
       "expect": "ok"
