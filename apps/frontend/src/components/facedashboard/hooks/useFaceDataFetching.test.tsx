@@ -46,6 +46,7 @@ const INFERRED_PARAMS: IncompletePersonFaceListRequest = {
   method: "clustering",
   orderBy: "confidence",
   minConfidence: 0,
+  sharedNames: true,
 };
 const INFERRED_KEY = faceKeys.incompleteList(INFERRED_PARAMS);
 
@@ -320,7 +321,7 @@ describe("useFaceDataFetching", () => {
 
       expect(lists?.inferred.map(group => group.id)).toEqual([SHARED_ID, PERSON_ID]);
       expect(stubs.fetchFaces).toHaveBeenCalledWith(
-        expect.objectContaining({ suggestedName: SHARED_ID, inferred: true, minConfidence: 0, method: "clustering" })
+        expect.objectContaining({ suggestedName: SHARED_ID, sharedNames: true, inferred: true, minConfidence: 0 })
       );
       const cached = queryClient.getQueryData<CompletePersonFaceList>(SHARED_KEY);
       expect(cached?.[0]?.faces.map(face => face.isTemp)).toEqual([undefined, undefined, undefined]);
@@ -328,6 +329,9 @@ describe("useFaceDataFetching", () => {
 
     it("leaves them out when the page shows one person", async () => {
       await render([], "name", PERSON_ID);
+
+      const suggested = stubs.incomplete.mock.calls.findLast(([request]) => request.inferred);
+      expect(suggested?.[0].sharedNames).toBe(false);
 
       expect(lists?.inferred.map(group => group.id)).toEqual([PERSON_ID]);
       expect(stubs.sharedNames).toHaveBeenLastCalledWith({ method: "clustering", minConfidence: 0 }, false);

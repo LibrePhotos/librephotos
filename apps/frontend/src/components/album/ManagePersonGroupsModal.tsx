@@ -118,7 +118,7 @@ function GroupList({ onClose, onDelete }: ListProps) {
         submitLabel={t("persongroups.add")}
         submitIcon={<IconPlus size={ICON_SIZE.inline} />}
         pending={create.isPending}
-        onSubmit={name => create.mutateAsync(name)}
+        onSubmit={name => create.mutateAsync({ name })}
         autoFocus={groups.length === 0}
       />
       <Text size="xs" c="dimmed">

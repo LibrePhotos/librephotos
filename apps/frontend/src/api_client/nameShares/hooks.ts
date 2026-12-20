@@ -4,10 +4,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { notification } from "../../service/notifications";
 import { apiClient } from "../api";
 
-export const useNameSharesQuery = () =>
+export const useNameSharesQuery = (enabled = true) =>
   useQuery({
     queryKey: nameShareKeys.list(),
     queryFn: () => endpoints.fetchNameShares(apiClient),
+    enabled,
   });
 
 type CreateParams = Readonly<{ recipientId: number; recipientName: string; choice: NameShareChoice }>;

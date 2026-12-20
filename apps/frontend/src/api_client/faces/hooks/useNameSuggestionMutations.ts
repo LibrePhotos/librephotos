@@ -13,7 +13,7 @@ type SuggestedFaces = Readonly<{ suggestionId: number; name: string; faceIds: re
 
 type RejectSharedName = SuggestedFaces & Readonly<{ view: NameSuggestionListRequest }>;
 
-type AcceptSharedName = RejectSharedName & Readonly<{ newName?: string; personId?: number }>;
+type AcceptSharedName = RejectSharedName & Readonly<{ newName?: string; personId?: number; onUndone?: () => void }>;
 
 const viewOf = ({ method, minConfidence }: NameSuggestionListRequest) => ({ analysisMethod: method, minConfidence });
 
@@ -38,15 +38,19 @@ function reportAnswerFailure(queryClient: QueryClient, error: unknown, { name, f
 export const useAcceptSharedNameMutation = () => {
   const queryClient = useQueryClient();
   const { mutateAsync: restoreLabels } = useRestoreFaceLabelsMutation();
-  const undoOf = ({ previous, person }: AcceptedNameSuggestion) =>
-    previous.length > 0 ? () => restoreLabels({ previous, labelledAs: person.id }) : undefined;
+  const undoOf = ({ previous, person }: AcceptedNameSuggestion, onUndone?: () => void) =>
+    previous.length > 0 ? () => restoreLabels({ previous, labelledAs: person.id }).then(() => onUndone?.()) : undefined;
   return useMutation({
-    mutationFn: ({ suggestionId, faceIds, newName, personId, view }: AcceptSharedName) =>
-      endpoints.acceptNameSuggestion(apiClient, suggestionId, { faceIds, name: newName, personId, ...viewOf(view) }),
-    onSuccess: (data, { faceIds }) => {
+    mutationFn: ({ suggestionId, name, faceIds, newName, personId, view }: AcceptSharedName) =>
+      endpoints.acceptNameSuggestion(apiClient, suggestionId, {
+        faceIds,
+        ...(personId === undefined ? { name: newName ?? name } : { personId }),
+        ...viewOf(view),
+      }),
+    onSuccess: (data, { faceIds, onUndone }) => {
       const asked = new Set(faceIds);
       const twins = data.face_ids.filter(id => !asked.has(id)).length;
-      notification.addFacesToPerson(data.person.name, data.face_ids.length - twins, undoOf(data), twins);
+      notification.addFacesToPerson(data.person.name, data.face_ids.length - twins, undoOf(data, onUndone), twins);
       recordRecentlyTaggedPerson(data.person.id);
       applyFaceEdits(queryClient, [...faceIds, ...data.face_ids]);
     },

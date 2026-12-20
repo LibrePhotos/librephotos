@@ -487,7 +487,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
       } catch {
         parsedBody = undefined;
       }
-      if (response.status === 500) config.onServerError?.(endpoint, response.clone());
+      if (response.status === 500) config.onServerError?.(endpoint, response.clone(), options.method ?? "GET");
       if (response.status === 401 && !(await ownedByAnotherSession(session))) {
         if (config.onUnauthorized) {
           await config.onUnauthorized(endpoint, response.clone(), session);

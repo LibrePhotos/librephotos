@@ -11,15 +11,20 @@ export const useFetchPersonGroupsQuery = () =>
     queryFn: () => endpoints.fetchPersonGroups(apiClient),
   });
 
+type CreatePersonGroupParams = { name: string; personIds?: readonly number[] };
+
 /** Create a group; answers it, so a caller can put a person in it right away. */
 export const useCreatePersonGroupMutation = (options: MutationErrorOptions = {}) => {
   const queryClient = useQueryClient();
   return useMutation({
     meta: mutationErrorMeta(options),
-    mutationFn: (name: string) => endpoints.createPersonGroup(apiClient, name),
-    onSuccess: ({ name }) => {
+    mutationFn: ({ name, personIds }: CreatePersonGroupParams) =>
+      endpoints.createPersonGroup(apiClient, name, personIds),
+    onSuccess: ({ name }, { personIds }) => {
       notification.createPersonGroup(name);
-      return queryClient.invalidateQueries({ queryKey: albumKeys.personGroups() });
+      return queryClient.invalidateQueries({
+        queryKey: personIds ? albumKeys.peopleAlbums() : albumKeys.personGroups(),
+      });
     },
   });
 };

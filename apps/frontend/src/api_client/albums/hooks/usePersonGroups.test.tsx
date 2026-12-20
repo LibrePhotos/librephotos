@@ -89,11 +89,21 @@ async function run<T>(useHook: () => T, action: (value: T) => Promise<unknown>) 
 describe("person group mutations", () => {
   it("creates a group, says so and refreshes the group list", async () => {
     stubs.createPersonGroup.mockResolvedValue({ id: 5, name: "Club", person_count: 0 });
-    const calls = await run(useCreatePersonGroupMutation, mutation => mutation.mutateAsync("Club"));
+    const calls = await run(useCreatePersonGroupMutation, mutation => mutation.mutateAsync({ name: "Club" }));
 
-    expect(stubs.createPersonGroup).toHaveBeenCalledWith(expect.anything(), "Club");
+    expect(stubs.createPersonGroup).toHaveBeenCalledWith(expect.anything(), "Club", undefined);
     expect(stubs.createPersonGroupToast).toHaveBeenCalledWith("Club");
     expect(calls).toEqual([{ queryKey: albumKeys.personGroups() }]);
+  });
+
+  it("creates a group with its people, whose lists hold the groups too", async () => {
+    stubs.createPersonGroup.mockResolvedValue({ id: 5, name: "Club", person_count: 2 });
+    const calls = await run(useCreatePersonGroupMutation, mutation =>
+      mutation.mutateAsync({ name: "Club", personIds: [7, 8] })
+    );
+
+    expect(stubs.createPersonGroup).toHaveBeenCalledWith(expect.anything(), "Club", [7, 8]);
+    expect(calls).toEqual([{ queryKey: albumKeys.peopleAlbums() }]);
   });
 
   it("renames a group", async () => {

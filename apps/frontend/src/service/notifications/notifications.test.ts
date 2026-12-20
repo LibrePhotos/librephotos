@@ -104,7 +104,7 @@ describe("notifications", () => {
     afterEach(() => logged.mockClear());
 
     it("name the action that failed, and keep the endpoint and GitHub out of the toast", () => {
-      notification.serverError("/photosedit/favorite/");
+      notification.serverError("/photosedit/favorite/", "POST");
 
       expect(lastShown()).toMatchObject({
         color: "red",
@@ -115,10 +115,21 @@ describe("notifications", () => {
     });
 
     it("say something went wrong where the endpoint names no action", () => {
-      notification.serverError("/photos/?page=2");
+      notification.serverError("/photos/?page=2", "GET");
 
       expect(lastShown().title).toBe("Something went wrong");
       expect(String(lastShown().message)).not.toMatch(/photos\/|GitHub/);
+    });
+
+    it("stay quiet about a list that says itself what went wrong, but not about a change to it", () => {
+      const before = showNotification.mock.calls.length;
+      notification.serverError("/faces/name-suggestions/?min_confidence=0.7", "GET");
+      notification.serverError("/name-shares/", "GET");
+      expect(showNotification.mock.calls.length).toBe(before);
+      expect(logged).toHaveBeenCalledTimes(2);
+
+      notification.serverError("/name-shares/", "POST");
+      expect(showNotification.mock.calls.length).toBe(before + 1);
     });
 
     it("log a response that did not match its schema, and toast it once in plain words", () => {

@@ -114,6 +114,25 @@ describe("face reads", () => {
     expect(defined(requests[0]).url).toBe(`${API}/faces/incomplete/?inferred=false&order_by=date`);
   });
 
+  it("asks the server to keep the names others share apart only when told to", async () => {
+    const people = fakeServer(incomplete);
+    await endpoints.fetchIncompleteFaces(people.client, { inferred: true, sharedNames: true });
+    await endpoints.fetchIncompleteFaces(people.client, { inferred: true, sharedNames: false });
+    const faces = fakeServer({ count: 0, next: null, previous: null, results: [] });
+    await endpoints.fetchFaces(faces.client, { person: 3, inferred: true, sharedNames: true });
+    const count = fakeServer({ suggested: 28 });
+    await endpoints.fetchFacesReviewCount(count.client, {
+      analysisMethod: "clustering",
+      minConfidence: 0.7,
+      sharedNames: true,
+    });
+
+    const asked = [...people.requests, ...faces.requests, ...count.requests].map(({ url }) =>
+      new URL(url).searchParams.get("shared_names")
+    );
+    expect(asked).toEqual(["true", null, "true", "true"]);
+  });
+
   it("reads the face cluster chart", async () => {
     const { client, requests } = fakeServer({
       status: true,

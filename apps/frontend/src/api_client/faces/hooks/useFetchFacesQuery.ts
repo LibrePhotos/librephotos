@@ -15,6 +15,7 @@ export const fetchFaces = async (params: PersonFaceListRequest): Promise<PersonF
     minConfidence: params.minConfidence || undefined,
     deleted: params.deleted,
     suggestedName: params.suggestedName,
+    sharedNames: params.sharedNames,
   });
   return page.results;
 };

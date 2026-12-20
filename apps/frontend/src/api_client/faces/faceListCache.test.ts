@@ -4,8 +4,10 @@ import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyFaceEdits,
+  areFaceListsSettling,
   fetchIncompletePeople,
   mergeLoadedFaces,
+  subscribeToFaceListsSettling,
   withoutFaces,
   withPlaceholders,
 } from "./faceListCache";
@@ -147,6 +149,21 @@ describe("applyFaceEdits", () => {
     expect(stubs.fetchIncompleteFaces).toHaveBeenCalledTimes(1);
     expect(cached()).toBe(afterEdits);
     expect(cached()?.[0]?.faces[0]?.id).toBe(1004);
+  });
+
+  it("settle once the lists were asked for again", async () => {
+    const changes = vi.fn<() => void>();
+    const stop = subscribeToFaceListsSettling(client, changes);
+
+    applyFaceEdits(client, [1001]);
+    expect(areFaceListsSettling(client)).toBe(true);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(areFaceListsSettling(client)).toBe(false);
+    expect(changes).toHaveBeenCalledTimes(2);
+
+    stop();
+    applyFaceEdits(client, [1002]);
+    expect(changes).toHaveBeenCalledTimes(2);
   });
 
   it("drops a refresh that a newer edit overtook", async () => {

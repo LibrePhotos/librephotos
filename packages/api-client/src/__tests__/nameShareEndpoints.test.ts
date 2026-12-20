@@ -76,8 +76,8 @@ describe("suggested names", () => {
 
   it("answers yes to some faces, to all, under another name or as someone I have", async () => {
     const { client, requests } = fakeServer({ person: { id: 12, name: "Gerda" }, face_ids: [7, 8], previous: [] });
-    const accepted = await endpoints.acceptNameSuggestion(client, 41, { faceIds: [7, 8] });
-    await endpoints.acceptNameSuggestion(client, 41);
+    const accepted = await endpoints.acceptNameSuggestion(client, 41, { faceIds: [7, 8], name: "Gerda" });
+    await endpoints.acceptNameSuggestion(client, 41, { name: "Gerda" });
     await endpoints.acceptNameSuggestion(client, 41, { name: "Oma" });
     await endpoints.acceptNameSuggestion(client, 41, {
       faceIds: [7],
@@ -88,8 +88,8 @@ describe("suggested names", () => {
     expect(accepted.person.name).toBe("Gerda");
     expect(defined(requests[0])).toMatchObject({ url: `${API}/faces/name-suggestions/41/accept/`, method: "POST" });
     expect(requests.map(request => request.body)).toEqual([
-      { face_ids: [7, 8] },
-      {},
+      { face_ids: [7, 8], name: "Gerda" },
+      { name: "Gerda" },
       { name: "Oma" },
       { face_ids: [7], person_id: 9, analysis_method: "classification", min_confidence: 0.5 },
     ]);

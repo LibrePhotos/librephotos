@@ -1018,8 +1018,12 @@ export async function fetchPersonGroups(client: ApiClient): Promise<S.PersonGrou
 }
 
 /** Create a group (ApiError 400 `unique` when the user has one of that name in any case). */
-export async function createPersonGroup(client: ApiClient, name: string): Promise<S.PersonGroup> {
-  const res = await client.post<unknown>("/person-groups/", { name });
+export async function createPersonGroup(
+  client: ApiClient,
+  name: string,
+  personIds?: readonly number[]
+): Promise<S.PersonGroup> {
+  const res = await client.post<unknown>("/person-groups/", { name, person_ids: personIds });
   return parseResponse(S.PersonGroup, res, "create person group");
 }
 
@@ -2312,6 +2316,7 @@ export type FaceListParams = {
   /** The person's deleted faces instead (#127); the method and threshold do not apply. */
   deleted?: boolean;
   suggestedName?: number;
+  sharedNames?: boolean;
 };
 
 export async function fetchFaces(client: ApiClient, params: FaceListParams = {}): Promise<S.PersonFaceListResponse> {
@@ -2324,6 +2329,7 @@ export async function fetchFaces(client: ApiClient, params: FaceListParams = {})
     analysis_method: params.analysisMethod,
     min_confidence: params.minConfidence,
     deleted: params.deleted || undefined,
+    shared_names: params.sharedNames || undefined,
   });
   const res = await client.get<unknown>(`/faces/${query}`);
   return parseResponse(S.PersonFaceListResponse, res, "faces");
@@ -2345,6 +2351,7 @@ export async function fetchIncompleteFaces(
     deleted?: boolean;
     /** Only the people in this group of the user's (#1126); "Unknown - Other" still comes last. */
     group?: number;
+    sharedNames?: boolean;
   } = {}
 ): Promise<S.IncompleteFacesResponse> {
   const query = buildQuery({
@@ -2354,6 +2361,7 @@ export async function fetchIncompleteFaces(
     min_confidence: params.minConfidence,
     deleted: params.deleted || undefined,
     group: params.group,
+    shared_names: params.sharedNames || undefined,
   });
   const res = await client.get<unknown>(`/faces/incomplete/${query}`);
   return parseResponse(S.IncompleteFacesResponse, res, "incomplete faces");
@@ -2365,12 +2373,13 @@ export async function fetchIncompleteFaces(
  */
 export async function fetchFacesReviewCount(
   client: ApiClient,
-  params: { analysisMethod: S.FaceAnalysisMethod; minConfidence: number; group?: number }
+  params: { analysisMethod: S.FaceAnalysisMethod; minConfidence: number; group?: number; sharedNames?: boolean }
 ): Promise<S.FacesReviewCountResponse> {
   const query = buildQuery({
     analysis_method: params.analysisMethod,
     min_confidence: params.minConfidence,
     group: params.group,
+    shared_names: params.sharedNames || undefined,
   });
   const res = await client.get<unknown>(`/faces/review-count/${query}`);
   return parseResponse(S.FacesReviewCountResponse, res, "faces review count");
@@ -2388,17 +2397,16 @@ export async function fetchNameSuggestions(
 }
 
 export type RejectNameSuggestion = NameSuggestionView & Readonly<{ faceIds?: readonly number[] }>;
-export type AcceptNameSuggestion = RejectNameSuggestion & Readonly<{ name?: string; personId?: number }>;
+export type AcceptNameSuggestion = RejectNameSuggestion & Readonly<{ name: string } | { personId: number }>;
 
 export async function acceptNameSuggestion(
   client: ApiClient,
   suggestionId: number,
-  { faceIds, name, personId, analysisMethod, minConfidence }: AcceptNameSuggestion = {}
+  { faceIds, analysisMethod, minConfidence, ...answer }: AcceptNameSuggestion
 ): Promise<S.AcceptedNameSuggestion> {
   const res = await client.post<unknown>(`/faces/name-suggestions/${suggestionId}/accept/`, {
     face_ids: faceIds,
-    name,
-    person_id: personId,
+    ...("personId" in answer ? { person_id: answer.personId } : { name: answer.name }),
     analysis_method: analysisMethod,
     min_confidence: minConfidence,
   });

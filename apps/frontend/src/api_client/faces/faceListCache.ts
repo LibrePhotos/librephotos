@@ -64,6 +64,7 @@ export function fetchIncompletePeople(request: IncompletePersonFaceListRequest):
         minConfidence: request.minConfidence || undefined,
         deleted: request.deleted,
         group: request.group,
+        sharedNames: request.sharedNames,
       }),
   });
 }
@@ -151,6 +152,8 @@ type EditState = {
   /** Counts the edits: a refresh that an edit overtook drops its answer, the next one follows. */
   generation: number;
   scheduleRefresh: () => void;
+  settling: boolean;
+  listeners: Set<() => void>;
 };
 
 const editStates = new WeakMap<QueryClient, EditState>();
@@ -160,6 +163,8 @@ function editStateOf(queryClient: QueryClient): EditState {
   if (!state) {
     const created: EditState = {
       generation: 0,
+      settling: false,
+      listeners: new Set(),
       scheduleRefresh: coalesce(() => void refreshAfterEdits(queryClient, created), {
         waitMs: REFRESH_WAIT_MS,
         maxWaitMs: REFRESH_MAX_WAIT_MS,
@@ -169,6 +174,20 @@ function editStateOf(queryClient: QueryClient): EditState {
     state = created;
   }
   return state;
+}
+
+function settle(state: EditState, settling: boolean) {
+  if (state.settling === settling) return;
+  state.settling = settling;
+  state.listeners.forEach(listener => listener());
+}
+
+export const areFaceListsSettling = (queryClient: QueryClient): boolean => editStateOf(queryClient).settling;
+
+export function subscribeToFaceListsSettling(queryClient: QueryClient, listener: () => void): () => void {
+  const { listeners } = editStateOf(queryClient);
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
 /** The face dashboard's people lists in the cache (not the raw lists the mobile hooks keep). */
@@ -212,6 +231,7 @@ async function refreshAfterEdits(queryClient: QueryClient, state: EditState): Pr
       }
     })
   );
+  if (state.generation === generation) settle(state, false);
 }
 
 /**
@@ -236,5 +256,6 @@ export function applyFaceEdits(queryClient: QueryClient, faceIds: readonly numbe
     // The pages cached for those people start at other faces now
     void queryClient.invalidateQueries({ queryKey: faceKeys.personFaces(), refetchType: "none" });
   }
+  settle(state, true);
   state.scheduleRefresh();
 }

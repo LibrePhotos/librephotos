@@ -320,6 +320,7 @@ export type PersonFaceListRequest = {
   /** The person's deleted faces (#127). */
   deleted?: boolean;
   suggestedName?: number;
+  sharedNames?: boolean;
 };
 
 export type NameSuggestionListRequest = Pick<PersonFaceListRequest, "method" | "minConfidence">;
@@ -334,6 +335,7 @@ export type IncompletePersonFaceListRequest = {
   deleted?: boolean;
   /** Only the people in this group (#1126). */
   group?: number;
+  sharedNames?: boolean;
 };
 
 const faceRoot = ["faces"] as const;

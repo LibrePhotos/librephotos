@@ -1,4 +1,5 @@
 import { Button, List, Stack, Title } from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -11,9 +12,19 @@ import { isUnknownGroup } from "./facesTab";
 import type { FacesTab } from "./facesTab";
 import { isSharedName } from "./sharedNameGroups";
 
+export type NamesFromOthers = "loading" | "waiting" | "none";
+
 export function useNamingGuide() {
   const [read, setRead] = useStoredState(STORAGE_KEYS.facesGuideRead, z.boolean(), false);
-  return { shown: !read, show: () => setRead(() => false), hide: () => setRead(() => true) };
+  const [asked, { open: ask, close: leave }] = useDisclosure(false);
+  return {
+    shownBeside: (names: NamesFromOthers) => asked || (!read && names === "none"),
+    show: ask,
+    hide: () => {
+      leave();
+      setRead(() => true);
+    },
+  };
 }
 
 type Props = Readonly<{ activeTab: FacesTab; lists: FacesTabLists; onClose: () => void }>;

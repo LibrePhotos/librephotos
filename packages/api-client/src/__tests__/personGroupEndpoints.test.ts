@@ -24,6 +24,12 @@ describe("person groups", () => {
     expect(requests.map(request => request.url)).toEqual([`${API}/person-groups/`, `${API}/person-groups/?page=2`]);
   });
 
+  it("creates a group with its people in one request", async () => {
+    const create = fakeServer({ id: 3, name: "Family", person_count: 2 });
+    expect((await endpoints.createPersonGroup(create.client, "Family", [7, 8])).person_count).toBe(2);
+    expect(defined(create.requests[0]).body).toEqual({ name: "Family", person_ids: [7, 8] });
+  });
+
   it("creates, renames and deletes a group", async () => {
     const create = fakeServer({ id: 3, name: "Family", person_count: 0 });
     expect((await endpoints.createPersonGroup(create.client, "Family")).id).toBe(3);
