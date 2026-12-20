@@ -90,7 +90,7 @@ La classification associe les visages inconnus aux personnes déjà connues. Con
 
 Les limites sont strictes, car un inconnu avec un mauvais nom est pire qu’une suggestion manquante. Dans un test avec des photos publiques, environ 99 % des visages ont reçu le bon nom et environ 1 inconnu sur 2 000 un mauvais. Des parents qui se ressemblent et de jeunes enfants peuvent être confondus plus souvent : rien ne reçoit donc de nom sans votre **Oui**.
 
-Les nouveaux noms arrivent après le prochain **Trouver plus de photos de ces personnes** chez l’un de vous deux.
+Un nouveau nom arrive environ une minute après avoir été donné, et les nouvelles photos sont comparées dès que leurs visages sont trouvés. **Trouver plus de photos de ces personnes** n’est nécessaire dans aucun des deux cas.
 
 ## Versions précédentes {#earlier-versions}
 

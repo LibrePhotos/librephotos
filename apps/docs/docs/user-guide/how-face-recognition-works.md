@@ -90,7 +90,7 @@ Classification matches unknown faces against already known persons. Unlike clust
 
 The limits are strict, because a stranger with a wrong name is worse than a missing suggestion. In a test with public photos, about 99 % of the faces got the right name and about 1 in 2,000 strangers got a wrong one. Relatives who look alike and small children can be mixed up more often, so nothing gets a name without your **Yes**.
 
-New names arrive after the next **Find more photos of these people** of either of you.
+A new name arrives about a minute after it was given, and new photos are compared as soon as their faces are found. Neither needs **Find more photos of these people**.
 
 ## Earlier versions {#earlier-versions}
 

@@ -90,7 +90,7 @@ Die Klassifizierung ordnet unbekannte Gesichter schon bekannten Personen zu. And
 
 Die Grenzen sind streng, denn ein Fremder mit falschem Namen ist schlimmer als ein fehlender Vorschlag. In einem Test mit öffentlichen Fotos bekamen etwa 99 % der Gesichter den richtigen Namen und etwa 1 von 2.000 Fremden einen falschen. Verwandte, die sich ähnlich sehen, und kleine Kinder können häufiger verwechselt werden. Deshalb bekommt nichts einen Namen ohne dein **Ja**.
 
-Neue Namen kommen nach dem nächsten **Weitere Fotos dieser Personen finden** bei einem von euch beiden an.
+Ein neuer Name kommt etwa eine Minute, nachdem er vergeben wurde, an, und neue Fotos werden verglichen, sobald ihre Gesichter gefunden sind. Für beides ist **Weitere Fotos dieser Personen finden** nicht nötig.
 
 ## Frühere Versionen {#earlier-versions}
 
