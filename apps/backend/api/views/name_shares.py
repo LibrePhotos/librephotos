@@ -99,7 +99,7 @@ class NameShareViewSet(
             raise NotFound(NOT_FOUND)
         try:
             return self.get_queryset().get(pk=pk)
-        except NameShare.DoesNotExist, ValueError, TypeError:
+        except NameShare.DoesNotExist, ValueError, TypeError, OverflowError:
             raise NotFound(NOT_FOUND)
 
     @extend_schema(request=CreateNameShareRequest, responses={201: NameShareSerializer})

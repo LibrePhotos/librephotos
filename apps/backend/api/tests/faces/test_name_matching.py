@@ -5,7 +5,7 @@ from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 
-from api.faces import name_matching
+from api.faces import name_matching, name_vectors
 from api.faces.name_matching import (
     match_shared_names,
     request_name_matching,
@@ -275,6 +275,34 @@ class NameMatchingScaleTest(NameMatchingCase):
             found = name_matching._groups_with_a_name(self.ben, known)
 
         self.assertEqual({7: 4321}, found)
+
+    def test_a_person_is_the_mean_of_the_newest_faces(self):
+        with patch.object(name_vectors, "FACES_PER_PERSON", 3):
+            person = self.named(self.anna, "Gerda", axis(3), faces=4)
+            for _ in range(3):
+                self.face(self.anna, axis(0), person=person)
+            face = self.face(self.ben, axis(0))
+            self.face(self.ben, axis(3))
+
+            self.assertEqual({face.pk: person.pk}, self.match())
+
+    def test_at_most_so_many_names_are_compared_those_with_most_faces_first(self):
+        few = self.named(self.anna, "Few", axis(1))
+        many = self.named(self.anna, "Many", axis(0), faces=4)
+        faces = {
+            name.pk: self.face(self.ben, axis(n)) for n, name in enumerate((many, few))
+        }
+        with patch.object(name_matching, "MAX_COMPARED_NAMES", 1):
+            self.assertEqual({faces[many.pk].pk: many.pk}, self.match())
+
+    def test_a_group_of_faces_from_two_models_has_no_name(self):
+        self.named(self.anna, "Gerda", axis(0))
+        faces = self.unnamed_group(*[near(0, 0.45, other=n) for n in range(20, 26)])
+        self.assertEqual(6, len(self.match()))
+
+        Face.objects.filter(pk=faces[0].pk).update(encoded_by="buffalo_l")
+
+        self.assertEqual({}, self.match())
 
 
 def unit_rows(rows: np.ndarray) -> np.ndarray:

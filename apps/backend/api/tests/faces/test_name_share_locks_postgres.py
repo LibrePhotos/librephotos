@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from functools import partial
 from typing import Any
 from unittest.mock import patch
 
@@ -10,11 +11,18 @@ from api.faces import groups, merge, name_answers, name_matching
 from api.faces.groups import set_person_groups
 from api.faces.labels import PersonGoneError
 from api.faces.merge import merge_people
-from api.faces.name_answers import NotSuggestedError, reject_name
+from api.faces.name_answers import (
+    Answer,
+    NameTakenError,
+    NotSuggestedError,
+    accept_name,
+    reject_name,
+)
 from api.faces.name_matching import Match, SupersededError, request_name_matching
 from api.faces.people import delete_people
 from api.faces.shared_names import SuggestionView
 from api.models import (
+    Face,
     NameRejection,
     NameShare,
     NameSuggestion,
@@ -40,7 +48,12 @@ def answer_of(work: Callable[[], object]) -> Callable[[], object]:
     def run() -> object:
         try:
             return work()
-        except (NotSuggestedError, SupersededError, PersonGoneError) as error:
+        except (
+            NameTakenError,
+            NotSuggestedError,
+            PersonGoneError,
+            SupersededError,
+        ) as error:
             return type(error).__name__
 
     return run
@@ -77,6 +90,12 @@ class NameShareLocksPostgresTest(TransactionTestCase):
 
     def reject(self) -> object:
         return answer_of(lambda: reject_name(self.ben, self.gerda.pk, VIEW, None))()
+
+    def accept(self, name: str = "Gerda", face: Face | None = None) -> object:
+        yes = Answer(name, [(face or self.face).pk])
+        work = partial(accept_name, self.ben, self.gerda.pk, VIEW, yes)
+        answer = answer_of(work)()
+        return answer if isinstance(answer, str) else "accepted"
 
     def merge(self) -> object:
         return merge_people(self.anna, self.gerda, self.oma).moved
@@ -190,3 +209,40 @@ class NameShareLocksPostgresTest(TransactionTestCase):
         self.assertTrue(self.race.blocked)
         self.assertEqual({"holder", "waiter"}, self.race.finished)
         self.assertFalse(NameSuggestion.objects.exists())
+
+    def test_two_yes_at_once_make_one_person(self) -> None:
+        other = create_test_face(photo=create_test_photo(owner=self.ben))
+        create_test_name_suggestion(other, self.gerda)
+
+        with self.held_after(name_answers, "lock_account"):
+            self.race.run(self.accept, lambda: self.accept("GERDA", other))
+
+        self.assertTrue(self.race.blocked)
+        self.assertEqual("accepted", self.race.answers["holder"])
+        people = Person.objects.owned_by(self.ben).filter(name__iexact="gerda")
+        self.assertEqual(1, people.count())
+
+    def test_a_yes_and_a_no_at_once_keep_the_no_for_ones_own_person(self) -> None:
+        refused = create_test_face(photo=create_test_photo(owner=self.ben))
+        create_test_name_suggestion(refused, self.gerda)
+
+        def refuse() -> object:
+            return reject_name(self.ben, self.gerda.pk, VIEW, [refused.pk])
+
+        for hold, wait in ((self.accept, refuse), (refuse, self.accept)):
+            self.race = HeldRace()
+            with self.held_after(name_answers, "lock_names_for"):
+                self.race.run(hold, wait)
+
+            self.assertTrue(self.race.blocked)
+            person = Person.objects.owned_by(self.ben).get(name="Gerda")
+            self.assertEqual([person], list(refused.rejected_persons.all()))
+            NameRejection.objects.all().delete()
+            person.delete()
+
+    def test_a_yes_waits_for_a_merge_and_finds_the_person_gone(self) -> None:
+        with self.held_after(merge, "move_shared_name"):
+            self.race.run(self.merge, self.accept)
+
+        self.assertTrue(self.race.blocked)
+        self.assertEqual("NotSuggestedError", self.race.answers["waiter"])

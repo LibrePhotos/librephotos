@@ -2,6 +2,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from api.models import NameShare, PersonGroup, User
+from api.serializers.fields import MAX_ID
 from api.serializers.person_group import OwnedPersonGroupField
 from api.serializers.simple import SimpleUserSerializer
 
@@ -43,7 +44,7 @@ class NameShareSerializer(serializers.ModelSerializer):
 
 
 class CreateNameShareRequest(serializers.Serializer[None]):
-    recipient_id = serializers.IntegerField()
+    recipient_id = serializers.IntegerField(min_value=1, max_value=MAX_ID)
     everyone = serializers.BooleanField(default=False)
     group_ids = OwnedPersonGroupField(many=True, default=list)
 

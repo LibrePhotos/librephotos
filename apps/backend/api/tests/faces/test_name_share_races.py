@@ -73,6 +73,8 @@ class NameShareRaceTest(TransactionTestCase):
 
     def answer(self, action: str, **body: object) -> Any:
         url = f"{URL}{self.source_id}/{action}/"
+        if action == "accept":
+            body = {"name": "Gerda", **body}
         return self.client_ben.post(url, body, format="json")
 
     def match(self) -> None:
@@ -97,7 +99,7 @@ class NameShareRaceTest(TransactionTestCase):
         self.assertEqual(404, self.answer("accept").status_code)
 
     def test_a_yes_after_the_person_is_gone_is_the_usual_404(self) -> None:
-        with self.meanwhile(name_answers, "_shared_name", self.gerda.delete):
+        with self.meanwhile(name_answers, "_person_to_name", self.gerda.delete):
             response = self.answer("accept")
 
         self.assertEqual(404, response.status_code, response.content)
@@ -105,7 +107,7 @@ class NameShareRaceTest(TransactionTestCase):
             self.answer("reject").content, response.content, "a difference tells"
         )
         self.assertIsNone(self.person_of_face())
-        self.assertFalse(Person.objects.owned_by(self.ben).exists())
+        self.assertFalse(Face.objects.filter(person__cluster_owner=self.ben).exists())
 
     def test_a_name_given_meanwhile_is_kept(self) -> None:
         heinz = create_test_person(cluster_owner=self.ben, name="Heinz")

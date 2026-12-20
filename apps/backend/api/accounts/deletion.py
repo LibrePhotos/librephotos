@@ -32,6 +32,7 @@ from api.models import (
     Face,
     LibraryShare,
     LongRunningJob,
+    NameAcceptance,
     NameRejection,
     NameSuggestion,
     Person,
@@ -142,9 +143,9 @@ def _lock_library(user: User) -> None:
 
 
 def _forget_shared_names(user: User) -> None:
-    for rows in (NameSuggestion.objects.all(), NameRejection.objects.all()):
-        rows.named_by(user).delete()
-        rows.owned_by(user).delete()
+    for model in (NameSuggestion, NameRejection, NameAcceptance):
+        model.objects.all().named_by(user).delete()
+        model.objects.owned_by(user).delete()
 
 
 def _hand_over_unknown_cluster(user: User, deleted_user: User) -> None:

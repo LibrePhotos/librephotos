@@ -108,6 +108,34 @@ class NameRejection(models.Model):
         return f"NameRejection of face {self.face_id}"
 
 
+class NameAcceptanceQuerySet(OwnedQuerySet["NameAcceptance"]):
+    owner_lookup = "person__cluster_owner"
+
+    def named_by(self, owner: User) -> Self:
+        return self.filter(source_person__cluster_owner=owner)
+
+
+class NameAcceptance(models.Model):
+    source_person = models.ForeignKey(
+        Person, on_delete=models.CASCADE, related_name="accepted_as"
+    )
+    person = models.ForeignKey(
+        Person, on_delete=models.CASCADE, related_name="accepted_names"
+    )
+
+    objects = NameAcceptanceQuerySet.as_manager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source_person", "person"], name="name_acceptance_once"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"NameAcceptance of person {self.source_person_id}"
+
+
 class NameMatchingQuerySet(OwnedQuerySet["NameMatching"]):
     owner_lookup = "user"
 

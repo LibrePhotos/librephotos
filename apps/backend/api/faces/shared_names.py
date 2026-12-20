@@ -42,7 +42,12 @@ def live_suggestions(
     mine = NameSuggestion.objects.owned_by(user)
     if not NameShare.objects.received_by(user).exists():
         return mine.none()
-    suggested = shared_people(user).filter(pk__in=mine.values("source_person"))
+    labels = Person.objects.owned_by(user).exclude(kind=Person.KIND_USER)
+    suggested = (
+        shared_people(user)
+        .filter(pk__in=mine.values("source_person"))
+        .exclude(name__in=labels.values("name"))
+    )
     covered = set(suggested.values_list("pk", flat=True))
     if not covered:
         return mine.none()

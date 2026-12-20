@@ -24,6 +24,7 @@ from api.faces.name_answers import (
 )
 from api.faces.shared_names import SuggestionView, live_suggestions
 from api.models import Person, User
+from api.serializers.fields import MAX_ID
 from api.serializers.name_suggestion import (
     AcceptNameRequest,
     AcceptNameResponse,
@@ -39,8 +40,22 @@ def _view(data: dict[str, Any]) -> SuggestionView:
     return SuggestionView(data["analysis_method"], data["min_confidence"])
 
 
+def _name_or_person(data: dict[str, Any]) -> str | int:
+    target: str | int = data["person_id"] if "person_id" in data else data["name"]
+    return target
+
+
 def _no_such_name() -> NotFound:
     return NotFound("No such suggested name")
+
+
+class _AnswerView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def initial(self, request: Request, *args: Any, **kwargs: Any) -> None:
+        super().initial(request, *args, **kwargs)
+        if kwargs["source_id"] > MAX_ID:
+            raise _no_such_name()
 
 
 def _suggested_names(user: User, view: SuggestionView) -> list[dict[str, object]]:
@@ -77,9 +92,7 @@ class NameSuggestionsView(APIView):
         return Response(NameSuggestionListResponse({"results": rows}).data)
 
 
-class AcceptNameView(APIView):
-    permission_classes = (IsAuthenticated,)
-
+class AcceptNameView(_AnswerView):
     @extend_schema(
         request=AcceptNameRequest,
         responses={
@@ -92,7 +105,7 @@ class AcceptNameView(APIView):
     )
     def post(self, request: Request, source_id: int) -> Response:
         data = parse_body(request, AcceptNameRequest)
-        answer = Answer(data.get("face_ids"), data.get("name"), data.get("person_id"))
+        answer = Answer(_name_or_person(data), data.get("face_ids"))
         try:
             accepted = accept_name(
                 request_user(request), source_id, _view(data), answer
@@ -110,9 +123,7 @@ class AcceptNameView(APIView):
         return Response(AcceptNameResponse(accepted).data)
 
 
-class RejectNameView(APIView):
-    permission_classes = (IsAuthenticated,)
-
+class RejectNameView(_AnswerView):
     @extend_schema(request=RejectNameRequest, responses=NameAnswerResponse)
     def post(self, request: Request, source_id: int) -> Response:
         data = parse_body(request, RejectNameRequest)
@@ -125,9 +136,7 @@ class RejectNameView(APIView):
         return Response({"face_ids": face_ids})
 
 
-class RestoreNameView(APIView):
-    permission_classes = (IsAuthenticated,)
-
+class RestoreNameView(_AnswerView):
     @extend_schema(request=RestoreNameRequest, responses=NameAnswerResponse)
     def post(self, request: Request, source_id: int) -> Response:
         data = parse_body(request, RestoreNameRequest)

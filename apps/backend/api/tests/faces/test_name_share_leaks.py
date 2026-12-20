@@ -90,7 +90,9 @@ class NameShareLeaksTest(NameSuggestionCase):
         for action in ("accept", "reject", "restore"):
             answers = [
                 self.client_ben.post(
-                    f"{URL}{pk}/{action}/", {"face_ids": face_ids}, format="json"
+                    f"{URL}{pk}/{action}/",
+                    {"face_ids": face_ids, "name": "x"},
+                    format="json",
                 )
                 for pk in ids
             ]

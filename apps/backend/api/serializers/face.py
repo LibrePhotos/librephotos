@@ -3,7 +3,7 @@ from rest_framework import serializers
 from api.drf.params import QueryFlagField, required_string
 from api.models import Face, Person
 from api.photos.library_files import MAX_REQUESTED
-from api.serializers.fields import declare_fields
+from api.serializers.fields import MAX_ID, declare_fields
 
 SHARED_NAME = "shared_name"
 
@@ -150,6 +150,8 @@ class FaceListQuery(serializers.Serializer[None]):
     )
     suggested_name = serializers.IntegerField(
         required=False,
+        min_value=1,
+        max_value=MAX_ID,
         help_text="Lists the faces another user's name is suggested for: an id of "
         "/api/faces/name-suggestions/; person, inferred and deleted are ignored then",
     )

@@ -5209,7 +5209,10 @@
             "in": "query",
             "name": "suggested_name",
             "schema": {
-              "type": "integer"
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "format": "int64"
             },
             "description": "Lists the faces another user's name is suggested for: an id of /api/faces/name-suggestions/; person, inferred and deleted are ignored then"
           }
@@ -19517,19 +19520,25 @@
           "face_ids": {
             "type": "array",
             "items": {
-              "type": "integer"
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "format": "int64"
             },
             "description": "Only these faces; every suggested one without it"
           },
           "name": {
             "type": "string",
             "minLength": 1,
-            "description": "Another name for the person; the shared one without it",
+            "description": "The person's name: the shared one as it was shown, or another",
             "maxLength": 128
           },
           "person_id": {
             "type": "integer",
-            "description": "Put the faces on this person of the requester"
+            "maximum": 9223372036854775807,
+            "minimum": 1,
+            "format": "int64",
+            "description": "Put the faces on this person of the requester, whatever name says"
           }
         }
       },
@@ -21660,7 +21669,10 @@
         "type": "object",
         "properties": {
           "recipient_id": {
-            "type": "integer"
+            "type": "integer",
+            "maximum": 9223372036854775807,
+            "minimum": 1,
+            "format": "int64"
           },
           "everyone": {
             "type": "boolean",
@@ -35316,7 +35328,10 @@
           "face_ids": {
             "type": "array",
             "items": {
-              "type": "integer"
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "format": "int64"
             },
             "description": "Only these faces; every suggested one without it"
           }
@@ -35732,7 +35747,10 @@
           "face_ids": {
             "type": "array",
             "items": {
-              "type": "integer"
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "format": "int64"
             },
             "description": "The faces whose No is taken back"
           }

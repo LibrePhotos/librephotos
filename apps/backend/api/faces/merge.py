@@ -10,8 +10,8 @@ from dataclasses import dataclass
 
 from django.db import transaction
 
+from api.faces.accepted_names import move_shared_name
 from api.faces.labels import PersonGoneError, index_missing_photos, relabel_faces
-from api.faces.name_answers import move_shared_name
 from api.faces.name_matching import recipients_of, request_name_matching
 from api.faces.people import lock_faces_of
 from api.models.cluster import Cluster

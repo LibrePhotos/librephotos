@@ -1,5 +1,8 @@
+import uuid
+
 from rest_framework.test import APIClient
 
+from api.faces.classify import train_faces
 from api.faces.groups import delete_person_group, set_person_groups
 from api.faces.hidden_people import set_people_hidden
 from api.faces.merge import merge_people
@@ -112,6 +115,11 @@ class NameMatchingRequestTest(NameMatchingRequestCase):
         match_after_new_faces(self.anna)
         self.assertTrue(self.asked())
         self.assertFalse(self.asked(self.anna))
+
+    def test_a_finished_training_job_asks_for_matching(self):
+        for user in (self.anna, self.ben):
+            self.assertTrue(train_faces(user, uuid.uuid4()))
+            self.assertTrue(self.asked())
 
     def test_showing_a_hidden_person_asks_for_matching(self):
         person = self.named(self.anna, "Gerda", axis(0), faces=1)

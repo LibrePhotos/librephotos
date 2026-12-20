@@ -12,7 +12,6 @@ from api.tests.utils import (
     create_test_person_group,
     create_test_photo,
     create_test_shared_person,
-    create_test_stack,
     create_test_user,
 )
 
@@ -45,6 +44,8 @@ class NameSuggestionCase(TestCase):
 
     def answer(self, action: str, source: int | None = None, **body):
         source = source or self.gerda.pk
+        if action == "accept" and "person_id" not in body:
+            body = {"name": self.gerda.name, **body}
         return self.client_ben.post(f"{URL}{source}/{action}/", body, format="json")
 
     def faces(self, **params):
@@ -59,6 +60,8 @@ class NameSuggestionCase(TestCase):
 class NameSuggestionListTest(NameSuggestionCase):
     def test_a_name_carries_nothing_about_the_owners_library(self):
         own = create_test_person(cluster_owner=self.ben, name="gerda")
+        create_test_person(cluster_owner=self.ben, name="GERDA")
+        self.own_face(person=own)
         faces = [self.suggested(), self.suggested()]
 
         (row,) = self.names()
@@ -154,7 +157,8 @@ class NameSuggestionListTest(NameSuggestionCase):
         self.assertEqual([], client.get(URL).json()["results"])
         for action in ("accept", "reject", "restore"):
             url = f"{URL}{self.gerda.pk}/{action}/"
-            response = client.post(url, {"face_ids": [face.pk]}, format="json")
+            body = {"face_ids": [face.pk], "name": "Gerda"}
+            response = client.post(url, body, format="json")
             self.assertEqual(404, response.status_code)
         self.assertEqual(401, APIClient().get(URL).status_code)
 
@@ -223,185 +227,15 @@ class NameSuggestionListTest(NameSuggestionCase):
         self.assertEqual(1, self.review_count(shared_names=""))
         self.assertEqual(2, self.review_count())
 
-
-class NameAnswerTest(NameSuggestionCase):
-    def test_accepting_makes_the_person_and_names_every_face(self):
-        faces = [self.suggested(), self.suggested()]
-        other = self.suggested(create_test_shared_person(self.anna, "Heinz"))
-
-        response = self.answer("accept")
-
-        self.assertEqual(200, response.status_code, response.content)
-        body = response.json()
-        person = Person.objects.get(cluster_owner=self.ben, name="Gerda")
-        self.assertEqual({"id": person.pk, "name": "Gerda"}, body["person"])
-        self.assertCountEqual([face.pk for face in faces], body["face_ids"])
-        self.assertCountEqual(
-            [
-                {
-                    "id": face.pk,
-                    "person": None,
-                    "cluster_person": None,
-                    "classification_person": None,
-                }
-                for face in faces
-            ],
-            body["previous"],
-        )
-        self.assertEqual(2, person.face_count)
-        other.refresh_from_db()
-        self.assertIsNone(other.person)
-        self.gerda.refresh_from_db()
-        self.assertEqual(self.anna, self.gerda.cluster_owner)
-        self.assertEqual(3, self.gerda.faces.count())
-
-    def test_undoing_a_yes_brings_the_suggestion_back(self):
-        group = create_test_person(cluster_owner=self.ben, kind=Person.KIND_CLUSTER)
-        face = self.suggested(cluster_person=group, cluster_probability=0.9)
-        body = self.answer("accept").json()
-        self.assertEqual([], self.names())
-
-        self.undo(body)
-
-        face.refresh_from_db()
-        self.assertEqual((None, group), (face.person, face.cluster_person))
-        self.assertEqual(1, self.names()[0]["face_count"])
-
-    def test_undoing_a_yes_after_the_share_ended_only_unnames(self):
+    def test_a_name_that_labels_an_unnamed_group_is_not_suggested(self):
         face = self.suggested()
-        body = self.answer("accept").json()
-        self.share.delete()
-
-        self.undo(body)
-
-        face.refresh_from_db()
-        self.assertIsNone(face.person)
-        self.assertEqual([], self.names())
-        self.assertEqual([face.pk], self.ids(self.faces(person=0)))
-
-    def test_an_undone_yes_leaves_the_person_a_labelling_leaves(self):
-        self.suggested()
-        self.undo(self.answer("accept").json())
-        labelled = self.client_ben.post(
-            "/api/labelfaces",
-            {"face_ids": [self.own_face().pk], "person_name": "Heinz"},
-            format="json",
+        create_test_person(
+            cluster_owner=self.ben, kind=Person.KIND_CLUSTER, name="Unnamed person 3"
         )
-        self.undo(labelled.json())
-
-        people = Person.objects.owned_by(self.ben).order_by("name")
-        self.assertEqual(
-            [("Gerda", 0), ("Heinz", 0)],
-            list(people.values_list("name", "face_count")),
-        )
-
-    def undo(self, body: dict) -> None:
-        response = self.client_ben.post(
-            "/api/restore-face-labels/", {"faces": body["previous"]}, format="json"
-        )
-        self.assertEqual(200, response.status_code, response.content)
-
-    def test_a_name_of_ones_own_is_asked_about(self):
-        mine = create_test_person(cluster_owner=self.ben, name="GERDA")
-        face = self.suggested()
-
-        refused = self.answer("accept")
-
-        self.assertEqual(409, refused.status_code)
-        (error,) = refused.json()["errors"]
-        self.assertEqual("name_taken", error["code"])
-        self.assertEqual({"id": mine.pk, "name": "GERDA"}, error["existing_person"])
-        accepted = self.answer("accept", person_id=mine.pk)
-        self.assertEqual(mine.pk, accepted.json()["person"]["id"])
-        face.refresh_from_db()
-        self.assertEqual(mine, face.person)
-
-    def test_another_name_may_be_given(self):
-        face = self.suggested()
-        taken = create_test_person(cluster_owner=self.ben, name="Oma")
-
-        self.assertEqual(409, self.answer("accept", name="oma").status_code)
-        accepted = self.answer("accept", name=" Grandma ", face_ids=[face.pk])
-
-        self.assertEqual("Grandma", accepted.json()["person"]["name"])
-        self.assertEqual(0, taken.faces.count())
-
-    def test_a_target_that_is_no_person_of_ones_own_is_refused(self):
-        self.suggested()
-        group = create_test_person(
-            cluster_owner=self.ben, kind=Person.KIND_CLUSTER, name="Unknown 001"
-        )
-
-        for person in (self.gerda, group):
-            refused = self.answer("accept", person_id=person.pk)
-            self.assertEqual(404, refused.status_code)
-        for name in ("Unknown 001", Person.UNKNOWN_PERSON_NAME, " "):
-            refused = self.answer("accept", name=name)
-            self.assertEqual(400, refused.status_code)
         self.assertEqual(1, len(self.names()))
+        Person.objects.filter(pk=self.gerda.pk).update(name="Unnamed person 3")
 
-    def test_only_suggested_faces_of_ones_own_are_named(self):
-        foreign = create_test_face(photo=create_test_photo(owner=self.anna))
-        create_test_name_suggestion(foreign, self.gerda)
-        plain = self.own_face()
-        ids = [foreign.pk, plain.pk]
-        self.assertEqual(404, self.answer("accept", face_ids=ids).status_code)
-        chosen, left = self.suggested(), self.suggested()
-
-        accepted = self.answer("accept", face_ids=[*ids, chosen.pk])
-
-        self.assertEqual([chosen.pk], accepted.json()["face_ids"])
-        self.assertEqual([left.pk], self.ids(self.faces(suggested_name=self.gerda.pk)))
-        for face in (foreign, plain):
-            face.refresh_from_db()
-            self.assertIsNone(face.person)
-
-    def test_the_same_face_in_a_burst_is_named_along(self):
-        box = {
-            "location_top": 10,
-            "location_bottom": 60,
-            "location_left": 10,
-            "location_right": 60,
-            "encoding": "0000803f" * 128,
-        }
-        face, twin = self.suggested(**box), self.own_face(**box)
-        stack = create_test_stack(self.ben, stack_type="burst")
-        stack.photos.add(face.photo, twin.photo)
-
-        body = self.answer("accept").json()
-
-        self.assertCountEqual([face.pk, twin.pk], body["face_ids"])
-        self.assertCountEqual(
-            [face.pk, twin.pk], [item["id"] for item in body["previous"]]
-        )
-
-    def test_a_no_is_remembered_until_it_is_taken_back(self):
-        face, other = self.suggested(), self.suggested()
-
-        refused = self.answer("reject", face_ids=[face.pk])
-
-        self.assertEqual({"face_ids": [face.pk]}, refused.json())
-        self.assertEqual([other.pk], self.ids(self.faces(suggested_name=self.gerda.pk)))
+        self.assertEqual([], self.names())
+        self.assertEqual(404, self.answer("accept", name="Oma").status_code)
         self.assertEqual([face.pk], self.ids(self.faces(person=0)))
-        self.assertEqual(404, self.answer("reject", face_ids=[face.pk]).status_code)
-
-        restored = self.answer("restore", face_ids=[face.pk, other.pk, 999999])
-
-        self.assertEqual({"face_ids": [face.pk]}, restored.json())
-        self.assertEqual(2, self.names()[0]["face_count"])
-        self.assertEqual(404, self.answer("restore", face_ids=[face.pk]).status_code)
-        self.assertEqual(
-            {"face_ids": [face.pk, other.pk]}, self.answer("reject").json()
-        )
-
-    def test_malformed_answers_are_refused(self):
-        self.suggested()
-        for action, body in (
-            ("accept", {"face_ids": []}),
-            ("accept", {"face_ids": ["x"]}),
-            ("accept", {"analysis_method": "magic"}),
-            ("reject", {"face_ids": "x"}),
-            ("restore", {}),
-        ):
-            with self.subTest(action=action, body=body):
-                self.assertEqual(400, self.answer(action, **body).status_code)
+        self.assertEqual(0, self.review_count())

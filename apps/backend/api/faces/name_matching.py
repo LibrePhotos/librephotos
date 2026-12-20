@@ -102,6 +102,12 @@ def recipients_of(owner: User) -> set[int]:
     return set(shares.values_list("recipient_id", flat=True))
 
 
+def lock_names_for(user: User) -> int:
+    NameMatching.objects.bulk_create([NameMatching(user=user)], ignore_conflicts=True)
+    rows = NameMatching.objects.filter(pk=user.pk).select_for_update(no_key=True)
+    return rows.values_list("requests", flat=True).get()
+
+
 def match_after_naming(owner: User) -> None:
     _queue_matching(recipients_of(owner), NAMING_DELAY)
 
@@ -131,10 +137,8 @@ def match_shared_names(user_id: int) -> int | None:
 
 @transaction.atomic
 def _newest_request(user: User) -> int:
-    NameMatching.objects.bulk_create([NameMatching(user=user)], ignore_conflicts=True)
-    rows = NameMatching.objects.filter(pk=user.pk)
-    request = rows.select_for_update(no_key=True).get().requests + 1
-    rows.update(requests=request)
+    request = lock_names_for(user) + 1
+    NameMatching.objects.filter(pk=user.pk).update(requests=request)
     return request
 
 
