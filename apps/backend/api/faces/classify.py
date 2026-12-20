@@ -3,7 +3,6 @@ from __future__ import annotations
 import datetime
 import logging
 import uuid
-from collections import defaultdict
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, TypedDict
@@ -14,6 +13,7 @@ from django.db.models import Q, QuerySet
 
 from api.accounts.user_locks import AccountGoneError, lock_account
 from api.dataviz.color_palettes import hex_palette
+from api.faces.accepted_names import refused_by_name
 from api.faces.birth_dates import (
     birth_dates_of,
     photo_dates_of_faces,
@@ -515,7 +515,8 @@ def likeliest_class(
 
 def rejected_people_of(face_ids: Iterable[int]) -> dict[int, set[int]]:
     """The people each face was rejected for ("Not Anna", #2747), by face id"""
-    rejected: dict[int, set[int]] = defaultdict(set)
+    face_ids = list(face_ids)
+    rejected = refused_by_name(face_ids)
     for face_id, person_id in Face.rejected_persons.through.objects.filter(
         face_id__in=face_ids
     ).values_list("face_id", "person_id"):

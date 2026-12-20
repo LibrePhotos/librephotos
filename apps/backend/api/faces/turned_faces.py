@@ -39,6 +39,7 @@ import PIL.Image
 from django.db.models import QuerySet
 
 from api.faces import extractor
+from api.faces.accepted_names import refused_for_q
 from api.faces.geometry import (
     FACE_OVERLAP_IOU_THRESHOLD,
     box_in_picture,
@@ -230,8 +231,8 @@ def _pair(
         return None
     found = _the_face_on(turned_box, stale, live)
     if found is None or (
-        stale.person_id is not None
-        and found.rejected_persons.filter(pk=stale.person_id).exists()
+        stale.person is not None
+        and Face.objects.filter(refused_for_q(stale.person), pk=found.pk).exists()
     ):
         return stale, None
     return stale, found

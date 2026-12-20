@@ -3,6 +3,7 @@ from unittest.mock import patch
 from django.db import transaction
 
 from api.faces import labels
+from api.faces.classify import rejected_people_of
 from api.faces.merge import merge_people
 from api.models import Face, Person, User
 from api.tests.utils import (
@@ -11,7 +12,6 @@ from api.tests.utils import (
     create_test_person,
     create_test_photo,
     create_test_shared_person,
-    create_test_stack,
 )
 
 from .test_name_suggestions_api import URL, NameSuggestionCase
@@ -23,6 +23,10 @@ BOX = {
     "location_right": 60,
     "encoding": "0000803f" * 128,
 }
+
+
+def barred(face: Face) -> set[int]:
+    return rejected_people_of([face.pk]).get(face.pk, set())
 
 
 class NameAnswerTest(NameSuggestionCase):
@@ -159,10 +163,6 @@ class NameAnswerTest(NameSuggestionCase):
             face.refresh_from_db()
             self.assertIsNone(face.person)
 
-    def in_a_burst(self, face: Face, twin: Face) -> None:
-        stack = create_test_stack(self.ben, stack_type="burst")
-        stack.photos.add(face.photo, twin.photo)
-
     def test_the_same_face_in_a_burst_is_named_along(self):
         face, twin = self.suggested(**BOX), self.own_face(**BOX)
         self.in_a_burst(face, twin)
@@ -229,12 +229,12 @@ class NameAnswerTest(NameSuggestionCase):
                     for action in (first, second)
                 }
                 person = Person.objects.get(pk=bodies["accept"]["person"]["id"])
-                refused = chosen["reject"].rejected_persons
-                self.assertEqual([person], list(refused.all()))
+                refused = chosen["reject"]
+                self.assertEqual({person.pk}, barred(refused))
 
                 self.answer("restore", face_ids=[chosen["reject"].pk])
 
-                self.assertEqual([], list(refused.all()))
+                self.assertEqual(set(), barred(refused))
                 transaction.set_rollback(True)
 
     def test_a_no_does_not_count_for_somebody_named_by_hand(self):
@@ -244,7 +244,7 @@ class NameAnswerTest(NameSuggestionCase):
 
         self.assertEqual(200, self.answer("reject").status_code)
 
-        self.assertEqual([], list(refused.rejected_persons.all()))
+        self.assertEqual(set(), barred(refused))
 
     def test_a_no_after_a_merge_counts_for_the_person_of_the_yes(self):
         other = create_test_shared_person(self.anna, "Oma Gerda")
@@ -257,7 +257,7 @@ class NameAnswerTest(NameSuggestionCase):
         refused = self.answer("reject", other.pk, face_ids=[no.pk])
 
         self.assertEqual(200, refused.status_code, refused.content)
-        self.assertEqual([target], list(no.rejected_persons.all()))
+        self.assertEqual({target.pk}, barred(no))
 
     def test_a_no_outlives_another_name_the_face_had_at_the_yes(self):
         karl = create_test_person(cluster_owner=self.ben, name="Karl")
@@ -268,8 +268,7 @@ class NameAnswerTest(NameSuggestionCase):
 
         accepted = self.answer("accept").json()["person"]["id"]
 
-        barred = refused.rejected_persons.values_list("pk", flat=True)
-        self.assertEqual([accepted], list(barred))
+        self.assertEqual({accepted}, barred(refused))
 
     def test_the_name_that_was_shown_is_the_one_given(self):
         self.suggested()

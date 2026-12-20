@@ -114,8 +114,14 @@ class NameAcceptanceQuerySet(OwnedQuerySet["NameAcceptance"]):
     def named_by(self, owner: User) -> Self:
         return self.filter(source_person__cluster_owner=owner)
 
+    def still_named(self) -> Self:
+        return self.filter(face__person=models.F("person"))
+
 
 class NameAcceptance(models.Model):
+    face = models.OneToOneField(
+        Face, on_delete=models.CASCADE, related_name="name_acceptance"
+    )
     source_person = models.ForeignKey(
         Person, on_delete=models.CASCADE, related_name="accepted_as"
     )
@@ -125,15 +131,8 @@ class NameAcceptance(models.Model):
 
     objects = NameAcceptanceQuerySet.as_manager()
 
-    class Meta:
-        constraints = [
-            models.UniqueConstraint(
-                fields=["source_person", "person"], name="name_acceptance_once"
-            )
-        ]
-
     def __str__(self) -> str:
-        return f"NameAcceptance of person {self.source_person_id}"
+        return f"NameAcceptance of face {self.face_id}"
 
 
 class NameMatchingQuerySet(OwnedQuerySet["NameMatching"]):

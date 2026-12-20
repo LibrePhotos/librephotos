@@ -1,51 +1,56 @@
-from collections.abc import Collection
+from collections import defaultdict
+from collections.abc import Iterable
 
-from django.db.models import Model, QuerySet
+from django.db.models import Exists, F, OuterRef, Q
 
-from api.faces.labels import forget_rejections
 from api.models import Face, NameAcceptance, NameRejection, NameSuggestion, Person, User
-from api.models.face import FaceQuerySet
 
 
-def remember_acceptance(source_id: int, person: Person) -> None:
+def remember_acceptance(source_id: int, person: Person, faces: Iterable[Face]) -> None:
     NameAcceptance.objects.bulk_create(
-        [NameAcceptance(source_person_id=source_id, person=person)],
-        ignore_conflicts=True,
-    )
-
-
-def accepted_people(user: User, source_id: int) -> set[int]:
-    accepted = NameAcceptance.objects.owned_by(user).filter(source_person=source_id)
-    return set(accepted.values_list("person_id", flat=True))
-
-
-def refuse_people(faces: FaceQuerySet, person_ids: Collection[int]) -> None:
-    refusal = Face.rejected_persons.through
-    refusal.objects.bulk_create(
         [
-            refusal(face_id=face_id, person_id=person_id)
-            for face_id in faces.order_by("pk").values_list("pk", flat=True)
-            for person_id in sorted(person_ids)
+            NameAcceptance(face=face, source_person_id=source_id, person=person)
+            for face in faces
         ],
-        ignore_conflicts=True,
+        update_conflicts=True,
+        unique_fields=["face"],
+        update_fields=["source_person", "person"],
     )
 
 
-def take_back_refusals(face_ids: Collection[int], person_ids: set[int]) -> None:
-    forget_rejections(dict.fromkeys(face_ids, person_ids))
+def accepted_pairs(user: User) -> set[tuple[int, int]]:
+    accepted = NameAcceptance.objects.owned_by(user).still_named()
+    return set(accepted.values_list("source_person", "person"))
+
+
+def refused_by_name(face_ids: Iterable[int]) -> dict[int, set[int]]:
+    refused: dict[int, set[int]] = defaultdict(set)
+    accepted = "source_person__accepted_as__"
+    rows = NameRejection.objects.filter(
+        **{
+            "face__in": face_ids,
+            f"{accepted}person__cluster_owner": F("face__photo__owner"),
+            f"{accepted}face__person": F(f"{accepted}person"),
+        }
+    )
+    for face_id, person_id in rows.values_list("face", f"{accepted}person").distinct():
+        refused[face_id].add(person_id)
+    return refused
+
+
+def refused_for_q(person: Person) -> Q:
+    accepted = NameAcceptance.objects.still_named().filter(person=person)
+    names = NameRejection.objects.filter(
+        face=OuterRef("pk"), source_person__in=accepted.values("source_person")
+    )
+    return Q(rejected_persons=person) | Q(Exists(names))
 
 
 def move_shared_name(source: Person, target: Person) -> None:
     NameSuggestion.objects.filter(source_person=source).update(source_person=target)
-    _move(NameRejection.objects.all(), "source_person", "face", source, target)
-    _move(NameAcceptance.objects.all(), "source_person", "person", source, target)
-    _move(NameAcceptance.objects.all(), "person", "source_person", source, target)
-
-
-def _move[M: Model](
-    rows: QuerySet[M], column: str, other: str, source: Person, target: Person
-) -> None:
-    there = list(rows.filter(**{column: target}).values_list(other, flat=True))
-    moved = rows.filter(**{column: source})
-    moved.filter(**{f"{other}__in": there}).delete()
-    moved.update(**{column: target})
+    NameAcceptance.objects.filter(source_person=source).update(source_person=target)
+    NameAcceptance.objects.filter(person=source).update(person=target)
+    rejected = NameRejection.objects.filter(source_person=target)
+    moved = NameRejection.objects.filter(source_person=source)
+    moved.filter(face__in=list(rejected.values_list("face", flat=True))).delete()
+    moved.update(source_person=target)

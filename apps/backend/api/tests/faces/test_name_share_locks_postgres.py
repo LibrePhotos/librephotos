@@ -8,6 +8,7 @@ from django.test import TransactionTestCase
 
 from api.accounts.deletion import delete_account
 from api.faces import groups, merge, name_answers, name_matching
+from api.faces.classify import rejected_people_of
 from api.faces.groups import set_person_groups
 from api.faces.labels import PersonGoneError
 from api.faces.merge import merge_people
@@ -236,7 +237,9 @@ class NameShareLocksPostgresTest(TransactionTestCase):
 
             self.assertTrue(self.race.blocked)
             person = Person.objects.owned_by(self.ben).get(name="Gerda")
-            self.assertEqual([person], list(refused.rejected_persons.all()))
+            self.assertEqual(
+                {refused.pk: {person.pk}}, rejected_people_of([refused.pk])
+            )
             NameRejection.objects.all().delete()
             person.delete()
 

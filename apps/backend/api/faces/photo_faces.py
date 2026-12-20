@@ -27,6 +27,7 @@ from django.utils import timezone
 import api.models
 from api.editing.faces import region_frame
 from api.faces import extractor, video_faces
+from api.faces.accepted_names import refused_for_q
 from api.faces.extractor import detection_of
 from api.faces.geometry import (
     FACE_OVERLAP_IOU_THRESHOLD,
@@ -568,7 +569,7 @@ def _reconcile_xmp_face_name(
             api.models.face.Face.objects.filter(
                 pk=existing_face.pk, person__isnull=True
             )
-            .exclude(rejected_persons=person)
+            .exclude(refused_for_q(person))
             .update(person=person)
         )
         if not named:

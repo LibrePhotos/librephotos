@@ -6,12 +6,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Exists, OuterRef, Q
 
 from api.accounts.user_locks import lock_account
-from api.faces.accepted_names import (
-    accepted_people,
-    refuse_people,
-    remember_acceptance,
-    take_back_refusals,
-)
+from api.faces.accepted_names import accepted_pairs, remember_acceptance
 from api.faces.labels import (
     FaceLabels,
     PersonGoneError,
@@ -144,14 +139,14 @@ def _label(
     with transaction.atomic():
         lock_names_for(user)
         _lock_people(source_id, {person.pk})
-        refused = _refused_faces(user, source_id)
-        lock_faces(Q(pk__in=asked | refused))
-        wanted = own.filter(pk__in=asked - refused, person=None, deleted=False)
+        asked -= _refused_faces(user, source_id)
+        wanted = own.filter(pk__in=asked, person=None, deleted=False)
+        known = (source_id, person.pk) in accepted_pairs(user)
         result = relabel_faces(user, wanted, person, queue_write=True, merging=True)
         if result.faces:
-            remember_acceptance(source_id, person)
-            others = own.filter(pk__in=refused).exclude(person=person)
-            refuse_people(others, {person.pk})
+            if not known:
+                request_name_matching([user.pk])
+            remember_acceptance(source_id, person, result.faces)
             recount_people([person.pk])
     index_missing_photos(result.photos)
     return result
@@ -176,23 +171,19 @@ def reject_name(
     face_ids = suggested_face_ids(user, source_id, view, chosen)
     with transaction.atomic():
         lock_names_for(user)
-        people = accepted_people(user, source_id)
-        kept = _lock_for_rejection(face_ids, source_id, people)
+        kept = _lock_for_rejection(face_ids, source_id)
         if not kept:
             raise NotSuggestedError
         NameRejection.objects.bulk_create(
             [NameRejection(face_id=pk, source_person_id=source_id) for pk in kept],
             ignore_conflicts=True,
         )
-        refuse_people(Face.objects.filter(pk__in=kept), people)
     return kept
 
 
-def _lock_for_rejection(
-    face_ids: list[int], source_id: int, people: set[int]
-) -> list[int]:
+def _lock_for_rejection(face_ids: list[int], source_id: int) -> list[int]:
     lock_photos_of_faces(face_ids)
-    _lock_people(source_id, people)
+    _lock_people(source_id, ())
     lock_faces(Q(pk__in=face_ids))
     unnamed = Face.objects.filter(pk__in=face_ids, person=None).order_by("pk")
     return list(unnamed.values_list("pk", flat=True))
@@ -209,8 +200,6 @@ def restore_name(user: User, source_id: int, face_ids: list[int]) -> list[int]:
         restored = sorted(rejected.values_list("face_id", flat=True))
         if not restored:
             raise NotSuggestedError
-        people = accepted_people(user, source_id)
-        _lock_for_rejection(restored, source_id, people)
+        _lock_for_rejection(restored, source_id)
         rejected.delete()
-        take_back_refusals(restored, people)
     return restored

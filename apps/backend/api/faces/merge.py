@@ -12,7 +12,7 @@ from django.db import transaction
 
 from api.faces.accepted_names import move_shared_name
 from api.faces.labels import PersonGoneError, index_missing_photos, relabel_faces
-from api.faces.name_matching import recipients_of, request_name_matching
+from api.faces.name_matching import recipients_involving, request_name_matching
 from api.faces.people import lock_faces_of
 from api.models.cluster import Cluster
 from api.models.different_people import different_partners, move_different_people
@@ -60,7 +60,7 @@ def merge_people(user: User, source: Person, target: Person) -> MergeResult:
 
 def _merge_once(user: User, source: Person, target: Person) -> MergeResult:
     with transaction.atomic():
-        request_name_matching(recipients_of(user))
+        request_name_matching(recipients_involving(user))
         partners = _lock_merged_people(user, source, target)
         lock_faces_of([source.pk])
         result = relabel_faces(

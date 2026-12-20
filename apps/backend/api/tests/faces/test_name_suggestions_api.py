@@ -12,6 +12,7 @@ from api.tests.utils import (
     create_test_person_group,
     create_test_photo,
     create_test_shared_person,
+    create_test_stack,
     create_test_user,
 )
 
@@ -38,6 +39,10 @@ class NameSuggestionCase(TestCase):
         face = self.own_face(**kwargs)
         create_test_name_suggestion(face, person or self.gerda)
         return face
+
+    def in_a_burst(self, face: Face, twin: Face) -> None:
+        stack = create_test_stack(self.ben, stack_type="burst")
+        stack.photos.add(face.photo, twin.photo)
 
     def names(self, **params) -> list[dict]:
         return self.client_ben.get(URL, params).json()["results"]

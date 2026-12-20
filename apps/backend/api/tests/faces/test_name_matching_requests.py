@@ -16,6 +16,7 @@ from api.faces.name_matching import (
 from api.faces.shared_names import SuggestionView, suggested_face_ids
 from api.jobs.upload_followups import FOLLOWUP_STEPS, FollowupRun, match_names_of_others
 from api.models import (
+    NameAcceptance,
     NameMatching,
     NameRejection,
     NameShare,
@@ -23,7 +24,7 @@ from api.models import (
     PersonGroup,
     User,
 )
-from api.models.task_queue import QueuedTask
+from api.models.task_queue import RUNNING, QueuedTask
 from api.tests.utils import (
     create_test_name_rejection,
     create_test_name_share,
@@ -151,6 +152,20 @@ class NameMatchingRequestTest(NameMatchingRequestCase):
         self.assertEqual(1, self.tasks().count())
         self.assertFalse(NameMatching.objects.exists(), "a running match goes on")
 
+    def test_a_change_while_a_matching_runs_asks_for_another(self):
+        for ask in (
+            lambda: request_name_matching([self.ben.pk]),
+            lambda: match_after_naming(self.anna),
+        ):
+            self.tasks().delete()
+            request_name_matching([self.ben.pk])
+            self.tasks().update(status=RUNNING)
+
+            ask()
+            ask()
+
+            self.assertEqual(1, self.tasks().exclude(status=RUNNING).count())
+
     def test_an_urgent_request_does_not_wait_for_the_naming(self):
         match_after_naming(self.anna)
         request_name_matching([self.ben.pk])
@@ -195,7 +210,12 @@ class NameMatchingRequestTest(NameMatchingRequestCase):
                 face = self.face(self.ben, axis(0))
                 create_test_name_suggestion(face, person)
                 create_test_name_rejection(face, person)
+                own = create_test_person(cluster_owner=self.ben)
+                NameAcceptance.objects.create(
+                    face=face, source_person=person, person=own
+                )
                 getattr(self, gone).delete()
+                self.assertFalse(NameAcceptance.objects.exists())
                 self.assertFalse(NameSuggestion.objects.exists())
                 self.assertFalse(NameRejection.objects.exists())
 

@@ -12,6 +12,7 @@ from django.db import transaction
 from django.db.models import F, Q
 from django.utils import timezone
 
+from api.faces.accepted_names import accepted_pairs
 from api.faces.name_vectors import (
     NamedVectors,
     VectorsBySpace,
@@ -102,6 +103,11 @@ def recipients_of(owner: User) -> set[int]:
     return set(shares.values_list("recipient_id", flat=True))
 
 
+def recipients_involving(user: User) -> set[int]:
+    shares = NameShare.objects.involving(user)
+    return set(shares.values_list("recipient_id", flat=True))
+
+
 def lock_names_for(user: User) -> int:
     NameMatching.objects.bulk_create([NameMatching(user=user)], ignore_conflicts=True)
     rows = NameMatching.objects.filter(pk=user.pk).select_for_update(no_key=True)
@@ -113,9 +119,7 @@ def match_after_naming(owner: User) -> None:
 
 
 def match_after_new_faces(user: User) -> None:
-    shares = NameShare.objects.involving(user)
-    concerned = set(shares.values_list("recipient_id", flat=True))
-    _queue_matching(concerned, MATCHING_DELAY)
+    _queue_matching(recipients_involving(user), MATCHING_DELAY)
 
 
 def lock_name_matching(going: Collection[int]) -> None:
@@ -186,19 +190,28 @@ def _names(user: User, people: list[int]) -> Names:
     shared = person_means(Face.objects.all(), people, FACES_TO_SHARE_A_NAME)
     own = Person.objects.owned_by(user).filter(kind=Person.KIND_USER)
     own_ids = own.order_by("-face_count", "pk").values_list("pk", flat=True)
+    accepted = accepted_pairs(user)
     named = person_means(Face.objects.owned_by(user), own_ids[:MAX_COMPARED_NAMES])
     unknown = {
-        space: vectors.without(_known(vectors, named.get(space)))
+        space: vectors.without(_known(vectors, named.get(space), accepted))
         for space, vectors in shared.items()
     }
     compared = {space: vectors for space, vectors in unknown.items() if vectors.ids}
     return Names(compared, _groups_with_a_name(user, compared))
 
 
-def _known(shared: NamedVectors, own: NamedVectors | None) -> set[int]:
+def _known(
+    shared: NamedVectors, own: NamedVectors | None, accepted: set[tuple[int, int]]
+) -> set[int]:
     if own is None:
         return set()
-    closest = (shared.matrix @ own.matrix.T).max(axis=1)
+    similarity = shared.matrix @ own.matrix.T
+    row_of = {pk: row for row, pk in enumerate(shared.ids)}
+    column_of = {pk: column for column, pk in enumerate(own.ids)}
+    for source_id, person_id in accepted:
+        if source_id in row_of and person_id in column_of:
+            similarity[row_of[source_id], column_of[person_id]] = -1.0
+    closest = similarity.max(axis=1)
     rows = np.flatnonzero(closest >= MIN_KNOWN_PERSON_SIMILARITY)
     return {shared.ids[row] for row in rows.tolist()}
 
