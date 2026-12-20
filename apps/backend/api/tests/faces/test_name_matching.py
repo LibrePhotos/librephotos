@@ -16,6 +16,7 @@ from api.faces.name_matching import (
     request_after_training,
     request_name_matching,
 )
+from api.faces.name_vectors import NamedVectors, VectorSpace
 from api.faces.shared_names import SuggestionView, suggested_face_ids
 from api.models import (
     Face,
@@ -355,3 +356,22 @@ class NameMatchingScaleTest(NameMatchingCase):
 
         with patch.object(name_matching, "FACES_PER_PAGE", 2):
             self.assertEqual({face.pk for face in faces}, set(self.match()))
+
+    def test_thousands_of_groups_meet_thousands_of_names(self):
+        names, groups = 5000, 4000
+        rng = np.random.default_rng(0)
+        people = unit_rows(rng.normal(size=(names, LENGTH)))
+        strangers = unit_rows(rng.normal(size=(groups, LENGTH)))
+        strangers[7] = people[4321]
+        space = VectorSpace(MODEL, LENGTH * 16)
+        known = {space: NamedVectors(list(range(names)), people)}
+        means = {space: NamedVectors(list(range(groups)), strangers)}
+
+        with patch.object(name_matching, "unnamed_group_means", return_value=[means]):
+            found = name_matching._groups_with_a_name(self.ben, known)
+
+        self.assertEqual({7: 4321}, found)
+
+
+def unit_rows(rows: np.ndarray) -> np.ndarray:
+    return (rows / np.linalg.norm(rows, axis=1, keepdims=True)).astype(np.float32)

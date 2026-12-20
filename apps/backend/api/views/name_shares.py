@@ -103,8 +103,8 @@ class NameShareViewSet(
         try:
             with transaction.atomic():
                 lock_users([user.pk, recipient.pk])
-                _set_covered(share, data["everyone"], data["group_ids"])
                 request_name_matching([recipient.pk])
+                _set_covered(share, data["everyone"], data["group_ids"])
         except IntegrityError:
             _refuse_a_second_share(user, recipient)
             raise ValidationError({"recipient_id": "No such user"})
@@ -127,8 +127,8 @@ class NameShareViewSet(
             try:
                 with transaction.atomic():
                     lock_users([share.owner_id, share.recipient_id])
-                    _set_covered(share, everyone, groups)
                     request_name_matching([share.recipient_id])
+                    _set_covered(share, everyone, groups)
             except NameShare.NotUpdated:
                 raise NotFound(NOT_FOUND)
         return Response(self.get_serializer(self._share(share.pk)).data)
@@ -140,7 +140,7 @@ class NameShareViewSet(
         share_id = share.pk
         with transaction.atomic():
             lock_users([share.owner_id, share.recipient_id])
-            share.delete()
             request_name_matching([share.recipient_id])
+            share.delete()
         logger.info("User %s ended name share %s", user.pk, share_id)
         return Response(status=status.HTTP_204_NO_CONTENT)

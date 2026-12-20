@@ -72,6 +72,7 @@ class EncodingKeepsConcurrentChangesTest(TestCase):
         self.assertEqual(face.person_id, anna.pk)
         self.assertTrue(face.deleted)
         self.assertNotEqual(face.encoding, "")
+        self.assertEqual("buffalo_sc", face.encoded_by)
 
     def test_a_face_deleted_meanwhile_is_not_inserted_again(self) -> None:
         Face.objects.filter(pk=self.face.pk).delete()

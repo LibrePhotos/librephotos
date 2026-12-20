@@ -87,6 +87,7 @@ class TurnedFaceRepairTest(TurnedJpegTestCase):
         self.assertEqual(alice.pk, self.alice.pk)
         self.assertEqual(alice.person.name, "Alice")
         self.assertEqual(alice.encoding, np.array(ENCODING).tobytes().hex())
+        self.assertEqual("buffalo_sc", alice.encoded_by)
         self.assertGreaterEqual(
             calculate_iou(self._box(alice), self.face), FACE_OVERLAP_IOU_THRESHOLD
         )

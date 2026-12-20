@@ -18,6 +18,7 @@ from django.db.models.signals import post_delete, pre_delete
 from django.utils import timezone
 
 from api.accounts.user_locks import lock_users
+from api.faces.name_matching import lock_name_matching
 from api.faces.people import lock_faces
 from api.jobs.queue import enqueue_task
 from api.models import (
@@ -232,6 +233,7 @@ def _lock_going(going: set[int]) -> None:
     shared_with_them = LibraryShare.objects.filter(recipient__in=going)
     owners = shared_with_them.values_list("owner_id", flat=True)
     lock_users({*going, *owners, get_deleted_user().pk})
+    lock_name_matching(going)
 
 
 def prepare_user_deletion(

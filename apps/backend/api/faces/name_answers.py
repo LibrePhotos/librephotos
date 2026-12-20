@@ -23,11 +23,10 @@ from api.models import (
     NameRejection,
     NameSuggestion,
     Person,
-    Photo,
     User,
 )
 from api.models.person import get_or_create_person
-from api.photos.row_locks import lock_photos
+from api.photos.row_locks import lock_photos_of_faces
 
 logger = logging.getLogger(__name__)
 
@@ -145,8 +144,7 @@ def reject_name(
 
 
 def _lock_for_rejection(face_ids: list[int], source_id: int) -> list[int]:
-    photos = Photo.objects.filter(faces__in=face_ids)
-    lock_photos(photos.values_list("pk", flat=True).distinct(), no_key=True)
+    lock_photos_of_faces(face_ids)
     if not Person.objects.filter(pk=source_id).lock_for_update():
         return []
     faces = Face.objects.filter(pk__in=face_ids).order_by("pk")
@@ -164,6 +162,7 @@ def restore_name(user: User, source_id: int, face_ids: list[int]) -> list[int]:
         restored = sorted(rejected.values_list("face_id", flat=True))
         if not restored:
             raise NotSuggestedError
+        lock_photos_of_faces(restored)
         rejected.delete()
     return restored
 

@@ -20,16 +20,15 @@ def set_person_groups(person: Person, groups: Iterable[PersonGroup]) -> list[int
     """
     wanted = {group.pk for group in groups}
     current = set(person.groups.values_list("pk", flat=True))
-    person.groups.set(wanted)
     changed = wanted ^ current
+    request_name_matching(recipients_of_groups(changed))
+    person.groups.set(wanted)
     if changed:
         PersonGroup.objects.filter(pk__in=changed).update(last_modified=timezone.now())
-        request_name_matching(recipients_of_groups(changed))
     return sorted(wanted)
 
 
 @transaction.atomic
 def delete_person_group(group: PersonGroup) -> None:
-    recipients = recipients_of_groups([group.pk])
+    request_name_matching(recipients_of_groups([group.pk]))
     group.delete()
-    request_name_matching(recipients)

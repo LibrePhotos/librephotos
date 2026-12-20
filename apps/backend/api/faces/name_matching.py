@@ -33,6 +33,7 @@ from api.models.name_share import (
 )
 from api.models.person import Person
 from api.models.user import User
+from api.photos.row_locks import lock_photos_of_faces
 
 if TYPE_CHECKING:
     import numpy as np
@@ -99,6 +100,13 @@ def request_after_training(user: User) -> None:
     receives = NameShare.objects.received_by(user).exists()
     request_name_matching({user.pk} if receives else ())
     request_name_matching(recipients_of(user))
+
+
+def lock_name_matching(going: Collection[int]) -> None:
+    sharing = User.objects.filter(pk__in=going).exclude(name_shares_given=None)
+    recipients = sharing.values_list("name_shares_given__recipient", flat=True)
+    rows = NameMatching.objects.filter(pk__in={*going, *recipients}).order_by("pk")
+    list(rows.select_for_update().values_list("pk", flat=True))
 
 
 def match_shared_names(user_id: int, request: int) -> int | None:
@@ -262,6 +270,7 @@ def _store(
 ) -> None:
     with transaction.atomic():
         _lock_request(user, request)
+        lock_photos_of_faces(matches)
         people = {match.person_id for match in matches.values()}
         there = Person.objects.filter(pk__in=people).lock_for_update()
         faces = Face.objects.filter(pk__in=matches).order_by("pk")
