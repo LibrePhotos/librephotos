@@ -13,7 +13,6 @@ from api.faces.merge import merge_people
 from api.faces.name_matching import match_shared_names, request_name_matching
 from api.models import (
     Face,
-    NameMatching,
     NameRejection,
     NameShare,
     NameSuggestion,
@@ -78,8 +77,7 @@ class NameShareRaceTest(TransactionTestCase):
 
     def match(self) -> None:
         request_name_matching([self.ben.pk])
-        request = NameMatching.objects.get(user=self.ben).requests
-        match_shared_names(self.ben.pk, request)
+        match_shared_names(self.ben.pk)
 
     def end_share(self) -> None:
         request_name_matching([self.ben.pk])

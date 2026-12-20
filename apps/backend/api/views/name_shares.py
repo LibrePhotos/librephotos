@@ -50,18 +50,27 @@ def _refuse_a_second_share(user: User, recipient: User) -> None:
         )
 
 
+def _covers(share: NameShare, everyone: bool, group_ids: set[int]) -> bool:
+    if share._state.adding or share.everyone != everyone:
+        return False
+    return set(share.groups.values_list("pk", flat=True)) == group_ids
+
+
 def _set_covered(
     share: NameShare, everyone: bool, groups: Collection[PersonGroup]
 ) -> None:
     if everyone == bool(groups):
         raise ValidationError({"group_ids": "Choose everyone or at least one group"})
     asked = {group.pk for group in groups}
+    if _covers(share, everyone, asked):
+        return
+    request_name_matching([share.recipient_id])
     own = PersonGroup.objects.owned_by(share.owner).filter(pk__in=asked)
     kept = own.order_by("pk").select_for_update(no_key=True)
     if set(kept.values_list("pk", flat=True)) != asked:
         raise ValidationError({"group_ids": "No such group"})
     share.everyone = everyone
-    share.save()
+    share.save(update_fields=None if share._state.adding else ["everyone"])
     share.groups.set(asked)
 
 
@@ -103,7 +112,6 @@ class NameShareViewSet(
         try:
             with transaction.atomic():
                 lock_users([user.pk, recipient.pk])
-                request_name_matching([recipient.pk])
                 _set_covered(share, data["everyone"], data["group_ids"])
         except IntegrityError:
             _refuse_a_second_share(user, recipient)
@@ -127,9 +135,9 @@ class NameShareViewSet(
             try:
                 with transaction.atomic():
                     lock_users([share.owner_id, share.recipient_id])
-                    request_name_matching([share.recipient_id])
+                    share.refresh_from_db(fields=["everyone"])
                     _set_covered(share, everyone, groups)
-            except NameShare.NotUpdated:
+            except NameShare.DoesNotExist:
                 raise NotFound(NOT_FOUND)
         return Response(self.get_serializer(self._share(share.pk)).data)
 

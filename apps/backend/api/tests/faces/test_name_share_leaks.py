@@ -5,7 +5,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import URLPattern, URLResolver, get_resolver
 
 from api.faces.name_matching import match_shared_names, request_name_matching
-from api.models import Face, NameMatching, NameSuggestion, PersonGroup
+from api.models import Face, NameSuggestion, PersonGroup
 from api.tests.utils import create_test_name_suggestion, create_test_shared_person
 
 from .test_name_suggestions_api import URL, NameSuggestionCase
@@ -103,10 +103,9 @@ class NameShareLeaksTest(NameSuggestionCase):
     def test_the_logs_carry_no_name(self):
         with self.assertLogs("api", "DEBUG") as logs:
             request_name_matching([self.ben.pk])
-            requests = NameMatching.objects.get(pk=self.ben.pk).requests
             create_test_name_suggestion(self.own_face(), self.gerda)
             self.assertEqual(200, self.answer("accept").status_code)
-            match_shared_names(self.ben.pk, requests)
+            match_shared_names(self.ben.pk)
         self.assertNotIn("Gerda", "\n".join(logs.output))
 
     def test_the_lists_ask_the_same_number_of_queries_for_any_number(self):

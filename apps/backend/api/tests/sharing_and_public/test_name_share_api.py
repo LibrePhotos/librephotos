@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -7,6 +9,7 @@ from api.tests.utils import (
     create_test_person_group,
     create_test_user,
 )
+from api.views import name_shares
 
 URL = "/api/name-shares/"
 
@@ -90,6 +93,20 @@ class NameShareApiTest(TestCase):
         self.assertEqual(200, self.patch(self.owner, share).status_code)
         share.refresh_from_db()
         self.assertTrue(share.everyone)
+
+    def test_a_share_ended_meanwhile_stays_ended(self):
+        share = create_test_name_share(self.owner, self.recipient)
+        real = name_shares.parse_body
+
+        def end_first(*args):
+            NameShare.objects.filter(pk=share.pk).delete()
+            return real(*args)
+
+        with patch.object(name_shares, "parse_body", end_first):
+            response = self.patch(self.owner, share, group_ids=[self.group.pk])
+
+        self.assertEqual(404, response.status_code, response.content)
+        self.assertFalse(NameShare.objects.exists())
 
     def test_only_the_owner_changes_and_either_side_ends_a_share(self):
         stranger = create_test_user()

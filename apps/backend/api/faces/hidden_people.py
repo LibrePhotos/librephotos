@@ -14,7 +14,8 @@ def set_people_hidden(user: User, person_ids: Collection[int], hidden: bool) -> 
         kind=Person.KIND_USER, pk__in=person_ids
     )
     with transaction.atomic():
-        request_name_matching(recipients_of(user))
+        if people.exclude(hidden=hidden).exists():
+            request_name_matching(recipients_of(user))
         locked = people.lock_for_update()
         Person.objects.filter(pk__in=locked).exclude(hidden=hidden).update(
             hidden=hidden

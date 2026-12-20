@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import uuid
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass, field
@@ -22,7 +23,7 @@ from api.faces.name_vectors import (
     unnamed_group_means,
 )
 from api.faces.shared_names import FACES_TO_SHARE_A_NAME, shared_people
-from api.jobs.queue import enqueue_task_at
+from api.jobs.queue import enqueue_task_at, waits_until
 from api.lazy_import import LazyModule
 from api.models.face import Face
 from api.models.name_share import (
@@ -49,6 +50,7 @@ MIN_KNOWN_PERSON_SIMILARITY = 0.5
 MAX_COMPARED_NAMES = 5000
 FACES_PER_PAGE = 2000
 MATCHING_DELAY = timedelta(seconds=5)
+NAMING_DELAY = timedelta(minutes=1)
 
 
 class Match(NamedTuple):
@@ -75,14 +77,18 @@ def request_name_matching(recipient_ids: Iterable[int]) -> None:
             [NameMatching(user_id=pk) for pk in wanted], ignore_conflicts=True
         )
         rows = NameMatching.objects.filter(pk__in=wanted)
-        locked = list(rows.order_by("pk").select_for_update(no_key=True))
+        list(rows.order_by("pk").select_for_update(no_key=True).values_list("pk"))
         rows.update(requests=F("requests") + 1)
-        for row in locked:
+        _queue_matching(wanted, MATCHING_DELAY)
+
+
+def _queue_matching(recipient_ids: Iterable[int], delay: timedelta) -> None:
+    at = timezone.now() + delay
+    for pk in recipient_ids:
+        key = f"match-shared-names:{pk}:"
+        if not waits_until(key, at):
             enqueue_task_at(
-                match_shared_names,
-                row.pk,
-                row.requests + 1,
-                at=timezone.now() + MATCHING_DELAY,
+                match_shared_names, pk, at=at, dedupe_key=f"{key}{uuid.uuid4().hex}"
             )
 
 
@@ -96,10 +102,14 @@ def recipients_of(owner: User) -> set[int]:
     return set(shares.values_list("recipient_id", flat=True))
 
 
-def request_after_training(user: User) -> None:
-    receives = NameShare.objects.received_by(user).exists()
-    request_name_matching({user.pk} if receives else ())
-    request_name_matching(recipients_of(user))
+def match_after_naming(owner: User) -> None:
+    _queue_matching(recipients_of(owner), NAMING_DELAY)
+
+
+def match_after_new_faces(user: User) -> None:
+    shares = NameShare.objects.involving(user)
+    concerned = set(shares.values_list("recipient_id", flat=True))
+    _queue_matching(concerned, MATCHING_DELAY)
 
 
 def lock_name_matching(going: Collection[int]) -> None:
@@ -109,15 +119,23 @@ def lock_name_matching(going: Collection[int]) -> None:
     list(rows.select_for_update().values_list("pk", flat=True))
 
 
-def match_shared_names(user_id: int, request: int) -> int | None:
+def match_shared_names(user_id: int) -> int | None:
     user = User.objects.filter(pk=user_id).first()
-    current = NameMatching.objects.filter(pk=user_id, requests=request)
-    if user is None or not current.exists():
+    if user is None:
         return None
     try:
-        return _match(user, request)
+        return _match(user, _newest_request(user))
     except SupersededError:
         return None
+
+
+@transaction.atomic
+def _newest_request(user: User) -> int:
+    NameMatching.objects.bulk_create([NameMatching(user=user)], ignore_conflicts=True)
+    rows = NameMatching.objects.filter(pk=user.pk)
+    request = rows.select_for_update(no_key=True).get().requests + 1
+    rows.update(requests=request)
+    return request
 
 
 def _match(user: User, request: int) -> int:

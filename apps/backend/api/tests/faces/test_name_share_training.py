@@ -4,7 +4,7 @@ from api.faces.classify import train_faces
 from api.faces.name_answers import reject_name, restore_name
 from api.faces.name_matching import match_shared_names
 from api.faces.shared_names import SuggestionView, live_suggestions
-from api.models import NameMatching, User
+from api.models import User
 
 from .test_name_matching import NameMatchingCase, axis, near
 
@@ -14,9 +14,7 @@ VIEW = SuggestionView("clustering", 0.7)
 class NameShareTrainingTest(NameMatchingCase):
     def train(self, user: User) -> None:
         self.assertTrue(train_faces(user, uuid.uuid4()))
-        match_shared_names(
-            self.ben.pk, NameMatching.objects.get(pk=self.ben.pk).requests
-        )
+        match_shared_names(self.ben.pk)
 
     def suggested(self) -> list[int]:
         live = live_suggestions(self.ben, VIEW)

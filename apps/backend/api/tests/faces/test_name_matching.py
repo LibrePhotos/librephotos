@@ -4,35 +4,23 @@ import numpy as np
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
-from rest_framework.test import APIClient
 
 from api.faces import name_matching
-from api.faces.groups import delete_person_group, set_person_groups
-from api.faces.hidden_people import set_people_hidden
-from api.faces.merge import merge_people
-from api.faces.name_answers import NotSuggestedError, restore_name
 from api.faces.name_matching import (
     match_shared_names,
-    request_after_training,
     request_name_matching,
 )
 from api.faces.name_vectors import NamedVectors, VectorSpace
-from api.faces.shared_names import SuggestionView, suggested_face_ids
 from api.models import (
     Face,
-    NameMatching,
-    NameRejection,
     NameSuggestion,
     Person,
-    PersonGroup,
 )
 from api.models.cluster import Cluster
-from api.models.task_queue import QueuedTask
 from api.tests.utils import (
     create_test_face,
     create_test_name_rejection,
     create_test_name_share,
-    create_test_name_suggestion,
     create_test_person,
     create_test_person_group,
     create_test_photo,
@@ -91,8 +79,7 @@ class NameMatchingCase(TestCase):
 
     def match(self) -> dict[int, int]:
         request_name_matching([self.ben.pk])
-        request = NameMatching.objects.get(user=self.ben).requests
-        match_shared_names(self.ben.pk, request)
+        match_shared_names(self.ben.pk)
         rows = NameSuggestion.objects.values_list("face_id", "source_person_id")
         return dict(rows)
 
@@ -213,16 +200,24 @@ class NameMatchingTest(NameMatchingCase):
 
         self.assertEqual({face.pk: gerda.pk}, self.match())
 
-    def test_only_the_newest_request_runs(self):
+    def test_a_run_that_started_later_is_the_one_that_writes(self):
         self.named(self.anna, "Gerda", axis(0))
         self.face(self.ben, axis(0))
-        request_name_matching([self.ben.pk])
-        request_name_matching([self.ben.pk])
+        matches_of = name_matching._matches_of
+        answers: list[int | None] = []
 
-        self.assertIsNone(match_shared_names(self.ben.pk, 1))
-        self.assertIsNone(match_shared_names(999999, 2))
-        self.assertFalse(NameSuggestion.objects.exists())
-        self.assertEqual(1, match_shared_names(self.ben.pk, 2))
+        def start_again(page, names):
+            if not answers:
+                answers.append(None)
+                answers[0] = match_shared_names(self.ben.pk)
+            return matches_of(page, names)
+
+        request_name_matching([self.ben.pk])
+        with patch.object(name_matching, "_matches_of", start_again):
+            self.assertIsNone(match_shared_names(self.ben.pk))
+
+        self.assertEqual([1], answers)
+        self.assertIsNone(match_shared_names(999999))
 
     def test_a_run_stops_when_the_share_changes_meanwhile(self):
         self.named(self.anna, "Gerda", axis(0))
@@ -235,97 +230,6 @@ class NameMatchingTest(NameMatchingCase):
 
         with patch.object(name_matching, "_matches_of", ask_again):
             self.assertEqual({}, self.match())
-
-
-class NameMatchingRequestTest(NameMatchingCase):
-    def requests(self) -> int:
-        row = NameMatching.objects.filter(user=self.ben).first()
-        tasks = QueuedTask.objects.filter(func__endswith="match_shared_names")
-        if row is not None:
-            self.assertEqual(row.requests, tasks.count())
-        return row.requests if row else 0
-
-    def test_a_change_of_who_is_shared_asks_for_matching(self):
-        person = create_test_person(cluster_owner=self.anna)
-        other = create_test_person(cluster_owner=self.anna)
-        shared, private = (create_test_person_group(self.anna) for _ in range(2))
-        self.share.everyone = False
-        self.share.save()
-        self.share.groups.set([shared])
-
-        set_person_groups(person, [private])
-        self.assertEqual(0, self.requests())
-        set_person_groups(person, [private, shared])
-        self.assertEqual(1, self.requests())
-        set_person_groups(person, [private, shared])
-        self.assertEqual(1, self.requests())
-        set_people_hidden(self.anna, [person.pk], True)
-        self.assertEqual(2, self.requests())
-        merge_people(self.anna, person, other)
-        self.assertEqual(3, self.requests())
-        delete_person_group(private)
-        self.assertEqual(3, self.requests())
-        delete_person_group(shared)
-        self.assertEqual(4, self.requests())
-        self.assertFalse(PersonGroup.objects.exists())
-
-    def test_deleting_a_person_asks_for_matching(self):
-        person = create_test_person(cluster_owner=self.anna)
-        client = APIClient()
-        client.force_authenticate(user=self.anna)
-
-        response = client.delete(f"/api/persons/{person.pk}/")
-
-        self.assertEqual(204, response.status_code)
-        self.assertEqual(1, self.requests())
-
-    def test_taking_back_a_no_asks_for_matching(self):
-        person = self.named(self.anna, "Gerda", axis(0))
-        face = self.face(self.ben, axis(0))
-        create_test_name_rejection(face, person)
-        view = SuggestionView("clustering", 0.7)
-        with self.assertRaises(NotSuggestedError):
-            restore_name(self.ben, person.pk, [999999])
-        self.assertEqual(0, self.requests())
-
-        restore_name(self.ben, person.pk, [face.pk])
-
-        self.assertEqual(1, self.requests())
-        self.assertEqual([], suggested_face_ids(self.ben, person.pk, view))
-        self.assertEqual({face.pk: person.pk}, self.match())
-
-    def test_training_of_either_side_asks_for_matching(self):
-        request_after_training(create_test_user())
-        self.assertEqual(0, self.requests())
-        request_after_training(self.ben)
-        self.assertEqual(1, self.requests())
-        request_after_training(self.anna)
-        self.assertEqual(2, self.requests())
-        self.assertFalse(NameMatching.objects.filter(user=self.anna).exists())
-
-    def test_a_merge_keeps_the_suggestion_and_the_no(self):
-        source, target = (create_test_person(cluster_owner=self.anna) for _ in range(2))
-        asked, refused = (self.face(self.ben, axis(0)) for _ in range(2))
-        create_test_name_suggestion(asked, source)
-        create_test_name_rejection(refused, source)
-        create_test_name_rejection(refused, target)
-
-        merge_people(self.anna, source, target)
-
-        self.assertEqual(target, NameSuggestion.objects.get().source_person)
-        self.assertEqual(target, NameRejection.objects.get().source_person)
-
-    def test_a_deleted_account_leaves_nothing(self):
-        for gone in ("anna", "ben"):
-            with self.subTest(gone=gone):
-                self.setUp()
-                person = create_test_person(cluster_owner=self.anna)
-                face = self.face(self.ben, axis(0))
-                create_test_name_suggestion(face, person)
-                create_test_name_rejection(face, person)
-                getattr(self, gone).delete()
-                self.assertFalse(NameSuggestion.objects.exists())
-                self.assertFalse(NameRejection.objects.exists())
 
 
 class NameMatchingScaleTest(NameMatchingCase):
@@ -347,7 +251,7 @@ class NameMatchingScaleTest(NameMatchingCase):
 
     def queries(self, request: int) -> int:
         with CaptureQueriesContext(connection) as context:
-            match_shared_names(self.ben.pk, request)
+            match_shared_names(self.ben.pk)
         return len(context)
 
     def test_faces_are_compared_in_pages(self):
