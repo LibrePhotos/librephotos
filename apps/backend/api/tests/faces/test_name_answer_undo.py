@@ -121,6 +121,17 @@ class NameAnswerUndoTest(NameSuggestionCase):
         self.answer("restore", face_ids=[face.pk])
         self.assertTrue(name_from_file(face.photo, self.peter, box_of(face)))
 
+    def test_the_name_in_the_file_counts_again_after_the_undo(self):
+        body = self.answer(
+            "accept", face_ids=[self.first.pk], person_id=self.peter.pk
+        ).json()
+        face = self.suggested(**BOX)
+        self.answer("reject", face_ids=[face.pk])
+
+        self.undo(body, [self.first])
+
+        self.assertTrue(name_from_file(face.photo, self.peter, box_of(face)))
+
 
 class NameAnswerUndoTrainingTest(NameMatchingCase):
     def test_training_suggests_the_person_again_after_the_undo(self):

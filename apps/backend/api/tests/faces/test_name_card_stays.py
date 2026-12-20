@@ -70,6 +70,17 @@ class NameCardStaysTest(NameMatchingCase):
 
         self.assertEqual(self.ids(self.faces), self.card())
 
+    def test_after_the_undo_a_person_with_other_faces_hides_the_name_again(self):
+        grandma = self.named(self.ben, "Grandma", near(0, 0.9, other=40))
+        answer = self.accept(grandma.pk)
+        match_shared_names(self.ben.pk)
+        self.assertEqual(self.ids(self.faces[1:]), self.card())
+
+        restore_labels(self.ben, answer.previous)
+        match_shared_names(self.ben.pk)
+
+        self.assertEqual([], self.card())
+
     def test_a_merge_of_either_side_keeps_the_question(self):
         person = self.accept().person
         grandma = create_test_person(cluster_owner=self.ben, name="Grandma")
@@ -91,12 +102,16 @@ class NameCardStaysTest(NameMatchingCase):
         self.assertEqual([], self.card())
 
     def test_a_yes_to_one_name_does_not_open_another(self):
-        twin = self.named(self.anna, "Twin", near(0, 0.8, other=50))
+        looks = near(0, 0.8, other=50)
+        twin = self.named(self.anna, "Twin", looks)
+        like_the_twin = self.face(self.ben, looks)
+        match_shared_names(self.ben.pk)
+        self.assertEqual([like_the_twin.pk], self.card(twin))
         self.accept()
 
         match_shared_names(self.ben.pk)
 
-        self.assertEqual(self.ids(self.faces[1:]), self.card())
+        self.assertEqual(self.ids([*self.faces[1:], like_the_twin]), self.card())
         self.assertEqual([], self.card(twin))
 
     def test_a_change_while_a_run_reads_the_people_keeps_the_question(self):
