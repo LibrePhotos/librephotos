@@ -509,34 +509,59 @@ is NameYesNo.
 ## NameYesNo
 
 Promise: a No to a shared name survives a Yes on the same card, in either order, and the recipient's next training; a Yes
-never names a face with a No; taking the No back lets the person be suggested again.
+never names a face with a No; an undone Yes leaves no trace; a No taken back leaves the user's own "not this person".
 
 Three faces on the card of one shared name, two of them the same face in a burst; two people of the recipient a Yes may
-put faces on.
+put faces on. `byYes` and `meant` are what the user did in truth, whatever the rows say.
 
 | Action | Backend |
 |---|---|
-| `YesRead`, `YesWrite` | `accept_name` (`apps/backend/api/faces/name_answers.py`). The write holds the recipient's `NameMatching` row, the people and the faces, leaves out every face with a No, remembers the person as a `NameAcceptance` and puts the person in `rejected_persons` of the faces with a No |
-| `NoRead`, `NoWrite` | `reject_name`: the No, and every accepted person in `rejected_persons` of the face |
-| `Restore` | `restore_name` |
+| `YesRead`, `YesWrite` | `accept_name` (`apps/backend/api/faces/name_answers.py`). The write holds the recipient's `NameMatching` row, the people and the faces, leaves out every face with a No and writes a `NameAcceptance` per face |
+| `NoRead`, `NoWrite`, `Restore` | `reject_name`, `restore_name`: the `NameRejection` row and nothing else |
 | `ByHand`, `Undo` | `relabel_faces`, `restore_labels` (`api/faces/labels.py`) |
+| `NotThisPerson` | the user's own "not this person": `rejected_persons` |
 | `MergeOwn`, `DeleteOwn` | the recipient merges or deletes own people: `move_shared_name` (`api/faces/accepted_names.py`), `move_rejections` (`api/faces/merge.py`), the cascade |
-| `CouldSuggest` | the next training (`api/faces/classify.py`), which leaves out `rejected_persons` |
+| `Accepted`, `Barred` | `still_named`, `refused_by_name` (`api/faces/accepted_names.py`), worked out when read |
+| `CouldSuggest` | the next training (`rejected_people_of` in `api/faces/classify.py`) |
 
 | Config | Changed | Kind | Expected |
 |---|---|---|---|
 | NameYesNo | | current code | ok |
-| NameYesNoBrokenYesForgetsNo | `YesBars` | mutation (the code before the fix) | NoSurvivesYes |
-| NameYesNoBrokenNoForgetsYes | `NoBars` | mutation (the code before the fix) | NoSurvivesYes |
-| NameYesNoBrokenSkipsNamed | `NamedToo`: a face with a No and another name is left out | mutation (found by the model) | NoSurvivesYes |
+| NameYesNoBrokenCountsUndone | `OnlyStillNamed`: an acceptance counts after its Undo | mutation (the code before the fix) | UndoLeavesNoTrace |
+| NameYesNoBrokenRestoreTakesOwn | `RestoreKeepsOwn` | mutation (the code before the fix) | OwnRefusalStays |
 | NameYesNoBrokenMergeForgetsYes | `MergeCarries` | mutation | NoSurvivesYes |
 | NameYesNoBrokenNamesTwin | `TwinsAsked`: no look at the No of the same face in a burst | mutation (the code before the fix) | NobodyNamedAgainstNo |
 | NameYesNoBrokenReadsNoEarly | `AsksUnderLock` | mutation | NobodyNamedAgainstNo |
-| NameYesNoBrokenRestoreKeepsBar | `RestoreFrees` | mutation | TakingBackFrees |
 
-Left out: the owner merges two people of which the recipient said Yes to one and No to the other. The No counts for the
-person of the Yes from the next answer on. An Undo of a name given by hand does not bring back a No that name overruled,
-as with every "not this person".
+Left out: a face of an undone Yes that is named by hand with that same person counts as a Yes again.
+
+## NameCard
+
+Promise: answering one face of a suggested name never removes the question for the others. A person the recipient named
+by hand, without a Yes, still hides the name.
+
+Three faces on one card, two of the recipient's own people. `OnlyByHand` is whoever looks like the name and has no
+face from a Yes.
+
+| Action | Backend |
+|---|---|
+| `RunPeople`, `RunStore` | `_names` and `_store` of `match_shared_names` (`apps/backend/api/faces/name_matching.py`): the pairs of `NameAcceptance`, then the recipient's people, then `_known` |
+| `Yes`, `No` | `accept_name`, `reject_name` (`api/faces/name_answers.py`). The first Yes to a person asks for matching, which stops the run under way |
+| `MergeOwn`, `DeleteOwn` | `merge_people` (`api/faces/merge.py`), which asks for matching of the user's own names too; the delete asks for nothing |
+| `ByHand`, `Undo` | `relabel_faces`, `restore_labels` (`api/faces/labels.py`) |
+
+| Config | Changed | Kind | Expected |
+|---|---|---|---|
+| NameCard | | current code | ok |
+| NameCardBrokenYesHides | `SparesAccepted` | mutation (the code before the fix) | TheOthersStay |
+| NameCardBrokenReadsYesLast | `ReadsYesFirst` | mutation (found by the model) | TheOthersStay |
+| NameCardBrokenYesStopsNothing | `YesStops` | mutation (found by the model) | TheOthersStay |
+| NameCardBrokenMergeStopsNothing | `MergeStops` | mutation (found by the model) | TheOthersStay |
+
+Left out: the recipient's own suggestions. A face goes to them while training is confident enough (`own_name_q`), decided
+when the page is read, so it is always in one of the two places; `test_name_card_stays.py` counts them. Also a face of an undone
+Yes that is named by hand with that person during a run: the next Yes to that person is then not the first, does not stop
+the run, and the name can be away until the next one.
 
 ## NameLocks
 
@@ -544,7 +569,7 @@ Promise: the transactions that change, match or answer shared names never wait f
 SQLite they run one after the other.
 
 Each writer is the list of row locks it takes, in order; any four run at once. The order is: accounts, the recipient's
-`NameMatching` row, the recipient's photos, people, faces, suggestions and refusals, then the rows that put a person in a group and a
+`NameMatching` row, the recipient's photos, people, faces, suggestions and answers, then the rows that put a person in a group and a
 group in a share. The writers and their code are in the header of `NameLocks.tla`.
 
 | Config | Changed | Kind | Expected |

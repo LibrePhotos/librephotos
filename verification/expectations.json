@@ -11043,30 +11043,21 @@
     },
     {
       "spec": "sharing/NameYesNo.tla",
-      "config": "sharing/NameYesNoBrokenYesForgetsNo.cfg",
+      "config": "sharing/NameYesNoBrokenCountsUndone.cfg",
       "expect": {
         "status": "invariant",
-        "name": "NoSurvivesYes"
+        "name": "UndoLeavesNoTrace"
       },
-      "mutation": "A Yes does not keep the faces with a No out of the own person it makes: the next training suggests that person for them"
+      "mutation": "A Yes counts for its person after it was undone: every No to the shared name keeps that person away from the face for ever"
     },
     {
       "spec": "sharing/NameYesNo.tla",
-      "config": "sharing/NameYesNoBrokenNoForgetsYes.cfg",
+      "config": "sharing/NameYesNoBrokenRestoreTakesOwn.cfg",
       "expect": {
         "status": "invariant",
-        "name": "NoSurvivesYes"
+        "name": "OwnRefusalStays"
       },
-      "mutation": "A No does not count for the own person an earlier Yes went to: the next training suggests that person for the refused face"
-    },
-    {
-      "spec": "sharing/NameYesNo.tla",
-      "config": "sharing/NameYesNoBrokenSkipsNamed.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "NoSurvivesYes"
-      },
-      "mutation": "A Yes keeps only the unnamed faces with a No out: one that has another name just then is suggested once that other person is deleted"
+      "mutation": "Taking a No back also removes the \"not this person\" the user had given the face before"
     },
     {
       "spec": "sharing/NameYesNo.tla",
@@ -11096,13 +11087,45 @@
       "mutation": "A Yes reads the Nos before it holds the recipient's row: a No given in between is overruled"
     },
     {
-      "spec": "sharing/NameYesNo.tla",
-      "config": "sharing/NameYesNoBrokenRestoreKeepsBar.cfg",
+      "spec": "sharing/NameCard.tla",
+      "config": "sharing/NameCard.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/NameCard.tla",
+      "config": "sharing/NameCardBrokenYesHides.cfg",
       "expect": {
         "status": "action-property",
-        "name": "TakingBackFrees"
+        "name": "TheOthersStay"
       },
-      "mutation": "Taking a No back leaves the face kept out of the own person: training never suggests it again"
+      "mutation": "The own person a Yes went to counts as somebody the recipient already has: a Yes to one face of a card takes the name from all the others at the next matching"
+    },
+    {
+      "spec": "sharing/NameCard.tla",
+      "config": "sharing/NameCardBrokenReadsYesLast.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "TheOthersStay"
+      },
+      "mutation": "The matching reads the answers after the recipient's people: a Yes undone in between leaves its person among them as if named by hand, and the card is gone"
+    },
+    {
+      "spec": "sharing/NameCard.tla",
+      "config": "sharing/NameCardBrokenYesStopsNothing.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "TheOthersStay"
+      },
+      "mutation": "The first Yes to a person does not stop the matching under way: it read the person without the Yes and takes the name from the other faces"
+    },
+    {
+      "spec": "sharing/NameCard.tla",
+      "config": "sharing/NameCardBrokenMergeStopsNothing.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "TheOthersStay"
+      },
+      "mutation": "A merge of the recipient's people does not stop the matching under way: it knows the Yes under the id of one person and finds the other"
     },
     {
       "spec": "sharing/NameLocks.tla",
