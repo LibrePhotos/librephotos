@@ -85,7 +85,7 @@ Classification matches unknown faces against already known persons. Unlike clust
 
 - A face that is clearly the same person gets the name suggested, even if it is the only photo you have of them.
 - A less clear face gets it when the [group](#face-clustering) it is in looks like that person and the face itself is not too different.
-- People you named yourself are left out, and your own suggestions go first.
+- People you named yourself are left out. Somebody you named with a **Yes** is not: the other faces under that name stay until you answer them. Your own suggestions go first.
 - Faces are compared only when the same face recognition model made both embeddings. After a change of the model, older faces get no shared names until you delete them and scan again (see the warning under [Face Recognition](#face-recognition)).
 
 The limits are strict, because a stranger with a wrong name is worse than a missing suggestion. In a test with public photos, about 99 % of the faces got the right name and about 1 in 2,000 strangers got a wrong one. Relatives who look alike and small children can be mixed up more often, so nothing gets a name without your **Yes**.

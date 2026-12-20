@@ -85,7 +85,7 @@ La classification associe les visages inconnus aux personnes déjà connues. Con
 
 - Un visage qui est clairement la même personne reçoit la suggestion, même si c’est votre seule photo d’elle.
 - Un visage moins net la reçoit quand le [groupe](#face-clustering) où il se trouve ressemble à cette personne et que le visage lui-même n’est pas trop différent.
-- Les personnes que vous avez nommées vous-même sont laissées de côté, et vos propres suggestions passent en premier.
+- Les personnes que vous avez nommées vous-même sont laissées de côté. Pas celles que vous avez nommées par un **Oui** : les autres visages sous ce nom restent jusqu’à votre réponse. Vos propres suggestions passent en premier.
 - Les visages ne sont comparés que si le même modèle de reconnaissance faciale a produit les deux embeddings. Après un changement de modèle, les anciens visages ne reçoivent pas de noms partagés tant que vous ne les avez pas supprimés et réanalysés (voir l’avertissement sous [Reconnaissance faciale](#face-recognition)).
 
 Les limites sont strictes, car un inconnu avec un mauvais nom est pire qu’une suggestion manquante. Dans un test avec des photos publiques, environ 99 % des visages ont reçu le bon nom et environ 1 inconnu sur 2 000 un mauvais. Des parents qui se ressemblent et de jeunes enfants peuvent être confondus plus souvent : rien ne reçoit donc de nom sans votre **Oui**.

@@ -85,7 +85,7 @@ Die Klassifizierung ordnet unbekannte Gesichter schon bekannten Personen zu. And
 
 - Ein Gesicht, das eindeutig dieselbe Person ist, bekommt den Namen vorgeschlagen, auch wenn es dein einziges Foto von ihr ist.
 - Ein weniger eindeutiges Gesicht bekommt ihn, wenn die [Gruppe](#face-clustering), in der es ist, dieser Person ähnlich sieht und das Gesicht selbst nicht zu verschieden ist.
-- Personen, die du selbst benannt hast, bleiben außen vor, und deine eigenen Vorschläge gehen vor.
+- Personen, die du selbst benannt hast, bleiben außen vor. Das gilt nicht für jemanden, den du mit einem **Ja** benannt hast: Die anderen Gesichter unter diesem Namen bleiben, bis du sie beantwortest. Deine eigenen Vorschläge gehen vor.
 - Gesichter werden nur verglichen, wenn dasselbe Modell zur Gesichtserkennung beide Embeddings erstellt hat. Nach einem Wechsel des Modells bekommen ältere Gesichter keine geteilten Namen, bis du sie löschst und neu scannst (siehe die Warnung unter [Gesichtserkennung](#face-recognition)).
 
 Die Grenzen sind streng, denn ein Fremder mit falschem Namen ist schlimmer als ein fehlender Vorschlag. In einem Test mit öffentlichen Fotos bekamen etwa 99 % der Gesichter den richtigen Namen und etwa 1 von 2.000 Fremden einen falschen. Verwandte, die sich ähnlich sehen, und kleine Kinder können häufiger verwechselt werden. Deshalb bekommt nichts einen Namen ohne dein **Ja**.
