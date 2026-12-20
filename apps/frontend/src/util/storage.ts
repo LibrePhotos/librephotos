@@ -24,7 +24,6 @@ export const STORAGE_KEYS = {
   facesTabScrollPositions: "lp:faces.tabScrollPositions.v1",
   lightboxWallDisplay: "lp:lightbox.wallDisplay.v1",
   movieFailedExportsClosed: "lp:movies.failedExportsClosed.v1",
-  nameSharesSeen: "lp:nameShares.seen.v1",
   photoBookAlbums: "lp:photoBooks.albums.v1",
   photoBookNewChoices: "lp:photoBooks.newChoices.v1",
   photoBookPdfChoices: "lp:photoBooks.pdfChoices.v1",
@@ -40,6 +39,7 @@ export const STORAGE_KEYS = {
   sidebarPinned: "lp:sidebar.pinned.v1",
   // Whether the sidebar lists the recent albums
   sidebarRecentAlbums: "lp:sidebar.recentAlbums.v1",
+  suggestedNamesSeen: "lp:nameSuggestions.seen.v1",
 } as const;
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

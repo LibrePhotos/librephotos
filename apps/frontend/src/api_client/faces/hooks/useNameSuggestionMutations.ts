@@ -11,9 +11,9 @@ import { useRestoreFaceLabelsMutation } from "./useRestoreFaceLabelsMutation";
 
 type SuggestedFaces = Readonly<{ suggestionId: number; name: string; faceIds: readonly number[] }>;
 
-type RejectSharedName = SuggestedFaces & Readonly<{ view: NameSuggestionListRequest }>;
+type RejectSharedName = SuggestedFaces & Readonly<{ view: NameSuggestionListRequest; onUndone?: () => void }>;
 
-type AcceptSharedName = RejectSharedName & Readonly<{ newName?: string; personId?: number; onUndone?: () => void }>;
+type AcceptSharedName = RejectSharedName & Readonly<{ newName?: string; personId?: number }>;
 
 const viewOf = ({ method, minConfidence }: NameSuggestionListRequest) => ({ analysisMethod: method, minConfidence });
 
@@ -79,9 +79,11 @@ export const useRejectSharedNameMutation = () => {
   return useMutation({
     mutationFn: ({ suggestionId, faceIds, view }: RejectSharedName) =>
       endpoints.rejectNameSuggestion(apiClient, suggestionId, { faceIds, ...viewOf(view) }),
-    onSuccess: (data, { suggestionId, name, faceIds }) => {
+    onSuccess: (data, { suggestionId, name, faceIds, onUndone }) => {
       const rejected = data.face_ids;
-      notification.rejectSharedName(name, rejected.length, () => restore({ suggestionId, name, faceIds: rejected }));
+      notification.rejectSharedName(name, rejected.length, () =>
+        restore({ suggestionId, name, faceIds: rejected }).then(() => onUndone?.())
+      );
       applyFaceEdits(queryClient, [...faceIds, ...rejected]);
     },
     onError: (error, faces) => reportAnswerFailure(queryClient, error, faces),

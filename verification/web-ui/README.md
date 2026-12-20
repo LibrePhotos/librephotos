@@ -109,6 +109,30 @@ Every configuration sets the constants to TRUE but the one its mutation names.
 
 Last confirmed against the code with the PR that added it.
 
+## NewNamesDot
+
+Promises for the dot on Sharing that announces names from others: it shows while a name waits that the signed-in account
+has never looked at (`NewNameShows`); names it has looked at are quiet, also after an answer, an Undo, or a share that
+ended and started again, as long as no more than the kept number were seen since (`SeenNameIsQuiet`); and opening the
+review always ends it (`LookingEnds`). Two accounts use the same browser.
+
+| Action | Code |
+|---|---|
+| `Share(u)`, `End(u)`, `Arrive(u, n)`, `Answered(u, n)` | what the server suggests to an account: a name arrives, also again after an Undo or with new photos, and leaves when it is answered or the share ends |
+| `Look` | Faces > Suggestions shows the names: `useNewNames.ts` `useNamesLookedAt` → `seenNames.ts` `markNamesSeen`; `Trimmed` keeps all that are shown, then earlier ones up to `KEPT_NAMES` |
+| `SignIn(u)` | another account on the same browser |
+| `Dot` | `useHasNewNames` |
+
+| Config | Constant set to FALSE | Kind | Expected |
+|---|---|---|---|
+| NewNamesDot | none | current code | ok |
+| NewNamesDotByShare | ByName | mutation: the share is remembered, not its names | NewNameShows |
+| NewNamesDotOneForAll | PerAccount | mutation: one list for all accounts of the browser | NewNameShows |
+| NewNamesDotOnlyLast | KeepEarlier | mutation: only the names shown last are remembered | SeenNameIsQuiet |
+| NewNamesDotCutsShown | KeepShown | mutation: the limit also cuts names that are shown | LookingEnds |
+
+Last confirmed against the code with the PR that added it.
+
 ## ChecklistSave
 
 Promises: once nothing is in flight, the dialog shows what the server stores (`ShownIsStored`), and without a refusal

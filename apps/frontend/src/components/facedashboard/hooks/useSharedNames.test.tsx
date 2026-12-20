@@ -14,7 +14,7 @@ import { useFaceActions } from "./useFaceActions";
 import { useSharedNames } from "./useSharedNames";
 
 const stubs = vi.hoisted(() => ({
-  people: vi.fn<() => { id: string; name: string; face_url: string }[]>(),
+  people: vi.fn<() => { id: string; name: string; face_url: string; face_count: number }[]>(),
   added: vi.fn<(name: string, count: number, undo: () => Promise<unknown>, twins: number) => void>(),
   rejected: vi.fn<(name: string, count: number, undo: () => void) => void>(),
   gone: vi.fn<(name: string) => void>(),
@@ -150,10 +150,30 @@ describe("answering a shared name", () => {
   });
 
   it("asks when a name typed for the faces is already someone here", async () => {
-    stubs.people.mockReturnValue([{ id: "7", name: "Anna", face_url: "" }]);
+    stubs.people.mockReturnValue([{ id: "7", name: "Anna", face_url: "", face_count: 3 }]);
     await act(async () => answers().rename(sharedGroup(50, "anna", 1), [1]));
-    expect(defined(document.body.querySelector("input")).value).toBe("");
-    stubs.people.mockReturnValue([]);
+    const input = defined(document.body.querySelector<HTMLInputElement>("input"));
+    expect(input.value).toBe("");
+    const setValue = defined(Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set);
+    await act(async () => {
+      setValue.call(input, "Anna");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await click("Name 1 face");
+
+    expect(document.body.textContent).toContain("You already have someone called Anna");
+    expect(document.activeElement?.textContent).toBe("Same person");
+    expect(accept).not.toHaveBeenCalled();
+  });
+
+  it("fills in the name when only a person without faces has it", async () => {
+    stubs.people.mockReturnValue([{ id: "7", name: "Anna", face_url: "", face_count: 0 }]);
+    accept.mockResolvedValue(accepted(ANNA, [1]));
+    await act(async () => answers().rename(sharedGroup(50, "Anna", 1), [1]));
+    expect(defined(document.body.querySelector("input")).value).toBe("Anna");
+
+    await click("Name 1 face");
+    expect(choiceOf(0)).toEqual({ faceIds: [1], name: "Anna", ...VIEW });
   });
 
   it("asks when the server knows the name and this page did not", async () => {
@@ -206,6 +226,7 @@ describe("answering a shared name", () => {
 
     expect(defined(names).chosen.size).toBe(0);
     expect(defined(names).leftovers.size).toBe(0);
+    expect(defined(names).returned).toEqual({ groupId: 50 });
     accept.mockResolvedValueOnce(accepted({ id: 30, name: "Gerda" }, [1]));
     await act(async () => answers().accept(group, [1]));
     expect(choiceOf(1)).toEqual({ faceIds: [1], name: "Gerda", ...VIEW });
@@ -257,6 +278,7 @@ describe("answering a shared name", () => {
     expect([name, count]).toEqual(["Gerda", 2]);
     await act(async () => undo());
     expect(restore.mock.calls[0]?.slice(1)).toEqual([50, [1, 2]]);
+    expect(defined(names).returned).toEqual({ groupId: 50 });
   });
 
   it("says so when the name is not shared any more, and forgets whom it went to", async () => {

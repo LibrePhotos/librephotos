@@ -16,7 +16,7 @@ import { useFaceKeys } from "./useFaceKeys";
 import { useFaceLightbox } from "./useFaceLightbox";
 import { useGroupLoads } from "./useGroupLoads";
 import type { useSelectedFaceActions } from "./useSelectedFaceActions";
-import type { SharedNameAnswers } from "./useSharedNames";
+import type { ReturnedName, SharedNameAnswers } from "./useSharedNames";
 import type { FaceCell, FaceSelection, GridRows } from "./useVirtualizedGrid";
 
 type Options = Readonly<{
@@ -33,7 +33,7 @@ type Options = Readonly<{
   selectionVersion: number;
   addToSelection: (faces: readonly FaceSelection[], atVersion: number) => void;
   selection: ReturnType<typeof useSelectedFaceActions>;
-  sharedNames: SharedNameAnswers;
+  sharedNames: Readonly<{ answers: SharedNameAnswers; returned: ReturnedName | null }>;
   requestPages: (pages: FaceGroupPage[]) => void;
   facesOf: (page: Omit<FaceGroupPage, "page">, faceCount: number) => Promise<PersonFace[]>;
 }>;
@@ -44,8 +44,9 @@ function groupOfFace(groups: readonly CompletePersonFace[], faceId: number): Com
 
 export function useFaceAnswers(options: Options) {
   const { tab, method, scope, groups, rows, container, scrollToFace, faceActions, selectedFaces, dropFaces } = options;
-  const { selection, requestPages, sharedNames } = options;
-  const { focusFace, answered, groupAnswered } = useFaceFocus(container, scrollToFace, groups);
+  const { selection, requestPages } = options;
+  const { answers: sharedNames, returned } = options.sharedNames;
+  const { focusFace, answered, groupAnswered } = useFaceFocus(container, scrollToFace, groups, returned);
   const plain = faceActions.actions;
 
   const sharedGroupOf = useCallbackRef((faceId: number) => {

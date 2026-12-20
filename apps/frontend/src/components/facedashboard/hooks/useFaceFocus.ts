@@ -2,12 +2,22 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import type { RefObject } from "react";
 import type { CompletePersonFace } from "../../../api_client/faces/types";
 import { faceAfter } from "../faceNeighbours";
+import type { ReturnedName } from "./useSharedNames";
 import type { FaceCell } from "./useVirtualizedGrid";
 
-type NextFocus = Readonly<{ from: number; to: number }> | Readonly<{ fromGroup: number; toGroup: number }>;
+type NextFocus =
+  | Readonly<{ from: number; to: number }>
+  | Readonly<{ fromGroup: number; toGroup: number }>
+  | Readonly<{ backGroup: number }>;
 
-const isGone = (pending: NextFocus, groups: readonly CompletePersonFace[]) =>
-  "fromGroup" in pending ? groups.every(group => group.id !== pending.fromGroup) : !hasFace(groups, pending.from);
+const isDue = (pending: NextFocus, groups: readonly CompletePersonFace[]) => {
+  if ("backGroup" in pending) {
+    return groups.some(group => group.id === pending.backGroup && group.faces.some(face => !face.isTemp));
+  }
+  return "fromGroup" in pending
+    ? groups.every(group => group.id !== pending.fromGroup)
+    : !hasFace(groups, pending.from);
+};
 
 const hasFace = (groups: readonly CompletePersonFace[], faceId: number) =>
   groups.some(group => group.faces.some(face => !face.isTemp && face.id === faceId));
@@ -15,7 +25,8 @@ const hasFace = (groups: readonly CompletePersonFace[], faceId: number) =>
 export function useFaceFocus(
   container: RefObject<HTMLElement | null>,
   scrollToFace: (faceId: number) => void,
-  groups: readonly CompletePersonFace[]
+  groups: readonly CompletePersonFace[],
+  returned: ReturnedName | null
 ) {
   const shownGroups = useRef(groups);
   const nextFocus = useRef<NextFocus | null>(null);
@@ -59,14 +70,20 @@ export function useFaceFocus(
   );
 
   useLayoutEffect(() => {
+    if (returned) nextFocus.current = { backGroup: returned.groupId };
+  }, [returned]);
+
+  useLayoutEffect(() => {
     const pending = nextFocus.current;
-    if (!pending || !isGone(pending, groups)) return;
+    if (!pending || !isDue(pending, groups)) return;
     nextFocus.current = null;
     const active = document.activeElement;
     if (active && active !== document.body && !container.current?.contains(active)) return;
-    if ("toGroup" in pending) focusGroup(pending.toGroup);
+    if ("backGroup" in pending) {
+      if (active === document.body && !document.querySelector('[aria-modal="true"]')) focusGroup(pending.backGroup);
+    } else if ("toGroup" in pending) focusGroup(pending.toGroup);
     else if (hasFace(groups, pending.to)) focusFace(pending.to);
-  }, [groups, focusFace, focusGroup, container]);
+  }, [groups, returned, focusFace, focusGroup, container]);
 
   return { focusFace, answered, groupAnswered };
 }

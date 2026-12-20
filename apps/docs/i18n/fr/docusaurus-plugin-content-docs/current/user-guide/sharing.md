@@ -210,7 +210,7 @@ Pour quitter une bibliothèque, ouvrez-la, cliquez sur le **⋮** à droite de s
 
 Si vous n’avez encore nommé personne, la fenêtre mène plutôt à vos visages avec **Nommer des personnes**.
 
-Les suggestions apparaissent en une minute ou deux sur sa page **Visages**, et un point sur **Partage** le lui signale jusqu’à ce qu’elle ait regardé. **Vérifier** à côté de **Noms d’Anna** ouvre les visages qui attendent une réponse, voir [Noms venant d’autres personnes](./face-suggestions.md#names-from-others). Les noms que vous donnez plus tard et les photos qu’elle ajoute suivent d’eux-mêmes aussi vite. Cela va dans un seul sens : pour recevoir aussi ses noms, cette personne doit partager les siens avec vous.
+Les suggestions apparaissent en une minute ou deux sur sa page **Visages**, et un point sur **Partage** le lui signale jusqu’à ce qu’elle ait regardé. **Vérifier** à côté de **Noms d’Anna** ouvre les visages qui attendent une réponse, voir [Noms venant d’autres personnes](./face-suggestions.md#names-from-others). Les noms que vous donnez plus tard et les photos qu’elle ajoute suivent d’eux-mêmes aussi vite. Le point revient pour un nouveau nom. Cela va dans un seul sens : pour recevoir aussi ses noms, cette personne doit partager les siens avec vous.
 
 ### Ce que l’autre personne peut apprendre {#what-they-can-learn}
 

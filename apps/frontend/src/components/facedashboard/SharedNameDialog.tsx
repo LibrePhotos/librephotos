@@ -38,6 +38,7 @@ function SamePersonQuestion({
 }: Readonly<{ question: SharedNameQuestion; existing: NamedPerson; dialog: DialogState }>) {
   const { t } = useTranslation();
   const own = usePeopleCovers().get(existing.id);
+  const samePerson = useFocusOnMount<HTMLButtonElement>(true, nothingMore);
   return (
     <Stack>
       <Group justify="center" align="flex-start" gap="md" wrap="nowrap">
@@ -48,7 +49,7 @@ function SamePersonQuestion({
         <Button variant="default" onClick={() => dialog.setExisting(null)}>
           {t("facesdashboard.sharedname.someoneelse")}
         </Button>
-        <Button data-autofocus onClick={() => dialog.samePerson(existing)}>
+        <Button ref={samePerson} data-autofocus onClick={() => dialog.samePerson(existing)}>
           {t("facesdashboard.sharedname.sameperson")}
         </Button>
       </Group>
@@ -58,7 +59,8 @@ function SamePersonQuestion({
 
 function NameForm({ question, dialog }: Readonly<{ question: SharedNameQuestion; dialog: DialogState }>) {
   const { t } = useTranslation();
-  const { data: people = [] } = useFetchPeopleAlbumsQuery();
+  const { data: everyone = [] } = useFetchPeopleAlbumsQuery();
+  const people = everyone.filter(person => person.face_count > 0);
   const nameInput = useFocusOnMount<HTMLInputElement>(true, nothingMore);
   const form = useForm({
     initialValues: { name: findByName(people, question.group.name) ? "" : question.group.name },

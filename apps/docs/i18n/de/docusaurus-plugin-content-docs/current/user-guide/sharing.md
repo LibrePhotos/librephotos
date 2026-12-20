@@ -210,7 +210,7 @@ Auf einem Familienfest weiß oft nur eine Person, wer der entfernte Verwandte is
 
 Hast du noch niemanden benannt, führt der Dialog stattdessen mit **Personen benennen** zu deinen Gesichtern.
 
-Die Vorschläge erscheinen nach ein, zwei Minuten auf der Seite **Gesichter** der anderen Person. Ein Punkt an **Teilen** weist sie darauf hin, bis sie nachgesehen hat. **Prüfen** neben **Namen von Anna** öffnet die Gesichter, die auf eine Antwort warten, siehe [Namen von anderen](./face-suggestions.md#names-from-others). Namen, die du später vergibst, und Fotos, die sie hinzufügt, kommen ebenso schnell von selbst dazu. Das gilt nur in eine Richtung. Willst du auch die Namen der anderen Person, muss sie ihre mit dir teilen.
+Die Vorschläge erscheinen nach ein, zwei Minuten auf der Seite **Gesichter** der anderen Person. Ein Punkt an **Teilen** weist sie darauf hin, bis sie nachgesehen hat. **Prüfen** neben **Namen von Anna** öffnet die Gesichter, die auf eine Antwort warten, siehe [Namen von anderen](./face-suggestions.md#names-from-others). Namen, die du später vergibst, und Fotos, die sie hinzufügt, kommen ebenso schnell von selbst dazu. Bei einem neuen Namen erscheint der Punkt wieder. Das gilt nur in eine Richtung. Willst du auch die Namen der anderen Person, muss sie ihre mit dir teilen.
 
 ### Was die andere Person erfahren kann {#what-they-can-learn}
 

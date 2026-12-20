@@ -11571,6 +11571,47 @@
       "mutation": "Undo leaves the person a Yes made on the server without faces, and the next Yes asks whether they are the same person"
     },
     {
+      "spec": "web-ui/NewNamesDot.tla",
+      "config": "web-ui/NewNamesDot.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/NewNamesDot.tla",
+      "config": "web-ui/NewNamesDotByShare.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewNameShows"
+      },
+      "mutation": "The browser remembers the share that was looked at instead of its names: a name given later is never announced"
+    },
+    {
+      "spec": "web-ui/NewNamesDot.tla",
+      "config": "web-ui/NewNamesDotOneForAll.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewNameShows"
+      },
+      "mutation": "All accounts of a browser share one list: a name one of them has seen is not announced to the other"
+    },
+    {
+      "spec": "web-ui/NewNamesDot.tla",
+      "config": "web-ui/NewNamesDotOnlyLast.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SeenNameIsQuiet"
+      },
+      "mutation": "Only the names shown last are remembered: an answered name that comes back with Undo or a new photo is announced again"
+    },
+    {
+      "spec": "web-ui/NewNamesDot.tla",
+      "config": "web-ui/NewNamesDotCutsShown.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "LookingEnds"
+      },
+      "mutation": "The limit on remembered names also cuts names that are on the page: the dot stays although everything was looked at"
+    },
+    {
       "spec": "web-ui/ListSelection.tla",
       "config": "web-ui/ListSelection.cfg",
       "expect": "ok"

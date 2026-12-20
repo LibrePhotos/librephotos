@@ -20,6 +20,8 @@ export type SharedNameAnswers = Readonly<{
   rename: (group: SharedNameGroup, faceIds: readonly number[]) => void;
 }>;
 
+export type ReturnedName = Readonly<{ groupId: number }>;
+
 export const useListsWithChosenNames = (
   lists: FacesTabLists,
   { chosen, leftovers }: Readonly<Record<"chosen" | "leftovers", ReadonlyMap<number, NamedPerson>>>
@@ -52,6 +54,7 @@ export function useSharedNames(
   const { mutateAsync: rejectName } = useRejectSharedNameMutation();
   const [questions, setQuestions] = useState(NO_QUESTIONS);
   const [named, setNamed] = useState<readonly Named[]>([]);
+  const [returned, setReturned] = useState<ReturnedName | null>(null);
   const namedNow = useRef(named);
   const chosen = useMemo(() => peopleOf(named, false), [named]);
   const leftovers = useMemo(() => peopleOf(named, true), [named]);
@@ -62,13 +65,15 @@ export function useSharedNames(
     setNamed(next);
   };
   const forget = (gone: (entry: Named) => boolean) => remember(namedNow.current.filter(entry => !gone(entry)));
-  const undo = (variables: Answer) =>
+  const undo = (variables: Answer) => {
+    setReturned({ groupId: variables.group.id });
     remember(
       namedNow.current.flatMap(entry => {
         if (entry.answer !== variables) return [entry];
         return entry.made ? [{ ...entry, undone: true }] : [];
       })
     );
+  };
 
   const ask = (group: SharedNameGroup, faceIds: readonly number[], existing: NamedPerson | null) => {
     if (faceIds.length > 0) setQuestions(state => asking(state, { group, faceIds, existing }));
@@ -127,9 +132,12 @@ export function useSharedNames(
 
   const reject = useCallbackRef((group: SharedNameGroup, faceIds: readonly number[]) => {
     if (faceIds.length === 0) return;
+    const onUndone = () => setReturned({ groupId: group.id });
     settleEach(
       (ids: readonly number[]) =>
-        inTurn(lineOf(group), () => rejectName({ suggestionId: group.id, name: group.name, faceIds: ids, view })),
+        inTurn(lineOf(group), () =>
+          rejectName({ suggestionId: group.id, name: group.name, faceIds: ids, view, onUndone })
+        ),
       faceIds,
       track(faceIds, () => dropFaces(faceIds))
     );
@@ -148,6 +156,7 @@ export function useSharedNames(
     answers: useMemo<SharedNameAnswers>(() => ({ accept, reject, rename }), [accept, reject, rename]),
     chosen,
     leftovers,
+    returned,
     dialog: {
       question,
       opened: questions.opened,

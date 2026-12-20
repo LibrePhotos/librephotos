@@ -101,7 +101,7 @@ export function FaceDashboard() {
     search.person
   );
 
-  useNamesLookedAt(activeTab === "inferred" && namesFromOthers === "waiting");
+  useNamesLookedAt(activeTab === "inferred" ? loadedLists.inferred : []);
 
   // Confirm, Not this person, Label as… and Delete on one face (#599)
   const faceActions = useFaceActions();
@@ -203,7 +203,7 @@ export function FaceDashboard() {
     selectionVersion: faceSelection.selectionVersion,
     addToSelection: faceSelection.addToSelection,
     selection: selectionActions,
-    sharedNames: sharedNames.answers,
+    sharedNames,
     requestPages: requestViewerPages,
     facesOf,
   });

@@ -210,7 +210,7 @@ At a family party, often only one person knows who the distant relative is. Shar
 
 If you have not named anyone yet, the dialog leads to your faces with **Name people** instead.
 
-The suggestions show up within a minute or two on their **Faces** page, and a dot on **Sharing** tells them so until they looked. **Review** next to **Names from Anna** opens the faces that wait for an answer, see [Names from others](./face-suggestions.md#names-from-others). Names you give later, and photos they add, follow by themselves as quickly. It goes one way: to get their names too, they share theirs with you.
+The suggestions show up within a minute or two on their **Faces** page, and a dot on **Sharing** tells them so until they looked. **Review** next to **Names from Anna** opens the faces that wait for an answer, see [Names from others](./face-suggestions.md#names-from-others). Names you give later, and photos they add, follow by themselves as quickly. A new name brings the dot back. It goes one way: to get their names too, they share theirs with you.
 
 ### What they can learn {#what-they-can-learn}
 
