@@ -79,6 +79,19 @@ Nous pourrions entraîner un classificateur à fusionner des visages à partir d
 
 La classification associe les visages inconnus aux personnes déjà connues. Contrairement au regroupement (qui regroupe tous les visages à partir de zéro), la classification respecte vos étiquettes précédentes et essaie seulement d’associer les visages aux personnes que vous avez déjà identifiées. Elle est donc beaucoup plus précise pour les grands jeux de données où la plupart des personnes sont déjà connues. Vous pouvez filtrer entre les résultats de regroupement et de classification sur la page Visages (**Tout le monde** ou **Personnes que vous avez nommées** dans son **Filtrer**), et voir la probabilité d’étiquette de chaque visage déduit. Les probabilités de classification sont enregistrées à côté des probabilités de regroupement, de sorte que vous pouvez comparer les deux approches.
 
+## Noms venant d’autres utilisateurs {#shared-names}
+
+<Since version="1.10.0" /> Quand un autre utilisateur [partage ses noms](./sharing.md#sharing-names) avec vous, LibrePhotos compare vos visages sans nom aux personnes qu’il a nommées. Cela se passe sur votre serveur, et vous ne voyez un nom que s’il correspond à l’une de vos propres photos.
+
+- Un visage qui est clairement la même personne reçoit la suggestion, même si c’est votre seule photo d’elle.
+- Un visage moins net la reçoit quand le [groupe](#face-clustering) où il se trouve ressemble à cette personne et que le visage lui-même n’est pas trop différent.
+- Les personnes que vous avez nommées vous-même sont laissées de côté, et vos propres suggestions passent en premier.
+- Les visages ne sont comparés que si le même modèle de reconnaissance faciale a produit les deux embeddings. Après un changement de modèle, les anciens visages ne reçoivent pas de noms partagés tant que vous ne les avez pas supprimés et réanalysés (voir l’avertissement sous [Reconnaissance faciale](#face-recognition)).
+
+Les limites sont strictes, car un inconnu avec un mauvais nom est pire qu’une suggestion manquante. Dans un test avec des photos publiques, environ 99 % des visages ont reçu le bon nom et environ 1 inconnu sur 2 000 un mauvais. Des parents qui se ressemblent et de jeunes enfants peuvent être confondus plus souvent : rien ne reçoit donc de nom sans votre **Oui**.
+
+Les nouveaux noms arrivent après le prochain **Trouver plus de photos de ces personnes** chez l’un de vous deux.
+
 ## Versions précédentes {#earlier-versions}
 
 En quoi les anciennes versions différaient, de la plus récente à la plus ancienne.
