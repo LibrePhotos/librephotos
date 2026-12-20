@@ -9,6 +9,7 @@ const GROUP_BORDER = 1;
 const HEADER_LINE = 32;
 const HEADER_GAP = 8;
 const MIN_CARD_FACES = 2;
+const MIN_SHARED_CARD_FACES = 3;
 const MIN_FACE = 48;
 const MAX_FACE = 128;
 const SCROLLBAR_ROOM = 16;
@@ -84,7 +85,10 @@ export const headerRowHeight = (layout: FaceGridLayout): number =>
 
 export type FaceRowKind = "tiles" | "header" | "faces" | "lastFaces";
 
-type Group = { id: number; faces: readonly unknown[] };
+type Group = { id: number; faces: readonly unknown[]; sharedName?: unknown };
+
+export const cardFaces = (group: Pick<Group, "sharedName">, shown: number): number =>
+  group.sharedName === undefined ? shown : Math.max(shown, MIN_SHARED_CARD_FACES);
 
 export function buildFaceGridRows<Person extends Group>(
   groups: readonly Person[],
@@ -107,7 +111,7 @@ export function buildFaceGridRows<Person extends Group>(
       rows.push([group], ...chunk(group.faces, layout.columns));
       continue;
     }
-    const width = cardWidth(layout, shown);
+    const width = cardWidth(layout, cardFaces(group, shown));
     if (used > 0 && used + layout.groupGap + width > layout.width) flushCards();
     used += (used > 0 ? layout.groupGap : 0) + width;
     cards.push(group, ...group.faces.slice(0, shown));

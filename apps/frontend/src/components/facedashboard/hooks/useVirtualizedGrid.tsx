@@ -6,6 +6,7 @@ import type { ScrollerData } from "../../scrollscrubber/scrollScrubberTypes";
 import type { SectionRenderedParams, VirtualGridHandle } from "../../virtual/VirtualGrid";
 import { buildFaceGridRows, faceGridLayout, faceRowHeights, layoutWidthOf } from "../faceGridRows";
 import { FacesTab } from "../facesTab";
+import { isSharedName } from "../sharedNameGroups";
 import { PAGE_SIZE } from "./useFaceDataFetching";
 import type { FaceGroupPage } from "./useFaceDataFetching";
 
@@ -134,7 +135,7 @@ export function useVirtualizedGrid(
     const rows = getCellContentsForTab(activeTab);
     return rows.reduce<ScrollerData[]>((positions, row, index) => {
       const first: GridCell | undefined = row[0];
-      if (first && isPersonCell(first) && first.name) {
+      if (first && isPersonCell(first) && first.name && !isSharedName(first)) {
         positions.push({ label: first.name, targetY: rowOffsets.offsets[index] ?? 0 });
       }
       return positions;

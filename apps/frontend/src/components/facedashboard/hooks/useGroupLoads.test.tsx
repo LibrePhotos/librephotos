@@ -10,6 +10,7 @@ import type { FaceGroupPage } from "./useFaceDataFetching";
 import { useFaceSelection } from "./useFaceSelection";
 import { useGroupLoads } from "./useGroupLoads";
 import type { GroupLoads } from "./useGroupLoads";
+import type { SharedNameAnswers } from "./useSharedNames";
 import type { FaceSelection, GridCell } from "./useVirtualizedGrid";
 
 const stubs = vi.hoisted(() => ({
@@ -55,6 +56,12 @@ let selected: readonly FaceSelection[];
 let loads: GroupLoads | undefined;
 let selection: ReturnType<typeof useFaceSelection> | undefined;
 
+const sharedNames = {
+  accept: vi.fn<SharedNameAnswers["accept"]>(),
+  reject: vi.fn<SharedNameAnswers["reject"]>(),
+  rename: vi.fn<SharedNameAnswers["rename"]>(),
+};
+
 const noRange = (): GridCell[] => [];
 
 function Host({ pending, scope }: Readonly<{ pending: ReadonlySet<number>; scope: string }>) {
@@ -72,6 +79,7 @@ function Host({ pending, scope }: Readonly<{ pending: ReadonlySet<number>; scope
     selectionVersion: faceSelection.selectionVersion,
     addToSelection: faceSelection.addToSelection,
     confirmFaces,
+    sharedNames,
   });
   selected = faceSelection.selectedFaces;
   selection = faceSelection;

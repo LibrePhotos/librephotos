@@ -10,13 +10,14 @@ import { ModalPersonEdit } from "../modals/ModalPersonEdit";
 import { PageHeader } from "../PageHeader";
 import { useContentBoxSize } from "../virtual/useContentBoxSize";
 import { FaceActionDialogs } from "./FaceActionDialogs";
-import { isFoldable } from "./faceGridRows";
 import { FaceHints } from "./FaceHints";
 import type { FacesTabLists } from "./facesCounters";
 import { FacesEmptyState } from "./FacesEmptyState";
 import type { FacesTab } from "./facesTab";
 import toolbarClasses from "./FacesToolbar.module.css";
 import { HeaderButtons } from "./HeaderButtons";
+import { useClearedOnTabChange } from "./hooks/useClearedOnTabChange";
+import { useCollapseAll } from "./hooks/useCollapseAll";
 import { useCollapsedPersons } from "./hooks/useCollapsedPersons";
 import { useFaceActions } from "./hooks/useFaceActions";
 import { useFaceAnswers } from "./hooks/useFaceAnswers";
@@ -25,11 +26,13 @@ import type { FaceGroupPage } from "./hooks/useFaceDataFetching";
 import { useFaceSelection } from "./hooks/useFaceSelection";
 import { useSelectedFaceActions } from "./hooks/useSelectedFaceActions";
 import { useSelectionToolbar } from "./hooks/useSelectionToolbar";
+import { useListsWithChosenNames, useSharedNames } from "./hooks/useSharedNames";
 import { useTabScrollPositions } from "./hooks/useTabScrollPositions";
 import { useTabScrollRequest } from "./hooks/useTabScrollRequest";
 import { useVirtualizedGrid } from "./hooks/useVirtualizedGrid";
 import type { FaceSelection, GridCell } from "./hooks/useVirtualizedGrid";
 import { NamingGuide, useNamingGuide } from "./NamingGuide";
+import { SharedNameDialog } from "./SharedNameDialog";
 import { TabComponent } from "./TabComponent";
 import { VirtualizedGridComponent } from "./VirtualizedGridComponent";
 
@@ -72,13 +75,14 @@ export function FaceDashboard() {
   const [groups, setGroups] = useState<FaceGroupPage[]>([]);
 
   const {
-    lists,
+    lists: loadedLists,
     fetchingLabeledFacesList,
     fetchingInferredFacesList,
     fetchingDeletedFacesList,
     facesOf,
     requestViewerPages,
     listsVersion,
+    sharedNamesFailure,
   } = useFaceDataFetching(
     groups,
     activeTab,
@@ -92,7 +96,7 @@ export function FaceDashboard() {
 
   // Confirm, Not this person, Label as… and Delete on one face (#599)
   const faceActions = useFaceActions();
-  const { clearPending } = faceActions;
+  useClearedOnTabChange(activeTab, faceActions.clearPending);
 
   // Debounced localStorage save - doesn't trigger re-renders, just persists position
   // A save still pending when the dashboard closes is made then (lodash's debounce made it 300 ms later).
@@ -145,7 +149,15 @@ export function FaceDashboard() {
   ]);
   const faceSelection = useFaceSelection(gridUtils.getFacesInRange, selectionScope);
   const { selectedFaces, handleCellClick, clearSelection, setSelectedFaces, dropFaces } = faceSelection;
-  const selectionActions = useSelectedFaceActions(selectedFaces, dropFaces, faceActions);
+  const sharedNames = useSharedNames(faceActions.track, dropFaces);
+  const lists = useListsWithChosenNames(loadedLists, sharedNames.chosen);
+  const selectionActions = useSelectedFaceActions(
+    selectedFaces,
+    dropFaces,
+    faceActions,
+    lists[activeTab],
+    sharedNames.answers
+  );
 
   // Initialize the virtualized grid
   // Only pass scrollTo for programmatic scrolling (tab switches), not tabPositions
@@ -182,6 +194,7 @@ export function FaceDashboard() {
     selectionVersion: faceSelection.selectionVersion,
     addToSelection: faceSelection.addToSelection,
     selection: selectionActions,
+    sharedNames: sharedNames.answers,
     requestPages: requestViewerPages,
     facesOf,
   });
@@ -221,15 +234,6 @@ export function FaceDashboard() {
     [openModalPersonEdit]
   );
 
-  // The tabs show other lists: a face rejected on Labeled shows up on Unknown, and is not pending there
-  const prevTabRef = useRef(activeTab);
-  useEffect(() => {
-    if (prevTabRef.current !== activeTab) {
-      clearPending();
-      prevTabRef.current = activeTab;
-    }
-  }, [activeTab, clearPending]);
-
   // Check if the current tab has any faces
   const fetchingByTab: Record<FacesTab, boolean> = {
     labeled: fetchingLabeledFacesList,
@@ -241,14 +245,9 @@ export function FaceDashboard() {
   const currentTabList = lists[activeTab];
   const hasFaces = currentTabList.length > 0;
   const hasAnyFace = Object.values(lists).some(list => list.length > 0);
-  const collapsedInActiveTab = collapsedPersons[activeTab];
-  // Only a group with more faces than its tile shows folds
-  const foldable = useMemo(() => currentTabList.filter(isFoldable), [currentTabList]);
-  const allCollapsed = foldable.length > 0 && foldable.every(person => collapsedInActiveTab.has(person.id));
-
-  const toggleAllCollapsed = useCallback(() => {
-    setCollapsedForTab(activeTab, allCollapsed ? [] : foldable.map(person => person.id));
-  }, [activeTab, allCollapsed, foldable, setCollapsedForTab]);
+  const collapseAll = useCollapseAll(currentTabList, collapsedPersons[activeTab], ids =>
+    setCollapsedForTab(activeTab, ids)
+  );
 
   return (
     <RemoveScroll enabled={lightbox.shownId !== null}>
@@ -264,9 +263,7 @@ export function FaceDashboard() {
           />
           <HeaderButtons
             selection={selectionToolbar(false)}
-            allCollapsed={allCollapsed}
-            toggleAllCollapsed={toggleAllCollapsed}
-            canCollapse={foldable.length > 0}
+            {...collapseAll}
             personGroups={personGroups}
             groupId={groupId}
             personFilter={personFilterName(lists, search.person)}
@@ -283,6 +280,7 @@ export function FaceDashboard() {
             activeTab={activeTab}
             lists={lists}
             fetching={fetchingLabeledFacesList || fetchingInferredFacesList || fetchingDeletedFacesList}
+            failure={sharedNamesFailure}
           />
         ) : (
           <VirtualizedGridComponent
@@ -320,6 +318,7 @@ export function FaceDashboard() {
           onPersonChosen={personName => selectionActions.label(labelTarget ?? selectedFaces, personName)}
         />
         <FaceActionDialogs state={faceActions} />
+        <SharedNameDialog dialog={sharedNames.dialog} />
         {lightbox.shownId !== null && (
           <Lightbox
             isPublic={false}

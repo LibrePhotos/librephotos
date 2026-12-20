@@ -4,18 +4,22 @@ import { useMemo, useRef, useState } from "react";
 import type { CompletePersonFace, PersonFace } from "../../../api_client/faces/types";
 import { notification } from "../../../service/notifications";
 import type { FacesTab } from "../facesTab";
+import { isSharedName } from "../sharedNameGroups";
 import type { FaceActionsState } from "./useFaceActions";
 import type { FaceGroupPage } from "./useFaceDataFetching";
+import type { SharedNameAnswers } from "./useSharedNames";
 import { groupRequestOf } from "./useVirtualizedGrid";
 import type { FaceSelection } from "./useVirtualizedGrid";
 
-export type GroupLoad = "select" | "confirm";
+export type GroupLoad = "select" | "confirm" | "reject" | "name";
 
 export type GroupLoads = Readonly<{
   loadOf: (groupId: number) => GroupLoad | undefined;
   pendingFaceIds: ReadonlySet<number>;
   selectAll: (group: CompletePersonFace) => void;
   confirmAll: (group: CompletePersonFace) => void;
+  rejectAll: (group: CompletePersonFace) => void;
+  nameAll: (group: CompletePersonFace) => void;
 }>;
 
 type Options = Readonly<{
@@ -27,7 +31,14 @@ type Options = Readonly<{
   selectionVersion: number;
   addToSelection: (faces: readonly FaceSelection[], atVersion: number) => void;
   confirmFaces: (faceIds: readonly number[], personName: string) => void;
+  sharedNames: SharedNameAnswers;
 }>;
+
+const SHARED_ANSWER = {
+  confirm: (names: SharedNameAnswers) => names.accept,
+  reject: (names: SharedNameAnswers) => names.reject,
+  name: (names: SharedNameAnswers) => names.rename,
+};
 
 type Run = { kind: GroupLoad; cancelled: boolean };
 
@@ -64,12 +75,12 @@ export function useGroupLoads(options: Options): GroupLoads {
     };
     const done = (faces: readonly PersonFace[]) => {
       const open = unanswered(faces);
-      if (kind === "confirm") {
-        options.confirmFaces(
-          open.map(face => face.id),
-          group.name
-        );
-      } else {
+      const openIds = open.map(face => face.id);
+      if (kind !== "select" && isSharedName(group)) {
+        SHARED_ANSWER[kind](options.sharedNames)(group, openIds);
+      } else if (kind === "confirm") {
+        options.confirmFaces(openIds, group.name);
+      } else if (kind === "select") {
         options.addToSelection(
           open.map(face => ({ face_id: face.id, face_url: face.face_url ?? null, group_id: group.id })),
           selectionVersion
@@ -93,8 +104,9 @@ export function useGroupLoads(options: Options): GroupLoads {
       () => {
         if (run.cancelled) return;
         finish(key, run);
-        if (kind === "confirm") notification.confirmAllFailed(group.name);
-        else notification.selectAllFailed(group.name);
+        if (kind === "select") notification.selectAllFailed(group.name);
+        else if (kind === "confirm") notification.confirmAllFailed(group.name);
+        else notification.sharedNameLoadFailed(group.name);
       }
     );
   });
@@ -107,6 +119,8 @@ export function useGroupLoads(options: Options): GroupLoads {
       pendingFaceIds,
       selectAll: group => load(group, "select"),
       confirmAll: group => load(group, "confirm"),
+      rejectAll: group => load(group, "reject"),
+      nameAll: group => load(group, "name"),
     }),
     [loading, scope, pendingFaceIds, load]
   );

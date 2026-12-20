@@ -1,8 +1,12 @@
 import { albumKeys, coalesce, endpoints, faceKeys, photoKeys, statsKeys } from "@librephotos/api-client";
-import type { IncompletePersonFace, IncompletePersonFaceListRequest } from "@librephotos/api-client";
-import { hashKey, type QueryClient } from "@tanstack/react-query";
+import type {
+  IncompletePersonFaceListRequest,
+  NameSuggestion,
+  NameSuggestionListRequest,
+} from "@librephotos/api-client";
+import { hashKey, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { apiClient } from "../api";
-import type { CompletePersonFace, CompletePersonFaceList, PersonFace } from "./types";
+import type { CompletePersonFace, CompletePersonFaceList, FaceGroup, PersonFace } from "./types";
 
 /*
  * The face dashboard's people lists (faceKeys.incompleteList): every person with a slot per face,
@@ -28,30 +32,61 @@ const placeholder = (person: number, index: number): PersonFace => ({
   isTemp: true,
 });
 
-const withPlaceholdersFor = (person: IncompletePersonFace): CompletePersonFace => ({
+const withPlaceholdersFor = (person: FaceGroup): CompletePersonFace => ({
   ...person,
   faces: Array.from({ length: person.face_count }, (_, index) => placeholder(person.id, index)),
 });
 
 /** Every person with a placeholder per face; the grid swaps them for real faces page by page. */
-export function withPlaceholders(people: readonly IncompletePersonFace[]): CompletePersonFaceList {
+export function withPlaceholders(people: readonly FaceGroup[]): CompletePersonFaceList {
   return people.map(withPlaceholdersFor);
 }
 
+type ListSource = Readonly<{ queryKey: QueryKey; fetchPeople: () => Promise<FaceGroup[]> }>;
+
 /** The requests behind the people lists in the cache, by query hash: a refresh asks for them again. */
-const listRequests = new Map<string, IncompletePersonFaceListRequest>();
+const listSources = new Map<string, ListSource>();
+
+function fetchFrom(source: ListSource): Promise<FaceGroup[]> {
+  listSources.set(hashKey(source.queryKey), source);
+  return source.fetchPeople();
+}
 
 /** The people of one list, as the server counts them now. */
-export async function fetchIncompletePeople(request: IncompletePersonFaceListRequest): Promise<IncompletePersonFace[]> {
-  listRequests.set(hashKey(faceKeys.incompleteList(request)), request);
-  return endpoints.fetchIncompleteFaces(apiClient, {
-    inferred: request.inferred,
-    orderBy: request.orderBy,
-    analysisMethod: request.method,
-    // 0 is the server's default: left out, as it always was.
-    minConfidence: request.minConfidence || undefined,
-    deleted: request.deleted,
-    group: request.group,
+export function fetchIncompletePeople(request: IncompletePersonFaceListRequest): Promise<FaceGroup[]> {
+  return fetchFrom({
+    queryKey: faceKeys.incompleteList(request),
+    fetchPeople: () =>
+      endpoints.fetchIncompleteFaces(apiClient, {
+        inferred: request.inferred,
+        orderBy: request.orderBy,
+        analysisMethod: request.method,
+        // 0 is the server's default: left out, as it always was.
+        minConfidence: request.minConfidence || undefined,
+        deleted: request.deleted,
+        group: request.group,
+      }),
+  });
+}
+
+const sharedNameGroup = ({ id, name, from, face_count, existing_person }: NameSuggestion): FaceGroup => ({
+  id,
+  name,
+  kind: "SHARED_NAME",
+  face_count,
+  sharedName: { from, existing: existing_person },
+});
+
+export function fetchSharedNames(request: NameSuggestionListRequest): Promise<FaceGroup[]> {
+  return fetchFrom({
+    queryKey: faceKeys.nameSuggestionList(request),
+    fetchPeople: async () => {
+      const suggestions = await endpoints.fetchNameSuggestions(apiClient, {
+        analysisMethod: request.method,
+        minConfidence: request.minConfidence,
+      });
+      return suggestions.map(sharedNameGroup);
+    },
   });
 }
 
@@ -81,13 +116,14 @@ export function withoutFaces(people: CompletePersonFaceList, faceIds: ReadonlySe
   return changed ? next : people;
 }
 
-const samePerson = (fresh: IncompletePersonFace | undefined, cached: CompletePersonFace) =>
+const samePerson = (fresh: FaceGroup | undefined, cached: CompletePersonFace) =>
   fresh !== undefined &&
   fresh.id === cached.id &&
   fresh.name === cached.name &&
   fresh.kind === cached.kind &&
   fresh.face_count === cached.faces.length &&
-  (fresh.similarity_rank ?? null) === (cached.similarity_rank ?? null);
+  (fresh.similarity_rank ?? null) === (cached.similarity_rank ?? null) &&
+  fresh.sharedName?.existing?.id === cached.sharedName?.existing?.id;
 
 /**
  * The refreshed people with the faces the cache already loaded: a person whose count is the one the
@@ -96,7 +132,7 @@ const samePerson = (fresh: IncompletePersonFace | undefined, cached: CompletePer
  * so the grid is not laid out again.
  */
 export function mergeLoadedFaces(
-  fresh: readonly IncompletePersonFace[],
+  fresh: readonly FaceGroup[],
   cached: CompletePersonFaceList | undefined
 ): CompletePersonFaceList {
   if (!cached) return withPlaceholders(fresh);
@@ -142,8 +178,8 @@ function cachedFaceLists(queryClient: QueryClient) {
     .getQueryCache()
     .findAll({ queryKey: faceKeys.incomplete() })
     .flatMap(query => {
-      const request = listRequests.get(query.queryHash);
-      return request ? [{ query, request }] : [];
+      const source = listSources.get(query.queryHash);
+      return source ? [{ query, source }] : [];
     });
 }
 
@@ -161,15 +197,15 @@ async function refreshAfterEdits(queryClient: QueryClient, state: EditState): Pr
     void queryClient.invalidateQueries({ queryKey });
   }
   await Promise.all(
-    cachedFaceLists(queryClient).map(async ({ query, request }) => {
-      const queryKey = faceKeys.incompleteList(request);
+    cachedFaceLists(queryClient).map(async ({ query, source }) => {
+      const { queryKey } = source;
       if (!query.isActive()) {
         // Nobody shows it: refetched in full when a dashboard asks for it again
         void queryClient.invalidateQueries({ queryKey, exact: true, refetchType: "none" });
         return;
       }
       try {
-        const fresh = await fetchIncompletePeople(request);
+        const fresh = await source.fetchPeople();
         if (state.generation !== generation) return;
         queryClient.setQueryData<CompletePersonFaceList>(queryKey, cached => mergeLoadedFaces(fresh, cached));
       } catch {
@@ -189,8 +225,9 @@ export function applyFaceEdits(queryClient: QueryClient, faceIds: readonly numbe
   state.generation += 1;
   const edited = new Set(faceIds);
   if (edited.size > 0) {
-    for (const { request } of cachedFaceLists(queryClient)) {
-      const queryKey = faceKeys.incompleteList(request);
+    for (const {
+      source: { queryKey },
+    } of cachedFaceLists(queryClient)) {
       const people = queryClient.getQueryData<CompletePersonFaceList>(queryKey);
       const next = people && withoutFaces(people, edited);
       if (next && next !== people) {

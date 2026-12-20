@@ -180,6 +180,7 @@ describe("a group's header buttons (#3265)", () => {
         checkShown={false}
         onToggleSelect={noop}
         onConfirmAll={onConfirmAll}
+        onRejectAll={noop}
         onRestoreAll={noop}
       />
     );

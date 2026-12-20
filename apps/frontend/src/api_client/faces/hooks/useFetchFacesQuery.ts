@@ -14,6 +14,7 @@ export const fetchFaces = async (params: PersonFaceListRequest): Promise<PersonF
     // 0 is the server's default: left out, as it always was.
     minConfidence: params.minConfidence || undefined,
     deleted: params.deleted,
+    suggestedName: params.suggestedName,
   });
   return page.results;
 };

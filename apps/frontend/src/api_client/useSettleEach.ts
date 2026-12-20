@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 
 type SettleCallbacks<Result> = Readonly<{
   onSuccess?: (result: Result) => void;
-  onError?: () => void;
+  onError?: (error: unknown) => void;
 }>;
 
 export type SettleEach = <Variables, Result>(
@@ -24,8 +24,8 @@ export function useSettleEach(): SettleEach {
       result => {
         if (mounted.current) onSuccess?.(result);
       },
-      () => {
-        if (mounted.current) onError?.();
+      error => {
+        if (mounted.current) onError?.(error);
       }
     );
   }, []);

@@ -11,3 +11,5 @@ export * from "./useDetectFacesAgainMutation";
 export * from "./useDetectFacesReport";
 export * from "./useDrawnFaceResult";
 export * from "./useFacesReviewCountQuery";
+export * from "./useFetchSharedNamesQuery";
+export * from "./useNameSuggestionMutations";

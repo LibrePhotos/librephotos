@@ -9,6 +9,7 @@ import { isNamedPerson } from "./faceActionRules";
 import type { FacesTabLists } from "./facesCounters";
 import { isUnknownGroup } from "./facesTab";
 import type { FacesTab } from "./facesTab";
+import { isSharedName } from "./sharedNameGroups";
 
 export function useNamingGuide() {
   const [read, setRead] = useStoredState(STORAGE_KEYS.facesGuideRead, z.boolean(), false);
@@ -20,7 +21,9 @@ type Props = Readonly<{ activeTab: FacesTab; lists: FacesTabLists; onClose: () =
 function NamingStep({ activeTab, lists }: Omit<Props, "onClose">) {
   const { t } = useTranslation();
   const hasUnknown = lists.unknown.length > 0;
-  const hasGroups = lists.inferred.some(group => !isNamedPerson(group) && !isUnknownGroup(group));
+  const hasGroups = lists.inferred.some(
+    group => !isNamedPerson(group) && !isSharedName(group) && !isUnknownGroup(group)
+  );
   if (hasGroups && !(hasUnknown && activeTab === "unknown")) {
     return (
       <List.Item>
