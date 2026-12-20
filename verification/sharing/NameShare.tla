@@ -5,27 +5,32 @@
 \* alike the face, P more.
 \*   ReadPeople, Forget, ReadFace, Store : match_shared_names
 \*              (apps/backend/api/faces/name_matching.py) on one of two workers;
-\*              Forget and Store hold the recipient's NameMatching row.
+\*              Forget and Store hold the recipient's NameMatching row. A run takes
+\*              its number at its start: "newest" is the run that has the last one,
+\*              0 when a change asked after it.
 \*   Kill     : the worker dies, the queue hands its task out again.
 \*   Shown    : live_suggestions (apps/backend/api/faces/shared_names.py).
 \*   EndShare, StartShare : NameShareViewSet, also a group's members and a
 \*              hidden person; DeletePerson, Merge : the owner's people.
+\*   NewPerson : the owner names somebody (match_after_naming); it asks later
+\*              and stops no run.
 \*   AcceptRead, AcceptLabel, RejectRead, RejectWrite, Restore :
 \*              apps/backend/api/faces/name_answers.py.
 \*   Undo, OtherLabel : restore_labels and relabel_faces.
 EXTENDS Naturals
 
 CONSTANTS ReadsLive, ChecksRequest, AsksAtEnd, KeepsNamed, LocksPerson,
-          CarriesNo, OnlyUnnamed, RestoreAsks, AsksAtDelete, MaxRequests, MaxAnswers
+          CarriesNo, OnlyUnnamed, RestoreAsks, AsksAtDelete, AsksAtNaming,
+          CountsRunning, MaxAnswers
 
 People == {"P", "Q"}
 None == "none"
 Workers == {1, 2}
-Idle == [at |-> "idle", n |-> 0, covered |-> {}, found |-> None, named |-> FALSE]
+Idle == [at |-> "idle", covered |-> {}, found |-> None, named |-> FALSE]
 
-VARIABLES share, people, req, tasks, runs, named, row, nos, accept, reject,
+VARIABLES share, people, newest, waiting, runs, named, row, nos, accept, reject,
           refused, broken, overwritten, settledBy, stable, answers
-vars == <<share, people, req, tasks, runs, named, row, nos, accept, reject,
+vars == <<share, people, newest, waiting, runs, named, row, nos, accept, reject,
           refused, broken, overwritten, settledBy, stable, answers>>
 
 Covered == IF share THEN people ELSE {}
@@ -35,20 +40,24 @@ Shown ==
 BestOf(c) == IF "P" \in c THEN "P" ELSE IF "Q" \in c THEN "Q" ELSE None
 
 Init ==
-  /\ share = TRUE /\ people = People /\ req = 1 /\ tasks = {1}
+  /\ share = TRUE /\ people = People /\ newest = 0 /\ waiting = TRUE
   /\ runs = [w \in Workers |-> Idle]
   /\ named = "no" /\ row = None /\ nos = {}
   /\ accept = None /\ reject = None
   /\ refused = {} /\ broken = FALSE /\ overwritten = FALSE
   /\ settledBy = TRUE /\ stable = FALSE /\ answers = 0
 
-Ask ==
-  /\ req < MaxRequests
-  /\ req' = req + 1 /\ tasks' = tasks \cup {req + 1} /\ settledBy' = TRUE
+Ask == newest' = 0 /\ waiting' = TRUE /\ settledBy' = TRUE
+
+Running == \E w \in Workers : runs[w] # Idle
+
+AskLater ==
+  /\ waiting' = (waiting \/ (AsksAtNaming /\ ~(CountsRunning /\ Running)))
+  /\ UNCHANGED <<newest, settledBy>>
 
 EndShare ==
   /\ share /\ share' = FALSE /\ stable' = FALSE
-  /\ IF AsksAtEnd THEN Ask ELSE UNCHANGED <<req, tasks, settledBy>>
+  /\ IF AsksAtEnd THEN Ask ELSE UNCHANGED <<newest, waiting, settledBy>>
   /\ UNCHANGED <<people, runs, named, row, nos, accept, reject, refused, broken,
                  overwritten, answers>>
 
@@ -63,8 +72,17 @@ DeletePerson(x) ==
   /\ nos' = nos \ {x} /\ refused' = refused \ {x}
   /\ stable' = FALSE
   /\ IF AsksAtDelete THEN Ask
-     ELSE settledBy' = FALSE /\ UNCHANGED <<req, tasks>>
+     ELSE settledBy' = FALSE /\ UNCHANGED <<newest, waiting>>
   /\ UNCHANGED <<share, runs, named, accept, reject, broken, overwritten, answers>>
+
+Referred(x) ==
+  accept = x \/ reject = x
+  \/ \E w \in Workers : x \in runs[w].covered \/ runs[w].found = x
+
+NewPerson(x) ==
+  /\ x \notin people /\ ~Referred(x) /\ people' = people \cup {x} /\ AskLater
+  /\ UNCHANGED <<share, runs, named, row, nos, accept, reject, refused, broken,
+                 overwritten, stable, answers>>
 
 Merge ==
   /\ people = People /\ people' = {"Q"} /\ Ask
@@ -76,15 +94,13 @@ Merge ==
 
 Put(w, run) == runs' = [runs EXCEPT ![w] = run]
 
-ReadPeople(w, n) ==
-  /\ runs[w] = Idle /\ n \in tasks /\ tasks' = tasks \ {n}
-  /\ IF n = req
-       THEN Put(w, [Idle EXCEPT !.at = "people", !.n = n, !.covered = Covered])
-       ELSE UNCHANGED runs
-  /\ UNCHANGED <<share, people, req, named, row, nos, accept, reject, refused,
+ReadPeople(w) ==
+  /\ runs[w] = Idle /\ waiting /\ waiting' = FALSE /\ newest' = w
+  /\ Put(w, [Idle EXCEPT !.at = "people", !.covered = Covered])
+  /\ UNCHANGED <<share, people, named, row, nos, accept, reject, refused,
                  broken, overwritten, settledBy, stable, answers>>
 
-Superseded(w) == ChecksRequest /\ runs[w].n # req
+Superseded(w) == ChecksRequest /\ newest # w
 
 Forget(w) ==
   /\ runs[w].at = "people"
@@ -92,14 +108,14 @@ Forget(w) ==
        THEN Put(w, Idle) /\ UNCHANGED row
        ELSE /\ row' = IF row \in runs[w].covered THEN row ELSE None
             /\ Put(w, [runs[w] EXCEPT !.at = "forgot"])
-  /\ UNCHANGED <<share, people, req, tasks, named, nos, accept, reject, refused,
+  /\ UNCHANGED <<share, people, newest, waiting, named, nos, accept, reject, refused,
                  broken, overwritten, settledBy, stable, answers>>
 
 ReadFace(w) ==
   /\ runs[w].at = "forgot"
-  /\ Put(w, [runs[w] EXCEPT !.at = "face", !.named = named # "no",
+  /\ Put(w, [Idle EXCEPT !.at = "face", !.named = named # "no",
              !.found = IF named # "no" THEN None ELSE BestOf(runs[w].covered \ nos)])
-  /\ UNCHANGED <<share, people, req, tasks, named, row, nos, accept, reject,
+  /\ UNCHANGED <<share, people, newest, waiting, named, row, nos, accept, reject,
                  refused, broken, overwritten, settledBy, stable, answers>>
 
 Store(w) ==
@@ -109,19 +125,19 @@ Store(w) ==
      /\ broken' = (broken \/ (gone /\ ~LocksPerson /\ ~Superseded(w)))
      /\ row' = IF Superseded(w) \/ (run.named /\ KeepsNamed) THEN row
                ELSE IF gone THEN None ELSE run.found
-     /\ UNCHANGED <<share, people, req, tasks, named, nos, accept, reject,
+     /\ UNCHANGED <<share, people, newest, waiting, named, nos, accept, reject,
                     refused, overwritten, settledBy, stable, answers>>
 
 Kill(w) ==
-  /\ runs[w] # Idle /\ tasks' = tasks \cup {runs[w].n} /\ Put(w, Idle)
-  /\ UNCHANGED <<share, people, req, named, row, nos, accept, reject, refused,
+  /\ runs[w] # Idle /\ waiting' = TRUE /\ Put(w, Idle)
+  /\ UNCHANGED <<share, people, newest, named, row, nos, accept, reject, refused,
                  broken, overwritten, settledBy, stable, answers>>
 
 Answer == answers < MaxAnswers /\ answers' = answers + 1
 
 AcceptRead ==
   /\ accept = None /\ Shown # None /\ accept' = Shown /\ Answer
-  /\ UNCHANGED <<share, people, req, tasks, runs, named, row, nos, reject,
+  /\ UNCHANGED <<share, people, newest, waiting, runs, named, row, nos, reject,
                  refused, broken, overwritten, settledBy, stable>>
 
 AcceptLabel ==
@@ -130,22 +146,22 @@ AcceptLabel ==
        THEN /\ named' = "yes" /\ stable' = (Shown # None)
             /\ overwritten' = (overwritten \/ named = "other")
        ELSE UNCHANGED <<named, stable, overwritten>>
-  /\ UNCHANGED <<share, people, req, tasks, runs, row, nos, reject, refused,
+  /\ UNCHANGED <<share, people, newest, waiting, runs, row, nos, reject, refused,
                  broken, settledBy, answers>>
 
 OtherLabel ==
   /\ named = "no" /\ named' = "other" /\ Answer
-  /\ UNCHANGED <<share, people, req, tasks, runs, row, nos, accept, reject,
+  /\ UNCHANGED <<share, people, newest, waiting, runs, row, nos, accept, reject,
                  refused, broken, overwritten, settledBy, stable>>
 
 Undo ==
   /\ named = "yes" /\ named' = "no" /\ settledBy' = FALSE
-  /\ UNCHANGED <<share, people, req, tasks, runs, row, nos, accept, reject,
+  /\ UNCHANGED <<share, people, newest, waiting, runs, row, nos, accept, reject,
                  refused, broken, overwritten, stable, answers>>
 
 RejectRead ==
   /\ reject = None /\ Shown # None /\ reject' = Shown /\ Answer
-  /\ UNCHANGED <<share, people, req, tasks, runs, named, row, nos, accept,
+  /\ UNCHANGED <<share, people, newest, waiting, runs, named, row, nos, accept,
                  refused, broken, overwritten, settledBy, stable>>
 
 RejectWrite ==
@@ -155,30 +171,29 @@ RejectWrite ==
             /\ settledBy' = FALSE /\ stable' = FALSE /\ UNCHANGED broken
        ELSE /\ broken' = (broken \/ ~LocksPerson)
             /\ UNCHANGED <<nos, refused, settledBy, stable>>
-  /\ UNCHANGED <<share, people, req, tasks, runs, named, row, accept,
+  /\ UNCHANGED <<share, people, newest, waiting, runs, named, row, accept,
                  overwritten, answers>>
 
 Restore(x) ==
   /\ x \in nos /\ x \in Covered /\ Answer
   /\ nos' = nos \ {x} /\ refused' = refused \ {x}
   /\ IF RestoreAsks THEN Ask
-     ELSE IF row = x THEN UNCHANGED <<req, tasks, settledBy>> ELSE Ask
+     ELSE IF row = x THEN UNCHANGED <<newest, waiting, settledBy>> ELSE Ask
   /\ UNCHANGED <<share, people, runs, named, row, accept, reject, broken,
                  overwritten, stable>>
 
 Next ==
   \/ EndShare \/ StartShare \/ Merge
-  \/ \E x \in People : DeletePerson(x) \/ Restore(x)
+  \/ \E x \in People : DeletePerson(x) \/ NewPerson(x) \/ Restore(x)
   \/ \E w \in Workers :
-       \/ \E n \in tasks : ReadPeople(w, n)
-       \/ Forget(w) \/ ReadFace(w) \/ Store(w) \/ Kill(w)
+       \/ ReadPeople(w) \/ Forget(w) \/ ReadFace(w) \/ Store(w) \/ Kill(w)
   \/ AcceptRead \/ AcceptLabel \/ OtherLabel \/ Undo \/ RejectRead \/ RejectWrite
 
 Spec == Init /\ [][Next]_vars
 
 TypeOK ==
   /\ share \in BOOLEAN /\ people \subseteq People /\ nos \subseteq People
-  /\ req \in 1..MaxRequests /\ tasks \subseteq 1..MaxRequests
+  /\ newest \in Workers \cup {0} /\ waiting \in BOOLEAN
   /\ row \in People \cup {None} /\ named \in {"no", "yes", "other"}
   /\ accept \in People \cup {None} /\ reject \in People \cup {None}
 
@@ -187,7 +202,7 @@ NoHolds == Shown \notin refused
 NothingBreaks == ~broken
 NoOtherNameLost == ~overwritten
 
-Settled == tasks = {} /\ \A w \in Workers : runs[w] = Idle
+Settled == ~waiting /\ ~Running
 NothingIsLeftBehind == Settled /\ ~share => row = None
 MatchesWhatIsShared ==
   Settled /\ settledBy /\ named = "no" => row = BestOf(Covered \ nos)

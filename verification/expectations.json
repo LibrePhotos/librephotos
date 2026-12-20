@@ -11019,6 +11019,92 @@
       "mutation": "Deleting a person of the owner asks for no matching: the next best name of a face is not suggested"
     },
     {
+      "spec": "sharing/NameShare.tla",
+      "config": "sharing/NameShareBrokenQuietNaming.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MatchesWhatIsShared"
+      },
+      "mutation": "Naming somebody asks for no matching: the new name reaches the recipient only after the next training or change of the share"
+    },
+    {
+      "spec": "sharing/NameShare.tla",
+      "config": "sharing/NameShareBrokenCountsRunning.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MatchesWhatIsShared"
+      },
+      "mutation": "A running match counts as the one waiting task: a name given after the run read the people starts no other run and is not suggested"
+    },
+    {
+      "spec": "sharing/NameYesNo.tla",
+      "config": "sharing/NameYesNo.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/NameYesNo.tla",
+      "config": "sharing/NameYesNoBrokenYesForgetsNo.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoSurvivesYes"
+      },
+      "mutation": "A Yes does not keep the faces with a No out of the own person it makes: the next training suggests that person for them"
+    },
+    {
+      "spec": "sharing/NameYesNo.tla",
+      "config": "sharing/NameYesNoBrokenNoForgetsYes.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoSurvivesYes"
+      },
+      "mutation": "A No does not count for the own person an earlier Yes went to: the next training suggests that person for the refused face"
+    },
+    {
+      "spec": "sharing/NameYesNo.tla",
+      "config": "sharing/NameYesNoBrokenSkipsNamed.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoSurvivesYes"
+      },
+      "mutation": "A Yes keeps only the unnamed faces with a No out: one that has another name just then is suggested once that other person is deleted"
+    },
+    {
+      "spec": "sharing/NameYesNo.tla",
+      "config": "sharing/NameYesNoBrokenMergeForgetsYes.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoSurvivesYes"
+      },
+      "mutation": "Merging two people of the recipient forgets that a Yes went to the first: a later No does not count for the merged person"
+    },
+    {
+      "spec": "sharing/NameYesNo.tla",
+      "config": "sharing/NameYesNoBrokenNamesTwin.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "NobodyNamedAgainstNo"
+      },
+      "mutation": "A Yes also names the same face in a burst when that one has a No"
+    },
+    {
+      "spec": "sharing/NameYesNo.tla",
+      "config": "sharing/NameYesNoBrokenReadsNoEarly.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "NobodyNamedAgainstNo"
+      },
+      "mutation": "A Yes reads the Nos before it holds the recipient's row: a No given in between is overruled"
+    },
+    {
+      "spec": "sharing/NameYesNo.tla",
+      "config": "sharing/NameYesNoBrokenRestoreKeepsBar.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "TakingBackFrees"
+      },
+      "mutation": "Taking a No back leaves the face kept out of the own person: training never suggests it again"
+    },
+    {
       "spec": "sharing/NameLocks.tla",
       "config": "sharing/NameLocks.cfg",
       "expect": "ok"
@@ -11049,6 +11135,15 @@
         "name": "NobodyIsStuck"
       },
       "mutation": "Storing suggestions does not lock the photos: it holds a face and wants its suggestion, while removing the photo holds the suggestion and wants the face"
+    },
+    {
+      "spec": "sharing/NameLocks.tla",
+      "config": "sharing/NameLocksBrokenAnswersAskLast.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyIsStuck"
+      },
+      "mutation": "A Yes takes the recipient's NameMatching row after the people and faces: it and a running matching wait for each other"
     },
     {
       "spec": "caches/TranscodeCache.tla",

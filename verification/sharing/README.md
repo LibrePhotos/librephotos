@@ -480,8 +480,9 @@ two workers, which can die at any step.
 |---|---|
 | `EndShare`, `StartShare` | `NameShareViewSet` (`apps/backend/api/views/name_shares.py`); also the members of a shared group (`api/faces/groups.py`) and a person hidden or shown (`api/faces/hidden_people.py`) |
 | `DeletePerson`, `Merge` | `perform_destroy` of the owner's people (`api/views/albums.py`), `merge_people` with `move_shared_name` (`api/faces/merge.py`) |
-| `Ask` (inside the others) | `request_name_matching` (`api/faces/name_matching.py`): `NameMatching.requests` counts up and a task for that number is queued, in the transaction of the change |
-| `ReadPeople`, `Forget`, `ReadFace`, `Store` | `match_shared_names`: the people shared, `_forget_other_people`, a page of faces with its Nos, `_store`. `Forget` and `Store` hold the `NameMatching` row and stop when a newer request is there |
+| `Ask` (inside the others) | `request_name_matching` (`api/faces/name_matching.py`): `NameMatching.requests` counts up, which stops the runs under way (`newest` = 0), and a task is queued, in the transaction of the change |
+| `NewPerson` | the owner names somebody: `match_after_naming` queues a task for a minute later and stops no run; `match_after_new_faces` (an upload, a training) is the same. One task waits per recipient, so `waiting` is a flag: a second task that waits only runs again |
+| `ReadPeople`, `Forget`, `ReadFace`, `Store` | `match_shared_names`: the people shared, `_forget_other_people`, a page of faces with its Nos, `_store`. A run counts `requests` up at its start and remembers the number, so the run that started last is the one that writes. `Forget` and `Store` hold the `NameMatching` row and stop when a newer request is there |
 | `Kill` | the worker dies, the queue hands the task out again |
 | `AcceptRead`, `AcceptLabel`, `RejectRead`, `RejectWrite`, `Restore` | `accept_name`, `reject_name`, `restore_name` (`api/faces/name_answers.py`) |
 | `Undo`, `OtherLabel` | `POST /api/restore-face-labels/`, `POST /api/labelfaces` |
@@ -499,9 +500,43 @@ two workers, which can die at any step.
 | NameShareBrokenTidiesNamed | `KeepsNamed` | mutation | UndoBringsItBack |
 | NameShareBrokenQuietRestore | `RestoreAsks` | mutation (found by the model) | MatchesWhatIsShared |
 | NameShareBrokenQuietDelete | `AsksAtDelete` | mutation (found by the model) | UndoBringsItBack |
+| NameShareBrokenQuietNaming | `AsksAtNaming` | mutation (the code before the fix) | MatchesWhatIsShared |
+| NameShareBrokenCountsRunning | `CountsRunning`: a running task counts as the waiting one | mutation | MatchesWhatIsShared |
 
-Left out: a name given or removed by the owner asks for nothing by itself. The next training of either side does, and the
-read path asks for the people as they are in any case. The answers in the web app are web-ui/SharedNameAnswers.
+Left out: when a waiting task runs. The answers in the web app are web-ui/SharedNameAnswers; what a No means after a Yes
+is NameYesNo.
+
+## NameYesNo
+
+Promise: a No to a shared name survives a Yes on the same card, in either order, and the recipient's next training; a Yes
+never names a face with a No; taking the No back lets the person be suggested again.
+
+Three faces on the card of one shared name, two of them the same face in a burst; two people of the recipient a Yes may
+put faces on.
+
+| Action | Backend |
+|---|---|
+| `YesRead`, `YesWrite` | `accept_name` (`apps/backend/api/faces/name_answers.py`). The write holds the recipient's `NameMatching` row, the people and the faces, leaves out every face with a No, remembers the person as a `NameAcceptance` and puts the person in `rejected_persons` of the faces with a No |
+| `NoRead`, `NoWrite` | `reject_name`: the No, and every accepted person in `rejected_persons` of the face |
+| `Restore` | `restore_name` |
+| `ByHand`, `Undo` | `relabel_faces`, `restore_labels` (`api/faces/labels.py`) |
+| `MergeOwn`, `DeleteOwn` | the recipient merges or deletes own people: `move_shared_name` (`api/faces/accepted_names.py`), `move_rejections` (`api/faces/merge.py`), the cascade |
+| `CouldSuggest` | the next training (`api/faces/classify.py`), which leaves out `rejected_persons` |
+
+| Config | Changed | Kind | Expected |
+|---|---|---|---|
+| NameYesNo | | current code | ok |
+| NameYesNoBrokenYesForgetsNo | `YesBars` | mutation (the code before the fix) | NoSurvivesYes |
+| NameYesNoBrokenNoForgetsYes | `NoBars` | mutation (the code before the fix) | NoSurvivesYes |
+| NameYesNoBrokenSkipsNamed | `NamedToo`: a face with a No and another name is left out | mutation (found by the model) | NoSurvivesYes |
+| NameYesNoBrokenMergeForgetsYes | `MergeCarries` | mutation | NoSurvivesYes |
+| NameYesNoBrokenNamesTwin | `TwinsAsked`: no look at the No of the same face in a burst | mutation (the code before the fix) | NobodyNamedAgainstNo |
+| NameYesNoBrokenReadsNoEarly | `AsksUnderLock` | mutation | NobodyNamedAgainstNo |
+| NameYesNoBrokenRestoreKeepsBar | `RestoreFrees` | mutation | TakingBackFrees |
+
+Left out: the owner merges two people of which the recipient said Yes to one and No to the other. The No counts for the
+person of the Yes from the next answer on. An Undo of a name given by hand does not bring back a No that name overruled,
+as with every "not this person".
 
 ## NameLocks
 
@@ -509,7 +544,7 @@ Promise: the transactions that change, match or answer shared names never wait f
 SQLite they run one after the other.
 
 Each writer is the list of row locks it takes, in order; any four run at once. The order is: accounts, the recipient's
-`NameMatching` row, the recipient's photos, people, faces, suggestions, then the rows that put a person in a group and a
+`NameMatching` row, the recipient's photos, people, faces, suggestions and refusals, then the rows that put a person in a group and a
 group in a share. The writers and their code are in the header of `NameLocks.tla`.
 
 | Config | Changed | Kind | Expected |
@@ -518,6 +553,7 @@ group in a share. The writers and their code are in the header of `NameLocks.tla
 | NameLocksBrokenAsksLast | `AsksFirst`: a share or a group changes before its recipient's row is taken | mutation (found by the model) | NobodyIsStuck |
 | NameLocksBrokenDeletionAsksLast | `DeletionAsksFirst`: the cascade reaches the row last | mutation (found by the model) | NobodyIsStuck |
 | NameLocksBrokenNoPhoto | `StoreLocksPhoto`: a page of suggestions is stored without its photos | mutation (found by the model) | NobodyIsStuck |
+| NameLocksBrokenAnswersAskLast | `AnswersAskFirst`: a Yes takes the recipient's row last | mutation | NobodyIsStuck |
 
 Left out: the rows of one kind count as one lock. Two transactions that both delete or move many suggestions (an owner's
 merge and the removal of many photos of the recipient) go through them in the order of the table, and PostgreSQL may have

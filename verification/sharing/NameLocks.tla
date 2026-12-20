@@ -8,7 +8,10 @@
 \*   delperson : PersonViewSet.perform_destroy (apps/backend/api/views/albums.py)
 \*   merge     : merge_people (apps/backend/api/faces/merge.py)
 \*   store     : _store (apps/backend/api/faces/name_matching.py), for Ben
-\*   reject, restore : apps/backend/api/faces/name_answers.py, by Ben
+\*   reject, restore, accept : apps/backend/api/faces/name_answers.py, by Ben.
+\*               A No also locks the people his Yes went to (NameAcceptance), and
+\*               writes "refusals", the rejected_persons of his faces
+\*   mergeown  : merge_people of Ben's people
 \*   hide      : set_people_hidden (apps/backend/api/faces/hidden_people.py)
 \*   label     : relabel_faces of Ben's faces
 \*   purge     : one of Ben's photos leaves the library
@@ -18,10 +21,10 @@
 \* ("members") and a group in a share ("shared").
 EXTENDS Naturals, Sequences, FiniteSets
 
-CONSTANTS AsksFirst, DeletionAsksFirst, StoreLocksPhoto, AtOnce
+CONSTANTS AsksFirst, AnswersAskFirst, DeletionAsksFirst, StoreLocksPhoto, AtOnce
 
 Writers == {"share", "groups", "ungroup", "delperson", "merge", "store",
-            "reject", "restore", "hide", "label", "purge", "deletion"}
+            "reject", "restore", "accept", "mergeown", "hide", "label", "purge", "deletion"}
 
 Order(w) ==
   CASE w = "share"     -> IF AsksFirst THEN <<"accounts", "matching", "shared">>
@@ -35,8 +38,12 @@ Order(w) ==
     [] w = "store"     -> IF StoreLocksPhoto
                           THEN <<"matching", "photo", "annas", "face", "suggestion">>
                           ELSE <<"matching", "annas", "face", "suggestion">>
-    [] w = "reject"    -> <<"photo", "annas">>
-    [] w = "restore"   -> <<"matching", "photo">>
+    [] w = "reject"    -> <<"matching", "photo", "annas", "bens", "face", "refusals">>
+    [] w = "restore"   -> <<"matching", "photo", "annas", "bens", "face", "refusals">>
+    [] w = "accept"    -> IF AnswersAskFirst
+                          THEN <<"matching", "annas", "bens", "face", "refusals">>
+                          ELSE <<"annas", "bens", "face", "refusals", "matching">>
+    [] w = "mergeown"  -> <<"bens", "face", "refusals">>
     [] w = "hide"      -> <<"matching", "annas">>
     [] w = "label"     -> <<"bens", "face">>
     [] w = "purge"     -> <<"photo", "bens", "suggestion", "face">>
