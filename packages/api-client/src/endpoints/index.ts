@@ -2376,26 +2376,31 @@ export async function fetchFacesReviewCount(
   return parseResponse(S.FacesReviewCountResponse, res, "faces review count");
 }
 
+export type NameSuggestionView = Readonly<{ analysisMethod?: S.FaceAnalysisMethod; minConfidence?: number }>;
+
 export async function fetchNameSuggestions(
   client: ApiClient,
-  params: { analysisMethod?: S.FaceAnalysisMethod; minConfidence?: number } = {}
+  params: NameSuggestionView = {}
 ): Promise<S.NameSuggestion[]> {
   const query = buildQuery({ analysis_method: params.analysisMethod, min_confidence: params.minConfidence });
   const res = await client.get<unknown>(`/faces/name-suggestions/${query}`);
   return parseResponse(S.NameSuggestionsResponse, res, "name suggestions").results;
 }
 
-export type AcceptNameSuggestion = Readonly<{ faceIds?: readonly number[]; name?: string; personId?: number }>;
+export type RejectNameSuggestion = NameSuggestionView & Readonly<{ faceIds?: readonly number[] }>;
+export type AcceptNameSuggestion = RejectNameSuggestion & Readonly<{ name?: string; personId?: number }>;
 
 export async function acceptNameSuggestion(
   client: ApiClient,
   suggestionId: number,
-  { faceIds, name, personId }: AcceptNameSuggestion = {}
+  { faceIds, name, personId, analysisMethod, minConfidence }: AcceptNameSuggestion = {}
 ): Promise<S.AcceptedNameSuggestion> {
   const res = await client.post<unknown>(`/faces/name-suggestions/${suggestionId}/accept/`, {
     face_ids: faceIds,
     name,
     person_id: personId,
+    analysis_method: analysisMethod,
+    min_confidence: minConfidence,
   });
   return parseResponse(S.AcceptedNameSuggestion, res, "accept name suggestion");
 }
@@ -2403,9 +2408,13 @@ export async function acceptNameSuggestion(
 export async function rejectNameSuggestion(
   client: ApiClient,
   suggestionId: number,
-  faceIds?: readonly number[]
+  { faceIds, analysisMethod, minConfidence }: RejectNameSuggestion = {}
 ): Promise<S.NameSuggestionFaces> {
-  const res = await client.post<unknown>(`/faces/name-suggestions/${suggestionId}/reject/`, { face_ids: faceIds });
+  const res = await client.post<unknown>(`/faces/name-suggestions/${suggestionId}/reject/`, {
+    face_ids: faceIds,
+    analysis_method: analysisMethod,
+    min_confidence: minConfidence,
+  });
   return parseResponse(S.NameSuggestionFaces, res, "reject name suggestion");
 }
 

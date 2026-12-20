@@ -55,7 +55,7 @@ const dropFaces = vi.fn<(faceIds: readonly number[]) => void>();
 
 function Host() {
   const faceActions = useFaceActions();
-  names = useSharedNames(faceActions.track, dropFaces);
+  names = useSharedNames(faceActions.track, dropFaces, { method: "classification", minConfidence: 0.5 });
   pending = faceActions.pendingFaceIds;
   return <SharedNameDialog dialog={names.dialog} />;
 }
@@ -108,6 +108,7 @@ const button = (text: string) =>
   );
 const click = (text: string) => act(async () => button(text).click());
 const dialogOpened = () => defined(names).dialog.opened;
+const VIEW = { analysisMethod: "classification", minConfidence: 0.5 };
 const choiceOf = (call: number) => defined<Parameters<Accept>>(accept.mock.calls[call])[2];
 
 describe("answering a shared name", () => {
@@ -115,7 +116,7 @@ describe("answering a shared name", () => {
     accept.mockResolvedValue(accepted({ id: 30, name: "Gerda" }, [1, 2, 3]));
     await act(async () => answers().accept(sharedGroup(50, "Gerda", 2), [1, 2]));
 
-    expect(choiceOf(0)).toEqual({ faceIds: [1, 2], name: undefined, personId: undefined });
+    expect(choiceOf(0)).toEqual({ faceIds: [1, 2], name: undefined, personId: undefined, ...VIEW });
     expect(stubs.added).toHaveBeenCalledWith("Gerda", 2, expect.any(Function), 1);
     expect(dropFaces).toHaveBeenCalledWith([1, 2]);
     expect(pending.size).toBe(0);
@@ -129,7 +130,7 @@ describe("answering a shared name", () => {
     expect(accept).not.toHaveBeenCalled();
     expect(document.body.textContent).toContain("You already have someone called Anna");
     await click("Same person");
-    expect(choiceOf(0)).toEqual({ faceIds: [1], name: undefined, personId: 7 });
+    expect(choiceOf(0)).toEqual({ faceIds: [1], name: undefined, personId: 7, ...VIEW });
   });
 
   it("takes another name for someone else", async () => {
@@ -144,7 +145,7 @@ describe("answering a shared name", () => {
     });
     await click("Name 1 face");
 
-    expect(choiceOf(0)).toEqual({ faceIds: [1], name: "Anna K.", personId: undefined });
+    expect(choiceOf(0)).toEqual({ faceIds: [1], name: "Anna K.", personId: undefined, ...VIEW });
   });
 
   it("asks when a name typed for the faces is already someone here", async () => {
@@ -175,7 +176,7 @@ describe("answering a shared name", () => {
 
     await act(async () => answerFirst(accepted({ id: 30, name: "Gerda" }, [1])));
 
-    expect(choiceOf(1)).toEqual({ faceIds: [2], name: undefined, personId: 30 });
+    expect(choiceOf(1)).toEqual({ faceIds: [2], name: undefined, personId: 30, ...VIEW });
     expect(defined(names).chosen.get(50)).toEqual({ id: 30, name: "Gerda" });
   });
 
@@ -184,7 +185,7 @@ describe("answering a shared name", () => {
     const restore = vi.spyOn(endpoints, "restoreNameSuggestion").mockResolvedValue({ face_ids: [1, 2] });
     await act(async () => answers().reject(sharedGroup(50, "Gerda", 2), [1, 2]));
 
-    expect(reject.mock.calls[0]?.slice(1)).toEqual([50, [1, 2]]);
+    expect(reject.mock.calls[0]?.slice(1)).toEqual([50, { faceIds: [1, 2], ...VIEW }]);
     const [name, count, undo] = defined(stubs.rejected.mock.calls[0]);
     expect([name, count]).toEqual(["Gerda", 2]);
     await act(async () => undo());

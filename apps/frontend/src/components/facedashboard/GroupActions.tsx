@@ -82,7 +82,7 @@ function RejectAll({ cell, name, loading, onRejectAll, tabIndex }: Props) {
       loading={loading === "reject"}
       tabIndex={tabIndex}
       onClick={onRejectAll}
-      className={classes.groupButton}
+      className={cx(classes.groupButton, classes.rejectAll)}
     >
       {t("facesdashboard.sharedname.no")}
     </Button>

@@ -1,5 +1,5 @@
 import { endpoints, NamedPerson } from "@librephotos/api-client";
-import type { AcceptedNameSuggestion } from "@librephotos/api-client";
+import type { AcceptedNameSuggestion, NameSuggestionListRequest } from "@librephotos/api-client";
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { notification } from "../../../service/notifications";
 import { recordRecentlyTaggedPerson } from "../../../util/recentlyTaggedPeople";
@@ -11,7 +11,11 @@ import { useRestoreFaceLabelsMutation } from "./useRestoreFaceLabelsMutation";
 
 type SuggestedFaces = Readonly<{ suggestionId: number; name: string; faceIds: readonly number[] }>;
 
-export type AcceptSharedName = SuggestedFaces & Readonly<{ newName?: string; personId?: number }>;
+type RejectSharedName = SuggestedFaces & Readonly<{ view: NameSuggestionListRequest }>;
+
+type AcceptSharedName = RejectSharedName & Readonly<{ newName?: string; personId?: number }>;
+
+const viewOf = ({ method, minConfidence }: NameSuggestionListRequest) => ({ analysisMethod: method, minConfidence });
 
 export function nameTakenBy(error: unknown): NamedPerson | null {
   if (!(error instanceof ApiError) || error.status !== 409 || error.serverCode !== "name_taken") return null;
@@ -37,8 +41,8 @@ export const useAcceptSharedNameMutation = () => {
   const undoOf = ({ previous, person }: AcceptedNameSuggestion) =>
     previous.length > 0 ? () => restoreLabels({ previous, labelledAs: person.id }) : undefined;
   return useMutation({
-    mutationFn: ({ suggestionId, faceIds, newName, personId }: AcceptSharedName) =>
-      endpoints.acceptNameSuggestion(apiClient, suggestionId, { faceIds, name: newName, personId }),
+    mutationFn: ({ suggestionId, faceIds, newName, personId, view }: AcceptSharedName) =>
+      endpoints.acceptNameSuggestion(apiClient, suggestionId, { faceIds, name: newName, personId, ...viewOf(view) }),
     onSuccess: (data, { faceIds }) => {
       const asked = new Set(faceIds);
       const twins = data.face_ids.filter(id => !asked.has(id)).length;
@@ -69,8 +73,8 @@ export const useRejectSharedNameMutation = () => {
   const queryClient = useQueryClient();
   const { mutateAsync: restore } = useRestoreSharedNameMutation();
   return useMutation({
-    mutationFn: ({ suggestionId, faceIds }: SuggestedFaces) =>
-      endpoints.rejectNameSuggestion(apiClient, suggestionId, faceIds),
+    mutationFn: ({ suggestionId, faceIds, view }: RejectSharedName) =>
+      endpoints.rejectNameSuggestion(apiClient, suggestionId, { faceIds, ...viewOf(view) }),
     onSuccess: (data, { suggestionId, name, faceIds }) => {
       const rejected = data.face_ids;
       notification.rejectSharedName(name, rejected.length, () => restore({ suggestionId, name, faceIds: rejected }));

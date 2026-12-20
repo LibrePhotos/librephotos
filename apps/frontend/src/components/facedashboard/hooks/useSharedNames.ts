@@ -1,4 +1,4 @@
-import type { NamedPerson } from "@librephotos/api-client";
+import type { NamedPerson, NameSuggestionListRequest } from "@librephotos/api-client";
 import { useCallbackRef } from "@mantine/hooks";
 import { useMemo, useRef, useState } from "react";
 import { ApiError } from "../../../api_client/apiError";
@@ -11,7 +11,8 @@ import type { SharedNameGroup } from "../sharedNameGroups";
 import { afterFirst, asking, NO_QUESTIONS, withExisting } from "../sharedNameQuestions";
 import type { FaceActionsState } from "./useFaceActions";
 
-type Answer = Readonly<{ group: SharedNameGroup; faceIds: readonly number[]; newName?: string; personId?: number }>;
+type Choice = Readonly<{ newName?: string; personId?: number }>;
+type Answer = Choice & Readonly<{ group: SharedNameGroup; faceIds: readonly number[] }>;
 
 export type SharedNameAnswers = Readonly<{
   accept: (group: SharedNameGroup, faceIds: readonly number[]) => void;
@@ -26,7 +27,11 @@ export const useListsWithChosenNames = (
 
 const refused = (error: unknown) => error instanceof ApiError && error.status < 500;
 
-export function useSharedNames(track: FaceActionsState["track"], dropFaces: (faceIds: readonly number[]) => void) {
+export function useSharedNames(
+  track: FaceActionsState["track"],
+  dropFaces: (faceIds: readonly number[]) => void,
+  view: NameSuggestionListRequest
+) {
   const settleEach = useSettleEach();
   const { mutateAsync: acceptName } = useAcceptSharedNameMutation();
   const { mutateAsync: rejectName } = useRejectSharedNameMutation();
@@ -52,6 +57,7 @@ export function useSharedNames(track: FaceActionsState["track"], dropFaces: (fac
       suggestionId: group.id,
       name: group.name,
       faceIds,
+      view,
       newName,
       personId: personId ?? known,
     });
@@ -86,7 +92,7 @@ export function useSharedNames(track: FaceActionsState["track"], dropFaces: (fac
     if (faceIds.length === 0) return;
     settleEach(
       (ids: readonly number[]) =>
-        inTurn(lineOf(group), () => rejectName({ suggestionId: group.id, name: group.name, faceIds: ids })),
+        inTurn(lineOf(group), () => rejectName({ suggestionId: group.id, name: group.name, faceIds: ids, view })),
       faceIds,
       track(faceIds, () => dropFaces(faceIds))
     );
@@ -95,7 +101,7 @@ export function useSharedNames(track: FaceActionsState["track"], dropFaces: (fac
   const rename = useCallbackRef((group: SharedNameGroup, faceIds: readonly number[]) => ask(group, faceIds, null));
 
   const question = questions.queue[0];
-  const answerQuestion = (choice: Pick<Answer, "newName" | "personId">) => {
+  const answerQuestion = (choice: Choice) => {
     if (!question || !questions.opened) return;
     setQuestions(afterFirst);
     send({ group: question.group, faceIds: question.faceIds, ...choice });

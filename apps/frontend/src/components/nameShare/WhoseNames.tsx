@@ -1,4 +1,4 @@
-import type { PersonGroup } from "@librephotos/api-client";
+import type { NameShareGroup } from "@librephotos/api-client";
 import { Anchor, Chip, Group, Input, Radio, Stack, Text } from "@mantine/core";
 import type { UseFormReturnType } from "@mantine/form";
 import { Link } from "@tanstack/react-router";
@@ -8,7 +8,7 @@ import { isWhoseNames, type ShareNamesValues } from "./nameChoice";
 
 type Props = Readonly<{
   form: UseFormReturnType<ShareNamesValues>;
-  groups: readonly PersonGroup[] | undefined;
+  groups: readonly NameShareGroup[] | undefined;
 }>;
 
 export function WhoseNames({ form, groups }: Props) {

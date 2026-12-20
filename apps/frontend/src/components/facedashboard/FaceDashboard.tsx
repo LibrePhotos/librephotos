@@ -149,7 +149,7 @@ export function FaceDashboard() {
   ]);
   const faceSelection = useFaceSelection(gridUtils.getFacesInRange, selectionScope);
   const { selectedFaces, handleCellClick, clearSelection, setSelectedFaces, dropFaces } = faceSelection;
-  const sharedNames = useSharedNames(faceActions.track, dropFaces);
+  const sharedNames = useSharedNames(faceActions.track, dropFaces, { method: analysisMethod, minConfidence });
   const lists = useListsWithChosenNames(loadedLists, sharedNames.chosen);
   const selectionActions = useSelectedFaceActions(
     selectedFaces,

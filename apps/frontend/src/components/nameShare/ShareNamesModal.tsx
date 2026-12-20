@@ -50,7 +50,7 @@ function ShareNamesForm({ users, share, saving, onSave, onStop, stopping = false
             onChange={id => form.setFieldValue("recipientId", id)}
           />
         )}
-        <WhoseNames form={form} groups={groups} />
+        <WhoseNames form={form} groups={groups ?? share?.groups ?? undefined} />
         <Group justify="space-between" mt="xs">
           {share ? (
             <Button variant="subtle" color="red" onClick={onStop} loading={stopping}>

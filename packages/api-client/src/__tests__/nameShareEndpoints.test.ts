@@ -79,23 +79,30 @@ describe("suggested names", () => {
     const accepted = await endpoints.acceptNameSuggestion(client, 41, { faceIds: [7, 8] });
     await endpoints.acceptNameSuggestion(client, 41);
     await endpoints.acceptNameSuggestion(client, 41, { name: "Oma" });
-    await endpoints.acceptNameSuggestion(client, 41, { faceIds: [7], personId: 9 });
+    await endpoints.acceptNameSuggestion(client, 41, {
+      faceIds: [7],
+      personId: 9,
+      analysisMethod: "classification",
+      minConfidence: 0.5,
+    });
     expect(accepted.person.name).toBe("Gerda");
     expect(defined(requests[0])).toMatchObject({ url: `${API}/faces/name-suggestions/41/accept/`, method: "POST" });
     expect(requests.map(request => request.body)).toEqual([
       { face_ids: [7, 8] },
       {},
       { name: "Oma" },
-      { face_ids: [7], person_id: 9 },
+      { face_ids: [7], person_id: 9, analysis_method: "classification", min_confidence: 0.5 },
     ]);
   });
 
   it("answers no, and takes the no back", async () => {
     const { client, requests } = fakeServer({ face_ids: [7] });
-    expect((await endpoints.rejectNameSuggestion(client, 41, [7])).face_ids).toEqual([7]);
+    expect((await endpoints.rejectNameSuggestion(client, 41, { faceIds: [7], minConfidence: 0.5 })).face_ids).toEqual([
+      7,
+    ]);
     await endpoints.restoreNameSuggestion(client, 41, [7]);
     expect(requests).toEqual([
-      { url: `${API}/faces/name-suggestions/41/reject/`, method: "POST", body: { face_ids: [7] } },
+      { url: `${API}/faces/name-suggestions/41/reject/`, method: "POST", body: { face_ids: [7], min_confidence: 0.5 } },
       { url: `${API}/faces/name-suggestions/41/restore/`, method: "POST", body: { face_ids: [7] } },
     ]);
   });

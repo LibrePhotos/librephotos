@@ -8,6 +8,7 @@ import { findByName } from "../../util/formSchemas";
 import { makePersonNameSchema } from "../album/personName.schema";
 import { DIALOG_SIZE } from "../modals/dialogSize";
 import { modalTitleStyles } from "../modals/modalTitleStyles";
+import { useFocusOnMount } from "./hooks/useFocusOnMount";
 import { usePeopleCovers } from "./hooks/usePeopleCovers";
 import type { SharedNameDialog as DialogState } from "./hooks/useSharedNames";
 import { coverFaceUrl, faceImageUrl } from "./personCover";
@@ -17,6 +18,7 @@ import type { SharedNameQuestion } from "./sharedNameQuestions";
 type Props = Readonly<{ dialog: DialogState }>;
 
 const FACE_SIZE = 96;
+const nothingMore = () => {};
 
 function Face({ src, label }: Readonly<{ src: string | undefined; label: string }>) {
   return (
@@ -40,10 +42,7 @@ function SamePersonQuestion({
     <Stack>
       <Group justify="center" align="flex-start" gap="md" wrap="nowrap">
         <Face src={own && faceImageUrl(own)} label={t("facesdashboard.sharedname.yours")} />
-        <Face
-          src={coverFaceUrl(question.group, undefined)}
-          label={t("facesdashboard.sharedname.suggestion", { count: question.faceIds.length })}
-        />
+        <Face src={coverFaceUrl(question.group, undefined)} label={t("facesdashboard.sharedname.suggested")} />
       </Group>
       <Group grow gap="xs">
         <Button variant="default" onClick={() => dialog.setExisting(null)}>
@@ -60,6 +59,7 @@ function SamePersonQuestion({
 function NameForm({ question, dialog }: Readonly<{ question: SharedNameQuestion; dialog: DialogState }>) {
   const { t } = useTranslation();
   const { data: people = [] } = useFetchPeopleAlbumsQuery();
+  const nameInput = useFocusOnMount<HTMLInputElement>(true, nothingMore);
   const form = useForm({
     initialValues: { name: findByName(people, question.group.name) ? "" : question.group.name },
     validate: schemaResolver(makePersonNameSchema(t, []), { sync: true }),
@@ -73,7 +73,12 @@ function NameForm({ question, dialog }: Readonly<{ question: SharedNameQuestion;
   return (
     <form onSubmit={form.onSubmit(submit)}>
       <Stack>
-        <TextInput data-autofocus label={t("personalbum.nameplaceholder")} {...form.getInputProps("name")} />
+        <TextInput
+          ref={nameInput}
+          data-autofocus
+          label={t("personalbum.nameplaceholder")}
+          {...form.getInputProps("name")}
+        />
         <Group justify="flex-end">
           <Button variant="light" onClick={dialog.cancel}>
             {t("cancel")}

@@ -37,6 +37,7 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
+  max-width: calc(100% + 12px);
   padding: 0 6px;
   margin-inline: -6px;
   border-radius: var(--mantine-radius-sm);
@@ -110,6 +111,16 @@
 .confirmAll:hover {
   border-color: light-dark(var(--mantine-color-green-9), var(--mantine-color-green-outline));
   color: light-dark(var(--mantine-color-green-9), var(--mantine-color-green-outline));
+}
+
+.rejectAll {
+  border-color: var(--mantine-color-default-border);
+  background-color: var(--mantine-color-body);
+  color: var(--mantine-color-text);
+
+  &:hover {
+    background-color: var(--mantine-color-default-hover);
+  }
 }
 
 .groupCheckLabel {
