@@ -10933,6 +10933,124 @@
       "mutation": "A new or deleted account does not ask for the profile again (the hooks before this model)"
     },
     {
+      "spec": "sharing/NameShare.tla",
+      "config": "sharing/NameShare.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/NameShare.tla",
+      "config": "sharing/NameShareBrokenLateRun.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingIsLeftBehind"
+      },
+      "mutation": "Forget and Store do not check that their request is still the newest: a run that read the people before the share ended writes their names after the newest run tidied up"
+    },
+    {
+      "spec": "sharing/NameShare.tla",
+      "config": "sharing/NameShareBrokenNotAsked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingIsLeftBehind"
+      },
+      "mutation": "Ending a share asks for no matching: its suggestions stay stored"
+    },
+    {
+      "spec": "sharing/NameShare.tla",
+      "config": "sharing/NameShareBrokenTrustsRows.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlySharedIsShown"
+      },
+      "mutation": "The read path shows the stored suggestions without asking whether the person is still shared: a name is shown after the share ended, until the next run"
+    },
+    {
+      "spec": "sharing/NameShare.tla",
+      "config": "sharing/NameShareBrokenMergeForgetsNo.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoHolds"
+      },
+      "mutation": "A merge of the owner's people does not move the recipient's No: the refused person is suggested again under its new name"
+    },
+    {
+      "spec": "sharing/NameShare.tla",
+      "config": "sharing/NameShareBrokenNoPersonLock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingBreaks"
+      },
+      "mutation": "Storing a suggestion or a No does not lock the owner's person: a person deleted meanwhile breaks the foreign key at the commit"
+    },
+    {
+      "spec": "sharing/NameShare.tla",
+      "config": "sharing/NameShareBrokenOverwrites.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoOtherNameLost"
+      },
+      "mutation": "A Yes labels the faces it read without asking again whether they have a name: a name the recipient gave meanwhile is lost"
+    },
+    {
+      "spec": "sharing/NameShare.tla",
+      "config": "sharing/NameShareBrokenTidiesNamed.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "UndoBringsItBack"
+      },
+      "mutation": "The matching removes the suggestion of a face that has a name: after an Undo of the Yes nothing is suggested"
+    },
+    {
+      "spec": "sharing/NameShare.tla",
+      "config": "sharing/NameShareBrokenQuietRestore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MatchesWhatIsShared"
+      },
+      "mutation": "Taking a No back asks for matching only when the stored suggestion names another person: a run that read the No earlier stores nothing, and the suggestion stays away"
+    },
+    {
+      "spec": "sharing/NameShare.tla",
+      "config": "sharing/NameShareBrokenQuietDelete.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "UndoBringsItBack"
+      },
+      "mutation": "Deleting a person of the owner asks for no matching: the next best name of a face is not suggested"
+    },
+    {
+      "spec": "sharing/NameLocks.tla",
+      "config": "sharing/NameLocks.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/NameLocks.tla",
+      "config": "sharing/NameLocksBrokenAsksLast.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyIsStuck"
+      },
+      "mutation": "Changing a share or a group takes the recipient's NameMatching row last, and deleting or merging a person takes it first: the two wait for each other"
+    },
+    {
+      "spec": "sharing/NameLocks.tla",
+      "config": "sharing/NameLocksBrokenDeletionAsksLast.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyIsStuck"
+      },
+      "mutation": "Deleting an account reaches the NameMatching row only through the cascade, after its people and faces: it and a running matching or a changed group wait for each other"
+    },
+    {
+      "spec": "sharing/NameLocks.tla",
+      "config": "sharing/NameLocksBrokenNoPhoto.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyIsStuck"
+      },
+      "mutation": "Storing suggestions does not lock the photos: it holds a face and wants its suggestion, while removing the photo holds the suggestion and wants the face"
+    },
+    {
       "spec": "caches/TranscodeCache.tla",
       "config": "caches/TranscodeCache.cfg",
       "expect": "ok"

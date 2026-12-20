@@ -468,6 +468,61 @@ faces/PersonLocks and faces/FaceLockOrder.
 Left out: a library share committed between the read of the owners and their lock in the delete of its recipient. The
 delete then fails on the foreign key, and `DeleteUserViewSet` runs it once more.
 
+## NameShare
+
+Promise: a face name of one user is suggested to another only while its owner shares it; a No and an undone Yes hold,
+whatever the owner and the matching do meanwhile; and no name the recipient gave is lost.
+
+One face of the recipient, two people of the owner that both look like it. A run of the matching is one task on one of
+two workers, which can die at any step.
+
+| Action | Backend |
+|---|---|
+| `EndShare`, `StartShare` | `NameShareViewSet` (`apps/backend/api/views/name_shares.py`); also the members of a shared group (`api/faces/groups.py`) and a person hidden or shown (`api/faces/hidden_people.py`) |
+| `DeletePerson`, `Merge` | `perform_destroy` of the owner's people (`api/views/albums.py`), `merge_people` with `move_shared_name` (`api/faces/merge.py`) |
+| `Ask` (inside the others) | `request_name_matching` (`api/faces/name_matching.py`): `NameMatching.requests` counts up and a task for that number is queued, in the transaction of the change |
+| `ReadPeople`, `Forget`, `ReadFace`, `Store` | `match_shared_names`: the people shared, `_forget_other_people`, a page of faces with its Nos, `_store`. `Forget` and `Store` hold the `NameMatching` row and stop when a newer request is there |
+| `Kill` | the worker dies, the queue hands the task out again |
+| `AcceptRead`, `AcceptLabel`, `RejectRead`, `RejectWrite`, `Restore` | `accept_name`, `reject_name`, `restore_name` (`api/faces/name_answers.py`) |
+| `Undo`, `OtherLabel` | `POST /api/restore-face-labels/`, `POST /api/labelfaces` |
+| `Shown` | `live_suggestions` (`api/faces/shared_names.py`), asked by every read and answer |
+
+| Config | Changed | Kind | Expected |
+|---|---|---|---|
+| NameShare | | current code | ok |
+| NameShareBrokenTrustsRows | `ReadsLive` | mutation | OnlySharedIsShown |
+| NameShareBrokenLateRun | `ChecksRequest` | mutation | NothingIsLeftBehind |
+| NameShareBrokenNotAsked | `AsksAtEnd` | mutation | NothingIsLeftBehind |
+| NameShareBrokenMergeForgetsNo | `CarriesNo` | mutation | NoHolds |
+| NameShareBrokenNoPersonLock | `LocksPerson` | mutation | NothingBreaks |
+| NameShareBrokenOverwrites | `OnlyUnnamed` | mutation | NoOtherNameLost |
+| NameShareBrokenTidiesNamed | `KeepsNamed` | mutation | UndoBringsItBack |
+| NameShareBrokenQuietRestore | `RestoreAsks` | mutation (found by the model) | MatchesWhatIsShared |
+| NameShareBrokenQuietDelete | `AsksAtDelete` | mutation (found by the model) | UndoBringsItBack |
+
+Left out: a name given or removed by the owner asks for nothing by itself. The next training of either side does, and the
+read path asks for the people as they are in any case. The answers in the web app are web-ui/SharedNameAnswers.
+
+## NameLocks
+
+Promise: the transactions that change, match or answer shared names never wait for each other in a circle. PostgreSQL; on
+SQLite they run one after the other.
+
+Each writer is the list of row locks it takes, in order; any four run at once. The order is: accounts, the recipient's
+`NameMatching` row, the recipient's photos, people, faces, suggestions, then the rows that put a person in a group and a
+group in a share. The writers and their code are in the header of `NameLocks.tla`.
+
+| Config | Changed | Kind | Expected |
+|---|---|---|---|
+| NameLocks | | current code | ok |
+| NameLocksBrokenAsksLast | `AsksFirst`: a share or a group changes before its recipient's row is taken | mutation (found by the model) | NobodyIsStuck |
+| NameLocksBrokenDeletionAsksLast | `DeletionAsksFirst`: the cascade reaches the row last | mutation (found by the model) | NobodyIsStuck |
+| NameLocksBrokenNoPhoto | `StoreLocksPhoto`: a page of suggestions is stored without its photos | mutation (found by the model) | NobodyIsStuck |
+
+Left out: the rows of one kind count as one lock. Two transactions that both delete or move many suggestions (an owner's
+merge and the removal of many photos of the recipient) go through them in the order of the table, and PostgreSQL may have
+to end one of them; the same holds for the `rejected_persons` rows of a merge.
+
 ## DeletedOwnerLinks
 
 Promise: no public link of a deleted account's photos and albums is left on.
