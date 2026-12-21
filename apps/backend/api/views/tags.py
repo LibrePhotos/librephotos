@@ -1,10 +1,10 @@
 import uuid
-from collections.abc import Callable, Iterable
-from typing import Any
+from collections.abc import Sequence
+from typing import Any, TypeVar
 
 from django.db import transaction
-from django.db.models import Prefetch, Q, QuerySet
-from drf_spectacular.utils import extend_schema
+from django.db.models import QuerySet
+from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import filters, mixins, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, ValidationError
@@ -13,15 +13,21 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
 
+from api.accounts.user_locks import lock_account
 from api.drf.exceptions import ServiceUnavailable
 from api.drf.pagination import DefaultPagination
 from api.drf.params import parse_body, parse_query
 from api.drf.request_user import request_user
 from api.jobs.queue import enqueue_task
 from api.metadata import edits
-from api.models import Photo, Tag
+from api.models import Tag
+from api.models.tag_tree import (
+    TagTree,
+    attach_tree_counts,
+    subtree_photos,
+    take_children,
+)
 from api.models.user import User
-from api.photos.selection import build_photo_queryset
 from api.serializers.tag import (
     GroupedTagPhotosSerializer,
     SmartTagReviewRequest,
@@ -33,6 +39,8 @@ from api.serializers.tag import (
     TagListSerializer,
     TagMergeRequest,
     TagPhotosRequest,
+    TagRemoveRequest,
+    TagRemoveResponse,
     TagSerializer,
 )
 from api.smart_tags import suggestions as smart_suggestions
@@ -42,13 +50,26 @@ from api.views.albums import _with_photo_summary_relations
 from api.views.custom_api_view import CoverPhotosMixin
 from api.views.mixins import PartialUpdateModelMixin
 from api.views.photos import _get_photo_filter_kwargs
+from api.views.tag_edits import (
+    check_parent,
+    link_photos,
+    owned_photos,
+    resolve_photos,
+    unlink_photos,
+)
 
-# A select-all tag edit can cover a whole library, so the links are written in
-# batches instead of one statement over every row. Small selections still take
-# a single pass, so nothing changes for a handful of photos.
-PHOTO_LINK_BATCH_SIZE = 2000
+_Row = TypeVar("_Row")
 
 
+@extend_schema_view(
+    list=extend_schema(
+        parameters=[TagListQuery],
+        description=(
+            "List the requesting user's tags. Pass photo=<id or image hash> to "
+            "only get the tags attached to that photo."
+        ),
+    )
+)
 class TagViewSet(
     # The tiles' covers come from the same photos the detail action serves:
     # a tile must not cover itself with a trashed photo whose file is gone.
@@ -91,15 +112,6 @@ class TagViewSet(
                         for field, value in _get_photo_filter_kwargs(photo).items()
                     }
                 ).distinct()
-        elif self.action == "retrieve":
-            queryset = queryset.prefetch_related(
-                Prefetch(
-                    "photos",
-                    queryset=_with_photo_summary_relations(
-                        Photo.visible.order_by("-exif_timestamp")
-                    ),
-                )
-            )
 
         return queryset.order_by("name")
 
@@ -130,94 +142,22 @@ class TagViewSet(
         return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer: BaseSerializer[Tag]) -> None:
-        serializer.save(owner=request_user(self.request))
+        user = request_user(self.request)
+        with transaction.atomic():
+            if "parent" in serializer.validated_data:
+                check_parent(user, None, serializer.validated_data["parent"])
+            serializer.save(owner=user)
 
-    def _resolve_photos(self, request: Request) -> list[Photo] | QuerySet[Photo] | None:
-        """Resolve the request's photos to the ones the user owns.
-
-        Either an explicit list of ids/hashes, or ``select_all=True`` plus the
-        ``query`` describing the photoset on screen -- the same payload the
-        bulk favourite/hide/delete endpoints take, so tagging a whole filtered
-        view does not depend on the client enumerating every hash first.
-
-        An id the requester does not own is a 404 rather than a silent no-op:
-        answering 200 for an empty queryset had the UI report a save that never
-        happened.
-        """
-        data = parse_body(request, TagPhotosRequest)
-        if data["select_all"]:
-            return self._select_all_photos(request, data)
-
-        identifiers = data.get("photos")
-        if not identifiers:
-            return None
-        return self._owned_photos(request, identifiers)
-
-    @staticmethod
-    def _owned_photos(request: Request, identifiers: list[str]) -> list[Photo]:
-        ids = set()
-        hashes = set()
-        for identifier in identifiers:
-            filter_kwargs = _get_photo_filter_kwargs(str(identifier))
-            if "pk" in filter_kwargs:
-                ids.add(str(uuid.UUID(filter_kwargs["pk"])))
-            else:
-                hashes.add(filter_kwargs["image_hash"])
-
-        photos = list(
-            Photo.objects.owned_by(request_user(request)).filter(
-                Q(pk__in=ids) | Q(image_hash__in=hashes)
+    def paginate_queryset(
+        self, queryset: QuerySet[Tag, _Row] | Sequence[_Row]
+    ) -> list[_Row] | None:
+        page = super().paginate_queryset(queryset)
+        if page is not None and self.action == "list":
+            attach_tree_counts(
+                [row for row in page if isinstance(row, Tag)],
+                TagTree.of(request_user(self.request)),
             )
-        )
-        resolved = {str(photo.pk) for photo in photos}
-        resolved.update(photo.image_hash for photo in photos)
-        if not (ids | hashes) <= resolved:
-            raise NotFound("Unknown photo")
-
-        return photos
-
-    def _select_all_photos(
-        self, request: Request, data: dict[str, Any]
-    ) -> QuerySet[Photo]:
-        """The photos behind a ``select_all`` payload, as a lazy queryset."""
-        excluded_hashes = data["excluded_hashes"] or []
-
-        photos = build_photo_queryset(request_user(request), data["query"])
-        if excluded_hashes:
-            photos = photos.exclude(image_hash__in=excluded_hashes)
-        return photos
-
-    @staticmethod
-    def _link_photos(
-        relation_method: Callable[..., None],
-        photos: list[Photo] | QuerySet[Photo],
-    ) -> list[uuid.UUID]:
-        """Add or remove ``photos`` on a tag's m2m, a batch at a time.
-
-        Takes primary keys rather than instances so a select-all edit never
-        loads the whole photoset into memory. Returns the keys, for the
-        write-back of the edit.
-        """
-        pks: Iterable[uuid.UUID]
-        if isinstance(photos, list):
-            pks = [photo.pk for photo in photos]
-        else:
-            pks = photos.values_list("pk", flat=True).iterator(
-                chunk_size=PHOTO_LINK_BATCH_SIZE
-            )
-
-        linked: list[uuid.UUID] = []
-        batch: list[uuid.UUID] = []
-        for pk in pks:
-            batch.append(pk)
-            if len(batch) == PHOTO_LINK_BATCH_SIZE:
-                relation_method(*batch)
-                linked.extend(batch)
-                batch = []
-        if batch:
-            relation_method(*batch)
-            linked.extend(batch)
-        return linked
+        return page
 
     @staticmethod
     def _lock_tags(user: User, pks: list[int]) -> None:
@@ -241,6 +181,8 @@ class TagViewSet(
         user = request_user(self.request)
         changes = dict(serializer.validated_data)
         with transaction.atomic():
+            if "parent" in changes:
+                check_parent(user, tag.pk, changes["parent"])
             self._lock_tags(user, [tag.pk])
             old_name = (
                 Tag.objects.filter(pk=tag.pk).values_list("name", flat=True).get()
@@ -257,26 +199,25 @@ class TagViewSet(
     def perform_destroy(self, instance: Tag) -> None:
         user = request_user(self.request)
         with transaction.atomic():
-            self._lock_tags(user, [instance.pk])
-            instance.refresh_from_db(fields=["name"])
+            lock_account(user)
+            children = list(instance.children.values_list("pk", flat=True))
+            self._lock_tags(user, [instance.pk, *children])
+            instance.refresh_from_db(fields=["name", "parent"])
             photo_ids = self._photo_ids(instance)
             name = instance.name
+            instance.children.update(parent_id=instance.parent_id)
             instance.delete()
         edits.tags_changed(user, photo_ids, [name])
 
-    @extend_schema(
-        parameters=[TagListQuery],
-        description=(
-            "List the requesting user's tags. Pass photo=<id or image hash> to "
-            "only get the tags attached to that photo."
-        ),
-    )
-    def list(self, *args: Any, **kwargs: Any) -> Response:
-        return super().list(*args, **kwargs)
-
     def retrieve(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        tag = self.get_object()
+        tree = TagTree.of(request_user(request))
+        attach_tree_counts([tag], tree)
+        photos = _with_photo_summary_relations(
+            subtree_photos(tree, tag.pk).order_by("-exif_timestamp")
+        )
         serializer = GroupedTagPhotosSerializer(
-            self.get_object(), context={"request": request}
+            tag, context={"request": request, "tree": tree, "photos": photos}
         )
         return Response({"results": serializer.data})
 
@@ -292,40 +233,59 @@ class TagViewSet(
     @action(detail=True, methods=["post"], url_path="add")
     def add_photos(self, request: Request, pk: str | None = None) -> Response:
         tag = self.get_object()
-        photos = self._resolve_photos(request)
-        if photos is None:
-            raise ValidationError("No photos provided")
+        photos = resolve_photos(request, parse_body(request, TagPhotosRequest))
 
         with transaction.atomic():
             self._lock_tags(request_user(request), [tag.pk])
             tag.refresh_from_db(fields=["name"])
-            linked = self._link_photos(tag.photos.add, photos)
+            linked = link_photos(tag.photos.add, photos)
             smart_suggestions.forget_verdicts(tag, linked)
         edits.tags_changed(request_user(request), linked, [tag.name])
         return Response(TagSerializer(tag).data)
 
     @extend_schema(
         description=(
-            "Detach photos from this tag. Takes the same explicit `photos` "
-            "list or `select_all` payload as the add action."
+            "Detach photos from this tag, and with `include_descendants` from "
+            "every tag inside it. Takes the same explicit `photos` list or "
+            "`select_all` payload as the add action. `removed` lists the "
+            "photos each tag lost, for an explicit `photos` list only."
         ),
-        request=TagPhotosRequest,
-        responses={200: TagSerializer},
+        request=TagRemoveRequest,
+        responses={200: TagRemoveResponse},
     )
     @action(detail=True, methods=["post"], url_path="remove")
     def remove_photos(self, request: Request, pk: str | None = None) -> Response:
         tag = self.get_object()
-        photos = self._resolve_photos(request)
-        if photos is None:
-            raise ValidationError("No photos provided")
+        data = parse_body(request, TagRemoveRequest)
+        photos = resolve_photos(request, data)
 
+        user = request_user(request)
         with transaction.atomic():
-            self._lock_tags(request_user(request), [tag.pk])
-            tag.refresh_from_db(fields=["name"])
-            unlinked = self._link_photos(tag.photos.remove, photos)
-            smart_suggestions.reject(tag, unlinked)
-        edits.tags_changed(request_user(request), unlinked, [tag.name])
-        return Response(TagSerializer(tag).data)
+            scope = self._lock_scope(user, tag, data["include_descendants"])
+            removed = unlink_photos(scope, photos)
+            for scoped, photo_ids in removed.items():
+                smart_suggestions.reject(scoped, photo_ids)
+        for scoped, photo_ids in removed.items():
+            edits.tags_changed(user, photo_ids, [scoped.name])
+        answer = [
+            {"tag": scoped.pk, "photos": photo_ids}
+            for scoped, photo_ids in removed.items()
+        ]
+        return Response(
+            {**TagSerializer(tag).data, "removed": [] if data["select_all"] else answer}
+        )
+
+    def _lock_scope(
+        self, user: User, tag: Tag, include_descendants: bool
+    ) -> Sequence[Tag]:
+        pks = [tag.pk]
+        if include_descendants:
+            lock_account(user)
+            pks = sorted(TagTree.of(user).subtree(tag.pk))
+        self._lock_tags(user, pks)
+        tag.refresh_from_db(fields=["name"])
+        nested = Tag.objects.owned_by(user).filter(pk__in=pks).exclude(pk=tag.pk)
+        return [tag, *nested.order_by("pk")]
 
     @extend_schema(
         description=(
@@ -348,10 +308,14 @@ class TagViewSet(
             raise ValidationError("A tag cannot be merged into itself")
 
         with transaction.atomic():
-            self._lock_tags(request_user(request), [tag.pk, source.pk])
+            lock_account(request_user(request))
+            tree = TagTree.of(request_user(request))
+            moved = {tag.pk, *tree.children.get(source.pk, ())}
+            self._lock_tags(request_user(request), [source.pk, *moved])
             tag.refresh_from_db(fields=["name"])
             source.refresh_from_db(fields=["name"])
-            photo_ids = self._link_photos(tag.photos.add, source.photos.all())
+            take_children(tree, tag, source)
+            photo_ids = link_photos(tag.photos.add, source.photos.all())
             source.delete()
         edits.tags_changed(request_user(request), photo_ids, [source.name, tag.name])
         return Response(TagSerializer(tag).data)
@@ -423,7 +387,7 @@ class TagViewSet(
     def review(self, request: Request, pk: str | None = None) -> Response:
         tag = self.get_object()
         data = parse_body(request, SmartTagReviewRequest)
-        confirmed = self._owned_photos(request, data["confirmed"])
-        rejected = self._owned_photos(request, data["rejected"])
+        confirmed = owned_photos(request, data["confirmed"])
+        rejected = owned_photos(request, data["rejected"])
         smart_suggestions.review(tag, request_user(request), confirmed, rejected)
         return Response(SmartTagSerializer(smart_tag_of(tag)).data)

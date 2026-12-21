@@ -43,6 +43,7 @@ from api.models import (
     UserPlace,
 )
 from api.models.person import Person
+from api.models.tag_tree import TagTree
 from api.photos.paths import folder_path_q
 
 #: ``file_type`` values: ``raw`` is a photo with a RAW file among its files
@@ -379,6 +380,13 @@ def people_q(person_ids: list[int]) -> list[Q]:
     ]
 
 
+def _in_tag_q(user: User | AnonymousUser | None, pk: int) -> Q:
+    links = Tag.photos.through.objects.filter(
+        tag_id__in=TagTree.of(user).subtree(pk), photo_id=OuterRef("pk")
+    )
+    return Q(Exists(links))
+
+
 def _collection_q(
     user: User | AnonymousUser | None, filters: Mapping[str, Any]
 ) -> list[Q]:
@@ -391,8 +399,10 @@ def _collection_q(
             )
         )
         for param, model in OWN_COLLECTIONS.items()
-        if param in filters
+        if param in filters and model is not Tag
     ]
+    if "tag" in filters:
+        found.append(_in_tag_q(user, filters["tag"]))
     if "folder" in filters:
         in_folder = Photo.files.through.objects.filter(
             folder_path_q("file__path", filters["folder"]), photo_id=OuterRef("pk")
