@@ -224,23 +224,14 @@ def refresh_person_face_counts(person_ids: Collection[int]) -> int:
 
 
 def clean_person_name(name: str) -> str:
-    """Trim surrounding whitespace and compose Unicode to NFC."""
     return unicodedata.normalize("NFC", name).strip()
 
 
 def normalize_person_name(name: str) -> str:
-    """Key for comparing person names: trimmed, NFC, casefolded."""
     return clean_person_name(name).casefold()
 
 
 def matching_person_ids(queryset: QuerySet[Person], name: str) -> list[int]:
-    """Ids in ``queryset`` whose name matches ``name`` after trim, NFC and casefold.
-
-    Tries the functional ``Lower(Trim("name"))`` index first; when that misses,
-    checks the queryset's rows in Python so non-ASCII folding (SQLite's
-    ``LOWER`` is ASCII-only), ``ß``/``ss`` and NFD/NFC forms match identically
-    on PostgreSQL and SQLite.
-    """
     key = normalize_person_name(name)
     matched = list(
         queryset.annotate(_name_key=Lower(Trim("name")))
