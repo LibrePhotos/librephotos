@@ -17,15 +17,19 @@ function mergeTags(sourceName: string, name: string) {
   toast.success(i18n.t("toasts.mergetags", { sourceName, name }), { title: i18n.t("toasts.mergetagstitle") });
 }
 
-// One short sentence with no title. `numberOfPhotos` is passed beside `count` for the translations
-// that still read "{{numberOfPhotos}} photo(s)".
-
-function addPhotosToTag(name: string, count: number) {
-  toast.success(i18n.t("toasts.addtotag", { name, count, numberOfPhotos: count }));
+function moveTag(name: string, parentName: string | null) {
+  toast.success(
+    parentName === null ? i18n.t("toasts.movetagtop", { name }) : i18n.t("toasts.movetag", { name, parentName })
+  );
 }
 
-function removePhotosFromTag(name: string, count: number) {
-  toast.success(i18n.t("toasts.removefromtag", { name, count, numberOfPhotos: count }));
+function removePhotosFromTag(name: string, count: number, undo?: () => Promise<unknown>) {
+  toast.successCounted(
+    `tag-removed-${name}`,
+    count,
+    total => i18n.t("toasts.removefromtag", { name, count: total, numberOfPhotos: total }),
+    { undo }
+  );
 }
 
 function taggedPhotos(names: string[], count: number) {
@@ -33,7 +37,7 @@ function taggedPhotos(names: string[], count: number) {
 }
 
 export const tags = {
-  addPhotosToTag,
+  moveTag,
   taggedPhotos,
   createTag,
   deleteTag,

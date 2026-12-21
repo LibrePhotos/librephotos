@@ -29,6 +29,8 @@ import { SelectionNewMovieItem } from "../movies/SelectionNewMovieItem";
 import { useSelectionNewPhotoBook } from "../photobooks/SelectionNewPhotoBook";
 import { shareReach } from "../sharing/shareReach";
 import { useShowsSharing } from "../sharing/useShowsSharing";
+import { RemoveFromTagButton } from "../tags/RemoveFromTagButton";
+import { TagSelectionItems } from "../tags/TagSelectionItems";
 import { AddToMenu } from "./AddToMenu";
 import { albumPageKind, AlbumSelectionActions, type AlbumPageKind } from "./AlbumSelectionActions";
 import { SelectionFileItems } from "./FileActionItems";
@@ -130,6 +132,8 @@ export function SelectionActions(props: Readonly<Props>) {
   const editDialogs = useSelectionEditDialogs();
   const newPhotoBook = useSelectionNewPhotoBook(selected);
   const albumPage = albumPageKind(location.pathname);
+  const onTagPage = location.pathname.startsWith("/album/tags/") && albumID !== undefined;
+  const tagRemoval = { tagId: albumID, name: title, selected, onDone: resetSelection };
 
   // After Select all an upper bound: the excluded photos may include some the query no longer matches
   const downloadPhotoCount = selectedCount(selected);
@@ -168,6 +172,8 @@ export function SelectionActions(props: Readonly<Props>) {
         selection={photoSelection}
         onShare={showsSharing ? onSharePhotos : undefined}
         onDownload={openDownloadModal}
+        onAddTags={onAddTags}
+        tagAction={onTagPage ? <RemoveFromTagButton disabledReason={noSelection} {...tagRemoval} /> : undefined}
         onDone={resetSelection}
       />
       <AddToMenu
@@ -250,6 +256,8 @@ export function SelectionActions(props: Readonly<Props>) {
             imageHashes={getImageHashes()}
             onDone={resetSelection}
           />
+
+          {onTagPage && <TagSelectionItems disabledReason={noSelection} {...tagRemoval} />}
 
           {albumPage && (
             <AlbumSelectionActions

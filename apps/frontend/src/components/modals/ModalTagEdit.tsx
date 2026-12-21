@@ -8,6 +8,7 @@ import { TAG_SUGGESTION_LIMIT, tagOptionsFilter } from "../../util/tagOptionsFil
 import { pickedPhotos, selectAllOf, selectedCount } from "../photolist/photoListSelection";
 import type { PhotoRef, Selected } from "../photolist/photoListSelection";
 import { selectionLabel } from "../photolist/selectionLabel";
+import { renderTagOption } from "../tags/TagOption";
 import { Tile } from "../Tile";
 import { DIALOG_SIZE } from "./dialogSize";
 import classes from "./ModalTagEdit.module.css";
@@ -119,6 +120,7 @@ export function ModalTagEdit(props: Props) {
           data={(allTags ?? []).map(tag => tag.name)}
           filter={tagOptionsFilter}
           limit={TAG_SUGGESTION_LIMIT}
+          renderOption={renderTagOption(allTags ?? [], "name")}
           placeholder={t("modaltag.placeholder")}
           splitChars={[","]}
           clearable

@@ -1,0 +1,27 @@
+.path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.step + .step::before {
+  content: "›";
+  padding-inline: 4px;
+  color: var(--mantine-color-dimmed);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}

@@ -113,7 +113,7 @@ export function OwnerPhotoDetails({ photo, setFaceLocation, faceDrawing, addFace
       )}
       {shows("tags") && (
         <PhotoCard icon={IconTag} title={t("lightbox.sidebar.tags")}>
-          {heading => <TagsSection photoDetail={photo} heading={heading} startEditing={missing.tags === true} />}
+          {heading => <TagsSection photoDetail={photo} heading={heading} autoFocus={missing.tags === true} />}
         </PhotoCard>
       )}
       {shows("place") && (

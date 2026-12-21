@@ -51,8 +51,17 @@ const stubs = vi.hoisted(() => ({
     { id: "2", name: "Ben", video: false, face_count: 50, face_photo_url: "p2", face_url: "", group_ids: [] },
   ] as unknown[],
   tags: [
-    { id: 1, name: "beach", photo_count: 2, cover_photos: [{ image_hash: "t1", video: false }] },
-    { id: 2, name: "mountain", photo_count: 8, cover_photos: [] },
+    {
+      id: 1,
+      name: "beach",
+      photo_count: 2,
+      parent: null,
+      child_count: 0,
+      cover_photos: [{ image_hash: "t1", video: false }],
+    },
+    { id: 2, name: "mountain", photo_count: 8, parent: null, child_count: 0, cover_photos: [] },
+    { id: 3, name: "lake", photo_count: 1, parent: null, child_count: 1, total_photo_count: 20, cover_photos: [] },
+    { id: 4, name: "alpine lake", photo_count: 19, parent: 3, child_count: 0, cover_photos: [] },
   ] as unknown[],
 }));
 
@@ -103,6 +112,7 @@ vi.mock("../../../api_client/tags/hooks", () => ({
   useRenameTagMutation: () => ({ mutate: () => {} }),
   useDeleteTagMutation: () => ({ mutate: () => {} }),
   useMergeTagsMutation: () => ({ mutate: () => {} }),
+  useMoveTagMutation: () => ({ mutate: () => {} }),
 }));
 
 beforeAll(async () => {
@@ -141,6 +151,7 @@ async function renderPage(path: string) {
   return {
     // Each card titles its (clamped) name with the full one
     titles: () => Array.from(container.querySelectorAll("p[title]")).map(element => element.getAttribute("title")),
+    metas: () => Array.from(container.querySelectorAll("p[title] + p")).map(element => element.textContent),
     sortLabel: () => container.querySelector('button[aria-label^="Sort:"]')?.getAttribute("aria-label"),
     async unmount() {
       await act(async () => {
@@ -198,14 +209,21 @@ describe("Tags", () => {
   it("are by name by default", async () => {
     const page = await renderPage(path);
     // The cards capitalise the stored name
-    expect(page.titles()).toEqual(["Beach", "Mountain"]);
+    expect(page.titles()).toEqual(["Beach", "Lake", "Mountain"]);
     await page.unmount();
   });
 
   it("can be sorted by their number of photos", async () => {
     storeSort(STORAGE_KEYS.albumSortTags, { key: "count", direction: "desc" });
     const page = await renderPage(path);
-    expect(page.titles()).toEqual(["Mountain", "Beach"]);
+    expect(page.titles()).toEqual(["Lake", "Mountain", "Beach"]);
+    await page.unmount();
+  });
+
+  it("are the top-level ones, each counting the photos of the tags inside it", async () => {
+    const page = await renderPage(path);
+    expect(page.titles()).not.toContain("Alpine lake");
+    expect(page.metas()).toEqual(["2 photos", "20 photos · 1 tag", "8 photos"]);
     await page.unmount();
   });
 

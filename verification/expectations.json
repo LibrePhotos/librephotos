@@ -12038,27 +12038,68 @@
       "mutation": "Load the picture as soon as the answer comes, although it says a newer picture is still being rendered: the viewer keeps an older picture without the user's turn (#3297)"
     },
     {
-      "spec": "web-ui/TagDraft.tla",
-      "config": "web-ui/TagDraft.cfg",
+      "spec": "web-ui/TagLive.tla",
+      "config": "web-ui/TagLive.cfg",
       "expect": "ok"
     },
     {
-      "spec": "web-ui/TagDraft.tla",
-      "config": "web-ui/TagDraftLive.cfg",
+      "spec": "web-ui/TagLive.tla",
+      "config": "web-ui/TagLiveWholeList.cfg",
       "expect": {
         "status": "invariant",
-        "name": "OnlyTheUsersChanges"
+        "name": "ShowsTheServer"
       },
-      "mutation": "The code before 1.8.0: the draft is compared with the tags as they are at the save, so a tag added elsewhere is removed"
+      "mutation": "Write the photo's tag list as the click saw it: of two changes in flight, the second answer drops the first tag"
     },
     {
-      "spec": "web-ui/TagDraft.tla",
-      "config": "web-ui/TagDraftOpening.cfg",
+      "spec": "web-ui/TagLive.tla",
+      "config": "web-ui/TagLiveEarly.cfg",
       "expect": {
         "status": "invariant",
-        "name": "OnlyTheUsersChanges"
+        "name": "ShowsTheServer"
       },
-      "mutation": "The draft is compared with the tags at the opening also after a save of which a part failed"
+      "mutation": "Write the tag into the cache at the click and leave it there when the server refuses it"
+    },
+    {
+      "spec": "web-ui/TagLive.tla",
+      "config": "web-ui/TagLiveNoCancel.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShowsTheServer"
+      },
+      "mutation": "Write the answer without stopping a fetch of the photo's tags still in flight: the older list lands after it"
+    },
+    {
+      "spec": "web-ui/TagLive.tla",
+      "config": "web-ui/TagLiveShownPhoto.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyWhereMeant"
+      },
+      "mutation": "Send the change for the photo on screen when it goes out, not the photo it was made on: stepping on tags the next photo"
+    },
+    {
+      "spec": "web-ui/TagRemoveUndo.tla",
+      "config": "web-ui/TagRemoveUndo.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/TagRemoveUndo.tla",
+      "config": "web-ui/TagRemoveUndoTopOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "GoneFromThePage"
+      },
+      "mutation": "Take the photos off the tag only, not the tags inside it: they stay on the tag's page"
+    },
+    {
+      "spec": "web-ui/TagRemoveUndo.tla",
+      "config": "web-ui/TagRemoveUndoPicked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UndoPutsBack"
+      },
+      "mutation": "Undo adds every picked photo to every tag of the page instead of the links the answer lists"
     },
     {
       "spec": "web-ui/SearchDraft.tla",

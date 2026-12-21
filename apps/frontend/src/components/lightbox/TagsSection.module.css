@@ -4,7 +4,30 @@
   flex-shrink: 0;
 }
 
-/* In running text (a pill, the hint) it needs its own gap; a Badge section has one. */
 .inText {
   margin-inline-end: 0.25rem;
+}
+
+.pill {
+  transition: opacity 120ms ease;
+}
+
+.pill[data-pending] {
+  opacity: 0.6;
+}
+
+.name {
+  display: inline-flex;
+  align-items: center;
+  font: inherit;
+  color: inherit;
+  border-radius: var(--mantine-radius-sm);
+
+  &:not(:disabled):hover {
+    text-decoration: underline;
+  }
+}
+
+.pending {
+  margin-inline-start: 6px;
 }

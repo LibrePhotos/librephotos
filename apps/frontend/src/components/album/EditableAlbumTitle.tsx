@@ -1,11 +1,7 @@
-import { TextInput, Tooltip, UnstyledButton } from "@mantine/core";
-import { schemaResolver, useForm } from "@mantine/form";
-import { IconPencil } from "@tabler/icons-react";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFetchUserAlbumsQuery, useRenameUserAlbumMutation } from "../../api_client/albums/hooks";
-import classes from "./EditableAlbumTitle.module.css";
-import { makeAlbumTitleSchema } from "./UserAlbumModals.schema";
+import { TitleNameField, TitleRenameButton } from "../common/EditableTitle";
 
 type Props = Readonly<{ albumId: string; title: string }>;
 
@@ -15,36 +11,15 @@ function TitleField({ albumId, title, onDone }: Props & Readonly<{ onDone: () =>
   const { data: albums } = useFetchUserAlbumsQuery();
   const rename = useRenameUserAlbumMutation();
   const existing = (albums ?? []).filter(album => String(album.id) !== albumId).map(album => album.title);
-  const form = useForm({
-    initialValues: { title },
-    validate: schemaResolver(makeAlbumTitleSchema(t, existing), { sync: true }),
-    validateInputOnChange: ["title"],
-    transformValues: values => ({ title: values.title.trim() }),
-  });
-
-  const save = form.onSubmit(values => {
-    if (values.title === title) {
-      onDone();
-      return;
-    }
-    rename.mutate({ id: albumId, title, newTitle: values.title }, { onSuccess: onDone });
-  });
-
   return (
-    <TextInput
-      variant="unstyled"
-      autoFocus
-      aria-label={t("useralbum.renamealbum")}
-      classNames={{ input: classes.input, error: classes.error }}
-      {...form.getInputProps("title")}
-      onFocus={event => event.currentTarget.select()}
-      onKeyDown={event => {
-        if (event.key === "Enter") save();
-        if (event.key === "Escape") onDone();
-      }}
-      // Leaving the field keeps a valid new title and drops anything else, as Immich does
-      onBlur={() => (form.isValid() ? save() : onDone())}
-      disabled={rename.isPending}
+    <TitleNameField
+      title={title}
+      label={t("useralbum.renamealbum")}
+      existing={existing}
+      taken={name => t("useralbum.albumalreadyexists", { name })}
+      pending={rename.isPending}
+      onRename={(newTitle, done) => rename.mutate({ id: albumId, title, newTitle }, { onSuccess: done })}
+      onDone={onDone}
     />
   );
 }
@@ -55,15 +30,7 @@ function TitleField({ albumId, title, onDone }: Props & Readonly<{ onDone: () =>
  * people know from My Albums.
  */
 export function EditableAlbumTitle({ albumId, title }: Props) {
-  const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
   if (editing) return <TitleField albumId={albumId} title={title} onDone={() => setEditing(false)} />;
-  return (
-    <Tooltip label={t("useralbum.clicktorename")} position="bottom-start" openDelay={400}>
-      <UnstyledButton className={classes.button} onClick={() => setEditing(true)}>
-        {title}
-        <IconPencil size={18} className={classes.pencil} aria-hidden />
-      </UnstyledButton>
-    </Tooltip>
-  );
+  return <TitleRenameButton title={title} onEdit={() => setEditing(true)} />;
 }

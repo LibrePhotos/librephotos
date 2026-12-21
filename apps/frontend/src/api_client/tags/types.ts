@@ -1,4 +1,4 @@
-import type { SelectAllPhotos } from "@librephotos/api-client";
+import type { SelectAllPhotos, Tag } from "@librephotos/api-client";
 
 // The web's tag hook parameters. The tag schemas and the other parameter types are in
 // @librephotos/api-client.
@@ -19,4 +19,15 @@ export type TagPhotosByNameParams = {
   selectAll?: SelectAllPhotos;
   /** How many photos the caller believes it is tagging, for the toast. */
   photoCount: number;
+};
+
+export type PhotoTagChange =
+  { photoId: string; kind: "add"; name: string; tag?: Tag } | { photoId: string; kind: "remove"; tag: Tag };
+
+export type RemoveFromTagParams = {
+  id: number;
+  name: string;
+  photos: string[];
+  selectAll?: SelectAllPhotos;
+  count: number;
 };

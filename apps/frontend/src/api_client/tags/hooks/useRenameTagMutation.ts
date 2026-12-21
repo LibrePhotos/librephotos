@@ -1,17 +1,19 @@
-import { endpoints, photoGridKeys, tagKeys } from "@librephotos/api-client";
+import { endpoints } from "@librephotos/api-client";
 import type { RenameTagParams } from "@librephotos/api-client";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { notification } from "../../../service/notifications";
-import { apiClient, queryClient } from "../../api";
+import { apiClient } from "../../api";
+import { mutationErrorMeta, type MutationErrorOptions } from "../../mutationErrors";
+import { refreshTagViews } from "./tagRefresh";
 
-export const useRenameTagMutation = () =>
-  useMutation({
+export const useRenameTagMutation = (options: MutationErrorOptions = {}) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: mutationErrorMeta(options),
     mutationFn: async ({ id, name, newName }: RenameTagParams) => {
       await endpoints.renameTag(apiClient, id, newName);
       notification.renameTag(name, newName);
     },
-    onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: tagKeys.all });
-      queryClient.invalidateQueries({ queryKey: photoGridKeys.tagAlbum(String(id)) });
-    },
+    onSuccess: () => refreshTagViews(queryClient),
   });
+};

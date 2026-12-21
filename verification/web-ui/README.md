@@ -3,7 +3,7 @@
 TLA+ models of the web app's UI state over server data: the photo editor's session and leave guard, the drafts of
 values the server stores (`hooks/useServerDraft.ts`), the face dashboard's pending faces, the checklists saved on
 every tick, a trashed photo taken out of a cached day list, the toasts with an Undo, the selection of a photo list
-while the list changes, the photo viewer's slideshow and steps, a photo turned in the viewer, its tags editor, the text of the search field, the
+while the list changes, the photo viewer's slideshow and steps, a photo turned in the viewer, its live tags editor, Remove from tag with its Undo, the text of the search field, the
 folder picker while drives come and go, and the row of memories on the Photos page behind its switch.
 
 Run one model from this folder:
@@ -17,7 +17,7 @@ everystate -config <X>.cfg <Spec>.tla
 Last confirmed against the code at aacc2621d with the web UI race fixes (fix/race-web-ui) applied; UndoToast,
 UndoOrder, UndoLabel, CategoryUndo, ListSelection and SlideshowStep at ab639ef8a with their fixes applied;
 FolderPicker at d01d7ec55 with the fix of the PR that added it; MemoriesStripSwitch at f6e798e64 with the fix of the PR that added it; ViewerSteps at fa7a8c8e7 with the coalesced step
-addresses (fix/web-replacestate-play-abort) applied; SearchDraft and DraftSeqWholeValue with the PR that added them.
+addresses (fix/web-replacestate-play-abort) applied; SearchDraft and DraftSeqWholeValue with the PR that added them; TagLive and TagRemoveUndo with the PR that added them (feat/tag-interactions).
 
 ## FacePending
 
@@ -482,7 +482,7 @@ user's own.
 | `Fetch`, `Show` | the browser reads the address of the newest version once, and `onImageLoad` ends the turns in step `"loading"` |
 | `Leave`, `Back` | the arrows of the viewer. The store is per photo and outlives the viewer |
 
-RotationPreview was last confirmed against the code of #3297, TagDraft at 05d4bca5f (#3281). `Lag` FALSE is the server
+RotationPreview was last confirmed against the code of #3297. `Lag` FALSE is the server
 with the picture of each turn ready at once; the configs other than `RotationPreview` and
 `RotationPreviewNoPendingWatch` keep it so.
 
@@ -518,24 +518,52 @@ The slides beside the photo take the same version (`NeighbourMedia.tsx`), so a p
 is. A thumbnail the server fails to render after a turn is rendered by a queued
 repair (`derived/README.md`), and the old picture stays until it is loaded again.
 
-## TagDraft
+## TagLive
 
-Promise: a save of the tags editor changes the tags the user changed and no others, whatever a scan, another tab or the
-phone does to the photo's tags while the editor is open (`OnlyTheUsersChanges`).
+Promises (user guide `photo-details.md`, "Tags"): a tag added or removed in the viewer goes to the photo it was made on
+and to no other (`OnlyWhereMeant`), and once no change and no fetch is in flight the tags on screen are the server's
+(`ShowsTheServer`): no change is lost when two are in flight, a refused one is taken back, an older fetch does not
+land over an answer.
 
 | Action | Code |
 |---|---|
-| `Refetch` | `useFetchPhotoTagsQuery` |
-| `Open` | `handleEditOpen` in `lightbox/TagsSection.tsx`: the draft and `draftBase` are the tags shown |
-| `Toggle(n)` | the tags input |
-| `Elsewhere(n)` | `POST /api/tags/<id>/add/` and `/remove/`, a keyword re-read from the file |
-| `Save(ok)` | `handleSave`, `addTag`, `removeTag`: one request per tag that differs between the draft and `draftBase`; each that goes through also moves `draftBase`. Taking a tag off a photo that no longer has it answers 200; 404 means the tag or the photo is gone, which counts as done too (`useTagPhotosMutations.ts`). A tag added or still being typed while the save runs (`newestDraft`, `typing`) keeps the editor open as an unsaved change |
+| `Click(n)` | `add` and `remove` in `lightbox/useLiveTags.ts`: ignored while a change for the same name is in flight; the photo id goes into the mutation's variables |
+| `Step(p)` | the viewer's next photo; `TagsSection` is keyed by the photo |
+| `Arrive(c, ok)` | `sendChange` in `usePhotoTagChangeMutation` (`useTagPhotosMutations.ts`): add creates an unknown tag first, remove treats 404 as done |
+| `Settle(c)` | its `onSuccess`: `cancelQueries` of the photo's tags, then `setQueryData` adds or drops the one tag in the list as it is then; a refusal only ends the pending pill |
+| `Fetch(p)`, `Land(p)` | `useFetchPhotoTagsQuery` |
 
-| Config | Against | Kind | Expected |
-|---|---|---|---|
-| TagDraft | "moving" | current code | ok |
-| TagDraftLive | "live" | mutation (the code before 1.8.0) | OnlyTheUsersChanges |
-| TagDraftOpening | "opening" | mutation | OnlyTheUsersChanges |
+| Config | Write | Cancel | Target | Kind | Expected |
+|---|---|---|---|---|---|
+| TagLive | "change" | TRUE | "clicked" | current code | ok |
+| TagLiveWholeList | "list" | TRUE | "clicked" | mutation | ShowsTheServer |
+| TagLiveEarly | "early" | TRUE | "clicked" | mutation | ShowsTheServer |
+| TagLiveNoCancel | "change" | FALSE | "clicked" | mutation | ShowsTheServer |
+| TagLiveShownPhoto | "change" | TRUE | "shown" | mutation | OnlyWhereMeant |
+
+Not covered: a tag renamed or deleted elsewhere while a change for it is in flight, and the one-photo order of an add of
+a new name (create, then add) beyond its outcome.
+
+## TagRemoveUndo
+
+Promises (user guide `tags.md`, "Remove photos from a tag"): after Remove from tag the picked photos are off the tag's
+page, also those that were only in a tag inside it (`GoneFromThePage`); Undo puts back exactly the links that were
+taken off and leaves alone what changed elsewhere meanwhile (`UndoPutsBack`).
+
+| Action | Code |
+|---|---|
+| `Remove(s)` | `tags/useRemoveFromTag.ts` and `useRemoveFromTagMutation`: `POST /api/tags/<id>/remove/` with `include_descendants`; the answer's `removed` lists the links taken off |
+| `Elsewhere(l)` | another tab, the phone or a scan |
+| `Undo` | the toast's Undo: `putBack`, one `POST /api/tags/<tag>/add/` per entry of `removed`; Select all has no Undo |
+
+| Config | Inside | PutBack | Kind | Expected |
+|---|---|---|---|---|
+| TagRemoveUndo | TRUE | "answer" | current code | ok |
+| TagRemoveUndoTopOnly | FALSE | "answer" | mutation | GoneFromThePage |
+| TagRemoveUndoPicked | TRUE | "picked" | mutation | UndoPutsBack |
+
+Not covered: an Undo of which one request fails (the other tags get their photos back), and Select all, whose photos
+the server picks from the page's filter.
 
 ## SearchDraft
 
