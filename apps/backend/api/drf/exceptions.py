@@ -174,6 +174,15 @@ class PhotoBookMovedOn(Conflict):
         self.entry_fields = {"version": str(version)}
 
 
+class NameTaken(Conflict):
+    default_detail = "One of your people has this name already."
+    default_code = "name_taken"
+
+    def __init__(self, person_id: int, name: str) -> None:
+        super().__init__()
+        self.entry_fields = {"existing_person": {"id": person_id, "name": name}}
+
+
 class ExportRunning(Conflict):
     default_detail = "The movie is being exported."
     default_code = "export_running"

@@ -3,6 +3,7 @@ import { auth } from "./auth";
 import { faces } from "./faces";
 import { libraryShares } from "./libraryShares";
 import { moves } from "./moves";
+import { nameShares } from "./nameShares";
 import { people } from "./people";
 import { photos } from "./photos";
 import { services } from "./services";
@@ -17,6 +18,7 @@ export const notification = {
   ...faces,
   ...libraryShares,
   ...moves,
+  ...nameShares,
   ...people,
   ...photos,
   ...services,

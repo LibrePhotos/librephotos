@@ -25,6 +25,7 @@ import { isLoadedFace } from "./hooks/useVirtualizedGrid";
 import { coverFaceUrl } from "./personCover";
 import { PinnedGroupHeader } from "./PinnedGroupHeader";
 import { createScrollTopStore } from "./scrollTopStore";
+import { isSharedName } from "./sharedNameGroups";
 import classes from "./VirtualizedGridComponent.module.css";
 
 type VirtualizedGridComponentProps = {
@@ -125,10 +126,13 @@ export function VirtualizedGridComponent({
   // A face's actions depend on its group (person, cluster or unknown), which is the header above it
   const rowGroups = useMemo(() => groupsByRow(rows), [rows]);
 
+  const { line, nameLines } = layout.sharedHeader;
+  const sharedHeaderStyle = useMemo(() => ({ height: line, "--name-lines": nameLines }), [line, nameLines]);
+
   const renderHeader = useCallback(
     (cell: CompletePersonFace, place: HeaderPlace, pinned = false) => (
       <HeaderComponent
-        style={HEADER_STYLE}
+        style={isSharedName(cell) ? sharedHeaderStyle : HEADER_STYLE}
         card={place.card}
         expanded={place.expanded}
         pinned={pinned}
@@ -143,7 +147,17 @@ export function VirtualizedGridComponent({
         groupLoads={groupLoads}
       />
     ),
-    [selectedFaces, setSelectedFaces, toggleCollapse, ownCovers, focusPerson, focusTaken, onNameGroup, groupLoads]
+    [
+      selectedFaces,
+      setSelectedFaces,
+      toggleCollapse,
+      ownCovers,
+      focusPerson,
+      focusTaken,
+      onNameGroup,
+      groupLoads,
+      sharedHeaderStyle,
+    ]
   );
 
   const renderPinned = useCallback((cell: CompletePersonFace) => renderHeader(cell, PINNED, true), [renderHeader]);

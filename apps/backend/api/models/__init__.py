@@ -28,6 +28,13 @@ from api.models.library_mount import LibraryMount
 from api.models.library_share import LibraryShare
 from api.models.long_running_job import LongRunningJob
 from api.models.movie import Movie
+from api.models.name_share import (
+    NameAcceptance,
+    NameMatching,
+    NameRejection,
+    NameShare,
+    NameSuggestion,
+)
 from api.models.nextcloud_folder import NextcloudFolder
 from api.models.pending_move import PendingMove, PendingMoveFile
 from api.models.person import Person
@@ -87,6 +94,11 @@ __all__ = [
     "LibraryDrive",
     "LibraryFolder",
     "LibraryLook",
+    "NameMatching",
+    "NameAcceptance",
+    "NameRejection",
+    "NameShare",
+    "NameSuggestion",
     "NextcloudFolder",
     "LibraryMount",
     "LibraryShare",

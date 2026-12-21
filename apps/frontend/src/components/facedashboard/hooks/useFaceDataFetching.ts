@@ -1,11 +1,19 @@
-import type { FaceAnalysisMethod, IncompletePersonFaceListRequest } from "@librephotos/api-client";
+import type {
+  FaceAnalysisMethod,
+  IncompletePersonFaceListRequest,
+  NameSuggestionListRequest,
+  PersonFaceListRequest,
+} from "@librephotos/api-client";
 import { faceKeys } from "@librephotos/api-client";
+import { useCallbackRef } from "@mantine/hooks";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { queryClient } from "../../../api_client/api";
 import type { CompletePersonFaceList, PersonFaceList } from "../../../api_client/faces";
-import { fetchFaces, useFetchIncompleteFacesQuery } from "../../../api_client/faces";
+import { fetchFaces, useFetchIncompleteFacesQuery, useFetchSharedNamesQuery } from "../../../api_client/faces";
 import { uniqBy } from "../../../util/helpers";
+import { useListFailure } from "../../common/useListFailure";
 import { isUnknownGroup, type FacesPersonOrder, type FacesRouteOrder, type FacesTab } from "../facesTab";
+import type { NamesFromOthers } from "../NamingGuide";
 import { orderPeople } from "../personOrder";
 
 /** Page size of the backend's face list endpoint (RegularResultsSetPagination). */
@@ -27,6 +35,11 @@ type FacesListRequests = Readonly<Record<"labeled" | "inferred" | "deleted", Inc
 /** The order the backend sorts by: the dashboard's older "person" order sorts by date. */
 const serverOrder = (orderBy: FacesRouteOrder) => (orderBy === "person" ? "date" : orderBy);
 
+function waitingNames(loading: boolean, names: CompletePersonFaceList | undefined): NamesFromOthers {
+  if (loading) return "loading";
+  return names && names.length > 0 ? "waiting" : "none";
+}
+
 // Custom hook to manage face data fetching
 export function useFaceDataFetching(
   groups: FaceGroupPage[],
@@ -40,11 +53,12 @@ export function useFaceDataFetching(
   /** Only this person (a person page's "Review faces"); the Unknown tab is not narrowed either. */
   person?: number
 ) {
+  const everyone = group === undefined && person === undefined;
   // Create params objects for API calls. Memoized: they key the cache entries the
   // page loader below reads and writes, and a fresh object on every render would
   // restart that loader on every render.
   const params = useMemo(
-    (): FacesListRequests => ({
+    (): FacesListRequests & { sharedNames: NameSuggestionListRequest } => ({
       labeled: { inferred: false, orderBy: serverOrder(orderBy), group },
       inferred: {
         inferred: true,
@@ -52,11 +66,13 @@ export function useFaceDataFetching(
         orderBy: serverOrder(orderBy),
         minConfidence,
         group,
+        sharedNames: everyone,
       },
       // Every deleted face, by the person it had (#127)
       deleted: { inferred: false, orderBy: serverOrder(orderBy), deleted: true, group },
+      sharedNames: { method: analysisMethod, minConfidence },
     }),
-    [orderBy, analysisMethod, minConfidence, group]
+    [orderBy, analysisMethod, minConfidence, group, everyone]
   );
 
   // Fetch data for both labeled and inferred categories
@@ -66,6 +82,11 @@ export function useFaceDataFetching(
 
   const { data: inferredFacesListUnfiltered = [], isFetching: fetchingInferredFacesList } =
     useFetchIncompleteFacesQuery(params.inferred);
+
+  const sharedNamesQuery = useFetchSharedNamesQuery(params.sharedNames, everyone);
+  const sharedNames = everyone ? sharedNamesQuery.data : undefined;
+  const namesFromOthers = waitingNames(everyone && sharedNamesQuery.isPending, sharedNames);
+  const fetchingSuggestions = fetchingInferredFacesList || sharedNamesQuery.isFetching;
 
   const { data: deletedFacesListUnfiltered = [], isFetching: fetchingDeletedFacesList } = useFetchIncompleteFacesQuery(
     params.deleted
@@ -77,7 +98,7 @@ export function useFaceDataFetching(
   // the user scrolls. Count the refetches and reload the visible pages on each one.
   const [listRefreshCount, setListRefreshCount] = useState(0);
   const wasFetchingLists = useRef(false);
-  const isFetchingLists = fetchingLabeledFacesList || fetchingInferredFacesList || fetchingDeletedFacesList;
+  const isFetchingLists = fetchingLabeledFacesList || fetchingSuggestions || fetchingDeletedFacesList;
   useEffect(() => {
     if (wasFetchingLists.current && !isFetchingLists) {
       setListRefreshCount(count => count + 1);
@@ -93,7 +114,7 @@ export function useFaceDataFetching(
       !isUnknownGroup(group) && (person === undefined || group.id === person);
     return {
       unknown: inferredFacesListUnfiltered.filter(isUnknownGroup),
-      inferred: orderPeople(inferredFacesListUnfiltered.filter(shown), personOrder),
+      inferred: [...(sharedNames ?? []), ...orderPeople(inferredFacesListUnfiltered.filter(shown), personOrder)],
       labeled: orderPeople(labeledFacesListUnfiltered.filter(shown), personOrder),
       // The deleted faces of no one stay last, as the server sends them
       deleted: [
@@ -101,7 +122,14 @@ export function useFaceDataFetching(
         ...deletedFacesListUnfiltered.filter(isUnknownGroup),
       ],
     };
-  }, [inferredFacesListUnfiltered, labeledFacesListUnfiltered, deletedFacesListUnfiltered, personOrder, person]);
+  }, [
+    inferredFacesListUnfiltered,
+    sharedNames,
+    labeledFacesListUnfiltered,
+    deletedFacesListUnfiltered,
+    personOrder,
+    person,
+  ]);
 
   // Changes when the slots on the active tab change: a refetch (every face a placeholder again),
   // or a face edit (people and their face counts), but not when a page of faces lands. The grid
@@ -115,6 +143,26 @@ export function useFaceDataFetching(
   const [viewerPages, requestViewerPages] = useState<FaceGroupPage[]>([]);
   const pages = useMemo(() => uniqBy([...viewerPages, ...groups], page => JSON.stringify(page)), [viewerPages, groups]);
 
+  const isSharedPage = useCallbackRef(
+    ({ person: id, inferred }: Omit<FaceGroupPage, "page">) =>
+      inferred && sharedNames !== undefined && sharedNames.some(shared => shared.id === id)
+  );
+
+  const faceRequestOf = useCallback(
+    (page: FaceGroupPage): PersonFaceListRequest => ({
+      person: page.person || 0,
+      page: page.page,
+      inferred: page.inferred,
+      orderBy: serverOrder(orderBy),
+      minConfidence: page.inferred ? minConfidence : undefined,
+      method: page.inferred ? page.method : undefined,
+      deleted: page.deleted || undefined,
+      suggestedName: isSharedPage(page) ? page.person : undefined,
+      sharedNames: (page.inferred && everyone) || undefined,
+    }),
+    [orderBy, minConfidence, isSharedPage, everyone]
+  );
+
   useEffect(() => {
     if (!pages.length) return undefined;
 
@@ -125,8 +173,9 @@ export function useFaceDataFetching(
       for (const element of pages) {
         if (cancelled) return;
 
-        const incompleteParams = incompleteParamsOf(element, params);
-        const incompleteKey = faceKeys.incompleteList(incompleteParams);
+        const incompleteKey = isSharedPage(element)
+          ? faceKeys.nameSuggestionList(params.sharedNames)
+          : faceKeys.incompleteList(incompleteParamsOf(element, params));
         const person = queryClient
           .getQueryData<CompletePersonFaceList>(incompleteKey)
           ?.find(entry => entry.id === element.person);
@@ -148,15 +197,7 @@ export function useFaceDataFetching(
         const faceCountAsked = person.faces.length;
 
         try {
-          const queryParams = {
-            person: element.person || 0,
-            page: element.page,
-            inferred: element.inferred,
-            orderBy: serverOrder(orderBy),
-            minConfidence: element.inferred ? minConfidence : undefined,
-            method: element.inferred ? element.method : undefined,
-            deleted: element.deleted || undefined,
-          };
+          const queryParams = faceRequestOf(element);
 
           // Fetch face data
           // TODO(sickelap): related to the above. optimize by using prefetchQuery and checking if data is already in cache
@@ -190,21 +231,14 @@ export function useFaceDataFetching(
     return () => {
       cancelled = true;
     };
-  }, [pages, orderBy, minConfidence, analysisMethod, params, listRefreshCount]);
+  }, [pages, faceRequestOf, isSharedPage, params, listRefreshCount]);
 
   const facesOf = useCallback(
     async (page: Omit<FaceGroupPage, "page">, faceCount: number): Promise<PersonFaceList> => {
       const faces: PersonFaceList = [];
+      const request = faceRequestOf({ ...page, page: 1 });
       for (let number = 1; (number - 1) * PAGE_SIZE < faceCount; number += 1) {
-        const queryParams = {
-          person: page.person,
-          page: number,
-          inferred: page.inferred,
-          orderBy: serverOrder(orderBy),
-          minConfidence: page.inferred ? minConfidence : undefined,
-          method: page.inferred ? page.method : undefined,
-          deleted: page.deleted || undefined,
-        };
+        const queryParams = { ...request, page: number };
         const data = await queryClient.fetchQuery({
           queryKey: faceKeys.personFacePage(queryParams),
           queryFn: () => fetchFaces(queryParams),
@@ -213,7 +247,7 @@ export function useFaceDataFetching(
       }
       return faces;
     },
-    [orderBy, minConfidence]
+    [faceRequestOf]
   );
 
   return {
@@ -221,8 +255,10 @@ export function useFaceDataFetching(
     requestViewerPages,
     lists,
     fetchingLabeledFacesList,
-    fetchingInferredFacesList,
+    fetchingInferredFacesList: fetchingSuggestions,
     fetchingDeletedFacesList,
+    sharedNamesFailure: useListFailure(sharedNamesQuery),
+    namesFromOthers,
     params,
     listsVersion,
   };

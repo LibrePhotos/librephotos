@@ -3,7 +3,9 @@ from rest_framework import serializers
 from api.drf.params import QueryFlagField, required_string
 from api.models import Face, Person
 from api.photos.library_files import MAX_REQUESTED
-from api.serializers.fields import declare_fields
+from api.serializers.fields import MAX_ID, declare_fields
+
+SHARED_NAME = "shared_name"
 
 
 class PersonFaceListSerializer(serializers.ModelSerializer):
@@ -32,6 +34,8 @@ class PersonFaceListSerializer(serializers.ModelSerializer):
 
     def get_person_label_probability(self, obj: Face) -> float:
         # analysis_method is annotated by FaceListView's queryset; not a model field.
+        if getattr(obj, "analysis_method") == SHARED_NAME:
+            return 0.0
         if getattr(obj, "analysis_method") == "clustering":
             return obj.cluster_probability
         else:
@@ -111,6 +115,14 @@ class FaceListSerializer(serializers.ModelSerializer):
             return "Unknown - Other"
 
 
+def _shared_names_field() -> QueryFlagField:
+    return QueryFlagField(
+        true_values={"true"},
+        help_text="true takes the names other users share into account: their faces "
+        "are listed with suggested_name only, and the review count counts them",
+    )
+
+
 class FaceListQuery(serializers.Serializer[None]):
     person = serializers.IntegerField(
         default=0, help_text="Person id; 0 lists the faces of no one"
@@ -136,6 +148,14 @@ class FaceListQuery(serializers.Serializer[None]):
         help_text="true lists the person's deleted faces (person 0: deleted faces "
         "of no one); inferred and analysis_method are ignored then",
     )
+    suggested_name = serializers.IntegerField(
+        required=False,
+        min_value=1,
+        max_value=MAX_ID,
+        help_text="Lists the faces another user's name is suggested for: an id of "
+        "/api/faces/name-suggestions/; person, inferred and deleted are ignored then",
+    )
+    shared_names = _shared_names_field()
 
 
 class FaceIncompleteListQuery(serializers.Serializer[None]):
@@ -158,6 +178,7 @@ class FaceIncompleteListQuery(serializers.Serializer[None]):
         help_text="Only the people in this group of yours (#1126); the "
         "Unknown - Other entry still comes last",
     )
+    shared_names = _shared_names_field()
 
 
 class FacesReviewCountQuery(serializers.Serializer[None]):
@@ -176,6 +197,7 @@ class FacesReviewCountQuery(serializers.Serializer[None]):
         min_value=1,
         help_text="Only the faces suggested for the people in this group of yours",
     )
+    shared_names = _shared_names_field()
 
 
 class FacesReviewCountResponse(serializers.Serializer[None]):

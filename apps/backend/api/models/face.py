@@ -151,6 +151,7 @@ class Face(models.Model):
     location_left = models.IntegerField()
     location_right = models.IntegerField()
     encoding = models.TextField()
+    encoded_by = models.CharField(max_length=64, blank=True, default="")
 
     # The face model (``FACE_RECOGNITION_MODEL``) that found no face in this
     # box (#2888): an imported region no detection overlaps, or a box drawn

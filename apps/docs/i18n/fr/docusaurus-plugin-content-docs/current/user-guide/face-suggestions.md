@@ -33,6 +33,21 @@ Avec un seul visage sélectionné, les boutons posent la question pour ce visage
 
 Sur un téléphone ou dans une fenêtre étroite, les boutons de sélection se trouvent dans une barre en bas de l’écran, assez grands pour un pouce, et la barre indique aussi les visages de qui **Confirmer** confirme.
 
+## Noms venant d’autres personnes {#names-from-others}
+
+<Since version="1.10.0" /> Quand un autre utilisateur [partage ses noms](./sharing.md#sharing-names) avec vous, l’onglet **Suggestions** commence par les personnes qu’il connaît sur vos photos. Une carte demande par exemple **Gerda ?**, avec le nombre de vos visages concernés et de qui vient le nom. Ses nouveaux noms et vos nouvelles photos apparaissent ici d’eux-mêmes en une minute ou deux.
+
+- **Oui** nomme tous les visages de la carte. Ils appartiennent alors à votre propre personne Gerda, comme tout visage que vous avez nommé vous-même.
+- **Non** signifie que ces visages ne sont pas Gerda. Elle n’est plus suggérée pour eux, même après le prochain **Trouver plus de photos de ces personnes**.
+- Cliquez sur le nom pour en écrire un autre d’abord, par exemple *Mamie* au lieu de *Gerda*.
+- Pour répondre visage par visage, utilisez leurs ✓ et ✕, ou sélectionnez-les, comme pour les [autres suggestions](#act-on-one-face).
+
+**Annuler** dans le message revient sur une réponse ; la carte redevient comme avant, avec le nom qu’elle demandait.
+
+Si vous avez déjà quelqu’un de ce nom, LibrePhotos montre les deux visages et demande d’abord : **La même personne** ajoute les visages à votre personne, **Quelqu’un d’autre** vous laisse saisir un autre nom.
+
+Vos propres suggestions passent en premier : un visage qui ressemble assez à une personne que vous avez nommée est suggéré comme cette personne. Pour ne plus recevoir de noms de quelqu’un, ouvrez **Partage** et cliquez sur **Arrêter** à côté de **Noms d’Anna**.
+
 ## Parcourir les personnes {#browse-people}
 
 <Since version="1.4.0" />

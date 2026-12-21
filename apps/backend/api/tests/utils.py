@@ -45,6 +45,7 @@ from api.models.library_folder import LibraryFolder
 from api.models.library_mount import LibraryMount
 from api.models.library_share import LibraryShare
 from api.models.long_running_job import LongRunningJob
+from api.models.name_share import NameRejection, NameShare, NameSuggestion
 from api.models.person_group import PersonGroup
 from api.models.person_share import PersonShare, PersonSharePhoto
 from api.models.photo_edit import PhotoEdit
@@ -326,6 +327,38 @@ def create_test_library_share(
     """``owner``'s library shared with ``recipient`` (#2731); every switch off
     unless given (``share_location=True``, ``show_in_timeline=True``, ...)."""
     return LibraryShare.objects.create(owner=owner, recipient=recipient, **kwargs)
+
+
+def create_test_name_share(
+    owner: User, recipient: User, groups: Iterable[PersonGroup] = (), **kwargs: Any
+) -> NameShare:
+    groups = list(groups)
+    share = NameShare.objects.create(
+        owner=owner, recipient=recipient, **{"everyone": not groups, **kwargs}
+    )
+    share.groups.set(groups)
+    return share
+
+
+def create_test_name_suggestion(
+    face: Face, person: Person, similarity: float = 0.9
+) -> NameSuggestion:
+    return NameSuggestion.objects.create(
+        face=face, source_person=person, similarity=similarity
+    )
+
+
+def create_test_name_rejection(face: Face, person: Person) -> NameRejection:
+    return NameRejection.objects.create(face=face, source_person=person)
+
+
+def create_test_shared_person(
+    owner: User, name: str | None = None, faces: int = 3, **kwargs: Any
+) -> Person:
+    person = create_test_person(name=name, cluster_owner=owner, **kwargs)
+    for _ in range(faces):
+        create_test_face(photo=create_test_photo(owner=owner), person=person)
+    return person
 
 
 def create_test_album_user(

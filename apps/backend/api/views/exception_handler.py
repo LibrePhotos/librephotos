@@ -48,7 +48,7 @@ def _message(value: object) -> str:
     return str(value)
 
 
-def _entry(field: str, value: object) -> dict[str, str]:
+def _entry(field: str, value: object) -> dict[str, object]:
     return {
         "field": field,
         "message": _message(value),
@@ -56,12 +56,15 @@ def _entry(field: str, value: object) -> dict[str, str]:
     }
 
 
-def _entry_fields(exc: Exception) -> dict[str, str]:
+def _entry_fields(exc: Exception) -> dict[str, object]:
     """The extra fields ``exc`` puts on its entries, see ``api/drf/exceptions.py``."""
     fields: object = getattr(exc, "entry_fields", None)
     if not isinstance(fields, dict):
         return {}
-    return {str(key): str(value) for key, value in fields.items()}
+    return {
+        str(key): value if isinstance(value, dict) else str(value)
+        for key, value in fields.items()
+    }
 
 
 def custom_exception_handler(
@@ -73,7 +76,7 @@ def custom_exception_handler(
 
     # Update the structure of the response data and enrich auth errors.
     if response is not None:
-        errors: list[dict[str, str]] = []
+        errors: list[dict[str, object]] = []
 
         if isinstance(response.data, dict):
             for key, value in response.data.items():

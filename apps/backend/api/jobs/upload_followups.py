@@ -49,6 +49,7 @@ from api.directory_watcher.processing_jobs import (
 from api.directory_watcher.repair_jobs import repair_live_photos
 from api.faces.classify import cluster_all_faces
 from api.faces.clustering_gate import clustering_allowed_at, enough_new_faces
+from api.faces.name_matching import match_after_new_faces
 from api.jobs.queue import enqueue_followup, next_scheduled_run, schedule_once_by
 from api.models import LongRunningJob, Photo, UploadFollowupState, User
 from api.models.long_running_job import JobSupersededError
@@ -291,6 +292,11 @@ def encode_faces(run: FollowupRun) -> None:
     generate_face_embeddings(run.user, heartbeat=run.heartbeat)
 
 
+def match_names_of_others(run: FollowupRun) -> None:
+    if run.photos_added:
+        match_after_new_faces(run.user)
+
+
 def _clusters_faces() -> bool:
     return feature_enabled("FACE_DETECTION") and feature_enabled("FACE_CLUSTER")
 
@@ -341,6 +347,7 @@ FOLLOWUP_STEPS: tuple[FollowupStep, ...] = (
     embed_missing_photos,
     rebuild_similarity_index,
     encode_faces,
+    match_names_of_others,
     cluster_new_faces,
     extract_text,
 )

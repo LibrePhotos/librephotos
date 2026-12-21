@@ -73,6 +73,66 @@ Every configuration sets the constants to TRUE but the one its mutation names.
 | FaceAnswersConfirmAllStale | SkipAnswered | mutation: Confirm all sends faces answered since the click | AnswersLiveFaces |
 | FaceAnswersNextPending | NextLive | mutation: after an answer the lightbox may move on to a face whose answer is on its way | MovesToLiveFace |
 
+## SharedNameAnswers
+
+Promises for the answers to one name another user shares (Faces > Suggestions): faces go to a person the user had before
+only after they said it is the same person (`NamesOldOnlyWhenTold`); the page never asks about the person an earlier Yes
+just made, also after an Undo, unless that answer was lost on the way (`AsksOnlyAboutOthers`); the card goes by a name
+only while a face answered with it stands, so after Undo it is the card from before (`NameStands`); a face is in one request at a time
+(`OneAnswerPerFace`); and a question is only about faces without an answer (`AsksAboutOpenFaces`). `old` is a person of
+that name the user had before, `made` the one a Yes creates, `oma` another name they type.
+
+| Action | Code |
+|---|---|
+| `ClickYes(F)` | `useSharedNames.ts` `accept`: opens the question when the list says the name is taken and no Yes for it is on its way (`isNaming`), otherwise `send` |
+| `ClickNo(F)` | `reject` |
+| `ClickName(F)` | `rename`: the question without a person to compare |
+| `SamePerson`, `SomeoneElse`, `Cancel` | the buttons of `SharedNameDialog.tsx` (`dialog.samePerson`, `nameAs`, `cancel`); one typed name stands for all |
+| `Send(i)` | `inTurn("shared-name-<id>")`: one answer per name at a time; `sendAccept` reads the person of an earlier Yes, or the one an undone Yes left (`peopleOf(namedNow)`), when its turn comes |
+| `Serve(i)` | the server names the faces, makes the person, or refuses with `name_taken` |
+| `Answer(i)` | the answer reaches the page: the person joins `namedNow` inside the turn (`Chosen` is the last of them), `name_taken` opens the question (`sharedNameQuestions.ts` `asking`) |
+| `Fail(i)` | no answer; with `Lose` the server may have handled the request |
+| `Undo(i)` | Undo in the toast of an answer (`onUndone` → `undo`): its person leaves `namedNow`; one that a Yes made stays on the server without faces, and is kept as `leftovers` (`left`) |
+| `Refresh` | the list of shared names is fetched again and knows the person by now (`existing_person`) |
+
+Every configuration sets the constants to TRUE but the one its mutation names.
+
+| Config | Constant set to FALSE | Kind | Expected |
+|---|---|---|---|
+| SharedNameAnswers | none | current code | ok |
+| SharedNameAnswersNoAsk | Ask | mutation: a taken name is used without a question | NamesOldOnlyWhenTold |
+| SharedNameAnswersNoLine | InLine | mutation: the answers about a name go out side by side | AsksOnlyAboutOthers |
+| SharedNameAnswersPersonAtClick | ReadAtSend | mutation: the person as known at the click | AsksOnlyAboutOthers |
+| SharedNameAnswersAskUnderway | WaitForLine | mutation: asks also while a Yes for the name is on its way | AsksOnlyAboutOthers |
+| SharedNameAnswersKeepsUndone | Forget | mutation: the card keeps the name of an undone answer | NameStands |
+| SharedNameAnswersForgetsLeftover | KnowLeftover | mutation: the person an undone Yes made counts as one the user had before | AsksOnlyAboutOthers |
+
+Last confirmed against the code with the PR that added it.
+
+## NewNamesDot
+
+Promises for the dot on Sharing that announces names from others: it shows while a name waits that the signed-in account
+has never looked at (`NewNameShows`); names it has looked at are quiet, also after an answer, an Undo, or a share that
+ended and started again, as long as no more than the kept number were seen since (`SeenNameIsQuiet`); and opening the
+review always ends it (`LookingEnds`). Two accounts use the same browser.
+
+| Action | Code |
+|---|---|
+| `Share(u)`, `End(u)`, `Arrive(u, n)`, `Answered(u, n)` | what the server suggests to an account: a name arrives, also again after an Undo or with new photos, and leaves when it is answered or the share ends |
+| `Look` | Faces > Suggestions shows the names: `useNewNames.ts` `useNamesLookedAt` → `seenNames.ts` `markNamesSeen`; `Trimmed` keeps all that are shown, then earlier ones up to `KEPT_NAMES` |
+| `SignIn(u)` | another account on the same browser |
+| `Dot` | `useHasNewNames` |
+
+| Config | Constant set to FALSE | Kind | Expected |
+|---|---|---|---|
+| NewNamesDot | none | current code | ok |
+| NewNamesDotByShare | ByName | mutation: the share is remembered, not its names | NewNameShows |
+| NewNamesDotOneForAll | PerAccount | mutation: one list for all accounts of the browser | NewNameShows |
+| NewNamesDotOnlyLast | KeepEarlier | mutation: only the names shown last are remembered | SeenNameIsQuiet |
+| NewNamesDotCutsShown | KeepShown | mutation: the limit also cuts names that are shown | LookingEnds |
+
+Last confirmed against the code with the PR that added it.
+
 ## ChecklistSave
 
 Promises: once nothing is in flight, the dialog shows what the server stores (`ShownIsStored`), and without a refusal

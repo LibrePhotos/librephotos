@@ -322,6 +322,11 @@ def waiting_dedupe_keys(prefix: str) -> set[str]:
     )
 
 
+def waits_until(prefix: str, at: datetime) -> bool:
+    waiting = QueuedTask.objects.filter(status__in=(WAITING, QUEUED))
+    return waiting.filter(dedupe_key__startswith=prefix, run_after__lte=at).exists()
+
+
 def schedule_once(func: str, *args: object, at: datetime) -> None:
     TaskSchedule.objects.create(
         func=func, args=list(args), schedule_type=TaskSchedule.ONCE, next_run=at

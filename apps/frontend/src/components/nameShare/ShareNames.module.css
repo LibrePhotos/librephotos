@@ -1,0 +1,13 @@
+.group[data-checked] {
+  --chip-icon-color: var(--mantine-primary-color-contrast);
+  color: var(--mantine-primary-color-contrast);
+}
+
+.people {
+  margin-inline-start: 6px;
+  opacity: 0.75;
+}
+
+.stop {
+  color: light-dark(var(--mantine-color-red-9), var(--mantine-color-red-3));
+}

@@ -33,6 +33,21 @@ Bei einem ausgewählten Gesicht fragen die Knöpfe nach diesem Gesicht: **Als _N
 
 Auf dem Handy oder in einem schmalen Fenster liegen die Auswahlknöpfe in einer Leiste unten auf dem Bildschirm. Sie sind groß genug für den Daumen. Die Leiste zeigt außerdem, wessen Gesichter **Bestätigen** bestätigt.
 
+## Namen von anderen {#names-from-others}
+
+<Since version="1.10.0" /> Wenn ein anderer Benutzer [seine Namen mit dir teilt](./sharing.md#sharing-names), beginnt der Reiter **Vorschläge** mit den Personen, die er auf deinen Fotos kennt. Eine Karte fragt zum Beispiel **Gerda?** und zeigt, um wie viele deiner Gesichter es geht und von wem der Name kommt. Neue Namen von ihm und neue Fotos von dir erscheinen hier nach ein, zwei Minuten von selbst.
+
+- **Ja** benennt alle Gesichter der Karte. Sie gehören dann zu deiner eigenen Person Gerda, wie jedes Gesicht, das du selbst benannt hast.
+- **Nein** heißt, dass diese Gesichter nicht Gerda sind. Sie wird für diese Gesichter nicht wieder vorgeschlagen, auch nicht nach dem nächsten **Weitere Fotos dieser Personen finden**.
+- Klicke auf den Namen, um vorher einen anderen einzugeben, zum Beispiel *Oma* statt *Gerda*.
+- Für einzelne Gesichter nimmst du ihr ✓ und ✕ oder wählst sie aus, wie bei [anderen Vorschlägen](#act-on-one-face).
+
+**Rückgängig** in der Meldung nimmt eine Antwort zurück. Die Karte ist dann wieder wie vorher und fragt nach demselben Namen.
+
+Hast du schon jemanden mit diesem Namen, zeigt LibrePhotos beide Gesichter und fragt zuerst: **Dieselbe Person** fügt die Gesichter zu deiner Person hinzu, bei **Jemand anderes** gibst du einen anderen Namen ein.
+
+Deine eigenen Vorschläge gehen vor: Ein Gesicht, das einer von dir benannten Person ähnlich genug sieht, wird als diese Person vorgeschlagen. Willst du keine Namen mehr von jemandem, öffne **Teilen** und klicke neben **Namen von Anna** auf **Beenden**.
+
 ## Personen durchsehen {#browse-people}
 
 <Since version="1.4.0" />

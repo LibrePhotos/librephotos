@@ -79,6 +79,19 @@ Wir könnten einen Klassifikator trainieren, der Gesichter aufgrund früherer Zu
 
 Die Klassifizierung ordnet unbekannte Gesichter schon bekannten Personen zu. Anders als die Gruppierung, die alle Gesichter von Grund auf ordnet, berücksichtigt die Klassifizierung deine bisherigen Benennungen. Sie versucht nur, Gesichter zu Personen zuzuordnen, die du schon bestimmt hast. Dadurch ist sie bei großen Beständen, in denen die meisten Personen schon bekannt sind, deutlich genauer. Auf der Seite Gesichter kannst du zwischen den Ergebnissen der Gruppierung und der Klassifizierung wählen (**Alle** oder **Personen mit Namen** unter **Anzeigen** im Filter). Außerdem siehst du die Wahrscheinlichkeit jeder Zuordnung. Die Wahrscheinlichkeiten der Klassifizierung werden zusammen mit denen der Gruppierung gespeichert. So kannst du beide Verfahren vergleichen.
 
+## Namen von anderen Benutzern {#shared-names}
+
+<Since version="1.10.0" /> Wenn ein anderer Benutzer [seine Namen mit dir teilt](./sharing.md#sharing-names), vergleicht LibrePhotos deine Gesichter ohne Namen mit den Personen, die er benannt hat. Das geschieht auf eurem Server, und du siehst einen Namen nur, wenn er zu einem deiner eigenen Fotos passt.
+
+- Ein Gesicht, das eindeutig dieselbe Person ist, bekommt den Namen vorgeschlagen, auch wenn es dein einziges Foto von ihr ist.
+- Ein weniger eindeutiges Gesicht bekommt ihn, wenn die [Gruppe](#face-clustering), in der es ist, dieser Person ähnlich sieht und das Gesicht selbst nicht zu verschieden ist.
+- Personen, die du selbst benannt hast, bleiben außen vor. Das gilt nicht für jemanden, den du mit einem **Ja** benannt hast: Die anderen Gesichter unter diesem Namen bleiben, bis du sie beantwortest. Deine eigenen Vorschläge gehen vor.
+- Gesichter werden nur verglichen, wenn dasselbe Modell zur Gesichtserkennung beide Embeddings erstellt hat. Nach einem Wechsel des Modells bekommen ältere Gesichter keine geteilten Namen, bis du sie löschst und neu scannst (siehe die Warnung unter [Gesichtserkennung](#face-recognition)).
+
+Die Grenzen sind streng, denn ein Fremder mit falschem Namen ist schlimmer als ein fehlender Vorschlag. In einem Test mit öffentlichen Fotos bekamen etwa 99 % der Gesichter den richtigen Namen und etwa 1 von 2.000 Fremden einen falschen. Verwandte, die sich ähnlich sehen, und kleine Kinder können häufiger verwechselt werden. Deshalb bekommt nichts einen Namen ohne dein **Ja**.
+
+Ein neuer Name kommt etwa eine Minute, nachdem er vergeben wurde, an, und neue Fotos werden verglichen, sobald ihre Gesichter gefunden sind. Für beides ist **Weitere Fotos dieser Personen finden** nicht nötig.
+
 ## Frühere Versionen {#earlier-versions}
 
 Was in älteren Versionen anders war, die neueste zuerst.

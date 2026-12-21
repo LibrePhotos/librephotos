@@ -29,6 +29,7 @@ const group = (id: number, faceCount: number) => ({
   })),
 });
 
+const FROM_ANNA = { from: { id: 1, username: "anna", first_name: "Anna", last_name: "Keller" }, existing: null };
 const NOTHING = new Set<number>();
 const DESKTOP = faceGridLayout(layoutWidthOf(1200));
 const PHONE = faceGridLayout(layoutWidthOf(366));
@@ -123,9 +124,20 @@ describe("the faces grid's rows", () => {
     const rows = buildFaceGridRows([group(1, 1), group(2, 16), group(3, 4)], DESKTOP, NOTHING);
 
     expect(faceRowKinds(rows)).toEqual(["tiles", "header", "faces", "lastFaces", "tiles"]);
-    expect(cardHeight(DESKTOP)).toBe(1 + 12 + 32 + 8 + 112 + 12 + 1);
-    expect(headerRowHeight(DESKTOP)).toBe(1 + 12 + 32 + 8);
+    expect(cardHeight(DESKTOP, [{}])).toBe(1 + 12 + 32 + 8 + 112 + 12 + 1);
+    expect(headerRowHeight(DESKTOP, {})).toBe(1 + 12 + 32 + 8);
     expect(faceRowHeights(rows, DESKTOP)).toEqual([178 + 16, 53, 112 + 4, 112 + 12 + 1 + 16, 178 + 16]);
+  });
+
+  it("gives a name from someone else a line for larger buttons, and a phone two lines for the name", () => {
+    const shared = (id: number, count: number) => ({ ...group(id, count), sharedName: FROM_ANNA });
+    const card = (layout: typeof DESKTOP, line: number) =>
+      2 + 2 * layout.padding + line + 8 + layout.cardFaceSize + layout.groupGap;
+    const mixed = buildFaceGridRows([shared(1, 1), group(2, 2), shared(3, 16)], DESKTOP, NOTHING);
+
+    expect(faceRowHeights(mixed, DESKTOP).slice(0, 2)).toEqual([card(DESKTOP, 36), 1 + 12 + 36 + 8]);
+    expect(faceRowHeights(buildFaceGridRows([shared(1, 1)], PHONE, NOTHING), PHONE)).toEqual([card(PHONE, 52)]);
+    expect(faceRowHeights(buildFaceGridRows([group(1, 1)], PHONE, NOTHING), PHONE)).toEqual([card(PHONE, 32)]);
   });
 
   it("puts 4px between an open group's lines of faces", () => {

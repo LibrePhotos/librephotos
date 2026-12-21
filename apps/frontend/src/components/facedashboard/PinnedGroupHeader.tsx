@@ -21,7 +21,7 @@ export function PinnedGroupHeader({ spans, layout, scrollTop, renderHeader, hidd
   const group = pinned?.group;
   const offset = pinned?.offset ?? 0;
   const header = useMemo(() => (group ? renderHeader(group) : null), [group, renderHeader]);
-  const height = headerRowHeight(layout);
+  const height = headerRowHeight(layout, group ?? {});
   const clipStyle = useMemo(() => ({ width: layout.width, height }), [layout.width, height]);
   const bandStyle = useMemo(
     () => ({

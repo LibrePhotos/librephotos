@@ -127,6 +127,23 @@ function keepNewerFaceLabels(numberOfFaces: number) {
   toast.info(i18n.t("toasts.keepnewerfacelabels", { count: numberOfFaces }));
 }
 
+function rejectSharedName(name: string, numberOfFaces: number, undo: Undo) {
+  toast.successCounted(
+    `faces-shared-name-rejected-${name}`,
+    numberOfFaces,
+    total => i18n.t("toasts.rejectsharedname", { count: total, name }),
+    { undo }
+  );
+}
+
+function sharedNameGone(name: string) {
+  toast.info(i18n.t("toasts.sharednamegone", { name }));
+}
+
+function sharedNameLoadFailed(name: string) {
+  toast.error(i18n.t("toasts.sharednameloadfailed", { name }));
+}
+
 export const faces = {
   addFacesToPerson,
   confirmAllFailed,
@@ -137,11 +154,14 @@ export const faces = {
   faceFoundInBox,
   keepNewerFaceLabels,
   rejectFacesFromPeople,
+  rejectSharedName,
   removeFacesFromPerson,
   rescanFaces,
   rescanFacesFailed,
   restoreFaceLabels,
   restoreFaces,
+  sharedNameGone,
+  sharedNameLoadFailed,
   trainFaces,
   trainFacesFailed,
 };

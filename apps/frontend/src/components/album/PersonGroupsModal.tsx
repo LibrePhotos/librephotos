@@ -40,7 +40,7 @@ function Checklist({ person, onClose }: Omit<Props, "opened">) {
   const groups = groupsQuery.data ?? [];
 
   const createAndAdd = async (name: string) => {
-    const created = await createGroup.mutateAsync(name);
+    const created = await createGroup.mutateAsync({ name });
     add(created.id);
   };
 

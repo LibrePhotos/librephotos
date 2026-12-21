@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING
 
 from django.conf import settings
 
+from api.faces.accepted_names import refused_for_q
 from api.faces.geometry import FACE_OVERLAP_IOU_THRESHOLD, Box, calculate_iou
 from api.lazy_import import LazyModule
 from api.models.duplicate import Duplicate
@@ -156,7 +157,7 @@ def _candidate_faces(
         .exclude(pk__in=source_ids)
     )
     if person is not None:
-        candidates = candidates.exclude(rejected_persons=person)
+        candidates = candidates.exclude(refused_for_q(person))
     return list(candidates.select_related("photo__metadata"))
 
 

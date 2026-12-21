@@ -26,7 +26,7 @@ from api.faces.geometry import (
     relative_size,
 )
 from api.faces.sharpness import sharpness_of
-from api.models import Face, LongRunningJob, UpgradeTaskState
+from api.models import Face, LongRunningJob, NameAcceptance, UpgradeTaskState
 from api.models.long_running_job import JobCancelledError
 from api.tests.faces.test_stale_quarter_turn_regions import (
     ENCODING,
@@ -35,6 +35,7 @@ from api.tests.faces.test_stale_quarter_turn_regions import (
 from api.tests.utils import (
     create_test_face,
     create_test_job,
+    create_test_name_rejection,
     create_test_person,
     create_test_photo,
     create_test_user,
@@ -87,6 +88,7 @@ class TurnedFaceRepairTest(TurnedJpegTestCase):
         self.assertEqual(alice.pk, self.alice.pk)
         self.assertEqual(alice.person.name, "Alice")
         self.assertEqual(alice.encoding, np.array(ENCODING).tobytes().hex())
+        self.assertEqual("buffalo_sc", alice.encoded_by)
         self.assertGreaterEqual(
             calculate_iou(self._box(alice), self.face), FACE_OVERLAP_IOU_THRESHOLD
         )
@@ -158,6 +160,18 @@ class TurnedFaceRepairTest(TurnedJpegTestCase):
         result = self.repair()
 
         self.assertEqual(len(self.faces()), 2)
+        self.assertEqual((result.repaired, result.skipped), (0, 1))
+
+    def test_a_no_to_the_shared_name_of_that_person_counts_too(self):
+        name = create_test_person(cluster_owner=create_test_user())
+        named = create_test_face(photo=self.photo, person=self.alice.person)
+        NameAcceptance.objects.create(
+            face=named, source_person=name, person=self.alice.person
+        )
+        create_test_name_rejection(self.detection, name)
+
+        result = self.repair()
+
         self.assertEqual((result.repaired, result.skipped), (0, 1))
 
     def test_a_second_face_on_the_turn_is_no_single_answer(self):

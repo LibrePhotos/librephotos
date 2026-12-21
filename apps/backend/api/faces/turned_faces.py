@@ -39,6 +39,7 @@ import PIL.Image
 from django.db.models import QuerySet
 
 from api.faces import extractor
+from api.faces.accepted_names import refused_for_q
 from api.faces.geometry import (
     FACE_OVERLAP_IOU_THRESHOLD,
     box_in_picture,
@@ -183,6 +184,7 @@ def _merge(stale: Face, turned_box: FaceBox, found: Face, cut: _Cut) -> int:
         stale.location_left,
     ) = turned_box
     stale.encoding = found.encoding
+    stale.encoded_by = found.encoded_by
     # A new box and encoding: the face model's earlier "no face here" was
     # about the box a quarter turn off (#2888).
     stale.unmatched_by = ""
@@ -194,6 +196,7 @@ def _merge(stale: Face, turned_box: FaceBox, found: Face, cut: _Cut) -> int:
         update_fields=[
             *FACE_BOX_FIELDS,
             "encoding",
+            "encoded_by",
             "unmatched_by",
             "det_score",
             "sharpness",
@@ -228,8 +231,8 @@ def _pair(
         return None
     found = _the_face_on(turned_box, stale, live)
     if found is None or (
-        stale.person_id is not None
-        and found.rejected_persons.filter(pk=stale.person_id).exists()
+        stale.person is not None
+        and Face.objects.filter(refused_for_q(stale.person), pk=found.pk).exists()
     ):
         return stale, None
     return stale, found

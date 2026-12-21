@@ -5,9 +5,12 @@ import {
   useRestoreFacesMutation,
   useSetFacesPersonLabelMutation,
 } from "../../../api_client/faces";
+import type { CompletePersonFace } from "../../../api_client/faces/types";
 import { useSettleEach } from "../../../api_client/useSettleEach";
 import type { ConfirmPlan } from "../confirmPlan";
+import { splitBySharedName } from "../sharedNameGroups";
 import type { FaceActionsState } from "./useFaceActions";
+import type { SharedNameAnswers } from "./useSharedNames";
 import type { FaceSelection } from "./useVirtualizedGrid";
 
 /** What `track` hands back: the request's callbacks, which only end the faces' pending state. */
@@ -23,7 +26,9 @@ const idOf = (face: FaceSelection) => face.face_id;
 export function useSelectedFaceActions(
   selectedFaces: readonly FaceSelection[],
   dropFaces: (faceIds: readonly number[]) => void,
-  faceActions: Pick<FaceActionsState, "track" | "pendingFaceIds">
+  faceActions: Pick<FaceActionsState, "track" | "pendingFaceIds">,
+  groups: readonly CompletePersonFace[],
+  sharedNames: Pick<SharedNameAnswers, "accept" | "reject">
 ) {
   const { track, pendingFaceIds } = faceActions;
   const settleEach = useSettleEach();
@@ -47,15 +52,35 @@ export function useSelectedFaceActions(
     const selected = selectedFaces.map(idOf);
     const labelAs = (faceIds: readonly number[], personName: string) =>
       send(faceIds, (ids, callbacks) => settleEach(setFacesPersonLabel, { faceIds: ids, personName }, callbacks));
+    const open = (faceIds: readonly number[]) => faceIds.filter(id => !pendingFaceIds.has(id));
+    const rejectSelected = () => {
+      const { own, shared } = splitBySharedName(selectedFaces, groups);
+      labelAs(own, UNKNOWN_PERSON_NAME);
+      shared.forEach(({ group, faceIds }) => sharedNames.reject(group, open(faceIds)));
+    };
+    const confirm = (plan: ConfirmPlan) =>
+      plan.people.forEach(({ name, faceIds, shared }) =>
+        shared ? sharedNames.accept(shared, open(faceIds)) : labelAs(faceIds, name)
+      );
     return {
       deleteSelected: () => send(selected, (faceIds, callbacks) => settleEach(deleteFaces, { faceIds }, callbacks)),
       // The Deleted tab's Restore (#127)
       restoreSelected: () => send(selected, (faceIds, callbacks) => settleEach(restoreFaces, { faceIds }, callbacks)),
-      rejectSelected: () => labelAs(selected, UNKNOWN_PERSON_NAME),
-      confirm: (plan: ConfirmPlan) => plan.people.forEach(person => labelAs(person.faceIds, person.name)),
+      rejectSelected,
+      confirm,
       confirmFaces: labelAs,
       /** The Label faces dialog: the selection, or a cluster's faces ("Add a name"). */
       label: (faces: readonly FaceSelection[], personName: string) => labelAs(faces.map(idOf), personName),
     };
-  }, [send, selectedFaces, deleteFaces, restoreFaces, setFacesPersonLabel, settleEach]);
+  }, [
+    send,
+    selectedFaces,
+    pendingFaceIds,
+    groups,
+    sharedNames,
+    deleteFaces,
+    restoreFaces,
+    setFacesPersonLabel,
+    settleEach,
+  ]);
 }

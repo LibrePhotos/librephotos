@@ -38,7 +38,7 @@ function answerFace(actions: FaceActionHandlers, tab: FacesTab, item: FaceItem, 
     case "confirm":
       if (answers.confirmAs === null) return "unavailable";
       actions.confirm(item.face, answers.confirmAs);
-      return "answered";
+      return answers.asksFirst ? "naming" : "answered";
     case "reject":
       if (answers.reject === null) return "unavailable";
       actions.rejectMatch(item.face);

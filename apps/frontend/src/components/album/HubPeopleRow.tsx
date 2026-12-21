@@ -1,4 +1,4 @@
-import { Skeleton, Text } from "@mantine/core";
+import { Skeleton } from "@mantine/core";
 import { useElementSize, useMediaQuery } from "@mantine/hooks";
 import React from "react";
 import { useTranslation } from "react-i18next";
@@ -7,6 +7,7 @@ import { ErrorState } from "../common/ErrorState";
 import type { ListFailure } from "../common/useListFailure";
 import { AlbumSectionHeading } from "./AlbumSection";
 import classes from "./AlbumSection.module.css";
+import { NoPeopleInRow } from "./NoPeopleYet";
 import { PersonCard } from "./PersonCard";
 
 type Props = Readonly<{
@@ -57,7 +58,7 @@ export function HubPeopleRow({ people, isLoading, error, total }: Props) {
   } else if (!people || people.length === 0) {
     body = (
       <div className={classes.emptyState}>
-        <Text c="dimmed">{t("emptystate.people.title")}</Text>
+        <NoPeopleInRow />
       </div>
     );
   } else if (isPhone) {

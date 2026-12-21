@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PageFields } from "./common";
+import { IntegerId, PageFields, SimpleUser } from "./common";
 
 /**
  * Face-tagging schemas (backend api/views/faces.py). Faces are NOT mirrored to
@@ -160,6 +160,38 @@ export const JobTriggerResponse = z.looseObject({
   already_running: z.boolean().optional(),
 });
 export type JobTriggerResponse = z.infer<typeof JobTriggerResponse>;
+
+export const NamedPerson = z.object({
+  id: IntegerId,
+  name: z.string(),
+});
+export type NamedPerson = z.infer<typeof NamedPerson>;
+
+export const NameSuggestion = z.object({
+  id: IntegerId,
+  name: z.string(),
+  from: SimpleUser,
+  face_count: z.number(),
+  existing_person: NamedPerson.nullable(),
+});
+export type NameSuggestion = z.infer<typeof NameSuggestion>;
+
+export const NameSuggestionsResponse = z.object({
+  results: NameSuggestion.array(),
+});
+export type NameSuggestionsResponse = z.infer<typeof NameSuggestionsResponse>;
+
+export const AcceptedNameSuggestion = z.looseObject({
+  person: NamedPerson,
+  face_ids: z.number().array(),
+  previous: FaceLabels.array(),
+});
+export type AcceptedNameSuggestion = z.infer<typeof AcceptedNameSuggestion>;
+
+export const NameSuggestionFaces = z.object({
+  face_ids: z.number().array(),
+});
+export type NameSuggestionFaces = z.infer<typeof NameSuggestionFaces>;
 
 /** How the face list orders a person's faces (`order_by`). */
 export const FaceOrderBy = z.enum(["confidence", "date", "newest"]);

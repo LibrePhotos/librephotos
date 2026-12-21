@@ -7,6 +7,9 @@ Another user's groups and people never show up and cannot be changed
 (``test_cross_tenant_reads.py`` / ``test_cross_tenant_writes.py``).
 """
 
+from functools import partial
+from unittest.mock import patch
+
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from rest_framework.test import APIClient
@@ -22,6 +25,7 @@ from api.tests.utils import (
     create_test_photo,
     create_test_user,
 )
+from api.views import person_groups
 
 GROUPS_URL = "/api/person-groups/"
 
@@ -55,6 +59,49 @@ class PersonGroupCrudTest(PersonGroupTestCase):
         self.assertEqual(
             response.json(), {"id": group.pk, "name": "Family", "person_count": 0}
         )
+
+    def test_a_group_is_made_with_its_people(self):
+        body = {"name": "Family", "person_ids": [self.ben.pk, self.anna.pk]}
+        response = self.client.post(GROUPS_URL, body, format="json")
+
+        self.assertEqual(response.status_code, 201, response.content)
+        group = PersonGroup.objects.get()
+        self.assertEqual(
+            response.json(), {"id": group.pk, "name": "Family", "person_count": 2}
+        )
+        self.assertEqual({self.anna, self.ben}, set(group.persons.all()))
+
+    def test_somebody_who_is_no_named_person_of_ones_own_makes_no_group(self):
+        unnamed = create_test_person(
+            cluster_owner=self.user, kind=Person.KIND_CLUSTER, name="Unnamed person 1"
+        )
+        theirs = create_test_person(cluster_owner=self.other)
+        for wrong in (theirs.pk, unnamed.pk, 999999, 10**30, "x"):
+            with self.subTest(wrong=wrong):
+                body = {"name": "Family", "person_ids": [self.anna.pk, wrong]}
+                response = self.client.post(GROUPS_URL, body, format="json")
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertTrue(
+                    response.json()["errors"][0]["field"].startswith("person_ids")
+                )
+        self.assertFalse(PersonGroup.objects.exists())
+
+    def test_a_person_gone_or_a_name_taken_meanwhile_is_a_400(self):
+        checked = person_groups.create_person_group
+        gone = partial(Person.objects.filter(pk=self.anna.pk).delete)
+        taken = partial(create_test_person_group, self.user, "family")
+        for change, field in ((taken, "name"), (gone, "person_ids")):
+
+            def late(*args, change=change):
+                change()
+                return checked(*args)
+
+            body = {"name": "Family", "person_ids": [self.anna.pk]}
+            with patch.object(person_groups, "create_person_group", late):
+                response = self.client.post(GROUPS_URL, body, format="json")
+            self.assertEqual(response.status_code, 400, response.content)
+            self.assertEqual(field, response.json()["errors"][0]["field"])
+            PersonGroup.objects.all().delete()
 
     def test_a_blank_name_is_refused(self):
         response = self.client.post(GROUPS_URL, {"name": "   "}, format="json")

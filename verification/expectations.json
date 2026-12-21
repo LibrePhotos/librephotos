@@ -10933,6 +10933,242 @@
       "mutation": "A new or deleted account does not ask for the profile again (the hooks before this model)"
     },
     {
+      "spec": "sharing/NameShare.tla",
+      "config": "sharing/NameShare.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/NameShare.tla",
+      "config": "sharing/NameShareBrokenLateRun.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingIsLeftBehind"
+      },
+      "mutation": "Forget and Store do not check that their request is still the newest: a run that read the people before the share ended writes their names after the newest run tidied up"
+    },
+    {
+      "spec": "sharing/NameShare.tla",
+      "config": "sharing/NameShareBrokenNotAsked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingIsLeftBehind"
+      },
+      "mutation": "Ending a share asks for no matching: its suggestions stay stored"
+    },
+    {
+      "spec": "sharing/NameShare.tla",
+      "config": "sharing/NameShareBrokenTrustsRows.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlySharedIsShown"
+      },
+      "mutation": "The read path shows the stored suggestions without asking whether the person is still shared: a name is shown after the share ended, until the next run"
+    },
+    {
+      "spec": "sharing/NameShare.tla",
+      "config": "sharing/NameShareBrokenMergeForgetsNo.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoHolds"
+      },
+      "mutation": "A merge of the owner's people does not move the recipient's No: the refused person is suggested again under its new name"
+    },
+    {
+      "spec": "sharing/NameShare.tla",
+      "config": "sharing/NameShareBrokenNoPersonLock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingBreaks"
+      },
+      "mutation": "Storing a suggestion or a No does not lock the owner's person: a person deleted meanwhile breaks the foreign key at the commit"
+    },
+    {
+      "spec": "sharing/NameShare.tla",
+      "config": "sharing/NameShareBrokenOverwrites.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoOtherNameLost"
+      },
+      "mutation": "A Yes labels the faces it read without asking again whether they have a name: a name the recipient gave meanwhile is lost"
+    },
+    {
+      "spec": "sharing/NameShare.tla",
+      "config": "sharing/NameShareBrokenTidiesNamed.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "UndoBringsItBack"
+      },
+      "mutation": "The matching removes the suggestion of a face that has a name: after an Undo of the Yes nothing is suggested"
+    },
+    {
+      "spec": "sharing/NameShare.tla",
+      "config": "sharing/NameShareBrokenQuietRestore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MatchesWhatIsShared"
+      },
+      "mutation": "Taking a No back asks for matching only when the stored suggestion names another person: a run that read the No earlier stores nothing, and the suggestion stays away"
+    },
+    {
+      "spec": "sharing/NameShare.tla",
+      "config": "sharing/NameShareBrokenQuietDelete.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "UndoBringsItBack"
+      },
+      "mutation": "Deleting a person of the owner asks for no matching: the next best name of a face is not suggested"
+    },
+    {
+      "spec": "sharing/NameShare.tla",
+      "config": "sharing/NameShareBrokenQuietNaming.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MatchesWhatIsShared"
+      },
+      "mutation": "Naming somebody asks for no matching: the new name reaches the recipient only after the next training or change of the share"
+    },
+    {
+      "spec": "sharing/NameShare.tla",
+      "config": "sharing/NameShareBrokenCountsRunning.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MatchesWhatIsShared"
+      },
+      "mutation": "A running match counts as the one waiting task: a name given after the run read the people starts no other run and is not suggested"
+    },
+    {
+      "spec": "sharing/NameYesNo.tla",
+      "config": "sharing/NameYesNo.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/NameYesNo.tla",
+      "config": "sharing/NameYesNoBrokenCountsUndone.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UndoLeavesNoTrace"
+      },
+      "mutation": "A Yes counts for its person after it was undone: every No to the shared name keeps that person away from the face for ever"
+    },
+    {
+      "spec": "sharing/NameYesNo.tla",
+      "config": "sharing/NameYesNoBrokenRestoreTakesOwn.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OwnRefusalStays"
+      },
+      "mutation": "Taking a No back also removes the \"not this person\" the user had given the face before"
+    },
+    {
+      "spec": "sharing/NameYesNo.tla",
+      "config": "sharing/NameYesNoBrokenMergeForgetsYes.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoSurvivesYes"
+      },
+      "mutation": "Merging two people of the recipient forgets that a Yes went to the first: a later No does not count for the merged person"
+    },
+    {
+      "spec": "sharing/NameYesNo.tla",
+      "config": "sharing/NameYesNoBrokenNamesTwin.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "NobodyNamedAgainstNo"
+      },
+      "mutation": "A Yes also names the same face in a burst when that one has a No"
+    },
+    {
+      "spec": "sharing/NameYesNo.tla",
+      "config": "sharing/NameYesNoBrokenReadsNoEarly.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "NobodyNamedAgainstNo"
+      },
+      "mutation": "A Yes reads the Nos before it holds the recipient's row: a No given in between is overruled"
+    },
+    {
+      "spec": "sharing/NameCard.tla",
+      "config": "sharing/NameCard.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/NameCard.tla",
+      "config": "sharing/NameCardBrokenYesHides.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "TheOthersStay"
+      },
+      "mutation": "The own person a Yes went to counts as somebody the recipient already has: a Yes to one face of a card takes the name from all the others at the next matching"
+    },
+    {
+      "spec": "sharing/NameCard.tla",
+      "config": "sharing/NameCardBrokenReadsYesLast.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "TheOthersStay"
+      },
+      "mutation": "The matching reads the answers after the recipient's people: a Yes undone in between leaves its person among them as if named by hand, and the card is gone"
+    },
+    {
+      "spec": "sharing/NameCard.tla",
+      "config": "sharing/NameCardBrokenYesStopsNothing.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "TheOthersStay"
+      },
+      "mutation": "The first Yes to a person does not stop the matching under way: it read the person without the Yes and takes the name from the other faces"
+    },
+    {
+      "spec": "sharing/NameCard.tla",
+      "config": "sharing/NameCardBrokenMergeStopsNothing.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "TheOthersStay"
+      },
+      "mutation": "A merge of the recipient's people does not stop the matching under way: it knows the Yes under the id of one person and finds the other"
+    },
+    {
+      "spec": "sharing/NameLocks.tla",
+      "config": "sharing/NameLocks.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/NameLocks.tla",
+      "config": "sharing/NameLocksBrokenAsksLast.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyIsStuck"
+      },
+      "mutation": "Changing a share or a group takes the recipient's NameMatching row last, and deleting or merging a person takes it first: the two wait for each other"
+    },
+    {
+      "spec": "sharing/NameLocks.tla",
+      "config": "sharing/NameLocksBrokenDeletionAsksLast.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyIsStuck"
+      },
+      "mutation": "Deleting an account reaches the NameMatching row only through the cascade, after its people and faces: it and a running matching or a changed group wait for each other"
+    },
+    {
+      "spec": "sharing/NameLocks.tla",
+      "config": "sharing/NameLocksBrokenNoPhoto.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyIsStuck"
+      },
+      "mutation": "Storing suggestions does not lock the photos: it holds a face and wants its suggestion, while removing the photo holds the suggestion and wants the face"
+    },
+    {
+      "spec": "sharing/NameLocks.tla",
+      "config": "sharing/NameLocksBrokenAnswersAskLast.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyIsStuck"
+      },
+      "mutation": "A Yes takes the recipient's NameMatching row after the people and faces: it and a running matching wait for each other"
+    },
+    {
       "spec": "caches/TranscodeCache.tla",
       "config": "caches/TranscodeCache.cfg",
       "expect": "ok"
@@ -11297,6 +11533,106 @@
         "name": "MovesToLiveFace"
       },
       "mutation": "after Confirm or Not in the lightbox, the next face it shows may be one whose answer is still on its way"
+    },
+    {
+      "spec": "web-ui/SharedNameAnswers.tla",
+      "config": "web-ui/SharedNameAnswers.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/SharedNameAnswers.tla",
+      "config": "web-ui/SharedNameAnswersNoAsk.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NamesOldOnlyWhenTold"
+      },
+      "mutation": "Yes on a name the user already has sends the faces to that person without asking whether it is the same one"
+    },
+    {
+      "spec": "web-ui/SharedNameAnswers.tla",
+      "config": "web-ui/SharedNameAnswersNoLine.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AsksOnlyAboutOthers"
+      },
+      "mutation": "The answers about one name go out side by side: the second Yes reaches the server before the first answer, is refused because the name is now taken, and asks about the person the first one made"
+    },
+    {
+      "spec": "web-ui/SharedNameAnswers.tla",
+      "config": "web-ui/SharedNameAnswersPersonAtClick.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AsksOnlyAboutOthers"
+      },
+      "mutation": "An answer takes the person as known at the click instead of when its turn comes, so a second Yes clicked before the first answer is refused and asks"
+    },
+    {
+      "spec": "web-ui/SharedNameAnswers.tla",
+      "config": "web-ui/SharedNameAnswersAskUnderway.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AsksOnlyAboutOthers"
+      },
+      "mutation": "Yes asks whenever the list says the name is taken, also when the list was refreshed while the first Yes was still on its way"
+    },
+    {
+      "spec": "web-ui/SharedNameAnswers.tla",
+      "config": "web-ui/SharedNameAnswersKeepsUndone.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NameStands"
+      },
+      "mutation": "After Undo the card keeps the name its faces were answered with, and the next Yes goes to that person"
+    },
+    {
+      "spec": "web-ui/SharedNameAnswers.tla",
+      "config": "web-ui/SharedNameAnswersForgetsLeftover.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AsksOnlyAboutOthers"
+      },
+      "mutation": "Undo leaves the person a Yes made on the server without faces, and the next Yes asks whether they are the same person"
+    },
+    {
+      "spec": "web-ui/NewNamesDot.tla",
+      "config": "web-ui/NewNamesDot.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/NewNamesDot.tla",
+      "config": "web-ui/NewNamesDotByShare.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewNameShows"
+      },
+      "mutation": "The browser remembers the share that was looked at instead of its names: a name given later is never announced"
+    },
+    {
+      "spec": "web-ui/NewNamesDot.tla",
+      "config": "web-ui/NewNamesDotOneForAll.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewNameShows"
+      },
+      "mutation": "All accounts of a browser share one list: a name one of them has seen is not announced to the other"
+    },
+    {
+      "spec": "web-ui/NewNamesDot.tla",
+      "config": "web-ui/NewNamesDotOnlyLast.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SeenNameIsQuiet"
+      },
+      "mutation": "Only the names shown last are remembered: an answered name that comes back with Undo or a new photo is announced again"
+    },
+    {
+      "spec": "web-ui/NewNamesDot.tla",
+      "config": "web-ui/NewNamesDotCutsShown.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "LookingEnds"
+      },
+      "mutation": "The limit on remembered names also cuts names that are on the page: the dot stays although everything was looked at"
     },
     {
       "spec": "web-ui/ListSelection.tla",

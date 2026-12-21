@@ -18,6 +18,7 @@ from api.faces.merge_suggestions import (
     MergeSuggestion,
     SuggestedPerson,
 )
+from api.faces.name_matching import recipients_of, request_name_matching
 from api.models import Face, Person, PersonGroup, Photo, User
 from api.serializers.fields import loaded_list
 
@@ -237,6 +238,9 @@ class PersonSerializer(serializers.ModelSerializer):
         date came. A request with none of them changes nothing.
         """
         fields: list[str] = []
+        changes_hidden = (
+            validated_data.get("hidden", instance.hidden) != instance.hidden
+        )
         if "hidden" in validated_data:
             instance.hidden = validated_data["hidden"]
             fields.append("hidden")
@@ -252,6 +256,8 @@ class PersonSerializer(serializers.ModelSerializer):
             return instance
         try:
             with transaction.atomic():
+                if changes_hidden:
+                    request_name_matching(recipients_of(self._requester()))
                 if "cover_photo" in fields:
                     self._set_cover(instance, validated_data["cover_photo"])
                 instance.save(update_fields=fields)

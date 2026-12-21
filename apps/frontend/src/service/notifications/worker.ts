@@ -96,13 +96,16 @@ const SERVER_ERROR_TITLES: Partial<Record<string, ParseKeys>> = {
   "/photosedit/savecaption/": "toasts.servererrortitles.caption",
 };
 
+const LISTS_THAT_SHOW_THEIR_FAILURE: ReadonlySet<string> = new Set(["/faces/name-suggestions/", "/name-shares/"]);
+
 /**
  * An unhandled exception on the server (HTTP 500), in words a photo user can act on. The endpoint
  * goes to the console for a bug report, not into the toast.
  */
-function serverError(endpoint: string) {
+function serverError(endpoint: string, method: string) {
   console.error(`Server error (HTTP 500) from ${endpoint}`);
   const { pathname } = new URL(endpoint, window.location.origin);
+  if (method === "GET" && LISTS_THAT_SHOW_THEIR_FAILURE.has(pathname)) return;
   const title = SERVER_ERROR_TITLES[pathname] ?? "toasts.servererrortitle";
   toast.error(i18n.t("toasts.servererrorbody"), { title: i18n.t(title) });
 }

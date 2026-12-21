@@ -8,6 +8,7 @@ import { answersFor } from "../faceActionRules";
 import type { FaceActionHandlers } from "../faceActionRules";
 import type { FacesTab } from "../facesTab";
 import type { SingleFace } from "../SelectionToolbar";
+import { asksWhoItIs, isSharedName } from "../sharedNameGroups";
 import type { FaceActionsState } from "./useFaceActions";
 import type { FaceGroupPage } from "./useFaceDataFetching";
 import { useFaceFocus } from "./useFaceFocus";
@@ -15,6 +16,7 @@ import { useFaceKeys } from "./useFaceKeys";
 import { useFaceLightbox } from "./useFaceLightbox";
 import { useGroupLoads } from "./useGroupLoads";
 import type { useSelectedFaceActions } from "./useSelectedFaceActions";
+import type { ReturnedName, SharedNameAnswers } from "./useSharedNames";
 import type { FaceCell, FaceSelection, GridRows } from "./useVirtualizedGrid";
 
 type Options = Readonly<{
@@ -31,6 +33,7 @@ type Options = Readonly<{
   selectionVersion: number;
   addToSelection: (faces: readonly FaceSelection[], atVersion: number) => void;
   selection: ReturnType<typeof useSelectedFaceActions>;
+  sharedNames: Readonly<{ answers: SharedNameAnswers; returned: ReturnedName | null }>;
   requestPages: (pages: FaceGroupPage[]) => void;
   facesOf: (page: Omit<FaceGroupPage, "page">, faceCount: number) => Promise<PersonFace[]>;
 }>;
@@ -42,8 +45,14 @@ function groupOfFace(groups: readonly CompletePersonFace[], faceId: number): Com
 export function useFaceAnswers(options: Options) {
   const { tab, method, scope, groups, rows, container, scrollToFace, faceActions, selectedFaces, dropFaces } = options;
   const { selection, requestPages } = options;
-  const { focusFace, answered } = useFaceFocus(container, scrollToFace, groups);
+  const { answers: sharedNames, returned } = options.sharedNames;
+  const { focusFace, answered, groupAnswered } = useFaceFocus(container, scrollToFace, groups, returned);
   const plain = faceActions.actions;
+
+  const sharedGroupOf = useCallbackRef((faceId: number) => {
+    const group = groupOfFace(groups, faceId);
+    return group && isSharedName(group) ? group : undefined;
+  });
 
   const actions = useMemo<FaceActionHandlers>(() => {
     const answering = (face: FaceCell) => {
@@ -53,19 +62,23 @@ export function useFaceAnswers(options: Options) {
     return {
       ...plain,
       confirm: (face, personName) => {
-        answering(face);
-        plain.confirm(face, personName);
+        const shared = sharedGroupOf(face.id);
+        if (!shared || !asksWhoItIs(shared)) answering(face);
+        if (shared) sharedNames.accept(shared, [face.id]);
+        else plain.confirm(face, personName);
       },
       rejectMatch: face => {
+        const shared = sharedGroupOf(face.id);
         answering(face);
-        plain.rejectMatch(face);
+        if (shared) sharedNames.reject(shared, [face.id]);
+        else plain.rejectMatch(face);
       },
       restore: face => {
         answering(face);
         plain.restore(face);
       },
     };
-  }, [plain, answered, dropFaces]);
+  }, [plain, answered, dropFaces, sharedGroupOf, sharedNames]);
 
   const lightbox = useFaceLightbox({
     tab,
@@ -114,6 +127,8 @@ export function useFaceAnswers(options: Options) {
     selectionVersion: options.selectionVersion,
     addToSelection: options.addToSelection,
     confirmFaces: selection.confirmFaces,
+    sharedNames,
+    groupAnswered,
   });
 
   const only = selectedFaces.length === 1 ? selectedFaces[0] : undefined;

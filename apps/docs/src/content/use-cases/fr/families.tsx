@@ -237,7 +237,9 @@ const USE_CASE: UseCase = {
           Chaque photo a un seul propriétaire. Une bibliothèque partagée que plusieurs personnes modifient n’est pas
           encore possible (<Link href="https://github.com/LibrePhotos/librephotos/issues/395">#395</Link>), et les
           personnes que quelqu’un partage avec vous ne peuvent pas être ajoutées à votre propre page Personnes (
-          <Link href="https://github.com/LibrePhotos/librephotos/issues/632">#632</Link>).
+          <Link href="https://github.com/LibrePhotos/librephotos/issues/632">#632</Link>). Les noms que vous
+          avez donnés aux visages se partagent : les autres les reçoivent{" "}
+          <Link to="/docs/user-guide/sharing#sharing-names">comme suggestions sur leurs propres photos</Link>.
         </>
       ),
     },

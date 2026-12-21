@@ -30,6 +30,8 @@ Its face count is recomputed, and each merged person gets a tombstone (`Deletion
 
 <Since version="1.8.0" /> A merge, a face label, a training page, a clustering and a person delete all write people and faces at once. On PostgreSQL (READ COMMITTED) they take their row locks in one order, so none of them waits on another in a circle. The models are `verification/faces/PersonLocks.tla` and, for the transactions that also hold a photo, `verification/faces/FaceLockOrder.tla`. Setting who a person is shared with and deleting an account take their [accounts first](./share-writes.md#the-order-of-account-locks) and then follow the same order; `verification/sharing/AccountLocks.tla` is their model.
 
+<Since version="1.10.0" /> The `NameMatching` row of each user who [receives the names](#shared-names) comes before everything below, right after the accounts: `request_name_matching` runs first in a merge, a person delete, a hide, a change of a group and of a name share, and an account deletion takes those rows with `lock_name_matching`. Storing a page of suggestions holds the recipient's row, then locks their photos, the owner's people and the faces. A Yes, a No and a No taken back hold the recipient's row first as well, so they run one after the other; then they lock the owner's person, a Yes together with the recipient's own person, in pk order.
+
 1. **Photo rows, in pk order.** A label, a training page, a clustering, a merge and a person delete lock none. A scan storing a photo's faces, a face drawn by the user, Deduplicate Faces, the turned-face repair and a replaced file lock the Photo row first, then the people, then the faces (`lock_people_and_faces` and `change_faces_of` in `apps/backend/api/faces/people.py`). A label committed between reading the people and getting the faces makes them give those locks back and start again. A finished thumbnail goes from the Photo to its faces. A photo removal (journal, then Photo, then stacks, groups and File) and a duplicate resolve (Photo rows in pk order) touch people only through Django's collector, which clears a person's cover (a Person row) before it deletes the faces: Photo, then Person, then Face. A transaction that holds a person never waits for a photo: a default cover (`Person._choose_cover`) is picked among the faces whose photo nobody has locked, and a cover the user picks locks the photo before the person. When every photo it could come from is locked, the cover is picked right after the commit, in a transaction that takes the photo first (`_choose_cover_later`). <Since version="1.9.0" /> The backfill of the [measures of a face](#measures-of-a-face) takes the Photo row (`lock_picture`) and then updates the photo's faces one by one in pk order. It changes no foreign key, so it locks no Person row.
 2. **The user's clustering lock** (`lock_clustering`, the user's `UploadFollowupState` row), before any Person row. `record_face_label` runs once the labelling commits (`transaction.on_commit`), so no transaction holding people or faces waits for that row.
 3. **Person rows, in pk order.** A transaction that writes a reference to a person (a label, a prediction, a restored label, a "not this person"), or recounts one, takes `Person.objects.filter(...).lock_for_update()` (`FOR NO KEY UPDATE`) first, scoped to the requester's people where a request names them. A delete takes `lock_for_delete()` (`FOR UPDATE`) through `delete_people` (`apps/backend/api/faces/people.py`). <Since version="1.9.0" /> A merge takes the source, the target and the source's "not the same person" partners in one such statement, since the rows it carries over to the target reference the partners.
@@ -56,6 +58,9 @@ On SQLite `select_for_update` does nothing, and each of these transactions runs 
 - **Sharing a person** (`set_recipients`, `apps/backend/api/faces/person_shares.py`). After the accounts it locks, on the first share, the photos the person is labelled on, then the person, and answers `404` when the person is gone. See [The recipients of a person](./share-writes.md#the-recipients-of-a-person).
 - **Account deletion** (`prepare_user_deletion`, `apps/backend/api/accounts/deletion.py`). After the accounts it locks the user's photos, the clustering lock and all their people. The faces of the user's unknown cluster are locked and moved to the one of `deleted` when there is one.
 
+- **Matching shared names** (`_store`, `apps/backend/api/faces/name_matching.py`). <Since version="1.10.0" /> Each page locks the recipient's `NameMatching` row and stops when a newer request is there, then the photos, the owner's people it names and the faces. A person or a face gone meanwhile is left out.
+- **"No" to a shared name** (`reject_name`, `apps/backend/api/faces/name_answers.py`). <Since version="1.10.0" /> It locks the photos, then the owner's person, and answers `404` when the person is gone. A merge holding the person makes it wait.
+
 The tests are `apps/backend/api/tests/faces/test_person_races.py` (forced interleavings, on SQLite) and `apps/backend/api/tests/faces/test_person_locks_postgres.py` (two connections; each checks with `pg_blocking_pids` that the second writer waits for the first). `apps/backend/api/tests/faces/test_face_races_postgres.py` does the same for the transactions that hold a photo.
 
 ## Merge suggestions {#merge-suggestions}
@@ -76,6 +81,75 @@ A merge carries the answers over in its transaction. `_lock_merged_people` reads
 The partner locks matter because the foreign keys are checked at the commit (Django's are `DEFERRABLE INITIALLY DEFERRED` on PostgreSQL): without them, a partner deleted while the merge runs makes the carried row fail at the commit, or the delete, waiting for a row the merge deleted, and the merge's commit, waiting for the delete, deadlock. Two merges whose sources are partners of each other each need the other's source; with the partners in the one pk-ordered statement, they wait instead of deadlocking. An answer racing the merge either committed before the merge's lock (and is moved, after a retry when it came between the read and the lock) or waits for the merge and finds the source gone. Clustering deletes its cluster people (`delete_clustered_people`), and their answers with them.
 
 `verification/faces/PersonDismiss.tla` models a merge racing an answer and a delete of a partner: without the move, an answer is lost (`DismissKept`); moving the source-target pair too leaves a self pair (`NoSelfPair`); an answer that looks the people up and then inserts without locking them fails on the foreign key (`NoForeignKeyError`); a merge that locks only the source and the target, or does not read the partners again, fails or deadlocks at its commit (`NoMergeError`).
+
+## Shared names {#shared-names}
+
+<Since version="1.10.0" /> A user can let another use their face names ([#632](https://github.com/LibrePhotos/librephotos/issues/632)). The recipient's unnamed faces that match a named person of the owner are listed under that name, and become the recipient's own person with a Yes. It goes one way and is off until the owner shares.
+
+### What a share covers
+
+`NameShare` (`apps/backend/api/models/name_share.py`, migration `0294_name_share`) has an owner, a recipient, and either `everyone` or some of the owner's person groups. `shared_people(recipient)` in `apps/backend/api/faces/shared_names.py` is the only place that decides which people that is: people of kind `USER` that are not hidden, are covered by a share, and have at least 3 (`FACES_TO_SHARE_A_NAME`) labelled faces on shown photos. Every read and every answer asks it again (`live_suggestions`), so ending or narrowing a share, hiding a person or removing them from a group counts with the next request, whatever rows are stored.
+
+This is the first feature where one user's face data changes what another user sees. Keep these rules when you change it:
+
+- The recipient learns a name only when it matched one of their own faces. There is no endpoint that lists or counts the shared names, and the share itself answers `null` for `groups` and `everyone` to the recipient.
+- A response never carries a similarity, a count, a date, a crop, a photo or a group of the owner.
+- A person who is not shared, is hidden, has too few faces, does not exist or has no suggested face gives the same `404`, byte for byte.
+- Logs name ids, never names.
+
+`apps/backend/api/tests/faces/test_name_share_leaks.py` asks every endpoint without an argument as the recipient and looks for anything of the owner.
+
+### Matching
+
+`match_shared_names` (`apps/backend/api/faces/name_matching.py`) writes `NameSuggestion` rows, one per face. It runs on the task queue, and these ask for it:
+
+| What happened | Function | Delay | A run under way |
+|---|---|---|---|
+| A share, its groups, a hidden or shown person, a merge, a deleted person, a No taken back. For the recipient: the first Yes to a person, a merge of own people | `request_name_matching` | 5 seconds | stops, it may have read what no longer holds |
+| The owner named or unnamed a face | `match_after_naming`, when the labelling commits | 1 minute (`NAMING_DELAY`) | goes on |
+| Uploaded photos of either side went through the follow-ups, or a training of either side ended | `match_after_new_faces` | 5 seconds | goes on |
+
+At most one task due by then waits per recipient (`waits_until` in `apps/backend/api/jobs/queue.py`), so naming 50 faces one by one costs one run. A task that already runs does not count: it may have read the people before the new name. A user without shares pays one query. A run counts `NameMatching.requests` up when it starts and checks the number before each write, so the run that started last is the one that writes, and a request that stops runs counts it up too.
+
+1. Each shared person gets a mean of up to 32 of their newest labelled faces, per face model. Vectors are compared only within one `VectorSpace`, the model that made them (`Face.encoded_by`) and their length: vectors of different models have the same length and mean nothing to each other. Migration 0294 fills `encoded_by` of the faces there are with the model the site uses, the best guess there is; where the model was changed before, a wrong guess costs suggestions and makes no wrong ones.
+2. People the recipient already has are left out: a shared person whose mean is at least 0.5 similar to the mean of one of the recipient's own people. An own person a Yes to this very name went to ([`NameAcceptance`](#answers)) does not count, also when it was there before the Yes: the other faces of the card are still unanswered. Once the recipient's training suggests that person for one of them with the confidence the page is set to, the face moves to the recipient's own suggestions, and back when the confidence is set higher. It is always in one of the two.
+3. A face gets the closest shared name when its similarity is at least `MIN_FACE_SIMILARITY` (0.5). Otherwise, a face in a group of unnamed faces gets the group's name when the group's mean is at least `MIN_GROUP_SIMILARITY` (0.5) and the face itself at least `MIN_GROUPED_FACE_SIMILARITY` (0.4). So a face alone is found in a library of any size, and a group helps the weaker photos in it.
+4. Names with a `NameRejection`, the recipient's No, are left out for that face. A merge of the owner's people carries the No over.
+
+A shared name that labels one of the recipient's unnamed groups ("Unnamed person 3") is not shown, because a person cannot be given it.
+
+The work is bounded: at most 5000 shared names (`MAX_COMPARED_NAMES`) and 5000 people of the recipient, and faces in pages of 2000, one transaction each.
+
+The rows of a face stay when it gets a name, and the read path leaves the face out: an undone Yes shows the suggestion again. The recipient's own suggestions are matched too and go first at reading (`SuggestionView.own_name_q`), because they depend on the confidence the page is set to.
+
+### How the thresholds were chosen
+
+Measured on [LFW](http://vis-www.cs.umass.edu/lfw/) with the default model (`buffalo_sc`) and the crops the scan makes, in December 2026. In each of three random splits, 233 people were named by the sharer with 3, 8 or 32 photos, their other photos went to the recipient, and the recipient also had 8,522 photos of people the sharer does not know.
+
+| Rule | Named photos | Right | No name | Wrong name | Strangers named, of 25,566 |
+|---|---|---|---|---|---|
+| Face alone from 0.5 | 3 | 96.5 % | 3.5 % | 0 of 5,763 | 0.03 % (8) |
+| Group mean from 0.5, no limit for the face (only the faces in a group) | 3 | 98.4 % | 1.1 % | 26 of 5,348 | 4.05 % (580 of 14,322) |
+| **Both, a grouped face from 0.4 (used)** | 3 | 99.1 % | 0.9 % | 0 of 5,763 | 0.05 % (13) |
+| **Both, a grouped face from 0.4 (used)** | 8 | 99.4 % | 0.6 % | 0 of 4,267 | 0.03 % (8) |
+| **Both, a grouped face from 0.4 (used)** | 32 | 99.3 % | 0.7 % | 0 of 1,858 | 0.03 % (8) |
+| Both, but a face alone from 0.45 | 3 | 99.2 % | 0.8 % | 0 of 5,763 | 0.18 % (45) |
+
+A name for a stranger is the worst mistake, so the group never decides alone: without a limit for the face itself, one stranger in a group of somebody else got that person's name. The same 0.5 recognises a person the recipient already named in 97 to 98 % of the cases from one face, and in over 99.7 % from three. LFW has few children and few relatives who look alike, and other models have other distributions: measure again before changing the default model.
+
+### Answers
+
+`accept_name` (`apps/backend/api/faces/name_answers.py`) labels the faces through `relabel_faces`, like any other label, and leaves out a face that got a name meanwhile. The request says the `name` it shows, or a `person_id`; without either it is a `400`, so a name the owner changed meanwhile is never given unseen. A name one of the recipient's people has, in any letter case, is a `409` with the code `name_taken`, until the request says who is meant (`person_id`) or gives another name. A person without any face, named or suggested, is nobody to ask about: it is used again and takes the spelling of the request. The answer carries `previous`, which `POST /api/restore-face-labels/` takes to undo it. `reject_name` writes `NameRejection` rows, `restore_name` takes them back and asks for matching.
+
+A No also counts for the recipient's own person a Yes went to, whichever came first. `NameAcceptance` (migration `0295_name_acceptance`) holds for each face a Yes named the shared person and the own person, and counts only while the face still has that own person. Nothing is written into `rejected_persons`: `refused_by_name` and `refused_for_q` (`apps/backend/api/faces/accepted_names.py`) work out from the Nos and these rows whom a face is not, when training, a label of the same face in a burst, a name in the file or the turned-face repair asks. So an undone Yes, also of "Same person", leaves no trace once none of its faces has the person any more, and a No taken back leaves the user's own "not this person" alone. After a merge of two shared names, or of two own people, the No counts for the merged person at once.
+
+A Yes leaves out every face with a No, also one it would name as the same face in a burst. A face named by hand is no acceptance: a No to Gerda says nothing about Karl. Yes, No and the No taken back hold the recipient's `NameMatching` row first, then the photos, people and faces.
+
+### Other clients
+
+`GET /api/faces/`, `GET /api/faces/incomplete/` and `GET /api/faces/review-count/` move a face with a shared name out of the unknown faces and the unnamed groups only with `shared_names=true`. Without it they answer as before 1.10.0, so a client that does not show shared names loses no face. `suggested_name=<id>` lists the faces of one name and needs no flag.
+
+The models are `verification/sharing/NameShare.tla` (a share, a merge and answers against running matching), `NameYesNo.tla` (a Yes and a No on the same card), `NameCard.tla` (an answer keeps the question for the other faces) and `NameLocks.tla` (the lock order); the tests are `test_name_matching.py`, `test_name_matching_requests.py`, `test_name_suggestions_api.py`, `test_name_answers.py`, `test_name_answer_undo.py`, `test_name_card_stays.py`, `test_name_share_races.py`, `test_name_share_leaks.py`, `test_name_share_training.py` and `test_name_share_locks_postgres.py` (two connections) in `apps/backend/api/tests/faces/`.
 
 ## Finding faces
 

@@ -33,6 +33,8 @@ import { useFocusOnMount } from "./hooks/useFocusOnMount";
 import type { GroupLoads } from "./hooks/useGroupLoads";
 import { isLoadedFace, selectionOf } from "./hooks/useVirtualizedGrid";
 import type { FaceSelection } from "./hooks/useVirtualizedGrid";
+import { isSharedName } from "./sharedNameGroups";
+import { SharedNameButton, SharedNameSource } from "./SharedNameTitle";
 
 type Props = {
   cell: CompletePersonFace;
@@ -138,9 +140,15 @@ export function HeaderComponent({
   // The grid places the header as its row's one cell, a face wide: the header spans the row
   const rowStyle: React.CSSProperties = { ...style, width: "100%" };
   // A cluster nobody has named (not "Unknown - Other", where rejected faces go) offers a name
-  const unnamed = !isNamedPerson(cell) && !isUnknownGroup(cell) && activeTab !== "deleted" && !!onNameGroup;
+  const unnamed =
+    !isNamedPerson(cell) && !isSharedName(cell) && !isUnknownGroup(cell) && activeTab !== "deleted" && !!onNameGroup;
 
   function nameElement() {
+    if (isSharedName(cell)) {
+      return (
+        <SharedNameButton name={name} tabIndex={tabIndex} onEdit={groupLoads && (() => groupLoads.nameAll(cell))} />
+      );
+    }
     if (hasPersonMenu(activeTab, cell)) {
       return (
         <UnstyledButton
@@ -207,6 +215,7 @@ export function HeaderComponent({
       checkShown={checked || selectedFaces.length > 0}
       onToggleSelect={handleClick}
       onConfirmAll={groupLoads && (() => groupLoads.confirmAll(cell))}
+      onRejectAll={groupLoads && (() => groupLoads.rejectAll(cell))}
       onRestoreAll={restoreAll}
     />
   );
@@ -271,7 +280,11 @@ export function HeaderComponent({
       <Avatar src={coverUrl} alt="" radius="xl" size={32} className={classes.cover} />
       <div className={classes.titles}>
         {nameElement()}
-        <span className={classes.count}>{faceCount}</span>
+        {isSharedName(cell) ? (
+          <SharedNameSource count={faceCount} from={cell.sharedName.from} />
+        ) : (
+          <span className={classes.count}>{faceCount}</span>
+        )}
       </div>
       {groupActions}
       {personMenu}

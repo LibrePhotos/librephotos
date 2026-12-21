@@ -12,6 +12,7 @@ La page **Partage** (**Partage** dans la barre latérale, ou l’onglet **Partag
 
 - **Votre bibliothèque** : avec qui vous partagez toute votre bibliothèque, et ce que chacun voit ([Partager toute votre bibliothèque](#sharing-your-whole-library))
 - **Bibliothèques partagées avec vous** : les bibliothèques que d’autres utilisateurs partagent avec vous. Cette ligne n’apparaît que lorsque quelqu’un le fait.
+- **Noms** : <Since version="1.10.0" /> qui reçoit vos noms de visages, et **Noms de** quelqu’un qui partage les siens avec vous ([Partager des noms](#sharing-names))
 - **Photos publiques** : les autres utilisateurs de votre instance qui ont rendu leur profil public
 - **Partagé avec vous** : les photos et les albums que d’autres ont partagés avec vous
 - **Vous partagez** : les photos et les albums que vous avez partagés avec d’autres
@@ -196,6 +197,34 @@ Pour quitter une bibliothèque, ouvrez-la, cliquez sur le **⋮** à droite de s
 
 <Since version="1.8.0" /> Une page, une recherche ou les détails d’une photo d’une bibliothèque partagée montrent les photos telles que le partage était au début du chargement. Quand vous partez, ou que le propriétaire arrête le partage ou active un interrupteur, pendant un chargement, il montre toujours les photos comme le partage était alors, jamais plus que ce qu’il autorisait, et la vidéo d’une photo animée nécessite toujours **Télécharger les fichiers originaux**.
 
+## Partager des noms {#sharing-names}
+
+<Since version="1.10.0" />
+
+À une fête de famille, souvent une seule personne sait qui est le parent éloigné. Partagez vos noms, et LibrePhotos les suggère pour les mêmes visages dans les photos de quelqu’un d’autre. Cette personne répond **Oui** ou **Non** ; rien ne reçoit de nom sans son oui.
+
+1. Ouvrez **Partage** et cliquez sur **Partager des noms** dans la ligne **Noms**.
+2. Choisissez sous **Avec** qui reçoit vos noms.
+3. Sous **Noms de qui**, choisissez **Tout le monde**, ou **Groupes** et les [groupes de personnes](./albums.md#groups-of-people) à partager. **Nouveau groupe** en crée un sur place ; un groupe vide ne peut pas être choisi.
+4. Cliquez sur **Partager avec Ben** (avec son nom).
+
+Si vous n’avez encore nommé personne, la fenêtre mène plutôt à vos visages avec **Nommer des personnes**.
+
+Les suggestions apparaissent en une minute ou deux sur sa page **Visages**, et un point sur **Partage** le lui signale jusqu’à ce qu’elle ait regardé. **Vérifier** à côté de **Noms d’Anna** ouvre les visages qui attendent une réponse, voir [Noms venant d’autres personnes](./face-suggestions.md#names-from-others). Les noms que vous donnez plus tard et les photos qu’elle ajoute suivent d’eux-mêmes aussi vite. Le point revient pour un nouveau nom. Cela va dans un seul sens : pour recevoir aussi ses noms, cette personne doit partager les siens avec vous.
+
+### Ce que l’autre personne peut apprendre {#what-they-can-learn}
+
+- **Que vous avez nommé cette personne, et comment.** Quand quelqu’un sur ses photos ressemble à une personne que vous avez nommée, elle voit le nom que vous lui donnez et qu’il vient de vous. *L’infirmière de mamie* s’affiche tel que vous l’avez écrit. Pour laisser quelqu’un de côté, ne partagez que des groupes dont il ne fait pas partie.
+- **Rien d’autre.** Elle ne voit ni vos photos, ni vos visages, ni combien de photos vous avez de quelqu’un, ni une liste de vos noms. Un nom sans visage correspondant dans ses photos n’apparaît jamais.
+
+Les personnes que vous avez [masquées](./albums.md#hiding-people) et les groupes comme *Personne sans nom 12* ne sont jamais partagés. Une personne compte dès que vous avez nommé au moins trois de ses visages.
+
+### Modifier ou arrêter {#changing-or-stopping-names}
+
+Cliquez sur **Modifier** à côté d’une personne dans la ligne **Noms** pour choisir d’autres groupes, ou sur **Arrêter le partage**, qui demande confirmation. Les deux s’appliquent aussitôt. La personne qui reçoit les noms peut aussi y mettre fin, avec **Arrêter** à côté de **Noms d’Anna**.
+
+Les suggestions sans réponse disparaissent. **Les noms acceptés par un oui restent** : ce sont désormais ses propres noms sur ses propres photos, et vous ne pouvez pas les reprendre.
+
 ## Ce que voient les utilisateurs avec qui vous partagez {#what-the-users-you-share-with-see}
 
 <Since version="1.5.0" />
@@ -292,7 +321,7 @@ Chaque personne garde sa propre bibliothèque et partage les personnes qui compt
 ### Ce qui n’est pas encore possible {#what-is-not-possible-yet}
 
 - Posséder des photos ensemble, ou une seule bibliothèque que plusieurs utilisateurs analysent et modifient : [#395](https://github.com/LibrePhotos/librephotos/issues/395). [Partager toute votre bibliothèque](#sharing-your-whole-library) la partage en lecture seule.
-- Ajouter à votre propre page Personnes les personnes que quelqu’un a partagées avec vous : [#632](https://github.com/LibrePhotos/librephotos/issues/632).
+- Ajouter à votre propre page Personnes les personnes que quelqu’un a partagées avec vous : elles restent sous **Partagé avec vous**. Vous pouvez toutefois recevoir leurs noms pour les visages de vos propres photos : [Partager des noms](#sharing-names).
 
 ## Versions antérieures {#earlier-versions}
 

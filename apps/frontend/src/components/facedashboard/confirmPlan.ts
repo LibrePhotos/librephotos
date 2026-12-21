@@ -2,9 +2,11 @@ import type { CompletePersonFace } from "../../api_client/faces/types";
 import { canConfirmFace } from "./faceActionRules";
 import type { FacesTab } from "./facesTab";
 import type { FaceSelection } from "./hooks/useVirtualizedGrid";
+import { groupFinder, isSharedName } from "./sharedNameGroups";
+import type { SharedNameGroup } from "./sharedNameGroups";
 
 export type ConfirmPlan = Readonly<{
-  people: readonly Readonly<{ name: string; faceIds: readonly number[] }>[];
+  people: readonly Readonly<{ name: string; faceIds: readonly number[]; shared?: SharedNameGroup }>[];
   confirmable: number;
   withoutName: number;
 }>;
@@ -17,29 +19,23 @@ export function confirmPlan(
   tab: FacesTab
 ): ConfirmPlan {
   if (selected.length === 0) return NOTHING_TO_CONFIRM;
-  const selectedIds = new Set(selected.map(face => face.face_id));
-  const groupOfFace = new Map<number, CompletePersonFace>();
-  const groupOfId = new Map<number, CompletePersonFace>();
-  for (const group of groups) {
-    groupOfId.set(group.id, group);
-    for (const face of group.faces) {
-      if (!face.isTemp && selectedIds.has(face.id)) groupOfFace.set(face.id, group);
-    }
-  }
-  const people = new Map<string, number[]>();
+  const groupOf = groupFinder(selected, groups);
+  const people = new Map<string, { name: string; faceIds: number[]; shared?: SharedNameGroup }>();
   let withoutName = 0;
   for (const face of selected) {
-    const group = groupOfFace.get(face.face_id) ?? groupOfId.get(face.group_id ?? -1);
+    const group = groupOf(face);
     if (!group || !canConfirmFace(tab, group)) {
       withoutName += 1;
       continue;
     }
-    const faceIds = people.get(group.name);
-    if (faceIds) faceIds.push(face.face_id);
-    else people.set(group.name, [face.face_id]);
+    const shared = isSharedName(group) ? group : undefined;
+    const key = shared ? `shared ${shared.id}` : `own ${group.name}`;
+    const person = people.get(key);
+    if (person) person.faceIds.push(face.face_id);
+    else people.set(key, { name: group.name, faceIds: [face.face_id], ...(shared && { shared }) });
   }
   return {
-    people: Array.from(people, ([name, faceIds]) => ({ name, faceIds })),
+    people: [...people.values()],
     confirmable: selected.length - withoutName,
     withoutName,
   };
