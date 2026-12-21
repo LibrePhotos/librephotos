@@ -147,7 +147,7 @@ A Yes leaves out every face with a No, also one it would name as the same face i
 
 ### Other clients
 
-`GET /api/faces/`, `GET /api/faces/incomplete/` and `GET /api/faces/review-count/` move a face with a shared name out of the unknown faces and the unnamed groups only with `shared_names=true`. Without it they answer as before 1.10.0, so a client that does not show shared names loses no face. `suggested_name=<id>` lists the faces of one name and needs no flag.
+`GET /api/faces/`, `GET /api/faces/incomplete/` and `GET /api/faces/review-count/` move a face with a shared name out of the unknown faces and the unnamed groups only with `shared_names=true`. Without it they answer as before 1.10.0, so a client that does not show shared names loses no face. `suggested_name=<id>` lists the faces of one name and needs no flag. <Since version="1.10.0" /> The phone app sends it on the Suggested and Unknown lists and the review count, the same requests that show its cards (`apps/mobile/src/features/faces/faceTabs.ts`); its answers are modelled in `verification/sharing/PhoneNameAnswers.tla`.
 
 The models are `verification/sharing/NameShare.tla` (a share, a merge and answers against running matching), `NameYesNo.tla` (a Yes and a No on the same card), `NameCard.tla` (an answer keeps the question for the other faces) and `NameLocks.tla` (the lock order); the tests are `test_name_matching.py`, `test_name_matching_requests.py`, `test_name_suggestions_api.py`, `test_name_answers.py`, `test_name_answer_undo.py`, `test_name_card_stays.py`, `test_name_share_races.py`, `test_name_share_leaks.py`, `test_name_share_training.py` and `test_name_share_locks_postgres.py` (two connections) in `apps/backend/api/tests/faces/`.
 
