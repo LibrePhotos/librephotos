@@ -1,18 +1,18 @@
 import type { Photo as PhotoType } from "@librephotos/api-client";
-import { Loader, Pill, Stack, TagsInput, Text, Tooltip, UnstyledButton } from "@mantine/core";
+import { Loader, Pill, Stack, Text, Tooltip, UnstyledButton } from "@mantine/core";
 import { useFocusWithin } from "@mantine/hooks";
 import { IconFileImport } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFetchPhotoMetadataQuery } from "../../api_client/photos/hooks";
 import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks/useCurrentUserSelfDetailsQuery";
-import { TAG_SUGGESTION_LIMIT, tagOptionsFilter } from "../../util/tagOptionsFilter";
 import { writeDestination, writeModeOf } from "../settings/metadataWrite";
-import { renderTagOption } from "../tags/TagOption";
+import { TagPickerInput } from "../tags/TagPickerInput";
 import { SectionTitle } from "./SectionTitle";
 import classes from "./TagsSection.module.css";
 import { useLiveTags, type ShownTag } from "./useLiveTags";
+import { useViewerScope } from "./ViewerDarkScope";
 import { WriteBackHint } from "./WriteBackHint";
 
 type TagsSectionProps = {
@@ -36,6 +36,25 @@ function useIsFromFile(photoId: string): (name: string) => boolean {
 }
 
 const NO_NAMES: string[] = [];
+
+function focusAfterRemoval(button: HTMLElement, fallback: HTMLInputElement | null) {
+  const section = button.closest("[data-tags-section]");
+  const buttons = Array.from(section?.querySelectorAll<HTMLElement>(`.${classes.remove}`) ?? []);
+  const next = buttons.slice(buttons.indexOf(button) + 1)[0];
+  if (next) next.focus();
+  else fallback?.focus();
+}
+
+function showsOptions(input: HTMLInputElement): boolean {
+  const list = input.getAttribute("aria-controls");
+  return list !== null && document.getElementById(list)?.querySelector("[data-combobox-option]") != null;
+}
+
+function forwardEscape(input: HTMLInputElement) {
+  const dialog = input.closest('[role="dialog"]');
+  input.blur();
+  dialog?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }));
+}
 
 export function TagsSection(props: TagsSectionProps) {
   return <TagsEditor key={props.photoDetail.image_hash} {...props} />;
@@ -72,9 +91,14 @@ function FromFileHint() {
   );
 }
 
-type PillProps = Readonly<{ shown: ShownTag; fromFile: boolean; onRemove: () => void }>;
+type PillProps = Readonly<{
+  shown: ShownTag;
+  fromFile: boolean;
+  onRemove: () => void;
+  onRemoved: (button: HTMLElement) => void;
+}>;
 
-function TagPill({ shown, fromFile, onRemove }: PillProps) {
+function TagPill({ shown, fromFile, onRemove, onRemoved }: PillProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { tag, name, pending } = shown;
@@ -96,7 +120,13 @@ function TagPill({ shown, fromFile, onRemove }: PillProps) {
       aria-busy={pending || undefined}
       withRemoveButton={!pending}
       onRemove={onRemove}
-      removeButtonProps={{ tabIndex: 0, "aria-hidden": false, "aria-label": t("lightbox.sidebar.removeTag", { name }) }}
+      removeButtonProps={{
+        tabIndex: 0,
+        "aria-hidden": undefined,
+        "aria-label": t("lightbox.sidebar.removeTag", { name }),
+        className: classes.remove,
+        onClick: event => onRemoved(event.currentTarget),
+      }}
     >
       {fromFile ? (
         <Tooltip
@@ -118,13 +148,13 @@ function TagsEditor({ photoDetail, heading, autoFocus = false }: TagsSectionProp
   const { t } = useTranslation();
   const { shown, allTags, add, remove } = useLiveTags(photoDetail.id);
   const isFromFile = useIsFromFile(photoDetail.id);
+  const scope = useViewerScope();
   const { ref, focused } = useFocusWithin<HTMLDivElement>();
+  const input = useRef<HTMLInputElement>(null);
   const [typed, setTyped] = useState("");
-  const onPhoto = new Set(shown.map(entry => entry.name));
-  const options = allTags.filter(tag => !onPhoto.has(tag.name)).map(tag => tag.name);
 
   return (
-    <Stack gap="xs" ref={ref}>
+    <Stack gap="xs" ref={ref} data-tags-section>
       {heading ?? <SectionTitle>{t("lightbox.sidebar.tags")}</SectionTitle>}
       {shown.length > 0 && (
         <Pill.Group>
@@ -134,26 +164,27 @@ function TagsEditor({ photoDetail, heading, autoFocus = false }: TagsSectionProp
               shown={entry}
               fromFile={isFromFile(entry.name)}
               onRemove={() => entry.tag && remove(entry.tag)}
+              onRemoved={button => focusAfterRemoval(button, input.current)}
             />
           ))}
         </Pill.Group>
       )}
-      <TagsInput
+      <TagPickerInput
+        ref={input}
         autoFocus={autoFocus}
         aria-label={t("lightbox.sidebar.addTag")}
         placeholder={t("lightbox.sidebar.addTag")}
+        tags={allTags}
+        excluded={shown.map(entry => entry.name)}
         value={NO_NAMES}
         onChange={names => names.forEach(add)}
-        searchValue={typed}
-        onSearchChange={setTyped}
-        acceptValueOnBlur={false}
-        splitChars={[","]}
-        data={options}
-        filter={tagOptionsFilter}
-        limit={TAG_SUGGESTION_LIMIT}
-        renderOption={renderTagOption(allTags, "name")}
+        typed={typed}
+        onTypedChange={setTyped}
+        comboboxProps={scope ? { portalProps: { target: scope } } : undefined}
         onKeyDown={event => {
-          if (event.key === "Escape") setTyped("");
+          if (event.key !== "Escape") return;
+          if (typed !== "") setTyped("");
+          else if (!showsOptions(event.currentTarget)) forwardEscape(event.currentTarget);
         }}
       />
       {focused && shown.some(entry => isFromFile(entry.name)) && <FromFileHint />}

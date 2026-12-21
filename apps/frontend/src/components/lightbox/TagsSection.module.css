@@ -16,18 +16,45 @@
   opacity: 0.6;
 }
 
+[data-mantine-color-scheme="dark"] .pill {
+  background-color: var(--mantine-color-dark-5);
+  color: var(--mantine-color-text);
+}
+
+.pill:has(:focus-visible) {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 1px;
+}
+
 .name {
   display: inline-flex;
   align-items: center;
   font: inherit;
   color: inherit;
   border-radius: var(--mantine-radius-sm);
+  outline: none;
+
+  &:disabled {
+    color: inherit;
+    cursor: default;
+  }
 
   &:not(:disabled):hover {
     text-decoration: underline;
   }
 }
 
+.remove {
+  flex: none;
+}
+
 .pending {
   margin-inline-start: 6px;
+}
+
+@media (pointer: coarse) {
+  .remove {
+    min-width: 32px;
+    min-height: 32px;
+  }
 }

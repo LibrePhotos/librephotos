@@ -1,12 +1,18 @@
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 8px;
+}
+
+.grid > .card {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: start;
 }
 
 .card {
   display: flex;
-  align-items: center;
   gap: 12px;
   min-height: 64px;
   padding: 6px 8px 6px 6px;
@@ -53,24 +59,31 @@
   color: var(--mantine-color-dimmed);
 }
 
-.newTag {
+.grid > .newTag {
   justify-content: center;
   border-style: dashed;
   color: var(--mantine-primary-color-filled);
   font-weight: 500;
+  cursor: pointer;
+}
+
+.field {
+  align-self: center;
+  min-width: 0;
 }
 
 @media (max-width: 47.99em) {
   .grid {
-    grid-auto-flow: column;
-    grid-template-columns: none;
-    grid-auto-columns: minmax(200px, 72%);
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    padding-bottom: 4px;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   }
 
   .card {
-    scroll-snap-align: start;
+    min-height: 56px;
+    gap: 8px;
+  }
+
+  .cover {
+    width: 44px;
+    height: 44px;
   }
 }

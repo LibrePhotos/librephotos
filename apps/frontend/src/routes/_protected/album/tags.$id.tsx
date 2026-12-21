@@ -42,17 +42,18 @@ function AlbumTagGallery() {
   const [editing, setEditing] = useState(false);
   const notFound = isError && !tagAlbum;
   const collection = useTagCollection(tagAlbum, editing, setEditing);
-  const photosetQuery = useMemo(() => ({ tag: Number(tagID) }), [tagID]);
+  const photosetQuery = useMemo(() => ({ tag: Number(tagID), show_all_stack_photos: true }), [tagID]);
+  const parent = tagAlbum?.ancestors.at(-1);
 
   const emptyStateConfig: EmptyStateConfig = useMemo(
     () => ({
       icon: <Tag size={40} />,
       title: t(notFound ? "emptystate.tagnotfound.title" : "emptystate.tag.title"),
-      description: t(notFound ? "emptystate.tagnotfound.description" : "emptystate.tag.description"),
-      actionLabel: t("emptystate.tag.action"),
-      actionLink: "/album/tags",
+      description: t(notFound ? "emptystate.tagnotfound.description" : "emptystate.tag.hint"),
+      actionLabel: parent && !notFound ? t("emptystate.tag.backto", { name: parent.name }) : t("emptystate.tag.action"),
+      actionLink: parent && !notFound ? `/album/tags/${parent.id}` : "/album/tags",
     }),
-    [t, notFound]
+    [t, notFound, parent]
   );
 
   const tag = tagAlbum ? { id: tagAlbum.id, name: tagAlbum.name, parent: tagAlbum.parent } : undefined;

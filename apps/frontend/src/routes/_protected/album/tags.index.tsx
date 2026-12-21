@@ -29,6 +29,7 @@ import { ErrorState } from "../../../components/common/ErrorState";
 import { useListFailure } from "../../../components/common/useListFailure";
 import { PageHeader } from "../../../components/PageHeader";
 import { LibraryEmptyState } from "../../../components/preparation/LibraryEmptyState";
+import { NewTag } from "../../../components/tags/NestedTags";
 import { tagMeta } from "../../../components/tags/tagMeta";
 import { TagTargetModal } from "../../../components/tags/TagTargetModal";
 import { TileGrid } from "../../../components/virtual/TileGrid";
@@ -95,8 +96,8 @@ function AlbumTag() {
             <Menu.Item leftSection={<ArrowMerge size={14} />} onClick={() => startMerge(tag)}>
               {t("tagalbum.mergeinto")}
             </Menu.Item>
-            <Menu.Item leftSection={<Trash size={14} />} onClick={() => startDelete(tag)}>
-              {t("delete")}
+            <Menu.Item color="red" leftSection={<Trash size={14} />} onClick={() => startDelete(tag)}>
+              {t("tagalbum.deletetag")}
             </Menu.Item>
           </>
         }
@@ -110,7 +111,12 @@ function AlbumTag() {
         title={t("tags")}
         loading={isFetching}
         subtitle={t("tagalbum.showingtags", { count: topLevel.length, number: topLevel.length })}
-        actions={hasTags ? <AlbumSortMenu {...tagSort.menu} /> : null}
+        actions={
+          <>
+            <NewTag parentId={null} variant="header" />
+            {hasTags && <AlbumSortMenu {...tagSort.menu} />}
+          </>
+        }
       />
       {listFailure ? (
         <ErrorState failure={listFailure} />
@@ -184,6 +190,8 @@ function AlbumTag() {
       <TagDeleteModal
         opened={isDeleteOpen}
         onClose={closeDelete}
+        name={selectedTag?.name ?? ""}
+        hasInside={(selectedTag?.child_count ?? 0) > 0}
         onConfirm={() => {
           if (selectedTag) {
             deleteTag.mutate({ id: selectedTag.id, name: selectedTag.name });

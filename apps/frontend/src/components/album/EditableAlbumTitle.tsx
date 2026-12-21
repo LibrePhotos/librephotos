@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFetchUserAlbumsQuery, useRenameUserAlbumMutation } from "../../api_client/albums/hooks";
-import { TitleNameField, TitleRenameButton } from "../common/EditableTitle";
+import { TitleNameField, TitleRenameButton, useTitleFocusReturn } from "../common/EditableTitle";
 
 type Props = Readonly<{ albumId: string; title: string }>;
 
@@ -18,7 +18,9 @@ function TitleField({ albumId, title, onDone }: Props & Readonly<{ onDone: () =>
       existing={existing}
       taken={name => t("useralbum.albumalreadyexists", { name })}
       pending={rename.isPending}
-      onRename={(newTitle, done) => rename.mutate({ id: albumId, title, newTitle }, { onSuccess: done })}
+      onRename={(newTitle, done, refused) =>
+        rename.mutate({ id: albumId, title, newTitle }, { onSuccess: done, onError: () => refused() })
+      }
       onDone={onDone}
     />
   );
@@ -31,6 +33,7 @@ function TitleField({ albumId, title, onDone }: Props & Readonly<{ onDone: () =>
  */
 export function EditableAlbumTitle({ albumId, title }: Props) {
   const [editing, setEditing] = useState(false);
+  const button = useTitleFocusReturn(editing);
   if (editing) return <TitleField albumId={albumId} title={title} onDone={() => setEditing(false)} />;
-  return <TitleRenameButton title={title} onEdit={() => setEditing(true)} />;
+  return <TitleRenameButton ref={button} title={title} onEdit={() => setEditing(true)} />;
 }

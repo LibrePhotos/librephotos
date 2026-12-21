@@ -109,7 +109,7 @@ describe("TagRenameModal", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("starts empty every time it is opened", () => {
+  it("starts with the tag's name every time it is opened, and closes without a request when it is kept", () => {
     renderDialog(true);
     typeName("Mountains");
 
@@ -117,7 +117,10 @@ describe("TagRenameModal", () => {
     renderDialog(true);
 
     const input = document.querySelector<HTMLInputElement>(".mantine-Modal-body input");
-    expect(input?.value).toBe("");
-    expect(button(i18n.t("rename")).disabled).toBe(true);
+    expect(input?.value).toBe("Sunset");
+    expect(document.body.textContent).toContain(i18n.t("tagalbum.renamenamed", { name: "Sunset" }));
+    act(() => button(i18n.t("rename")).click());
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

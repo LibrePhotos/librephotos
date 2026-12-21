@@ -30,4 +30,5 @@ export type RemoveFromTagParams = {
   photos: string[];
   selectAll?: SelectAllPhotos;
   count: number;
+  hasInside: boolean;
 };

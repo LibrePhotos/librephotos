@@ -12,6 +12,7 @@ type Callbacks = { onSuccess?: () => void; onError?: (error: Error) => void };
 
 const stubs = vi.hoisted(() => ({
   rename: vi.fn<(params: RenameTagParams, callbacks: Callbacks) => void>(),
+  options: [] as unknown[],
 }));
 
 vi.mock("../../api_client/tags/hooks", () => ({
@@ -21,7 +22,10 @@ vi.mock("../../api_client/tags/hooks", () => ({
       { id: 8, name: "Rome" },
     ],
   }),
-  useRenameTagMutation: () => ({ mutate: stubs.rename, isPending: false }),
+  useRenameTagMutation: (options: unknown) => {
+    stubs.options.push(options);
+    return { mutate: stubs.rename, isPending: false };
+  },
 }));
 
 beforeAll(async () => {
@@ -126,5 +130,38 @@ describe("EditableTagTitle", () => {
 
     expect(field(container)).not.toBeNull();
     expect(container.textContent).toContain("That name is not allowed.");
+  });
+
+  it("sends one request when Enter is followed by the field losing focus, and asks for no toast", async () => {
+    const container = await render();
+    const input = await edit(container, "Italia");
+    await press(input, "Enter");
+    await act(async () => {
+      input.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      input.dispatchEvent(new FocusEvent("blur"));
+    });
+
+    expect(stubs.rename).toHaveBeenCalledTimes(1);
+    expect(stubs.options).toContainEqual({ reportsErrors: true, announces: false });
+  });
+
+  it("sends again after the server refused the first name", async () => {
+    const container = await render();
+    const input = await edit(container, "Italia");
+    stubs.rename.mockImplementationOnce((_, { onError }) => onError?.(new Error("refused")));
+    await press(input, "Enter");
+    await press(input, "Enter");
+
+    expect(stubs.rename).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives focus back to the title after a rename and after Escape", async () => {
+    const container = await render();
+    stubs.rename.mockImplementation((_, { onSuccess }) => onSuccess?.());
+    await press(await edit(container, "Italia"), "Enter");
+    expect(document.activeElement).toBe(container.querySelector("button"));
+
+    await press(await edit(container, "Italia"), "Escape");
+    expect(document.activeElement).toBe(container.querySelector("button"));
   });
 });

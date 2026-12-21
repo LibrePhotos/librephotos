@@ -6,13 +6,16 @@ import { apiClient } from "../../api";
 import { mutationErrorMeta, type MutationErrorOptions } from "../../mutationErrors";
 import { refreshTagViews } from "./tagRefresh";
 
-export const useRenameTagMutation = (options: MutationErrorOptions = {}) => {
+export const useRenameTagMutation = ({
+  announces = true,
+  ...options
+}: MutationErrorOptions & { announces?: boolean } = {}) => {
   const queryClient = useQueryClient();
   return useMutation({
     meta: mutationErrorMeta(options),
     mutationFn: async ({ id, name, newName }: RenameTagParams) => {
       await endpoints.renameTag(apiClient, id, newName);
-      notification.renameTag(name, newName);
+      if (announces) notification.renameTag(name, newName);
     },
     onSuccess: () => refreshTagViews(queryClient),
   });

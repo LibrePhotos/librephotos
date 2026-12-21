@@ -2,14 +2,14 @@ import { ApiError } from "@librephotos/api-client";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { useFetchTagsQuery, useRenameTagMutation } from "../../api_client/tags/hooks";
-import { TitleNameField, TitleRenameButton } from "../common/EditableTitle";
+import { TitleNameField, TitleRenameButton, useTitleFocusReturn } from "../common/EditableTitle";
 
 type Tag = Readonly<{ id: number; name: string }>;
 
 function TagTitleField({ tag, onDone }: Readonly<{ tag: Tag; onDone: () => void }>) {
   const { t } = useTranslation();
   const { data: tags } = useFetchTagsQuery();
-  const rename = useRenameTagMutation({ reportsErrors: true });
+  const rename = useRenameTagMutation({ reportsErrors: true, announces: false });
   const existing = (tags ?? []).filter(other => other.id !== tag.id).map(other => other.name);
   return (
     <TitleNameField
@@ -35,6 +35,7 @@ function TagTitleField({ tag, onDone }: Readonly<{ tag: Tag; onDone: () => void 
 type Props = Readonly<{ tag: Tag; editing: boolean; onEditingChange: (editing: boolean) => void }>;
 
 export function EditableTagTitle({ tag, editing, onEditingChange }: Props) {
+  const button = useTitleFocusReturn(editing);
   if (editing) return <TagTitleField tag={tag} onDone={() => onEditingChange(false)} />;
-  return <TitleRenameButton title={tag.name} onEdit={() => onEditingChange(true)} />;
+  return <TitleRenameButton ref={button} title={tag.name} onEdit={() => onEditingChange(true)} />;
 }

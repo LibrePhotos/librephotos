@@ -49,6 +49,7 @@ beforeAll(async () => {
     removeEventListener: () => {},
     dispatchEvent: () => false,
   });
+  Element.prototype.scrollIntoView = () => {};
   globalThis.ResizeObserver = class {
     observe() {}
     unobserve() {}
@@ -144,6 +145,12 @@ async function addTag(container: HTMLElement, name: string) {
   await press(container, "Enter");
 }
 
+const optionTexts = () =>
+  Array.from(document.querySelectorAll<HTMLElement>(".mantine-TagsInput-option")).map(option =>
+    option.textContent?.trim()
+  );
+const createLabel = (name: string) => i18n.t("tagpicker.create", { name });
+
 const removeButton = (container: HTMLElement, name: string) =>
   defined(
     container.querySelector<HTMLButtonElement>(
@@ -179,6 +186,7 @@ describe("TagsSection editing live", () => {
     const { container } = await renderTags();
     const button = removeButton(container, "family");
     expect(button.tabIndex).toBe(0);
+    expect(button.hasAttribute("aria-hidden")).toBe(false);
 
     await act(async () => button.click());
     expect(stubs.change).toHaveBeenCalledWith({ photoId: "a", kind: "remove", tag: tag(1, "family") });
@@ -219,6 +227,61 @@ describe("TagsSection editing live", () => {
     expect(stubs.change).toHaveBeenCalledTimes(1);
     expect(defined(stubs.change.mock.calls[0])[0].photoId).toBe("a");
     expect(pillNames(container)).toEqual([]);
+  });
+
+  it("Enter on a partial match adds the matching tag, never a new tag named after the typed text", async () => {
+    stubs.allTags = [tag(1, "Travel"), tag(2, "Italy", 1), tag(3, "Venice", 2)];
+    const { container } = await renderTags();
+    await addTag(container, "ven");
+    expect(stubs.change).toHaveBeenCalledWith({ photoId: "a", kind: "add", name: "Venice", tag: tag(3, "Venice", 2) });
+  });
+
+  it("finds a nested tag by a step of its path, and offers Create only when no tag has the typed name", async () => {
+    stubs.allTags = [tag(1, "Travel"), tag(2, "Italy", 1), tag(3, "Rome", 2), tag(4, "Food")];
+    const { container } = await renderTags();
+    await type(container, "trav");
+    expect(optionTexts()).toEqual(["Travel", "Travel › Italy", "Travel › Italy › Rome", createLabel("trav")]);
+    await type(container, "rome");
+    expect(optionTexts()).toEqual(["Travel › Italy › Rome"]);
+  });
+
+  it("creates a tag only from the Create row, which Enter takes when nothing matches", async () => {
+    stubs.allTags = [tag(4, "Food")];
+    const { container } = await renderTags();
+    await type(container, "Colosseum");
+    expect(optionTexts()).toEqual([createLabel("Colosseum")]);
+    await press(container, "Enter");
+    expect(stubs.change).toHaveBeenCalledWith({ photoId: "a", kind: "add", name: "Colosseum", tag: undefined });
+  });
+
+  it("moves focus to the next pill's × after a removal, else to the Add tag field", async () => {
+    stubs.tags = [tag(1, "beach"), tag(2, "family")];
+    const { container } = await renderTags();
+    await act(async () => removeButton(container, "beach").click());
+    expect(document.activeElement).toBe(removeButton(container, "family"));
+    await act(async () => removeButton(container, "family").click());
+    expect(document.activeElement).toBe(input(container));
+  });
+
+  it("Escape in the empty field leaves it and reaches the viewer, as before", async () => {
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    document.body.appendChild(dialog);
+    const heard = vi.fn<(event: KeyboardEvent) => void>();
+    dialog.addEventListener("keydown", heard);
+    const { container } = await renderTags();
+    dialog.appendChild(container);
+    await act(async () => input(container).focus());
+    await press(container, "Escape");
+    expect(heard.mock.calls.map(([event]) => event.target)).toContain(dialog);
+    expect(document.activeElement).not.toBe(input(container));
+    dialog.remove();
+  });
+
+  it("lists the pills by name", async () => {
+    stubs.tags = [tag(2, "sunset"), tag(1, "Beach")];
+    const { container } = await renderTags();
+    expect(pillNames(container)).toEqual(["Beach", "sunset"]);
   });
 
   it("Escape clears what is typed, and Backspace in the empty field removes nothing", async () => {

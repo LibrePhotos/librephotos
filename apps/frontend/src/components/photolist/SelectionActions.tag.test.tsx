@@ -15,16 +15,19 @@ type MarkDeleted = ReturnType<typeof useMarkPhotosDeletedMutation>["mutate"];
 const hooks = vi.hoisted(() => ({
   pathname: "/album/tags/7",
   removeFromTag: vi.fn<(params: RemoveFromTagParams) => void>(),
+  removeFromAlbum: vi.fn<(params: { id: string; title: string; photos: string[] }) => void>(),
   deleted: vi.fn<MarkDeleted>(),
+  tags: [{ id: 7, name: "Italy", parent: null }] as Array<{ id: number; name: string; parent: number | null }>,
 }));
 vi.mock("./FileActionItems", () => ({ FileActionItems: () => null, SelectionFileItems: () => null }));
 vi.mock("@tanstack/react-router", () => ({ useLocation: () => ({ pathname: hooks.pathname }) }));
 vi.mock("../../api_client/tags/hooks", () => ({
   useRemoveFromTagMutation: () => ({ mutate: hooks.removeFromTag }),
+  useFetchTagsQuery: () => ({ data: hooks.tags }),
 }));
 vi.mock("../../hooks/useAuth", () => ({ useAuth: () => ({ userId: 1 }) }));
 vi.mock("../../api_client/albums/hooks", () => ({
-  useRemovePhotoFromUserAlbumMutation: () => ({ mutate: vi.fn<() => void>() }),
+  useRemovePhotoFromUserAlbumMutation: () => ({ mutate: hooks.removeFromAlbum }),
 }));
 vi.mock("../../api_client/photos/hooks", () => ({
   useMarkPhotosDeletedMutation: () => ({ mutate: hooks.deleted }),
@@ -65,8 +68,15 @@ beforeAll(async () => {
 beforeEach(() => {
   hooks.pathname = "/album/tags/7";
   hooks.removeFromTag.mockReset();
+  hooks.removeFromAlbum.mockReset();
+  hooks.tags = [{ id: 7, name: "Italy", parent: null }];
   hooks.deleted.mockReset();
 });
+
+const settle = () =>
+  act(async () => {
+    await new Promise(resolve => setTimeout(resolve, 250));
+  });
 
 const photo = PigPhoto.parse({ id: "00000000-0000-4000-8000-000000000001", image_hash: "h1", aspectRatio: 1 });
 const left = PigPhoto.parse({ id: "00000000-0000-4000-8000-000000000002", image_hash: "h2", aspectRatio: 1 });
@@ -99,6 +109,7 @@ async function renderBar(props: Partial<Props> = {}) {
       el => (el.getAttribute("aria-label") ?? el.textContent?.trim()) === label
     );
   return {
+    container,
     button,
     onDone,
     cleanup: async () => {
@@ -126,36 +137,83 @@ describe("the selection bar on a tag's page", () => {
       photos: [photo.id],
       selectAll: undefined,
       count: 1,
+      hasInside: false,
     });
     expect(bar.onDone).toHaveBeenCalledTimes(1);
     expect(hooks.deleted).not.toHaveBeenCalled();
     await bar.cleanup();
   });
 
-  it("sends Select all as the tag's query, less the photos left out", async () => {
+  it("asks before Select all is removed, naming the count, the tag and its tags inside", async () => {
+    hooks.tags = [
+      { id: 7, name: "Italy", parent: null },
+      { id: 8, name: "Rome", parent: 7 },
+    ];
     const bar = await renderBar({
       selected: { kind: "all", query: { tag: 7 }, excluded: [left], leftOut: 1, total: 5 },
     });
     await act(async () => defined(bar.button(i18n.t("selectionactions.removefromtag"))).click());
+    await settle();
+    expect(hooks.removeFromTag).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain(i18n.t("tagalbum.removeallquestion", { count: 4, name: "Italy" }));
+    expect(document.body.textContent).toContain(i18n.t("tagalbum.removeallinside"));
+
+    const confirm = Array.from(document.querySelectorAll<HTMLButtonElement>(".mantine-Modal-root button")).find(
+      button => button.textContent === i18n.t("selectionactions.removefromtag")
+    );
+    await act(async () => defined(confirm).click());
     expect(hooks.removeFromTag).toHaveBeenCalledWith({
       id: 7,
       name: "Italy",
       photos: [],
       selectAll: { query: { tag: 7 }, excludedHashes: ["h2"] },
       count: 4,
+      hasInside: true,
     });
+    await bar.cleanup();
+  });
+
+  it("has Remove from tag as a named icon in the phone bar and first in the ⋮ sheet", async () => {
+    const bar = await renderBar();
+    const icons = Array.from(bar.container.querySelectorAll<HTMLButtonElement>(".mantine-ActionIcon-root"));
+    const icon = defined(
+      icons.find(button => button.getAttribute("aria-label") === i18n.t("selectionactions.removefromtag"))
+    );
+    expect(icon.className).toContain("mantine-hidden-from-sm");
+
+    await act(async () => defined(bar.button(i18n.t("selectionactions.photoactions"))).click());
+    await settle();
+    const items = Array.from(document.querySelectorAll<HTMLElement>("[role=menuitem]"));
+    expect(items[0]?.textContent).toBe(i18n.t("selectionactions.removefromtag"));
+    await act(async () => defined(items[0]).click());
+    expect(hooks.removeFromTag).toHaveBeenCalledTimes(1);
     await bar.cleanup();
   });
 });
 
 describe("the selection bar elsewhere", () => {
-  it("keeps Move to trash and has no Remove from tag, but offers Add tags", async () => {
-    hooks.pathname = "/album/user/867";
-    const bar = await renderBar({ albumID: "867", title: "Trip" });
+  it("keeps Move to trash on the timeline and has no Remove from tag, but offers Add tags", async () => {
+    hooks.pathname = "/";
+    const bar = await renderBar({ albumID: undefined });
     expect(bar.button(i18n.t("selectionactions.removefromtag"))).toBeUndefined();
     expect(bar.button(i18n.t("selectionactions.deleted"))).toBeDefined();
     expect(bar.button(i18n.t("selectionactions.addtags"))).toBeDefined();
     await bar.cleanup();
+  });
+
+  it("shows Remove from album where the trash was on a user album, with the menu item's rules", async () => {
+    hooks.pathname = "/album/user/867";
+    const bar = await renderBar({ albumID: "867", title: "Trip" });
+    expect(bar.button(i18n.t("selectionactions.deleted"))).toBeUndefined();
+    await act(async () => defined(bar.button(i18n.t("selectionactions.removefromalbum"))).click());
+    expect(hooks.removeFromAlbum).toHaveBeenCalledWith({ id: "867", title: "Trip", photos: ["h1"] });
+    expect(bar.onDone).toHaveBeenCalledTimes(1);
+    await bar.cleanup();
+
+    const locked = await renderBar({ albumID: "867", title: "Trip", albumLocked: true });
+    await act(async () => defined(locked.button(i18n.t("selectionactions.removefromalbum"))).click());
+    expect(hooks.removeFromAlbum).toHaveBeenCalledTimes(1);
+    await locked.cleanup();
   });
 
   it("opens the tag dialog from Add tags", async () => {

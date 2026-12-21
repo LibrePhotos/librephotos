@@ -12108,7 +12108,7 @@
         "status": "invariant",
         "name": "ShowsTheServer"
       },
-      "mutation": "Write the photo's tag list as the click saw it: of two changes in flight, the second answer drops the first tag"
+      "mutation": "Write the photo's tag list as the click saw it and do not fetch it again: of two changes in flight, the second answer drops the first tag"
     },
     {
       "spec": "web-ui/TagLive.tla",
@@ -12138,6 +12138,15 @@
       "mutation": "Send the change for the photo on screen when it goes out, not the photo it was made on: stepping on tags the next photo"
     },
     {
+      "spec": "web-ui/TagLive.tla",
+      "config": "web-ui/TagLiveNoRefetch.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShowsTheServer"
+      },
+      "mutation": "Write the answer into a photo's tags that are not loaded yet, or stop their fetch, without fetching them again: the section stays empty"
+    },
+    {
       "spec": "web-ui/TagRemoveUndo.tla",
       "config": "web-ui/TagRemoveUndo.cfg",
       "expect": "ok"
@@ -12159,6 +12168,24 @@
         "name": "UndoPutsBack"
       },
       "mutation": "Undo adds every picked photo to every tag of the page instead of the links the answer lists"
+    },
+    {
+      "spec": "web-ui/TagRemoveUndo.tla",
+      "config": "web-ui/TagRemoveUndoStops.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UndoPutsBack"
+      },
+      "mutation": "Undo stops at the first tag whose add request fails: the tags after it never get their photos back and nobody says so"
+    },
+    {
+      "spec": "web-ui/TagRemoveUndo.tla",
+      "config": "web-ui/TagRemoveUndoSilent.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UndoPutsBack"
+      },
+      "mutation": "Undo swallows a failed add request: the toast closes and the photos stay off that tag without a word"
     },
     {
       "spec": "web-ui/SearchDraft.tla",

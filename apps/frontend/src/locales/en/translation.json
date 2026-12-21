@@ -542,13 +542,14 @@
   },
   "modaltag": {
     "title": "Add tags",
-    "selectedimages": "Tag the selected {{count}} photo(s)",
     "andmore": "and {{count}} more",
     "label": "Tags",
-    "hint": "Separate several tags with commas. Existing tags autocomplete; new ones are created.",
     "placeholder": "beach, holiday, 2024",
     "add": "Add tags",
-    "savefailed": "The tags could not be saved. Nothing was changed."
+    "savefailed": "The tags could not be saved. Nothing was changed.",
+    "selectedcount_one": "{{count}} photo",
+    "selectedcount_other": "{{count}} photos",
+    "hintshort": "Enter or a comma adds the highlighted tag."
   },
   "topmenu": {
     "running": "Running",
@@ -1190,7 +1191,8 @@
     "renamefiles": "Rename files…",
     "setrights": "Set rights…",
     "removefromtag": "Remove from tag",
-    "addtags": "Add tags"
+    "addtags": "Add tags",
+    "removefromalbum": "Remove from album"
   },
   "fileactions": {
     "files": "Files",
@@ -2728,7 +2730,6 @@
     "tagalreadyexists": "Tag {{name}} already exists.",
     "tagplaceholder": "Tag name",
     "merge": "Merge",
-    "deleteexplanation": "The tag is deleted. Its photos and the tags inside it stay.",
     "showingtags_one": "{{count}} tag",
     "showingtags_other": "{{count}} tags",
     "newtag": "New tag",
@@ -2741,7 +2742,15 @@
     "movetag": "Move {{name}}",
     "move": "Move",
     "mergeintotitle": "Merge {{name}} into…",
-    "mergeintoexplanation": "Its photos and the tags inside it move over, and {{name}} is deleted."
+    "mergeintoexplanation": "Its photos and the tags inside it move over, and {{name}} is deleted.",
+    "deletequestion": "Delete {{name}}?",
+    "deletekeepsphotos": "Its photos stay.",
+    "deletewithinside": "Its photos stay; the tags inside it move up.",
+    "removeallquestion_one": "Remove {{count}} photo from {{name}}?",
+    "removeallquestion_other": "Remove all {{count}} photos from {{name}}?",
+    "removeallinside": "The tags inside it lose them too.",
+    "removeallstay": "They stay in your library.",
+    "renamenamed": "Rename {{name}}"
   },
   "useralbum": {
     "numberof": "Showing {{number}} user created albums",
@@ -3086,20 +3095,10 @@
     "removefromalbum_other": "Removed {{count}} photos from {{title}}",
     "addtoalbum_one": "Added {{count}} photo to {{title}}",
     "addtoalbum_other": "Added {{count}} photos to {{title}}",
-    "createtag": "Tag {{name}} created.",
-    "createtagtitle": "Create tag",
-    "renametag": "{{oldName}} was successfully renamed to {{newName}}.",
-    "renametagtitle": "Rename tag",
-    "deletetag": "{{name}} deleted.",
-    "deletetagtitle": "Delete tag",
     "createalbumcollection": "Collection {{name}} created.",
     "renamealbumcollection": "{{oldName}} was renamed to {{newName}}.",
     "deletealbumcollection": "Collection {{name}} deleted.",
     "albumcollectiontitle": "Album collections",
-    "mergetags": "{{sourceName}} was merged into {{name}}.",
-    "mergetagstitle": "Merge tags",
-    "removefromtag_one": "Removed {{count}} photo from {{name}}",
-    "removefromtag_other": "Removed {{count}} photos from {{name}}",
     "sharingalbum": "Album shared",
     "sharingalbumtitle": "Share album",
     "unsharingalbum": "Album unshared",
@@ -3415,7 +3414,19 @@
     "labelled_one": "{{count}} photo labelled.",
     "labelled_other": "{{count}} photos labelled.",
     "movetag": "Moved {{name}} into {{parentName}}",
-    "movetagtop": "Moved {{name}} to the top level"
+    "movetagtop": "Moved {{name}} to the top level",
+    "tagcreated": "{{name}} created",
+    "tagrenamed": "Renamed {{oldName}} to {{newName}}",
+    "tagdeleted": "{{name}} deleted",
+    "tagsmerged": "Merged {{sourceName}} into {{name}}",
+    "removedfromtag_one": "Removed {{count}} photo from {{name}}",
+    "removedfromtag_other": "Removed {{count}} photos from {{name}}",
+    "removedfromtaginside_one": "Removed {{count}} photo from {{name}} and the tags inside it",
+    "removedfromtaginside_other": "Removed {{count}} photos from {{name}} and the tags inside it",
+    "tagaddfailed": "Could not add {{name}}",
+    "tagremovefailed": "Could not remove {{name}}",
+    "tagundoincomplete_one": "Could not put the photos back in {{names}}",
+    "tagundoincomplete_other": "Could not put the photos back in {{names}}"
   },
   "rules": {
     "1": "Local time from DATE_TIME_ORIGINAL Exif tag",
@@ -3608,8 +3619,9 @@
     },
     "tag": {
       "title": "This tag has no photos",
-      "description": "The photos that carried it were deleted, or you have not tagged anything with it yet. Select photos anywhere and press t to tag them.",
-      "action": "Back to all tags"
+      "action": "Back to all tags",
+      "hint": "Select photos anywhere and press t to tag them.",
+      "backto": "Back to {{name}}"
     },
     "things": {
       "title": "No things detected",
@@ -6166,5 +6178,8 @@
     "zoom": "Zoom",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out"
+  },
+  "tagpicker": {
+    "create": "Create “{{name}}”"
   }
 }

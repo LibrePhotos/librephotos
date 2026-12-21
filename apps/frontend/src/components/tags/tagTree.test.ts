@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ancestorsOf, pathPrefixes, subtreeIds } from "./tagTree";
+import { ancestorsOf, subtreeIds } from "./tagTree";
 
 const tags = [
   { id: 1, name: "Travel", parent: null },
@@ -16,9 +16,7 @@ describe("tagTree", () => {
       { id: 1, name: "Travel" },
       { id: 2, name: "Italy" },
     ]);
-    const prefix = pathPrefixes(tags);
-    expect(prefix(3)).toBe("Travel › Italy › ");
-    expect(prefix(4)).toBe("");
+    expect(ancestorsOf(tags, 4)).toEqual([]);
   });
 
   it("finds a tag and every tag inside it", () => {

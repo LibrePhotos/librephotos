@@ -34,17 +34,3 @@ export function subtreeIds(tags: readonly TagNode[], id: number): ReadonlySet<nu
   }
   return inside;
 }
-
-export function pathPrefixes(tags: readonly TagNode[]): (id: number) => string {
-  const byId = new Map(tags.map(tag => [tag.id, tag]));
-  const known = new Map<number, string>();
-  return id => {
-    const cached = known.get(id);
-    if (cached !== undefined) return cached;
-    const prefix = ancestorsIn(byId, id)
-      .map(step => `${step.name} › `)
-      .join("");
-    known.set(id, prefix);
-    return prefix;
-  };
-}

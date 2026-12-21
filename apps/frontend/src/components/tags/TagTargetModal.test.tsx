@@ -15,9 +15,11 @@ const tags: TagNode[] = [
 ];
 const italy = defined(tags[1]);
 
+let phone = false;
+
 beforeAll(async () => {
   window.matchMedia = (query: string): MediaQueryList => ({
-    matches: false,
+    matches: phone,
     media: query,
     onchange: null,
     addListener: () => {},
@@ -42,14 +44,18 @@ afterEach(async () => {
   document.body.innerHTML = "";
 });
 
-async function render(mode: "move" | "merge", onSubmit = vi.fn<(target: TagNode | null) => void>()) {
+async function render(
+  mode: "move" | "merge",
+  onSubmit = vi.fn<(target: TagNode | null) => void>(),
+  tag: TagNode = italy
+) {
   const container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
   await act(async () =>
     defined(root).render(
       <MantineProvider env="test">
-        <TagTargetModal opened onClose={() => {}} mode={mode} tag={italy} tags={tags} onSubmit={onSubmit} />
+        <TagTargetModal opened onClose={() => {}} mode={mode} tag={tag} tags={tags} onSubmit={onSubmit} />
       </MantineProvider>
     )
   );
@@ -66,17 +72,28 @@ const confirm = (label: string) =>
     label
   );
 
+async function search(text: string) {
+  const input = defined(document.querySelector<HTMLInputElement>("input"), "the tag field");
+  const setter = defined(Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set);
+  await act(async () => {
+    setter.call(input, text);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
 describe("TagTargetModal", () => {
-  it("moves to the top level or into another tag, never into itself or a tag inside it", async () => {
+  it("moves to the top level or into another tag, never into itself, a tag inside it or where it is", async () => {
     await render("move");
     expect(document.body.textContent).toContain("Move Italy");
-    expect(optionTexts()).toEqual(["Top level", "Travel", "Family"]);
+    expect(optionTexts()).toEqual(["Top level", "Family"]);
+    expect(document.querySelector("input")?.getAttribute("placeholder")).toBe(i18n.t("tagalbum.moveto"));
   });
 
-  it("keeps Move off for the parent the tag already has", async () => {
-    await render("move");
-    await act(async () => defined(options().find(option => option.textContent === "Travel")).click());
-    expect(confirm("Move").disabled).toBe(true);
+  it("offers no Top level for a tag already there, and finds tags by any step of their path", async () => {
+    await render("move", undefined, defined(tags[3]));
+    expect(optionTexts()).toEqual(["Travel", "Travel › Italy", "Travel › Italy › Rome"]);
+    await search("ital");
+    expect(optionTexts()).toEqual(["Travel › Italy", "Travel › Italy › Rome"]);
   });
 
   it("sends the picked place", async () => {
@@ -86,10 +103,29 @@ describe("TagTargetModal", () => {
     expect(onSubmit).toHaveBeenCalledWith(null);
   });
 
-  it("merges into any other tag, shown with its path", async () => {
+  it("moves on Enter once a place is picked", async () => {
+    const onSubmit = await render("move");
+    await act(async () => defined(options().find(option => option.textContent === "Family")).click());
+    await act(async () => {
+      defined(document.querySelector("form")).dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(onSubmit).toHaveBeenCalledWith(tags[3]);
+  });
+
+  it("does not focus the list on a phone, so it opens on a tap and not while the sheet slides in", async () => {
+    await render("move");
+    expect(document.querySelector("input")?.hasAttribute("data-autofocus")).toBe(true);
+    await act(async () => root?.unmount());
+    phone = true;
+    await render("move");
+    expect(document.querySelector("input")?.hasAttribute("data-autofocus")).toBe(false);
+    phone = false;
+  });
+
+  it("merges into any other tag, sorted by path and shown with it", async () => {
     const onSubmit = await render("merge");
-    expect(optionTexts()).toEqual(["Travel", "Travel › Italy › Rome", "Family"]);
-    await act(async () => defined(options()[1]).click());
+    expect(optionTexts()).toEqual(["Family", "Travel", "Travel › Italy › Rome"]);
+    await act(async () => defined(options()[2]).click());
     await act(async () => confirm("Merge").click());
     expect(onSubmit).toHaveBeenCalledWith(tags[2]);
   });

@@ -1,30 +1,36 @@
-import { Text } from "@mantine/core";
+import { Group, Text } from "@mantine/core";
+import { IconPlus } from "@tabler/icons-react";
 import React from "react";
 import type { ReactNode } from "react";
-import { pathPrefixes, type TagNode } from "./tagTree";
-
-type Shown = Readonly<{ path: string; name: string }>;
-
-function TagOptionLabel({ path, name }: Shown) {
-  return (
-    <Text span size="sm">
-      {path && (
-        <Text span inherit c="dimmed">
-          {path}
-        </Text>
-      )}
-      {name}
-    </Text>
-  );
-}
+import classes from "./TagOption.module.css";
+import { createdName, PATH_SEPARATOR, type PickerTag } from "./tagPicker";
 
 type OptionInput = Readonly<{ option: Readonly<{ value: string; label?: string }> }>;
 
-export function renderTagOption(tags: readonly TagNode[], by: "id" | "name"): (input: OptionInput) => ReactNode {
-  const prefix = pathPrefixes(tags);
-  const byValue = new Map(tags.map(tag => [by === "id" ? String(tag.id) : tag.name, tag]));
+export function renderTagOption(entries: readonly PickerTag[]): (input: OptionInput) => ReactNode {
+  const byValue = new Map(entries.map(entry => [entry.value, entry]));
   return ({ option }) => {
-    const tag = byValue.get(option.value);
-    return <TagOptionLabel path={tag ? prefix(tag.id) : ""} name={tag?.name ?? option.label ?? option.value} />;
+    if (createdName(option.value) !== undefined) {
+      return (
+        <Group gap={6} wrap="nowrap" data-create-option>
+          <IconPlus size={14} aria-hidden />
+          <Text span size="sm" fw={500}>
+            {option.label}
+          </Text>
+        </Group>
+      );
+    }
+    const entry = byValue.get(option.value);
+    const above = entry ? entry.path.slice(0, -1) : [];
+    return (
+      <Text span size="sm">
+        {above.length > 0 && (
+          <Text span inherit className={classes.path}>
+            {above.map(step => `${step}${PATH_SEPARATOR}`).join("")}
+          </Text>
+        )}
+        {entry?.tag.name ?? option.label ?? option.value}
+      </Text>
+    );
   };
 }

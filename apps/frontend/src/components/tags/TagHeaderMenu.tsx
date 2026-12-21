@@ -79,6 +79,8 @@ export function TagHeaderMenu({ tag, tags, onRename }: Props) {
       <TagDeleteModal
         opened={deleteOpened}
         onClose={closeAndFocus(remove.close)}
+        name={tag.name}
+        hasInside={tags.some(other => other.parent === tag.id)}
         onConfirm={() => deleteTag.mutate({ id: tag.id, name: tag.name }, { onSuccess: () => openTag(tag.parent) })}
       />
     </>

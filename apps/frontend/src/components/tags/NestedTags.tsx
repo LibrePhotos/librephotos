@@ -1,10 +1,10 @@
 import type { TagListEntry } from "@librephotos/api-client";
-import { Text, TextInput } from "@mantine/core";
+import { Button, Text, TextInput } from "@mantine/core";
 import { schemaResolver, useForm } from "@mantine/form";
 import { useDisclosure } from "@mantine/hooks";
 import { IconChevronRight, IconPlus, IconTag } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
-import React from "react";
+import React, { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { useCreateTagMutation, useFetchTagsQuery } from "../../api_client/tags/hooks";
@@ -51,7 +51,9 @@ function NestedTagCard({ tag }: Readonly<{ tag: TagListEntry }>) {
   );
 }
 
-function NewTagField({ parentId, onDone }: Readonly<{ parentId: number; onDone: () => void }>) {
+type NewTagProps = Readonly<{ parentId: number | null; onDone: () => void }>;
+
+function NewTagField({ parentId, onDone }: NewTagProps) {
   const { t } = useTranslation();
   const { data: tags } = useFetchTagsQuery();
   const create = useCreateTagMutation();
@@ -71,6 +73,7 @@ function NewTagField({ parentId, onDone }: Readonly<{ parentId: number; onDone: 
   return (
     <TextInput
       autoFocus
+      className={classes.field}
       aria-label={t("tagalbum.newtag")}
       placeholder={t("tagalbum.tagplaceholder")}
       {...form.getInputProps("name")}
@@ -84,30 +87,47 @@ function NewTagField({ parentId, onDone }: Readonly<{ parentId: number; onDone: 
   );
 }
 
+export function NewTag({ parentId, variant }: Readonly<{ parentId: number | null; variant: "card" | "header" }>) {
+  const { t } = useTranslation();
+  const [adding, add] = useDisclosure(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const done = () => {
+    add.close();
+    requestAnimationFrame(() => button.current?.focus());
+  };
+  if (adding) return <NewTagField parentId={parentId} onDone={done} />;
+  if (variant === "header") {
+    return (
+      <Button ref={button} variant="subtle" leftSection={<IconPlus size={18} aria-hidden />} onClick={add.open}>
+        {t("tagalbum.newtag")}
+      </Button>
+    );
+  }
+  return (
+    <MediaCard
+      ref={button}
+      component="button"
+      type="button"
+      padding={0}
+      className={`${classes.card} ${classes.newTag}`}
+      onClick={add.open}
+    >
+      <IconPlus size={18} aria-hidden />
+      {t("tagalbum.newtag")}
+    </MediaCard>
+  );
+}
+
 type Props = Readonly<{ parentId: number; tags: readonly TagListEntry[] }>;
 
 export function NestedTags({ parentId, tags }: Props) {
-  const { t } = useTranslation();
-  const [adding, add] = useDisclosure(false);
+  if (tags.length === 0) return <NewTag parentId={parentId} variant="header" />;
   return (
     <div className={classes.grid}>
       {tags.map(tag => (
         <NestedTagCard key={tag.id} tag={tag} />
       ))}
-      {adding ? (
-        <NewTagField parentId={parentId} onDone={add.close} />
-      ) : (
-        <MediaCard
-          component="button"
-          type="button"
-          padding={0}
-          className={`${classes.card} ${classes.newTag}`}
-          onClick={add.open}
-        >
-          <IconPlus size={18} aria-hidden />
-          {t("tagalbum.newtag")}
-        </MediaCard>
-      )}
+      <NewTag parentId={parentId} variant="card" />
     </div>
   );
 }

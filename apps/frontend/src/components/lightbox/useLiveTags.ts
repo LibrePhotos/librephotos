@@ -25,7 +25,7 @@ export function useLiveTags(photoId: string) {
     ...pending
       .filter(entry => entry.kind === "add" && !tags.some(tag => tag.name === entry.name))
       .map(entry => ({ name: entry.name, tag: undefined, pending: true })),
-  ];
+  ].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
 
   const add = (typed: string) => {
     const name = typed.trim();

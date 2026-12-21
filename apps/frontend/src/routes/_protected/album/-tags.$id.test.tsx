@@ -200,18 +200,19 @@ describe("a nested tag's page", () => {
     const page = await renderPage();
     const list = defined(stubs.list);
     expect(list.albumID).toBe("7");
-    expect(list.photosetQuery).toEqual({ tag: 7 });
+    expect(list.photosetQuery).toEqual({ tag: 7, show_all_stack_photos: true });
     expect(defined(stubs.menu).tag).toEqual({ id: 7, name: "Italy", parent: 2 });
     await page.unmount();
   });
 });
 
 describe("a tag with no photos", () => {
-  it("explains itself and offers a way back to the tag list", async () => {
+  it("explains itself and offers a way back to the tag it is inside", async () => {
     const page = await renderPage();
     const empty = query(page.container, "empty");
     expect(empty.querySelector("h2")?.textContent).toBe("This tag has no photos");
-    expect(empty.querySelector("a")?.getAttribute("href")).toBe("/album/tags");
+    expect(empty.querySelector("a")?.getAttribute("href")).toBe("/album/tags/2");
+    expect(empty.textContent).toContain("Back to Travel");
     await page.unmount();
   });
 });

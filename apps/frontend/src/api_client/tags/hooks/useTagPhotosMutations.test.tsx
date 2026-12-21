@@ -5,14 +5,17 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defined } from "../../../util/defined.test-utils";
+import { useFetchPhotoTagsQuery } from "./useFetchTagsQuery";
 import { usePhotoTagChangeMutation, useRemoveFromTagMutation } from "./useTagPhotosMutations";
 
 const notified = vi.hoisted(() => ({
-  removePhotosFromTag: vi.fn<(name: string, count: number, undo?: () => Promise<unknown>) => void>(),
+  removePhotosFromTag: vi.fn<(name: string, count: number, inside: boolean, undo?: () => Promise<unknown>) => void>(),
+  undoIncomplete: vi.fn<(names: readonly string[]) => void>(),
+  tagChangeFailed: vi.fn<(kind: "add" | "remove", name: string) => void>(),
 }));
 
 vi.mock("../../../service/notifications", () => ({
-  notification: { removePhotosFromTag: notified.removePhotosFromTag, saveFailed: () => {} },
+  notification: { ...notified, saveFailed: () => {} },
 }));
 vi.mock("../../urls", () => ({ serverAddress: "" }));
 
@@ -46,6 +49,8 @@ const row = (id: number, name: string) => ({ ...tag(id, name), cover_photos: [],
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   notified.removePhotosFromTag.mockReset();
+  notified.undoIncomplete.mockReset();
+  notified.tagChangeFailed.mockReset();
   queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   sent = [];
   root = createRoot(document.createElement("div"));
@@ -123,33 +128,80 @@ describe("usePhotoTagChangeMutation", () => {
     });
     expect(photoTags("p1")?.map(known => known.name)).toEqual(["sunset"]);
   });
+
+  it("fetches the photo's tags again when a change answers during their first load", async () => {
+    let first = true;
+    serve(request => {
+      if (request.method === "GET" && first) {
+        first = false;
+        return new Promise<Answer>(() => {});
+      }
+      if (request.method === "GET") return { status: 200, body: { results: [row(9, "sunset")], next: null } };
+      return { status: 200, body: tag(9, "sunset") };
+    });
+    const hooks = await mount(() => ({ tags: useFetchPhotoTagsQuery("p1"), change: usePhotoTagChangeMutation() }));
+    await act(async () => {
+      await hooks().change.mutateAsync({ photoId: "p1", kind: "add", name: "sunset", tag: tag(9, "sunset") });
+    });
+    await act(async () => {
+      await queryClient.getQueryCache().find({ queryKey: tagKeys.photo("p1") })?.promise;
+    });
+    expect(hooks().tags.data?.map(known => known.name)).toEqual(["sunset"]);
+    expect(sent.filter(({ method }) => method === "GET")).toHaveLength(2);
+  });
+
+  it("adds a created tag to the cached list and marks the list stale without fetching it", async () => {
+    serve(request =>
+      request.url.endsWith("/tags/") ? { status: 201, body: tag(9, "sunset") } : { status: 200, body: tag(9, "sunset") }
+    );
+    queryClient.setQueryData(tagKeys.list(), [row(7, "beach")]);
+    queryClient.setQueryData(tagKeys.photo("p1"), []);
+    const change = await mount(usePhotoTagChangeMutation);
+    await act(async () => {
+      await change().mutateAsync({ photoId: "p1", kind: "add", name: "sunset" });
+    });
+    expect(queryClient.getQueryData<TagList>(tagKeys.list())?.map(known => known.name)).toEqual(["beach", "sunset"]);
+    expect(queryClient.getQueryState(tagKeys.list())?.isInvalidated).toBe(true);
+    expect(sent.filter(({ method }) => method === "GET")).toEqual([]);
+  });
+
+  it("names the tag when a change fails", async () => {
+    serve(() => ({ status: 400, body: {} }));
+    const change = await mount(usePhotoTagChangeMutation);
+    await act(async () => {
+      await change()
+        .mutateAsync({ photoId: "p1", kind: "add", name: "sunset", tag: tag(9, "sunset") })
+        .catch(() => undefined);
+    });
+    expect(notified.tagChangeFailed).toHaveBeenCalledWith("add", "sunset");
+  });
 });
+
+const removalAnswer = (removed: Array<{ tag: number; photos: string[] }>, extra: object = {}) => ({
+  status: 200,
+  body: { ...tag(7, "Italy"), removed, ...extra },
+});
+
+const undoOf = () => defined(defined(notified.removePhotosFromTag.mock.calls[0])[3], "an Undo");
 
 describe("useRemoveFromTagMutation", () => {
   it("takes picked photos off the tag and the tags inside it, and Undo puts them back", async () => {
     serve(request =>
       request.url.endsWith("/remove/")
-        ? {
-            status: 200,
-            body: {
-              ...tag(7, "Italy"),
-              removed: [
-                { tag: 7, photos: ["p1"] },
-                { tag: 8, photos: ["p2"] },
-                { tag: 9, photos: [] },
-              ],
-            },
-          }
+        ? removalAnswer([
+            { tag: 7, photos: ["p1"] },
+            { tag: 8, photos: ["p2"] },
+            { tag: 9, photos: [] },
+          ])
         : { status: 200, body: tag(7, "Italy") }
     );
     const remove = await mount(useRemoveFromTagMutation);
     await act(async () => {
-      await remove().mutateAsync({ id: 7, name: "Italy", photos: ["p1", "p2"], count: 2 });
+      await remove().mutateAsync({ id: 7, name: "Italy", photos: ["p1", "p2"], count: 2, hasInside: true });
     });
     expect(defined(sent[0]).body).toEqual({ photos: ["p1", "p2"], include_descendants: true });
-    const undo = defined(defined(notified.removePhotosFromTag.mock.calls[0])[2]);
     await act(async () => {
-      await undo();
+      await undoOf()();
     });
     expect(sent.slice(1).map(({ url, body }) => ({ url, body }))).toEqual([
       { url: "/api/tags/7/add/", body: { photos: ["p1"] } },
@@ -157,8 +209,40 @@ describe("useRemoveFromTagMutation", () => {
     ]);
   });
 
-  it("sends Select all as the list's query and offers no Undo", async () => {
-    serve(() => ({ status: 200, body: { ...tag(7, "Italy"), removed: [] } }));
+  it("says what the server removed, and names the tags inside only when one of them lost photos", async () => {
+    serve(() => removalAnswer([{ tag: 7, photos: ["p1"] }], { removed_count: 1 }));
+    const remove = await mount(useRemoveFromTagMutation);
+    await act(async () => {
+      await remove().mutateAsync({ id: 7, name: "Italy", photos: ["p1", "p2"], count: 2, hasInside: true });
+    });
+    expect(notified.removePhotosFromTag).toHaveBeenCalledWith("Italy", 1, false, expect.any(Function));
+
+    serve(() =>
+      removalAnswer(
+        [
+          { tag: 7, photos: ["p1"] },
+          { tag: 8, photos: ["p2"] },
+        ],
+        { removed_count: 2 }
+      )
+    );
+    await act(async () => {
+      await remove().mutateAsync({ id: 7, name: "Italy", photos: ["p1", "p2"], count: 2, hasInside: true });
+    });
+    expect(notified.removePhotosFromTag).toHaveBeenLastCalledWith("Italy", 2, true, expect.any(Function));
+  });
+
+  it("counts the selection when an older server sends no removed_count", async () => {
+    serve(() => removalAnswer([{ tag: 7, photos: ["p1", "p2"] }]));
+    const remove = await mount(useRemoveFromTagMutation);
+    await act(async () => {
+      await remove().mutateAsync({ id: 7, name: "Italy", photos: ["p1", "p2"], count: 2, hasInside: false });
+    });
+    expect(notified.removePhotosFromTag).toHaveBeenCalledWith("Italy", 2, false, expect.any(Function));
+  });
+
+  it("sends Select all as the list's query, offers no Undo and says the tags inside lost them too", async () => {
+    serve(() => removalAnswer([], { removed_count: 33 }));
     const remove = await mount(useRemoveFromTagMutation);
     await act(async () => {
       await remove().mutateAsync({
@@ -167,6 +251,7 @@ describe("useRemoveFromTagMutation", () => {
         photos: [],
         selectAll: { query: { tag: 7 }, excludedHashes: ["h"] },
         count: 40,
+        hasInside: true,
       });
     });
     expect(defined(sent[0]).body).toEqual({
@@ -175,6 +260,33 @@ describe("useRemoveFromTagMutation", () => {
       excluded_hashes: ["h"],
       include_descendants: true,
     });
-    expect(notified.removePhotosFromTag).toHaveBeenCalledWith("Italy", 40, undefined);
+    expect(notified.removePhotosFromTag).toHaveBeenCalledWith("Italy", 33, true, undefined);
+  });
+
+  it("goes on past a tag deleted elsewhere, refreshes once and names a tag it could not restore", async () => {
+    serve(request => {
+      if (request.url.endsWith("/remove/")) {
+        return removalAnswer([
+          { tag: 7, photos: ["p1"] },
+          { tag: 8, photos: ["p2"] },
+          { tag: 9, photos: ["p3"] },
+        ]);
+      }
+      if (request.url.includes("/8/")) return { status: 404, body: {} };
+      if (request.url.includes("/7/")) return { status: 400, body: {} };
+      return { status: 200, body: tag(9, "Rome") };
+    });
+    queryClient.setQueryData(tagKeys.list(), [row(7, "Italy"), row(9, "Rome")]);
+    const remove = await mount(useRemoveFromTagMutation);
+    await act(async () => {
+      await remove().mutateAsync({ id: 7, name: "Italy", photos: ["p1", "p2", "p3"], count: 3, hasInside: true });
+    });
+    const refresh = vi.spyOn(queryClient, "invalidateQueries");
+    await act(async () => {
+      await undoOf()();
+    });
+    expect(sent.slice(1).map(({ url }) => url)).toEqual(["/api/tags/7/add/", "/api/tags/8/add/", "/api/tags/9/add/"]);
+    expect(notified.undoIncomplete).toHaveBeenCalledWith(["Italy"]);
+    expect(refresh.mock.calls.filter(([filters]) => filters?.queryKey === tagKeys.all)).toHaveLength(1);
   });
 });

@@ -1,16 +1,15 @@
 import { Media } from "@librephotos/api-client";
-import { Badge, Button, Divider, Group, Modal, Stack, TagsInput, Text } from "@mantine/core";
+import { Badge, Button, Divider, Group, Modal, Stack, Text } from "@mantine/core";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFetchTagsQuery, useTagPhotosByNameMutation } from "../../api_client/tags/hooks";
 import { notification } from "../../service/notifications";
-import { TAG_SUGGESTION_LIMIT, tagOptionsFilter } from "../../util/tagOptionsFilter";
 import { pickedPhotos, selectAllOf, selectedCount } from "../photolist/photoListSelection";
 import type { PhotoRef, Selected } from "../photolist/photoListSelection";
 import { selectionLabel } from "../photolist/selectionLabel";
-import { renderTagOption } from "../tags/TagOption";
+import { TagPickerInput, typedPick } from "../tags/TagPickerInput";
 import { Tile } from "../Tile";
-import { DIALOG_SIZE } from "./dialogSize";
+import { DIALOG_POPOVER_Z_INDEX, DIALOG_SIZE, DIALOG_Z_INDEX } from "./dialogSize";
 import classes from "./ModalTagEdit.module.css";
 import { modalTitleStyles } from "./modalTitleStyles";
 
@@ -38,10 +37,8 @@ export function ModalTagEdit(props: Props) {
   const selectedImages = pickedPhotos(selection);
   const photoCount = selectedCount(selection);
 
-  // Trimmed, deduped, and empties dropped -- "beach, , beach," is one tag.
-  const names = Array.from(
-    new Set([...draftTags, pendingTag].map(name => name.trim()).filter(name => name.length > 0))
-  );
+  const typedName = typedPick(allTags ?? [], draftTags, pendingTag);
+  const names = typedName === undefined ? draftTags : [...draftTags, typedName];
 
   function close() {
     onRequestClose();
@@ -75,13 +72,13 @@ export function ModalTagEdit(props: Props) {
     <Modal
       size={DIALOG_SIZE.md}
       styles={modalTitleStyles}
-      zIndex={1500}
+      zIndex={DIALOG_Z_INDEX}
       opened={isOpen}
       title={t("modaltag.title")}
       onClose={close}
     >
       <Stack>
-        <Text c="dimmed">{t("modaltag.selectedimages", { count: photoCount })}</Text>
+        <Text c="dimmed">{t("modaltag.selectedcount", { count: photoCount })}</Text>
 
         {selection.kind === "all" ? (
           <Badge size="lg" variant="light">
@@ -109,24 +106,18 @@ export function ModalTagEdit(props: Props) {
 
         <Divider />
 
-        <TagsInput
+        <TagPickerInput
           data-autofocus
           label={t("modaltag.label")}
-          description={t("modaltag.hint")}
+          description={t("modaltag.hintshort")}
+          tags={allTags ?? []}
           value={draftTags}
           onChange={setDraftTags}
-          searchValue={pendingTag}
-          onSearchChange={setPendingTag}
-          data={(allTags ?? []).map(tag => tag.name)}
-          filter={tagOptionsFilter}
-          limit={TAG_SUGGESTION_LIMIT}
-          renderOption={renderTagOption(allTags ?? [], "name")}
+          typed={pendingTag}
+          onTypedChange={setPendingTag}
           placeholder={t("modaltag.placeholder")}
-          splitChars={[","]}
           clearable
-          // Enter already commits the tag being typed; only submit once the
-          // input is empty, so a trailing Enter does not fire the dialog while
-          // the user is still listing names.
+          comboboxProps={{ zIndex: DIALOG_POPOVER_Z_INDEX }}
           onKeyDown={event => {
             if (event.key === "Enter" && pendingTag.trim().length === 0 && draftTags.length > 0) {
               event.preventDefault();

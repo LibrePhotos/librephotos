@@ -150,4 +150,13 @@ describe("TagHeaderMenu", () => {
     await act(async () => defined(stubs.deleteDialog).onConfirm());
     expect(stubs.navigate).toHaveBeenLastCalledWith({ to: "/album/tags" });
   });
+
+  it("names the tag in the Delete dialog and says when it has tags inside", async () => {
+    await render(travel);
+    expect(defined(stubs.deleteDialog)).toMatchObject({ name: "Travel", hasInside: true });
+
+    await act(async () => root?.unmount());
+    await render(italy);
+    expect(defined(stubs.deleteDialog)).toMatchObject({ name: "Italy", hasInside: false });
+  });
 });

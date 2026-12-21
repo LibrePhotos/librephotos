@@ -15,7 +15,7 @@ type Props = Readonly<{
   onDownload: () => void;
   onShare?: () => void;
   onAddTags: () => void;
-  tagAction?: React.ReactNode;
+  pageAction?: React.ReactNode;
   /** Called after a request was sent, to end the selection. */
   onDone: () => void;
 }>;
@@ -43,7 +43,7 @@ function QuickAction({ label, disabledReason, onClick, children }: QuickActionPr
  * download and move to trash, each one click away. The ⋮ beside them holds these and the rest.
  */
 export function SelectionQuickActions(props: Props) {
-  const { disabledReason, selection, onDownload, onShare, onAddTags, tagAction, onDone } = props;
+  const { disabledReason, selection, onDownload, onShare, onAddTags, pageAction, onDone } = props;
   const { t } = useTranslation();
   const setFavoritePhotos = useSetFavoritePhotosMutation();
   const setPhotosDeleted = useMarkPhotosDeletedMutation();
@@ -72,7 +72,7 @@ export function SelectionQuickActions(props: Props) {
       <QuickAction label={t("selectionactions.download")} disabledReason={disabledReason} onClick={onDownload}>
         <IconDownload {...icon} />
       </QuickAction>
-      {tagAction ?? (
+      {pageAction ?? (
         <QuickAction
           label={t("selectionactions.deleted")}
           disabledReason={disabledReason}

@@ -530,16 +530,21 @@ land over an answer.
 | `Click(n)` | `add` and `remove` in `lightbox/useLiveTags.ts`: ignored while a change for the same name is in flight; the photo id goes into the mutation's variables |
 | `Step(p)` | the viewer's next photo; `TagsSection` is keyed by the photo |
 | `Arrive(c, ok)` | `sendChange` in `usePhotoTagChangeMutation` (`useTagPhotosMutations.ts`): add creates an unknown tag first, remove treats 404 as done |
-| `Settle(c)` | its `onSuccess`: `cancelQueries` of the photo's tags, then `setQueryData` adds or drops the one tag in the list as it is then; a refusal only ends the pending pill |
-| `Fetch(p)`, `Land(p)` | `useFetchPhotoTagsQuery` |
+| `Settle(c)` | its `onSuccess` (`writePhotoTags`): `cancelQueries` of the photo's tags, `setQueryData` adds or drops the one tag in the list as it is then, and the photo's tags are invalidated so they are fetched again (`Refetch`); a refusal only ends the pending pill |
+| `Fetch(p)`, `Land(p)` | `useFetchPhotoTagsQuery`; a photo whose tags are not loaded yet starts with its first fetch in flight |
+| `Elsewhere(p, n)` | another tab or a scan changes the photo's tags; the viewer fetches them again |
 
-| Config | Write | Cancel | Target | Kind | Expected |
-|---|---|---|---|---|---|
-| TagLive | "change" | TRUE | "clicked" | current code | ok |
-| TagLiveWholeList | "list" | TRUE | "clicked" | mutation | ShowsTheServer |
-| TagLiveEarly | "early" | TRUE | "clicked" | mutation | ShowsTheServer |
-| TagLiveNoCancel | "change" | FALSE | "clicked" | mutation | ShowsTheServer |
-| TagLiveShownPhoto | "change" | TRUE | "shown" | mutation | OnlyWhereMeant |
+| Config | Write | Cancel | Target | Refetch | Kind | Expected |
+|---|---|---|---|---|---|---|
+| TagLive | "change" | TRUE | "clicked" | TRUE | current code | ok |
+| TagLiveWholeList | "list" | TRUE | "clicked" | FALSE | mutation | ShowsTheServer |
+| TagLiveEarly | "early" | TRUE | "clicked" | TRUE | mutation | ShowsTheServer |
+| TagLiveNoCancel | "change" | FALSE | "clicked" | FALSE | mutation | ShowsTheServer |
+| TagLiveShownPhoto | "change" | TRUE | "shown" | TRUE | mutation | OnlyWhereMeant |
+| TagLiveNoRefetch | "change" | TRUE | "clicked" | FALSE | mutation | ShowsTheServer |
+
+TagLiveNoRefetch is the change answering while the photo's first load is in flight: `cancelQueries` stops it, the
+answer is written into an empty list, and without the fetch afterwards the section stays empty.
 
 Not covered: a tag renamed or deleted elsewhere while a change for it is in flight, and the one-photo order of an add of
 a new name (create, then add) beyond its outcome.
@@ -552,18 +557,22 @@ taken off and leaves alone what changed elsewhere meanwhile (`UndoPutsBack`).
 
 | Action | Code |
 |---|---|
-| `Remove(s)` | `tags/useRemoveFromTag.ts` and `useRemoveFromTagMutation`: `POST /api/tags/<id>/remove/` with `include_descendants`; the answer's `removed` lists the links taken off |
+| `Remove(s)` | `tags/useRemoveFromTag.tsx` and `useRemoveFromTagMutation`: `POST /api/tags/<id>/remove/` with `include_descendants`; the answer's `removed` lists the links taken off |
 | `Elsewhere(l)` | another tab, the phone or a scan |
-| `Undo` | the toast's Undo: `putBack`, one `POST /api/tags/<tag>/add/` per entry of `removed`; Select all has no Undo |
+| `Delete` | another tab deletes the tag inside, with its links |
+| `StartUndo`, `PutBackOne(ok)`, `FinishUndo` | the toast's Undo, `usePutBackMutation`: `putBack` sends one `POST /api/tags/<tag>/add/` per tag of `removed` in turn; a 404 counts as done, a failure is kept and the next tag still goes; at the end `undoIncomplete` names the tags that failed; Select all has no Undo |
 
-| Config | Inside | PutBack | Kind | Expected |
-|---|---|---|---|---|
-| TagRemoveUndo | TRUE | "answer" | current code | ok |
-| TagRemoveUndoTopOnly | FALSE | "answer" | mutation | GoneFromThePage |
-| TagRemoveUndoPicked | TRUE | "picked" | mutation | UndoPutsBack |
+| Config | Inside | PutBack | OnFailure | Told | Kind | Expected |
+|---|---|---|---|---|---|---|
+| TagRemoveUndo | TRUE | "answer" | "continue" | TRUE | current code | ok |
+| TagRemoveUndoTopOnly | FALSE | "answer" | "continue" | TRUE | mutation | GoneFromThePage |
+| TagRemoveUndoPicked | TRUE | "picked" | "continue" | TRUE | mutation | UndoPutsBack |
+| TagRemoveUndoStops | TRUE | "answer" | "stop" | TRUE | mutation | UndoPutsBack |
+| TagRemoveUndoSilent | TRUE | "answer" | "continue" | FALSE | mutation | UndoPutsBack |
 
-Not covered: an Undo of which one request fails (the other tags get their photos back), and Select all, whose photos
-the server picks from the page's filter.
+`UndoPutsBack` holds for the links of every tag the user was not told about.
+
+Not covered: Select all, whose photos the server picks from the page's filter.
 
 ## SearchDraft
 
