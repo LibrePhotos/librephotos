@@ -48,6 +48,8 @@ If you already have someone with that name, LibrePhotos shows both faces and ask
 
 Your own suggestions go first: a face that looks enough like a person you named yourself is suggested as that person. To get no more names from someone, open **Sharing** and click **Stop** next to **Names from Anna**.
 
+<Since version="1.10.0" /> The [phone app](./mobile/librephotos-mobile.md#people-and-faces) shows the same cards first under **Suggested**.
+
 ## Browse people {#browse-people}
 
 <Since version="1.4.0" />

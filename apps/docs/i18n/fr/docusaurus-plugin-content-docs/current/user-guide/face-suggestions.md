@@ -48,6 +48,8 @@ Si vous avez déjà quelqu’un de ce nom, LibrePhotos montre les deux visages e
 
 Vos propres suggestions passent en premier : un visage qui ressemble assez à une personne que vous avez nommée est suggéré comme cette personne. Pour ne plus recevoir de noms de quelqu’un, ouvrez **Partage** et cliquez sur **Arrêter** à côté de **Noms d’Anna**.
 
+<Since version="1.10.0" /> L’[application mobile](./mobile/librephotos-mobile.md#people-and-faces) affiche les mêmes cartes en premier sous **Suggérés**.
+
 ## Parcourir les personnes {#browse-people}
 
 <Since version="1.4.0" />

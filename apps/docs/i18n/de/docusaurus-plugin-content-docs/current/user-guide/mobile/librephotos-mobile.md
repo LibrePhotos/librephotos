@@ -420,6 +420,17 @@ stattdessen wischen:
 Gesichts geändert hat: **Bestätigen**, **Nicht** *Name*, **Zu Unbekannt verschieben** oder
 einen neuen Namen.
 
+<Since version="1.10.0" /> Wenn ein anderer Benutzer [seine Namen mit dir
+teilt](../sharing.md#sharing-names), beginnt **Vorgeschlagen** mit einem Eintrag
+für jeden seiner Namen, der zu deinen Gesichtern passt, etwa **Gerda? · 6**.
+Seine Karte sagt, um wie viele deiner Gesichter es geht und von wem der Name
+kommt. **Ja** benennt die gezeigten Gesichter, **Nein** sagt, dass sie nicht
+Gerda sind, und ein Tippen auf den Namen lässt dich einen anderen geben. Das ✓
+und ✗ unter einem Gesicht oder eine Auswahl antworten für einzelne Gesichter.
+Hast du schon jemanden namens Gerda, fragt die App zuerst: **Dieselbe Person**
+oder **Jemand anderes**. Eine Leiste unten sagt, was geschehen ist, und ihr
+**Rückgängig** nimmt es zurück.
+
 Im Fotobetrachter kann der Abschnitt **Personen** des Infoblatts ein Gesicht
 auch einer anderen Person geben (**Person ändern**) oder vom Foto nehmen
 (**Gesicht entfernen**). Beides braucht eine Verbindung.
@@ -935,6 +946,13 @@ von Personen, Kamerainformationen, Beschriftungen, Originaldateien). Tippe auf
 eine Person, um das zu ändern oder **Teilen beenden** zu wählen. Darunter stehen
 die Bibliotheken, die andere mit dir teilen: Tippe auf eine, um sie
 anzusehen, oder auf das Verlassen-Symbol, um sie zu verlassen.
+
+<Since version="1.10.0" /> **Namen** [teilt die Namen, die du Gesichtern
+gegeben hast](../sharing.md#sharing-names): **Namen teilen**, einen Benutzer
+wählen, dann **Alle** oder einige deiner Personengruppen. Nur Namen gehen mit,
+keine Fotos. Tippe auf eine Person, um das zu ändern oder **Nicht mehr teilen**
+zu wählen. Teilt jemand seine Namen mit dir, zeigt **Mit mir geteilt** ebenfalls
+**Namen**, wo **Beenden** es beendet.
 
 <Since version="1.9.0" /> **Von mir geteilt** zeigt jedes Album mit Titelbild, Anzahl der Fotos und den
 Personen, mit denen es geteilt ist. **Öffentliche Links** zeigt, wie viele Links du hast, und **Bibliothek teilen**, mit wie vielen Personen du deine Bibliothek teilst.
