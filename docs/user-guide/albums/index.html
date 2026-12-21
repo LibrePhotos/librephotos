@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de","fr"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.6662916b.css">
-<script src="/assets/js/runtime~main.1278aad0.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.638a1757.js" defer="defer"></script>
 <script src="/assets/js/main.a8a07329.js" defer="defer"></script>
 </head>
 <body>
@@ -252,9 +252,9 @@
 <ol>
 <li class="">Navigate to the User Album</li>
 <li class="">Select the photos you want to remove</li>
-<li class="">Click the <strong>three-dot menu</strong> (⋮)</li>
-<li class="">Under <strong>Album actions</strong>, click <strong>&quot;Remove photos&quot;</strong></li>
+<li class=""><span class="since_Hom5" data-since="1.10.0" data-released="false">Not released yet (comes after 1.9.0)</span> Click <strong>Remove from album</strong> in the selection bar, or open the <strong>three-dot menu</strong> (⋮) and click <strong>Remove from album</strong> under <strong>Album actions</strong></li>
 </ol>
+<p><span class="since_Hom5" data-since="1.10.0" data-released="false">Not released yet (comes after 1.9.0)</span> The message that follows has an <strong>Undo</strong> button that puts the photos back.</p>
 <div class="theme-admonition theme-admonition-caution admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><svg viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8.893 1.5c-.183-.31-.52-.5-.887-.5s-.703.19-.886.5L.138 13.499a.98.98 0 0 0 0 1.001c.193.31.53.501.886.501h13.964c.367 0 .704-.19.877-.5a1.03 1.03 0 0 0 .01-1.002L8.893 1.5zm.133 11.497H6.987v-2.003h2.039v2.003zm0-3.004H6.987V5.987h2.039v4.006z"></path></svg></span>Caution</div><div class="admonitionContent_BuS1"><p>This only removes the photos from the album. The original photos remain in your library.</p></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="locking-user-albums-since-130">Locking user albums<a href="#locking-user-albums-since-130" class="hash-link" aria-label="Direct link to Locking user albums" title="Direct link to Locking user albums" translate="no">​</a></h2>
 <a class="since_Hom5" data-since="1.3.0" data-released="true" href="/blog/1-3-0">New in 1.3.0</a>
@@ -263,6 +263,10 @@
 <p>The API enforces the album membership lock. This does not protect the underlying photos from changes made elsewhere in your library or prevent deleting the album itself.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="earlier-versions">Earlier versions<a href="#earlier-versions" class="hash-link" aria-label="Direct link to Earlier versions" title="Direct link to Earlier versions" translate="no">​</a></h2>
 <p>How older releases differed, newest first.</p>
+<p><strong>Up to 1.9.0</strong></p>
+<ul>
+<li class=""><a href="#removing-photos-from-albums" class="">Removing Photos from Albums</a>: The action was only in the <strong>⋮</strong> menu, named <strong>Remove photos</strong>, and could not be undone.</li>
+</ul>
 <p><strong>Up to 1.7.0</strong></p>
 <ul>
 <li class=""><a href="#birth-date-and-age" class="">Birth date and age</a>: Ages showed on the person&#x27;s page only.</li>

@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"fr",defaultLocale:"en",locales:["en","de","fr"],baseUrl:"/fr/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/fr/assets/css/styles.48f3cdfb.css">
-<script src="/fr/assets/js/runtime~main.6f0c7a2f.js" defer="defer"></script>
+<script src="/fr/assets/js/runtime~main.7b28b7c3.js" defer="defer"></script>
 <script src="/fr/assets/js/main.c87c29de.js" defer="defer"></script>
 </head>
 <body>
@@ -252,9 +252,9 @@
 <ol>
 <li class="">Allez à l’album d’utilisateur</li>
 <li class="">Sélectionnez les photos que vous voulez retirer</li>
-<li class="">Cliquez sur le <strong>menu à trois points</strong> (⋮)</li>
-<li class="">Sous <strong>Actions sur l’album</strong>, cliquez sur <strong>« Retirer les photos »</strong></li>
+<li class=""><span class="since_Hom5" data-since="1.10.0" data-released="false">Pas encore publié (arrive après 1.9.0)</span> Cliquez sur <strong>Remove from album</strong> dans la barre de sélection, ou ouvrez le <strong>menu à trois points</strong> (⋮) et cliquez sur <strong>Remove from album</strong> sous <strong>Actions sur l’album</strong></li>
 </ol>
+<p><span class="since_Hom5" data-since="1.10.0" data-released="false">Pas encore publié (arrive après 1.9.0)</span> Le message qui suit a un bouton <strong>Annuler</strong> qui remet les photos.</p>
 <div class="theme-admonition theme-admonition-caution admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><svg viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8.893 1.5c-.183-.31-.52-.5-.887-.5s-.703.19-.886.5L.138 13.499a.98.98 0 0 0 0 1.001c.193.31.53.501.886.501h13.964c.367 0 .704-.19.877-.5a1.03 1.03 0 0 0 .01-1.002L8.893 1.5zm.133 11.497H6.987v-2.003h2.039v2.003zm0-3.004H6.987V5.987h2.039v4.006z"></path></svg></span>attention</div><div class="admonitionContent_BuS1"><p>Cela ne retire les photos que de l’album. Les photos originales restent dans votre bibliothèque.</p></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="locking-user-albums-since-130">Verrouiller des albums d’utilisateur<a href="#locking-user-albums-since-130" class="hash-link" aria-label="Lien direct vers Verrouiller des albums d’utilisateur" title="Lien direct vers Verrouiller des albums d’utilisateur" translate="no">​</a></h2>
 <a class="since_Hom5" data-since="1.3.0" data-released="true" href="/fr/blog/1-3-0">Nouveau dans 1.3.0</a>
@@ -263,6 +263,10 @@
 <p>L’API applique le verrou d’appartenance à l’album. Cela ne protège pas les photos sous-jacentes des modifications faites ailleurs dans votre bibliothèque et n’empêche pas de supprimer l’album lui-même.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="earlier-versions">Versions précédentes<a href="#earlier-versions" class="hash-link" aria-label="Lien direct vers Versions précédentes" title="Lien direct vers Versions précédentes" translate="no">​</a></h2>
 <p>En quoi les anciennes versions différaient, de la plus récente à la plus ancienne.</p>
+<p><strong>Jusqu’à la 1.9.0</strong></p>
+<ul>
+<li class=""><a href="#removing-photos-from-albums" class="">Retirer des photos d’albums</a> : l’action n’était que dans le menu <strong>⋮</strong>, sous le nom <strong>« Retirer les photos »</strong>, et ne pouvait pas être annulée.</li>
+</ul>
 <p><strong>Jusqu’à la 1.7.0</strong></p>
 <ul>
 <li class=""><a href="#birth-date-and-age" class="">Date de naissance et âge</a> : les âges ne s’affichaient que sur la page de la personne.</li>
