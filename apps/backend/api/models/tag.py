@@ -1,7 +1,8 @@
 from collections.abc import Collection, Iterable, Sequence
+from contextlib import suppress
 from typing import Any
 
-from django.db import models, transaction
+from django.db import IntegrityError, models, transaction
 from django.db.models import Count, IntegerField, OuterRef, QuerySet, Subquery
 from django.db.models.functions import Coalesce
 from django.db.models.signals import m2m_changed
@@ -190,15 +191,21 @@ def nest_tags_from_paths(
     for path in paths:
         names = [name[:NAME_MAX_LENGTH] for name in path]
         if names[-1] in imported:
-            _get_tag_chain(names, photo.owner)
+            with suppress(IntegrityError):
+                _create_missing_tail(names, photo.owner)
 
 
-def _get_tag_chain(names: Sequence[str], owner: User) -> None:
-    parent: Tag | None = None
-    for name in names:
-        parent = Tag.objects.get_or_create(
-            name=name, owner=owner, defaults={"parent": parent}
-        )[0]
+def _create_missing_tail(names: Sequence[str], owner: User) -> None:
+    existing = dict(
+        Tag.objects.filter(owner=owner, name__in=names).values_list("name", "pk")
+    )
+    found = [index for index, name in enumerate(names) if name in existing]
+    start = found[-1] if found else -1
+    parent_id = existing[names[start]] if found else None
+    for name in names[start + 1 :]:
+        parent_id = Tag.objects.get_or_create(
+            name=name, owner=owner, defaults={"parent_id": parent_id}
+        )[0].pk
 
 
 def sync_tags_from_keywords(

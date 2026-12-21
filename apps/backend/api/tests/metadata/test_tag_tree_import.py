@@ -1,5 +1,6 @@
 from unittest.mock import patch
 
+from django.db import IntegrityError
 from django.test import TestCase
 
 from api.metadata.photo_reader import EXIF_VALUE_NAMES, extract_exif_data
@@ -35,6 +36,30 @@ class HierarchicalKeywordImportTest(TestCase):
             sorted(self.photo.tags.values_list("name", flat=True)),
         )
 
+    def test_an_existing_leaf_creates_nothing(self) -> None:
+        create_test_tag(name="Rome", owner=self.user)
+
+        self._scan(hierarchical_subject="Travel|Italy|Rome")
+
+        self.assertEqual({"Rome": None}, self._tree())
+
+    def test_only_the_names_after_the_last_existing_one_are_created(self) -> None:
+        travel = create_test_tag(name="Travel", owner=self.user)
+        create_test_tag(name="Italy", owner=self.user, parent=travel)
+
+        self._scan(hierarchical_subject=["Travel|Italy|Milan", "Travel|France|Paris"])
+
+        self.assertEqual(
+            {
+                "Travel": None,
+                "Italy": "Travel",
+                "Milan": "Italy",
+                "France": "Travel",
+                "Paris": "France",
+            },
+            self._tree(),
+        )
+
     def test_an_existing_tag_is_not_moved(self) -> None:
         create_test_tag(name="Italy", owner=self.user)
         create_test_tag(name="Places", owner=self.user)
@@ -42,8 +67,20 @@ class HierarchicalKeywordImportTest(TestCase):
         self._scan(hierarchical_subject="Travel|Italy|Rome")
 
         self.assertEqual(
-            {"Places": None, "Italy": None, "Travel": None, "Rome": "Italy"},
+            {"Places": None, "Italy": None, "Rome": "Italy"},
             self._tree(),
+        )
+
+    def test_a_failed_chain_still_links_the_keyword(self) -> None:
+        with patch(
+            "api.models.tag._create_missing_tail",
+            side_effect=IntegrityError("parent gone"),
+        ):
+            self._scan(hierarchical_subject="Travel|Italy")
+
+        self.assertEqual({"Italy": None}, self._tree())
+        self.assertEqual(
+            ["Italy"], list(self.photo.tags.values_list("name", flat=True))
         )
 
     def test_a_flat_keyword_is_never_split(self) -> None:
