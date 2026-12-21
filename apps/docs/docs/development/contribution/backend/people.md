@@ -8,11 +8,13 @@ sidebar_position: 14
 
 ## The constraint
 
-`unique_person_name_per_owner_and_kind` on `Person` (`cluster_owner`, `kind`, `name`), for people with an owner. It is per user: two users may each have an "Anna". It is per kind: a named person and a cluster person may share a name, as the clustering's "Unknown NNN" never collides with a person someone named so. A person without an owner (a legacy row) is not covered.
+`unique_person_name_per_owner_and_kind` on `Person` (`cluster_owner`, `kind`, `Lower(Trim("name"))` <Since version="1.10.0" />), for people with an owner. It is per user: two users may each have an "Anna". It is per kind: a named person and a cluster person may share a name, as the clustering's "Unknown NNN" never collides with a person someone named so. A person without an owner (a legacy row) is not covered.
 
-Two callers that miss the lookup at once both insert; the second insert fails on the constraint and its `get_or_create` finds the first one's person. On PostgreSQL the second insert waits for the first one's transaction and fails once it commits; on SQLite the inserts run one after the other under `BEGIN IMMEDIATE`. Either way there is one person, and no later lookup raises `MultipleObjectsReturned`.
+<Since version="1.10.0" /> Names are normalised the same way everywhere by `clean_person_name` (NFC and trimmed) and `normalize_person_name` (also casefolded) in `apps/backend/api/models/person.py`, across `get_or_create_person`, face labels (`SetFacePersonLabel`), drawn faces (`AddFaceView`), XMP face regions (whitespace-only names are skipped), cluster label checks (`is_cluster_label`), renames (`FreePersonName`, `PersonSerializer.update`) and shared name lookups/exclusions. `matching_person_ids` queries the `Lower(Trim("name"))` index first and falls back to comparing the scoped queryset in Python when it misses, so SQLite non-ASCII folding, `ß`/`ss` and NFD/NFC forms match identically on PostgreSQL and SQLite.
 
-`PATCH /api/persons/<id>/` with a `newPersonName` that another of the owner's people of the same kind has answers `400` with the code `unique` on `newPersonName`, as a taken group name does. The field validator (`FreePersonName`) checks first; a rename racing a create hits the constraint, which answers the same `400` and code, without the field. The rename saves only the changed columns (`save(update_fields=...)`).
+Two callers that miss the lookup at once both insert; the second insert fails on the constraint and `get_or_create_person` looks up the first one's person again inside a savepoint. On PostgreSQL the second insert waits for the first one's transaction and fails once it commits; on SQLite the inserts run one after the other under `BEGIN IMMEDIATE`. Either way there is one person, and no later lookup raises `MultipleObjectsReturned`.
+
+`PATCH /api/persons/<id>/` with a `newPersonName` that another of the owner's people of the same kind has (in any letter case, spacing or Unicode form) answers `400` with the code `unique` on `newPersonName`, as a taken group name does. The field validator (`FreePersonName`) checks first; a rename racing a create hits the constraint, which answers the same `400` and code, without the field. The rename saves only the changed columns (`save(update_fields=...)`).
 
 ## Migration 0265
 
@@ -25,6 +27,10 @@ Two callers that miss the lookup at once both insert; the second insert fails on
 The others' shares and share decisions go with them, as in **Merge into**: moving them would show the users they were shared with the kept person's photos, places and people, which its owner never shared with them. A share set only on one of the others has to be made again on the kept person.
 
 Its face count is recomputed, and each merged person gets a tombstone (`DeletionLog`) for the sync clients. The tests are in `apps/backend/api/tests/migrations/test_migration_0265_unique_person_name.py` and `apps/backend/api/tests/faces/test_person_unique_name.py`.
+
+## Migration 0297
+
+<Since version="1.10.0" /> `0297_normalize_person_name` drops the exact constraint from `0265`, merges any existing case, whitespace, NFC or Unicode casefold duplicates per owner and kind using the same rules (cleaning the kept person's name when it has surrounding whitespace or uncomposed Unicode), and adds the functional unique index on `("cluster_owner", "kind", Lower(Trim("name")))` under the same name `unique_person_name_per_owner_and_kind`. Its tests are in `apps/backend/api/tests/migrations/test_migration_0297_normalize_person_name.py`.
 
 ## Lock order
 
