@@ -14,6 +14,7 @@ from rest_framework.test import APIClient, APIRequestFactory
 from api.faces.labels import recreate_search_captions
 from api.models import PhotoSearch
 from api.models.photo_search import fold, place_label
+from api.models.tag_tree import TagTree
 from api.search.filters import SemanticSearchFilter, build_folded_search_q
 from api.tests.utils import (
     create_test_face,
@@ -102,13 +103,15 @@ class SearchFoldedColumnTest(TestCase):
 
 class BuildFoldedSearchQTest(TestCase):
     def test_without_a_matching_tag_only_the_column_is_searched(self):
-        query = build_folded_search_q("zurich", {1: "cafe"})
+        query = build_folded_search_q("zurich", {1: "cafe"}, TagTree([(1, None)]))
         self.assertEqual(
             query.children, [("search_instance__search_folded__icontains", "zurich")]
         )
 
     def test_a_matching_tag_adds_its_photos(self):
-        query = build_folded_search_q("cafe", {1: "cafe", 2: "zurich"})
+        query = build_folded_search_q(
+            "cafe", {1: "cafe", 2: "zurich"}, TagTree([(1, None), (2, None)])
+        )
         self.assertEqual(query.connector, "OR")
         self.assertEqual(len(query.children), 2)
 
@@ -187,6 +190,24 @@ class AccentInsensitiveSearchTest(TestCase):
 
         self.assertNotIn(theirs.image_hash, hashes)
         self.assertNotIn(mine.image_hash, hashes)
+
+    def test_a_tag_finds_the_photos_of_the_tags_inside_it_once(self):
+        italy = create_test_tag(owner=self.user, name="Italy")
+        rome = create_test_tag(owner=self.user, name="Rome", parent=italy)
+        forum = create_test_tag(owner=self.user, name="Forum", parent=rome)
+        in_italy, in_rome, in_forum = self._photo(), self._photo(), self._photo()
+        italy.photos.add(in_italy, in_forum)
+        rome.photos.add(in_rome)
+        forum.photos.add(in_forum)
+        self._photo()
+
+        self.assertEqual(
+            self._search_hashes("italy"),
+            {in_italy.image_hash, in_rome.image_hash, in_forum.image_hash},
+        )
+        self.assertEqual(
+            self._search_hashes("rome"), {in_rome.image_hash, in_forum.image_hash}
+        )
 
     def test_a_photo_matching_twice_is_listed_once(self):
         photo = self._photo(search_location="Zürich")

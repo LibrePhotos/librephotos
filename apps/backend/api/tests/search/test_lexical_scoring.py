@@ -8,6 +8,7 @@ from api.tests.utils import (
     create_test_person,
     create_test_photo,
     create_test_photo_ocr,
+    create_test_tag,
     create_test_user,
 )
 
@@ -36,7 +37,7 @@ class LexicalMatchesTest(TestCase):
         create_test_face(photo=self.named, person=person)
 
     def _ranked(self, groups):
-        matches = lexical_matches(Photo.objects.owned_by(self.user), groups)
+        matches = lexical_matches(Photo.objects.owned_by(self.user), self.user, groups)
         return list(
             matches.order_by("-lexical_score", "pk").values_list("pk", "lexical_score")
         )
@@ -66,3 +67,16 @@ class LexicalMatchesTest(TestCase):
     def test_alternatives_of_a_translated_word(self):
         ranked = dict(self._ranked([("strand", "beach")]))
         self.assertEqual(ranked[self.tagged.pk], FIELD_WEIGHTS["things"])
+
+    def test_a_tag_finds_the_photos_of_the_tags_inside_it(self):
+        italy = create_test_tag(owner=self.user, name="Italy")
+        rome = create_test_tag(owner=self.user, name="Rome", parent=italy)
+        inside = create_test_photo(owner=self.user, search_captions="img_5.jpg")
+        rome.photos.add(inside)
+        other = create_test_user()
+        theirs = create_test_tag(owner=other, name="Italy")
+        create_test_tag(owner=other, name="Rome", parent=theirs)
+
+        ranked = dict(self._ranked([("italy",)]))
+
+        self.assertEqual({inside.pk: FIELD_WEIGHTS["things"]}, ranked)

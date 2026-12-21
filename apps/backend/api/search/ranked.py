@@ -182,7 +182,7 @@ def _lexical(
     search: RankedSearch, filtered: QuerySet[Photo], parsed: ParsedQuery
 ) -> list[UUID]:
     own_words = list(
-        lexical_matches(filtered, parsed.terms, parsed.phrases)
+        lexical_matches(filtered, search.user, parsed.terms, parsed.phrases)
         .order_by(
             F("lexical_score").desc(),
             F("exif_timestamp").desc(nulls_last=True),
