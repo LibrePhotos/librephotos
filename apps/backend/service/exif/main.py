@@ -3,7 +3,11 @@ from collections import Counter
 from typing import Any
 
 from api.metadata.exiftool_client import ExifTool, without_paths
-from api.metadata.tags import SIDECAR_EQUIVALENTS, describes_the_file
+from api.metadata.tags import (
+    MEDIA_FILE_ONLY_GROUPS,
+    SIDECAR_EQUIVALENTS,
+    describes_the_file,
+)
 from api.mime import METADATA_EXTENSIONS, extension
 from service._common import (
     MalformedRequest,
@@ -22,6 +26,7 @@ from service.exif.geolocate import (
     parse_points,
     time_zone_at,
 )
+from service.exif.jpeg_xl import readable_media_files, unpacked_jpeg_xl
 from service.exif.tag_validation import is_safe_media_path, is_safe_tag_name
 
 # Grouped keys and numbers (-G -n) for /get-tags and /geolocate; -struct alone
@@ -200,6 +205,13 @@ def _file_values(
     return values
 
 
+def _media_file_values(et: ExifTool, tags: list[str], file: str) -> list[object]:
+    answers = et.get_tags_batch(tags, [file])
+    if len(answers) != 1:
+        return [et.get_tag(tag, file) for tag in tags]
+    return _file_values(et, tags, file, answers[0], tags)
+
+
 def values_with_origins(
     et: ExifTool, tags: list[str], files_by_reverse_priority: list[str]
 ) -> ValuesWithOrigins:
@@ -213,18 +225,44 @@ def values_with_origins(
     sidecar's answer to them is used.
     """
     requested = _with_equivalents(tags)
-    per_file = et.get_tags_batch(requested, files_by_reverse_priority)
-    if len(per_file) != len(files_by_reverse_priority):
-        # ExifTool leaves out a file it cannot read, so the answers no longer
-        # line up with the files; ask per tag and per file as before.
-        found = [value_with_origin(et, tag, files_by_reverse_priority) for tag in tags]
-        return [value for value, _ in found], [origin for _, origin in found]
-    values: list[object] = [None] * len(tags)
-    origins: list[int | None] = [None] * len(tags)
-    for origin, (file, data) in enumerate(zip(files_by_reverse_priority, per_file)):
-        for index, value in enumerate(_file_values(et, tags, file, data, requested)):
-            if value is not None:
-                values[index], origins[index] = value, origin
+    with readable_media_files(files_by_reverse_priority) as readable_files:
+        file_property_indexes = [
+            index
+            for index, tag in enumerate(tags)
+            if _split_tag(tag)[0] in MEDIA_FILE_ONLY_GROUPS
+        ]
+        file_properties: dict[int, object] = {}
+        if (
+            files_by_reverse_priority
+            and file_property_indexes
+            and readable_files[0] != files_by_reverse_priority[0]
+        ):
+            property_tags = [tags[index] for index in file_property_indexes]
+            property_values = _media_file_values(
+                et, property_tags, files_by_reverse_priority[0]
+            )
+            file_properties = dict(zip(file_property_indexes, property_values))
+        per_file = et.get_tags_batch(requested, readable_files)
+        if len(per_file) != len(readable_files):
+            found = []
+            for index, tag in enumerate(tags):
+                if index in file_properties:
+                    value = file_properties[index]
+                    found.append((value, 0 if value is not None else None))
+                else:
+                    found.append(value_with_origin(et, tag, readable_files))
+            return [value for value, _ in found], [origin for _, origin in found]
+        values: list[object] = [None] * len(tags)
+        origins: list[int | None] = [None] * len(tags)
+        for origin, (file, data) in enumerate(zip(readable_files, per_file)):
+            for index, value in enumerate(
+                _file_values(et, tags, file, data, requested)
+            ):
+                corrected_value = (
+                    file_properties.get(index, value) if origin == 0 else value
+                )
+                if corrected_value is not None:
+                    values[index], origins[index] = corrected_value, origin
     return values, origins
 
 
@@ -318,7 +356,8 @@ def all_tags() -> ResponseReturnValue:
     if not os.path.isfile(path):
         return {"error": "file not found"}, 404
     try:
-        groups = read_all_tags(running_exiftool(struct=True), path)
+        with unpacked_jpeg_xl(path) as readable_path:
+            groups = read_all_tags(running_exiftool(struct=True), readable_path)
     except FileNotReadableError as exc:
         return {"error": str(exc)}, 404
     except Exception as exc:
