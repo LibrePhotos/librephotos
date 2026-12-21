@@ -11,12 +11,12 @@ Tags tippst du selbst: einen Ortsnamen, ein Projekt, „zum Drucken“, was du e
 
 1. Wähle die Fotos und Videos aus, die du taggen willst.
 2. Drücke **`t`**, klicke auf das Tag-Symbol (**Tags hinzufügen**) in der Auswahlleiste, oder öffne das Menü **+** (**Zu Album oder Tags hinzufügen**) und klicke auf **Tags**.
-3. Tippe die Tags ein und trenne mehrere mit einem Komma. Während du tippst, werden die Vorschläge enger. Tags, die *mit* deiner Eingabe beginnen, stehen zuerst. Meist reichen ein oder zwei Buchstaben. Alles Neue wird für dich angelegt.
+3. Tippe die Tags ein und trenne mehrere mit einem Komma. Während du tippst, werden die Vorschläge enger. Tags, die *mit* deiner Eingabe beginnen, stehen zuerst. Meist reichen ein oder zwei Buchstaben. <Since version="1.10.0" /> Ein Vorschlag passt auf seinen ganzen Pfad, `ital` findet also `Travel › Italy`. Enter oder ein Komma nimmt den hervorgehobenen Vorschlag. Ein neuer Tag kommt aus der Zeile **Create “…”**, die hervorgehoben ist, wenn kein Tag passt.
 4. Klicke auf **Tags hinzufügen** (oder drücke Enter in einem leeren Feld).
 
 Jeder Tag im Feld wird jedem Foto der Auswahl zugewiesen. Taggen fügt nur hinzu. Es entfernt nie einen Tag, den ein Foto schon hat.
 
-<Since version="1.10.0" /> Das Tag-Symbol steht in der Auswahlleiste jeder Fotoliste. Auf einem Handy ist es im Menü **⋮**.
+<Since version="1.10.0" /> Das Tag-Symbol steht in der Auswahlleiste jeder Fotoliste. Auf einem Handy öffnest du **+** und klickst auf **Tags**.
 
 **Alle auswählen** funktioniert auch: Ist die ganze Ansicht ausgewählt, werden die Tags allem zugewiesen, was die aktuelle Ansicht enthält, egal mit welchen Filtern (einschließlich der Auswahl Fotos / Videos). Ausgenommen sind nur Fotos, bei denen du das Häkchen entfernt hast. Das ist eine einzige Anfrage für die ganze Bibliothek und nicht eine pro Foto. Deshalb bleibt es auch bei einer großen Bibliothek schnell.
 
@@ -30,26 +30,30 @@ Jeder Tag im Feld wird jedem Foto der Auswahl zugewiesen. Taggen fügt nur hinzu
 
 ## Fotos aus einem Tag entfernen {#removing-photos-from-a-tag}
 
-<Since version="1.10.0" /> Wähle auf der Seite eines Tags die Fotos aus und klicke in der Auswahlleiste auf **Aus Tag entfernen** (auf einem Handy steht es im Menü **⋮** unter **Tag-Aktionen**). Die Fotos verlassen diesen Tag und die Tags darin. In deiner Bibliothek bleiben sie. **In den Papierkorb** steht weiter im Menü **⋮**.
+<Since version="1.10.0" /> Wähle auf der Seite eines Tags die Fotos aus und klicke in der Auswahlleiste auf **Remove from tag** (auf einem Handy über sein Symbol in der Auswahlleiste oder als ersten Eintrag im Menü **⋮**). Die Fotos verlassen diesen Tag und die Tags darin. In deiner Bibliothek bleiben sie. **In den Papierkorb** steht weiter im Menü **⋮**.
 
-Eine Meldung sagt, wie viele Fotos entfernt wurden. Ihr **Rückgängig** legt sie zurück, in dieselben Tags. **Alle auswählen** funktioniert auch, hat aber kein Rückgängig.
+Eine Meldung sagt, wie viele Fotos entfernt wurden und ob auch die Tags darin Fotos verloren haben. Ihr **Rückgängig** legt sie zurück, in dieselben Tags. Ist ein Tag weg oder scheitert eine Anfrage, bekommen die anderen ihre Fotos trotzdem zurück, und eine Meldung nennt den Tag, bei dem es nicht klappte.
+
+**Alle auswählen** funktioniert auch. Es fragt vorher, mit der Zahl der Fotos und dem Namen des Tags, und sagt, wenn auch die Tags darin sie verlieren. Es hat kein Rückgängig.
 
 ## Tags in Tags {#nested-tags}
 
 <Since version="1.10.0" /> Ein Tag kann in einem anderen Tag liegen, wie `Italy` in `Travel`. Die Liste Tags auf der Seite Alben zeigt die Tags der obersten Ebene. Jede Kachel zählt die Fotos des Tags und aller Tags darin, und wie viele Tags er enthält.
 
-Die Seite eines Tags zeigt oben seinen Pfad (**Tags › Travel › Italy**; ein Klick auf einen Schritt führt dorthin), die Tags darin als Reihe von Kacheln über den Fotos, und die Fotos des Tags und aller Tags darin. Klicke in dieser Reihe auf **Neuer Tag**, um einen Tag in diesem anzulegen.
+Die Seite eines Tags zeigt oben seinen Pfad (**Tags › Travel › Italy**; ein Klick auf einen Schritt führt dorthin), die Tags darin als Reihe von Kacheln über den Fotos, und die Fotos des Tags und aller Tags darin. Klicke in dieser Reihe auf **New tag**, um einen Tag in diesem anzulegen. <Since version="1.10.0" /> **New tag** oben in der Liste Tags legt einen Tag der obersten Ebene an.
+
+<Since version="1.10.0" /> Ein Scan legt neue Tags entlang des Pfads eines hierarchischen Schlagworts ineinander: `Places|Italy|Rome` macht `Rome` zu einem Tag in `Italy` in `Places`. Ist ein Name des Pfads schon ein Tag, legt der Scan nur die Namen nach dem letzten solchen an, in ihm: Mit einem Tag `Italy` fügt er nur `Rome` hinzu, in `Italy`. Tags, die du schon hast, werden nie verschoben.
 
 Ein Tag hat höchstens einen übergeordneten Tag, und ein Tag-Name kommt in deiner ganzen Bibliothek nur einmal vor, egal wo er liegt. Wo du einen Tag wählst, etwa beim Taggen einer Auswahl, zeigt ein Tag in einem anderen seinen Pfad abgeblendet vor dem Namen.
 
 ## Tags umbenennen, verschieben, zusammenführen und löschen {#renaming-merging-and-deleting-tags}
 
-<Since version="1.10.0" /> Klicke auf der Seite eines Tags auf seinen Namen, um ihn direkt umzubenennen: Enter speichert, Escape bricht ab. Das Menü **⋮** der Seite (**Tag-Aktionen**) bietet:
+<Since version="1.10.0" /> Klicke auf der Seite eines Tags auf seinen Namen, um ihn direkt umzubenennen: Enter speichert, Escape bricht ab. Das Neue ist die ganze Bestätigung, eine Meldung erscheint nicht. Das Menü **⋮** der Seite (**Tag actions**) bietet:
 
 - **Umbenennen**: Der Tag behält seine Fotos.
-- **Verschieben nach…**: Lege den Tag in einen anderen Tag oder zurück auf die **Oberste Ebene**. Ein Tag kann nicht in sich selbst oder in einen Tag darin.
-- **Zusammenführen mit…**: Wähle einen anderen Tag. Die Fotos dieses Tags und die Tags darin wandern hinüber, und dieser Tag wird gelöscht.
-- **Tag löschen**: Entfernt den Tag und bringt dich zu seinem übergeordneten Tag. Deine Fotos bleiben unverändert, und die Tags darin rücken zu seinem übergeordneten Tag auf.
+- **Move to…**: Lege den Tag in einen anderen Tag oder zurück auf die **Top level**. Ein Tag kann nicht in sich selbst oder in einen Tag darin.
+- **Merge into…**: Wähle einen anderen Tag. Die Fotos dieses Tags und die Tags darin wandern hinüber, und dieser Tag wird gelöscht.
+- **Delete tag**: Fragt vorher, entfernt dann den Tag und bringt dich zu seinem übergeordneten Tag. Deine Fotos bleiben unverändert, und die Tags darin rücken zu seinem übergeordneten Tag auf.
 
 Das Dreipunkt-Menü einer Kachel in der Liste Tags (Seite Alben, Kachel **Tags** unter **Sammlungen**) bietet dasselbe.
 
@@ -92,6 +96,7 @@ Was in älteren Versionen anders war, die neueste zuerst.
 
 **Bis 1.9.0**
 
+- [Eine Auswahl taggen](#tagging-a-selection): Enter fügte deine Eingabe als neuen Tag hinzu, auch wenn sie der Anfang eines vorhandenen Tags war.
 - [Ein einzelnes Foto taggen](#tagging-one-photo): Der Stift öffnete einen Editor, und der Haken speicherte, was im Feld stehen blieb.
 - [Fotos aus einem Tag entfernen](#removing-photos-from-a-tag): Die Seite eines Tags hatte kein Aus Tag entfernen. Die Auswahlleiste bot an seiner Stelle **In den Papierkorb**.
 - [Tags in Tags](#nested-tags): Jeder Tag lag auf der obersten Ebene.

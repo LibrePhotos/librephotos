@@ -11,12 +11,12 @@ Anywhere you can select photos — the timeline, a search result, a person, plac
 
 1. Select the photos and videos you want to tag.
 2. Press **`t`**, click the tag icon (**Add tags**) in the selection bar, or open the **+** menu (**Add to album or tags**) and click **Tags**.
-3. Type the tags, separating several with a comma. Suggestions narrow as you type — tags that *begin* with what you typed come first, so a letter or two is usually enough — and anything new is created for you.
+3. Type the tags, separating several with a comma. Suggestions narrow as you type — tags that *begin* with what you typed come first, so a letter or two is usually enough. <Since version="1.10.0" /> A suggestion matches its whole path, so `ital` finds `Travel › Italy`. Enter or a comma takes the highlighted suggestion; a new tag comes from the **Create “…”** row, which is highlighted when no tag matches.
 4. Click **Add tags** (or press Enter on an empty box).
 
 Every tag in the box is applied to every photo in the selection. Tagging is additive — it never removes a tag a photo already has.
 
-<Since version="1.10.0" /> The tag icon sits in the selection bar of every photo list. On a phone it is in the **⋮** menu.
+<Since version="1.10.0" /> The tag icon sits in the selection bar of every photo list. On a phone, open **+** and click **Tags**.
 
 **Select all** works too: with the whole view selected, the tags apply to everything the current view holds, whatever its filters (including the Photos / Videos selector), minus any photo you unchecked. That is one request for the whole library rather than one per photo, so it stays quick on a large one.
 
@@ -30,26 +30,30 @@ Open a photo and use the **Tags** section of the [sidebar](./viewing-photos.md).
 
 ## Removing photos from a tag {#removing-photos-from-a-tag}
 
-<Since version="1.10.0" /> On a tag's page, select the photos and click **Remove from tag** in the selection bar (on a phone it is in the **⋮** menu under **Tag actions**). The photos leave this tag and the tags inside it; they stay in your library. **Move to trash** is still in the **⋮** menu.
+<Since version="1.10.0" /> On a tag's page, select the photos and click **Remove from tag** in the selection bar (on a phone, its icon in the selection bar, or the first entry of the **⋮** menu). The photos leave this tag and the tags inside it; they stay in your library. **Move to trash** is still in the **⋮** menu.
 
-A toast says how many photos were removed. Its **Undo** puts them back, into the same tags. **Select all** works too, but has no Undo.
+A toast says how many photos were removed, and whether the tags inside lost photos too. Its **Undo** puts them back, into the same tags; if a tag is gone or a request fails, the others still get their photos back and a message names the tag that did not.
+
+**Select all** works too. It asks first, with the number of photos and the tag's name, and says when the tags inside it lose them too. It has no Undo.
 
 ## Tags inside tags {#nested-tags}
 
 <Since version="1.10.0" /> A tag can sit inside another tag, like `Italy` inside `Travel`. The Tags list on the Albums page shows the top-level tags; each card counts the photos of the tag and of every tag inside it, and how many tags it holds.
 
-A tag's page shows its path at the top (**Tags › Travel › Italy**; click a step to go there), the tags inside it as a row of cards above the photos, and the photos of the tag and of all the tags inside it. Click **New tag** in that row to create a tag inside this one.
+A tag's page shows its path at the top (**Tags › Travel › Italy**; click a step to go there), the tags inside it as a row of cards above the photos, and the photos of the tag and of all the tags inside it. Click **New tag** in that row to create a tag inside this one. <Since version="1.10.0" /> **New tag** at the top of the Tags list creates a top-level tag.
+
+<Since version="1.10.0" /> A scan nests new tags along the path of a hierarchical keyword: `Places|Italy|Rome` makes `Rome` a tag inside `Italy` inside `Places`. If a name of the path is a tag already, the scan creates only the names after the last such one, inside it: with a tag `Italy`, it adds only `Rome`, inside `Italy`. Tags you already have are never moved.
 
 A tag has one parent at most, and a tag name is used once in your whole library, whatever its parent. Where you pick a tag, for example when tagging a selection, a nested tag shows its path, dimmed, before its name.
 
 ## Renaming, moving, merging and deleting tags {#renaming-merging-and-deleting-tags}
 
-<Since version="1.10.0" /> On a tag's page, click its name to rename it in place: Enter saves, Escape cancels. The page's **⋮** menu (**Tag actions**) offers:
+<Since version="1.10.0" /> On a tag's page, click its name to rename it in place: Enter saves, Escape cancels. The new name is all the confirmation you get; no message pops up. The page's **⋮** menu (**Tag actions**) offers:
 
 - **Rename** — the tag keeps its photos.
 - **Move to…** — put the tag inside another tag, or back at the **Top level**. A tag cannot go inside itself or a tag inside it.
 - **Merge into…** — pick another tag; this tag's photos and the tags inside it move over, and this tag is deleted.
-- **Delete tag** — removes the tag and takes you to its parent. Your photos are untouched, and the tags inside it move up to its parent.
+- **Delete tag** — asks first, then removes the tag and takes you to its parent. Your photos are untouched, and the tags inside it move up to its parent.
 
 The three-dot menu on a card of the Tags list (Albums page, **Tags** card under **Collections**) offers the same.
 
@@ -92,6 +96,7 @@ How older releases differed, newest first.
 
 **Up to 1.9.0**
 
+- [Tagging a selection](#tagging-a-selection): Enter added what you typed as a new tag, even when it was the start of a tag you had.
 - [Tagging one photo](#tagging-one-photo): The pencil opened an editor, and the check saved what was left in the box.
 - [Removing photos from a tag](#removing-photos-from-a-tag): A tag's page had no Remove from tag; the selection bar offered **Move to trash** in its place.
 - [Tags inside tags](#nested-tags): Every tag was at the top level.

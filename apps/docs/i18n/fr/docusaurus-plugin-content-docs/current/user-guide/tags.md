@@ -11,12 +11,12 @@ Partout où vous pouvez sélectionner des photos (la chronologie, un résultat d
 
 1. Sélectionnez les photos et vidéos que vous voulez taguer.
 2. Appuyez sur **`t`**, cliquez sur l’icône de tag (**Ajouter des tags**) dans la barre de sélection, ou ouvrez le menu **+** (**Ajouter à un album ou à des tags**) et cliquez sur **Tags**.
-3. Saisissez les tags, en séparant plusieurs tags par une virgule. Les suggestions se resserrent pendant que vous tapez (les tags qui *commencent* par ce que vous avez tapé viennent en premier, donc une ou deux lettres suffisent généralement), et tout ce qui est nouveau est créé pour vous.
+3. Saisissez les tags, en séparant plusieurs tags par une virgule. Les suggestions se resserrent pendant que vous tapez (les tags qui *commencent* par ce que vous avez tapé viennent en premier, donc une ou deux lettres suffisent généralement). <Since version="1.10.0" /> Une suggestion correspond à tout son chemin, donc `ital` trouve `Travel › Italy`. Entrée ou une virgule prend la suggestion en surbrillance ; un nouveau tag vient de la ligne **Create “…”**, en surbrillance quand aucun tag ne correspond.
 4. Cliquez sur **Ajouter des tags** (ou appuyez sur Entrée dans une zone vide).
 
 Chaque tag de la zone est appliqué à chaque photo de la sélection. Le tagging est additif : il ne retire jamais un tag qu’une photo a déjà.
 
-<Since version="1.10.0" /> L’icône de tag se trouve dans la barre de sélection de chaque liste de photos. Sur un téléphone, elle est dans le menu **⋮**.
+<Since version="1.10.0" /> L’icône de tag se trouve dans la barre de sélection de chaque liste de photos. Sur un téléphone, ouvrez **+** et cliquez sur **Tags**.
 
 **Tout sélectionner** fonctionne aussi : avec toute la vue sélectionnée, les tags s’appliquent à tout ce que contient la vue actuelle, quels que soient ses filtres (y compris le sélecteur Photos / Vidéos), moins les photos que vous avez décochées. C’est une seule requête pour toute la bibliothèque plutôt qu’une par photo, donc cela reste rapide sur une grande bibliothèque.
 
@@ -30,26 +30,30 @@ Ouvrez une photo et utilisez la section **Tags** de la [barre latérale](./viewi
 
 ## Retirer des photos d’un tag {#removing-photos-from-a-tag}
 
-<Since version="1.10.0" /> Sur la page d’un tag, sélectionnez les photos et cliquez sur **Retirer du tag** dans la barre de sélection (sur un téléphone, c’est dans le menu **⋮** sous **Actions du tag**). Les photos quittent ce tag et les tags qu’il contient ; elles restent dans votre bibliothèque. **Mettre à la corbeille** est toujours dans le menu **⋮**.
+<Since version="1.10.0" /> Sur la page d’un tag, sélectionnez les photos et cliquez sur **Remove from tag** dans la barre de sélection (sur un téléphone, son icône dans la barre de sélection, ou la première entrée du menu **⋮**). Les photos quittent ce tag et les tags qu’il contient ; elles restent dans votre bibliothèque. **Mettre à la corbeille** est toujours dans le menu **⋮**.
 
-Un message indique combien de photos ont été retirées. Son **Annuler** les remet, dans les mêmes tags. **Tout sélectionner** fonctionne aussi, mais sans Annuler.
+Un message indique combien de photos ont été retirées, et si les tags qu’il contient en ont aussi perdu. Son **Annuler** les remet, dans les mêmes tags ; si un tag a disparu ou qu’une requête échoue, les autres récupèrent quand même leurs photos et un message nomme le tag qui ne les a pas récupérées.
+
+**Tout sélectionner** fonctionne aussi. Il demande d’abord, avec le nombre de photos et le nom du tag, et dit quand les tags qu’il contient les perdent aussi. Il n’a pas d’Annuler.
 
 ## Tags dans des tags {#nested-tags}
 
 <Since version="1.10.0" /> Un tag peut se trouver dans un autre tag, comme `Italy` dans `Travel`. La liste des Tags de la page Albums montre les tags de premier niveau ; chaque carte compte les photos du tag et de tous les tags qu’il contient, et combien de tags il contient.
 
-La page d’un tag montre son chemin en haut (**Tags › Travel › Italy** ; cliquez sur une étape pour y aller), les tags qu’il contient sous forme de rangée de cartes au-dessus des photos, et les photos du tag et de tous les tags qu’il contient. Cliquez sur **Nouveau tag** dans cette rangée pour créer un tag dans celui-ci.
+La page d’un tag montre son chemin en haut (**Tags › Travel › Italy** ; cliquez sur une étape pour y aller), les tags qu’il contient sous forme de rangée de cartes au-dessus des photos, et les photos du tag et de tous les tags qu’il contient. Cliquez sur **New tag** dans cette rangée pour créer un tag dans celui-ci. <Since version="1.10.0" /> **New tag** en haut de la liste des Tags crée un tag de premier niveau.
+
+<Since version="1.10.0" /> Une analyse imbrique les nouveaux tags selon le chemin d’un mot-clé hiérarchique : `Places|Italy|Rome` fait de `Rome` un tag dans `Italy` dans `Places`. Si un nom du chemin est déjà un tag, l’analyse ne crée que les noms après le dernier d’entre eux, dans celui-ci : avec un tag `Italy`, elle n’ajoute que `Rome`, dans `Italy`. Les tags que vous avez déjà ne sont jamais déplacés.
 
 Un tag a au plus un parent, et un nom de tag n’est utilisé qu’une fois dans toute votre bibliothèque, quel que soit son parent. Là où vous choisissez un tag, par exemple pour taguer une sélection, un tag imbriqué montre son chemin, estompé, avant son nom.
 
 ## Renommer, déplacer, fusionner et supprimer des tags {#renaming-merging-and-deleting-tags}
 
-<Since version="1.10.0" /> Sur la page d’un tag, cliquez sur son nom pour le renommer sur place : Entrée enregistre, Échap annule. Le menu **⋮** de la page (**Actions du tag**) propose :
+<Since version="1.10.0" /> Sur la page d’un tag, cliquez sur son nom pour le renommer sur place : Entrée enregistre, Échap annule. Le nouveau nom est la seule confirmation, aucun message n’apparaît. Le menu **⋮** de la page (**Tag actions**) propose :
 
 - **Renommer** : le tag garde ses photos.
-- **Déplacer vers…** : placez le tag dans un autre tag, ou remettez-le au **Premier niveau**. Un tag ne peut pas aller dans lui-même ni dans un tag qu’il contient.
-- **Fusionner dans…** : choisissez un autre tag ; les photos de ce tag et les tags qu’il contient y passent, et ce tag est supprimé.
-- **Supprimer le tag** : supprime le tag et vous emmène à son parent. Vos photos ne sont pas touchées, et les tags qu’il contient remontent dans son parent.
+- **Move to…** : placez le tag dans un autre tag, ou remettez-le au **Top level**. Un tag ne peut pas aller dans lui-même ni dans un tag qu’il contient.
+- **Merge into…** : choisissez un autre tag ; les photos de ce tag et les tags qu’il contient y passent, et ce tag est supprimé.
+- **Delete tag** : demande d’abord, puis supprime le tag et vous emmène à son parent. Vos photos ne sont pas touchées, et les tags qu’il contient remontent dans son parent.
 
 Le menu à trois points d’une carte de la liste des Tags (page Albums, carte **Tags** sous **Collections**) propose la même chose.
 
@@ -92,6 +96,7 @@ Comment les anciennes versions différaient, de la plus récente à la plus anci
 
 **Jusqu’à 1.9.0**
 
+- [Taguer une sélection](#tagging-a-selection) : Entrée ajoutait ce que vous aviez tapé comme nouveau tag, même quand c’était le début d’un tag existant.
 - [Taguer une seule photo](#tagging-one-photo) : le crayon ouvrait un éditeur, et la coche enregistrait ce qui restait dans la zone.
 - [Retirer des photos d’un tag](#removing-photos-from-a-tag) : la page d’un tag n’avait pas de Retirer du tag ; la barre de sélection proposait **Mettre à la corbeille** à sa place.
 - [Tags dans des tags](#nested-tags) : chaque tag était au premier niveau.
