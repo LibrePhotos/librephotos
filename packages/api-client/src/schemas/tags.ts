@@ -46,6 +46,7 @@ export type TagAlbumResponse = z.infer<typeof TagAlbumResponse>;
 
 export const TagRemoval = Tag.extend({
   removed: z.object({ tag: z.number(), photos: z.string().array() }).array().optional().default([]),
+  removed_count: z.number().optional(),
 });
 export type TagRemoval = z.infer<typeof TagRemoval>;
 
