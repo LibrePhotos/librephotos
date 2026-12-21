@@ -823,8 +823,8 @@ export async function fetchPhotoTags(client: ApiClient, photoId: string): Promis
 }
 
 /** Create a tag. When the user already has one by that name, the server answers that tag. */
-export async function createTag(client: ApiClient, name: string): Promise<S.Tag> {
-  const res = await client.post<unknown>("/tags/", { name });
+export async function createTag(client: ApiClient, name: string, parent?: number | null): Promise<S.Tag> {
+  const res = await client.post<unknown>("/tags/", parent == null ? { name } : { name, parent });
   return parseResponse(S.Tag, res, "create tag");
 }
 
@@ -832,6 +832,11 @@ export async function createTag(client: ApiClient, name: string): Promise<S.Tag>
 export async function renameTag(client: ApiClient, tagId: number | string, name: string): Promise<S.Tag> {
   const res = await client.patch<unknown>(`/tags/${tagId}/`, { name });
   return parseResponse(S.Tag, res, "rename tag");
+}
+
+export async function moveTag(client: ApiClient, tagId: number | string, parent: number | null): Promise<S.Tag> {
+  const res = await client.patch<unknown>(`/tags/${tagId}/`, { parent });
+  return parseResponse(S.Tag, res, "move tag");
 }
 
 /** Delete a tag; its photos stay. Answers 204. */
@@ -866,9 +871,16 @@ export async function addPhotosToTag(
 }
 
 /** Take a tag off photos (by photo id or image hash). Answers the tag. */
-export async function removePhotosFromTag(client: ApiClient, tagId: number | string, photos: string[]): Promise<S.Tag> {
-  const res = await client.post<unknown>(`/tags/${tagId}/remove/`, { photos });
-  return parseResponse(S.Tag, res, "remove photos from tag");
+export async function removePhotosFromTag(
+  client: ApiClient,
+  tagId: number | string,
+  photos: string[],
+  options: { selectAll?: SelectAllPhotos; includeDescendants?: boolean } = {}
+): Promise<S.TagRemoval> {
+  const body = tagPhotosBody(photos, options.selectAll);
+  const sent = options.includeDescendants ? { ...body, include_descendants: true } : body;
+  const res = await client.post<unknown>(`/tags/${tagId}/remove/`, sent);
+  return parseResponse(S.TagRemoval, res, "remove photos from tag");
 }
 
 export async function fetchSmartTag(client: ApiClient, tagId: number | string): Promise<S.SmartTag> {

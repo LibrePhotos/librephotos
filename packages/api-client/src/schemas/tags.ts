@@ -5,12 +5,22 @@ export const Tag = z.object({
   id: z.number(),
   name: z.string(),
   photo_count: z.number(),
+  parent: z.number().nullable().optional().default(null),
 });
 export type Tag = z.infer<typeof Tag>;
 
 const TagListEntry = Tag.extend({
   cover_photos: PhotoHash.array(),
+  child_count: z.number().optional().default(0),
+  total_photo_count: z.number().optional(),
 });
+export type TagListEntry = z.infer<typeof TagListEntry>;
+
+export const TagAncestor = z.object({
+  id: z.number(),
+  name: z.string(),
+});
+export type TagAncestor = z.infer<typeof TagAncestor>;
 
 export const TagListResponse = z.object({
   results: TagListEntry.array(),
@@ -21,6 +31,11 @@ export const TagAlbum = z.object({
   id: z.number(),
   name: z.string(),
   grouped_photos: DatePhotosGroup.array(),
+  parent: z.number().nullable().optional().default(null),
+  ancestors: TagAncestor.array().optional().default([]),
+  children: TagListEntry.array().optional().default([]),
+  photo_count: z.number().optional(),
+  total_photo_count: z.number().optional(),
 });
 export type TagAlbum = z.infer<typeof TagAlbum>;
 
@@ -29,10 +44,15 @@ export const TagAlbumResponse = z.object({
 });
 export type TagAlbumResponse = z.infer<typeof TagAlbumResponse>;
 
-export type CreateTagParams = { name: string };
+export const TagRemoval = Tag.extend({
+  removed: z.object({ tag: z.number(), photos: z.string().array() }).array().optional().default([]),
+});
+export type TagRemoval = z.infer<typeof TagRemoval>;
+
+export type CreateTagParams = { name: string; parent?: number | null };
 export type RenameTagParams = { id: number; name: string; newName: string };
+export type MoveTagParams = { id: number; name: string; parent: number | null };
 export type DeleteTagParams = { id: number; name: string };
-export type TagPhotosParams = { id: number; name: string; photos: string[] };
 
 export const SmartTag = z.object({
   auto_apply: z.boolean(),
