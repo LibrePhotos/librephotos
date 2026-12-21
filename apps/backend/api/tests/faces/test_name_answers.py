@@ -296,13 +296,14 @@ class NameAnswerTest(NameSuggestionCase):
             {"id": first["person"]["id"], "name": "GERDA"}, again.json()["person"]
         )
 
-    def test_the_exact_spelling_without_faces_is_taken_first(self):
-        create_test_person(cluster_owner=self.ben, name="gerda")
-        exact = create_test_person(cluster_owner=self.ben, name="Gerda")
+    def test_a_case_variant_without_faces_is_reused_and_renamed(self):
+        only = create_test_person(cluster_owner=self.ben, name="gerda")
         self.suggested()
 
-        self.assertEqual(exact.pk, self.answer("accept").json()["person"]["id"])
-        self.assertTrue(Person.objects.filter(name="gerda").exists())
+        accepted = self.answer("accept").json()["person"]
+        self.assertEqual({"id": only.pk, "name": "Gerda"}, accepted)
+        only.refresh_from_db()
+        self.assertEqual("Gerda", only.name)
 
     def test_ids_beyond_the_database_are_names_that_are_not_there(self):
         self.suggested()

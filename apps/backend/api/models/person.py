@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Collection
 from functools import partial
 from typing import TYPE_CHECKING
 
 from django.core.validators import MinLengthValidator
-from django.db import models, transaction
+from django.db import IntegrityError, models, transaction
 from django.db.models import Count, F, Q, QuerySet
+from django.db.models.functions import Lower, Trim
 
 from api.models.person_group import PersonGroup
 from api.models.photo import Photo, visible_photo_q
@@ -113,8 +115,10 @@ class Person(SyncedModel):
     class Meta:
         constraints = [
             models.UniqueConstraint(
+                "cluster_owner",
+                "kind",
+                Lower(Trim("name")),
                 condition=models.Q(cluster_owner__isnull=False),
-                fields=("cluster_owner", "kind", "name"),
                 name="unique_person_name_per_owner_and_kind",
             )
         ]
@@ -219,9 +223,66 @@ def refresh_person_face_counts(person_ids: Collection[int]) -> int:
     return len(changed)
 
 
+def clean_person_name(name: str) -> str:
+    """Trim surrounding whitespace and compose Unicode to NFC."""
+    return unicodedata.normalize("NFC", name).strip()
+
+
+def normalize_person_name(name: str) -> str:
+    """Key for comparing person names: trimmed, NFC, casefolded."""
+    return clean_person_name(name).casefold()
+
+
+def matching_person_ids(queryset: QuerySet[Person], name: str) -> list[int]:
+    """Ids in ``queryset`` whose name matches ``name`` after trim, NFC and casefold.
+
+    Tries the functional ``Lower(Trim("name"))`` index first; when that misses,
+    checks the queryset's rows in Python so non-ASCII folding (SQLite's
+    ``LOWER`` is ASCII-only), ``ß``/``ss`` and NFD/NFC forms match identically
+    on PostgreSQL and SQLite.
+    """
+    key = normalize_person_name(name)
+    matched = list(
+        queryset.annotate(_name_key=Lower(Trim("name")))
+        .filter(_name_key=key)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    if matched:
+        return matched
+    return [
+        pk
+        for pk, stored in queryset.order_by("pk").values_list("pk", "name")
+        if normalize_person_name(stored) == key
+    ]
+
+
+def _find_person(name: str, owner: User | None, kind: str) -> Person | None:
+    people = (
+        Person.objects.filter(cluster_owner__isnull=True, kind=kind)
+        if owner is None
+        else Person.objects.owned_by(owner).filter(kind=kind)
+    )
+    ids = matching_person_ids(people, name)
+    if not ids:
+        return None
+    return people.filter(pk=ids[0]).first()
+
+
 def get_or_create_person(
     name: str,
     owner: User | None,
     kind: str,
 ) -> Person:
-    return Person.objects.get_or_create(name=name, cluster_owner=owner, kind=kind)[0]
+    cleaned = clean_person_name(name)
+    existing = _find_person(cleaned, owner, kind)
+    if existing is not None:
+        return existing
+    try:
+        with transaction.atomic():
+            return Person.objects.create(name=cleaned, cluster_owner=owner, kind=kind)
+    except IntegrityError:
+        existing = _find_person(cleaned, owner, kind)
+        if existing is not None:
+            return existing
+        raise

@@ -3080,6 +3080,15 @@
       "mutation": "A create that fails on the unique constraint without looking the person up again: the caller gets an IntegrityError instead of the person the other caller made"
     },
     {
+      "spec": "faces/PersonGetOrCreate.tla",
+      "config": "faces/PersonGetOrCreateExactOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AtMostOnePerson"
+      },
+      "mutation": "Comparing person names without trim/NFC/casefold (the code before #3228): 'Anna', 'anna' and ' Anna ' pass both lookup and constraint and create separate people"
+    },
+    {
       "spec": "faces/PersonMerge.tla",
       "config": "faces/PersonMergePg.cfg",
       "expect": "ok"
