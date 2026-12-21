@@ -1,4 +1,14 @@
-import { answersFor, faceListParams, faceTabCounts, groupListParams, groupsShown, isFaceTab, isNameless, type FaceGroup } from "./faceTabs";
+import {
+  answersFor,
+  faceListParams,
+  faceTabCounts,
+  groupListParams,
+  groupsShown,
+  isFaceTab,
+  isNameless,
+  sharedNameFaceParams,
+  type FaceGroup,
+} from "./faceTabs";
 import { swipeAnswer, SWIPE_DISTANCE, withNewFaces } from "./reviewAnswers";
 
 const ALICE: FaceGroup = { id: 3, name: "Alice", kind: "USER", face_count: 2 };
@@ -38,8 +48,22 @@ describe("face tabs", () => {
   it("asks the server for each tab's faces the way the web dashboard does", () => {
     expect(groupListParams("unknown")).toBeNull();
     expect(groupListParams("deleted")).toEqual({ deleted: true });
-    expect(faceListParams("inferred", 3)).toEqual({ person: 3, inferred: true, analysisMethod: "clustering", minConfidence: 0.7 });
-    expect(faceListParams("unknown", 3)).toMatchObject({ person: 0, inferred: true });
+    expect(faceListParams("inferred", 3)).toEqual({
+      person: 3,
+      inferred: true,
+      analysisMethod: "clustering",
+      minConfidence: 0.7,
+      sharedNames: true,
+    });
+    expect(faceListParams("unknown", 3)).toMatchObject({ person: 0, inferred: true, sharedNames: true });
+    expect(groupListParams("inferred")).toMatchObject({ inferred: true, sharedNames: true });
+    expect(sharedNameFaceParams(12)).toEqual({
+      suggestedName: 12,
+      inferred: true,
+      orderBy: "newest",
+      analysisMethod: "clustering",
+      minConfidence: 0.7,
+    });
     expect(faceListParams("labeled", 3)).toEqual({ person: 3, inferred: false });
     expect(faceListParams("deleted", 0)).toEqual({ person: 0, deleted: true });
   });
