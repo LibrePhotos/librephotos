@@ -11,7 +11,7 @@ Anywhere you can select photos — the timeline, a search result, a person, plac
 
 1. Select the photos and videos you want to tag.
 2. Press **`t`**, click the tag icon (**Add tags**) in the selection bar, or open the **+** menu (**Add to album or tags**) and click **Tags**.
-3. Type the tags, separating several with a comma. Suggestions narrow as you type — tags that *begin* with what you typed come first, so a letter or two is usually enough. <Since version="1.10.0" /> A suggestion matches its whole path, so `ital` finds `Travel › Italy`. Enter or a comma takes the highlighted suggestion; a new tag comes from the **Create “…”** row, which is highlighted when no tag matches.
+3. Type the tags, separating several with a comma. Suggestions narrow as you type — tags that *begin* with what you typed come first, so a letter or two is usually enough. <Since version="1.10.0" /> A suggestion matches its whole path, so `ital` finds `Travel › Italy`. Enter or a comma takes the highlighted suggestion; a new tag comes from the **Create “…”** row, which is highlighted when no tag matches. The list opens when you type, click the box or press the Down arrow. A tag already in the box shows with a check, **Create “…”** appears only for a name no tag has in any case, and a pasted list adds each name.
 4. Click **Add tags** (or press Enter on an empty box).
 
 Every tag in the box is applied to every photo in the selection. Tagging is additive — it never removes a tag a photo already has.
@@ -26,7 +26,7 @@ Every tag in the box is applied to every photo in the selection. Tagging is addi
 
 ## Tagging one photo {#tagging-one-photo}
 
-Open a photo and use the **Tags** section of the [sidebar](./viewing-photos.md). <Since version="1.10.0" /> Changes are saved at once, with no Save button: type a name in **Add tag** and press Enter, or pick a suggestion, to add it; click the **×** on a tag to remove it. Click a tag's name to jump to that tag's page. A tag that came from the file's keywords carries a small file icon there; see [Tags](./photo-details.md#tags).
+Open a photo and use the **Tags** section of the [sidebar](./viewing-photos.md). <Since version="1.10.0" /> Changes are saved at once, with no Save button: type a name in **Add tag** and press Enter, or pick a suggestion, to add it; click the **×** on a tag to remove it. A tag the photo has is listed with a check and is not added twice; pasted text waits in the field for Enter. Escape closes the list, then clears the field. Click a tag's name to jump to that tag's page. A tag that came from the file's keywords carries a small file icon there; see [Tags](./photo-details.md#tags).
 
 ## Removing photos from a tag {#removing-photos-from-a-tag}
 
@@ -44,14 +44,16 @@ A tag's page shows its path at the top (**Tags › Travel › Italy**; click a s
 
 <Since version="1.10.0" /> A scan nests new tags along the path of a hierarchical keyword: `Places|Italy|Rome` makes `Rome` a tag inside `Italy` inside `Places`. If a name of the path is a tag already, the scan creates only the names after the last such one, inside it: with a tag `Italy`, it adds only `Rome`, inside `Italy`. Tags you already have are never moved.
 
+<Since version="1.10.0" /> Searching for a tag's name also finds the photos of the tags inside it: `Italy` finds photos tagged `Rome`, but `Rome` does not find photos tagged only `Italy`.
+
 A tag has one parent at most, and a tag name is used once in your whole library, whatever its parent. Where you pick a tag, for example when tagging a selection, a nested tag shows its path, dimmed, before its name.
 
 ## Renaming, moving, merging and deleting tags {#renaming-merging-and-deleting-tags}
 
-<Since version="1.10.0" /> On a tag's page, click its name to rename it in place: Enter saves, Escape cancels. The new name is all the confirmation you get; no message pops up. The page's **⋮** menu (**Tag actions**) offers:
+<Since version="1.10.0" /> On a tag's page, click its name to rename it in place: Enter saves, Escape cancels. Clicking elsewhere saves too and leaves you where you clicked. The new name is all the confirmation you get; no message pops up. The page's **⋮** menu (**Tag actions**) offers:
 
 - **Rename** — the tag keeps its photos.
-- **Move to…** — put the tag inside another tag, or back at the **Top level**. A tag cannot go inside itself or a tag inside it.
+- **Move to…** — put the tag inside another tag, or back at the **Top level**. A tag cannot go inside itself or a tag inside it. Type to filter: Enter picks the first match, a second Enter moves.
 - **Merge into…** — pick another tag; this tag's photos and the tags inside it move over, and this tag is deleted.
 - **Delete tag** — asks first, then removes the tag and takes you to its parent. Your photos are untouched, and the tags inside it move up to its parent.
 

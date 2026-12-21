@@ -11,7 +11,7 @@ Partout où vous pouvez sélectionner des photos (la chronologie, un résultat d
 
 1. Sélectionnez les photos et vidéos que vous voulez taguer.
 2. Appuyez sur **`t`**, cliquez sur l’icône de tag (**Ajouter des tags**) dans la barre de sélection, ou ouvrez le menu **+** (**Ajouter à un album ou à des tags**) et cliquez sur **Tags**.
-3. Saisissez les tags, en séparant plusieurs tags par une virgule. Les suggestions se resserrent pendant que vous tapez (les tags qui *commencent* par ce que vous avez tapé viennent en premier, donc une ou deux lettres suffisent généralement). <Since version="1.10.0" /> Une suggestion correspond à tout son chemin, donc `ital` trouve `Travel › Italy`. Entrée ou une virgule prend la suggestion en surbrillance ; un nouveau tag vient de la ligne **Create “…”**, en surbrillance quand aucun tag ne correspond.
+3. Saisissez les tags, en séparant plusieurs tags par une virgule. Les suggestions se resserrent pendant que vous tapez (les tags qui *commencent* par ce que vous avez tapé viennent en premier, donc une ou deux lettres suffisent généralement). <Since version="1.10.0" /> Une suggestion correspond à tout son chemin, donc `ital` trouve `Travel › Italy`. Entrée ou une virgule prend la suggestion en surbrillance ; un nouveau tag vient de la ligne **Create “…”**, en surbrillance quand aucun tag ne correspond. La liste s’ouvre quand vous tapez, cliquez dans le champ ou appuyez sur la flèche vers le bas. Un tag déjà dans le champ est coché, **Create “…”** n’apparaît que pour un nom qu’aucun tag n’a, quelle que soit la casse, et une liste collée ajoute chaque nom.
 4. Cliquez sur **Ajouter des tags** (ou appuyez sur Entrée dans une zone vide).
 
 Chaque tag de la zone est appliqué à chaque photo de la sélection. Le tagging est additif : il ne retire jamais un tag qu’une photo a déjà.
@@ -26,7 +26,7 @@ Chaque tag de la zone est appliqué à chaque photo de la sélection. Le tagging
 
 ## Taguer une seule photo {#tagging-one-photo}
 
-Ouvrez une photo et utilisez la section **Tags** de la [barre latérale](./viewing-photos.md). <Since version="1.10.0" /> Les modifications sont enregistrées tout de suite, sans bouton Enregistrer : tapez un nom dans **Ajouter un tag** et appuyez sur Entrée, ou choisissez une suggestion, pour l’ajouter ; cliquez sur le **×** d’un tag pour le retirer. Cliquez sur le nom d’un tag pour aller à la page de ce tag. Un tag venu des mots-clés du fichier y porte une petite icône de fichier ; voir [Tags](./photo-details.md#tags).
+Ouvrez une photo et utilisez la section **Tags** de la [barre latérale](./viewing-photos.md). <Since version="1.10.0" /> Les modifications sont enregistrées tout de suite, sans bouton Enregistrer : tapez un nom dans **Ajouter un tag** et appuyez sur Entrée, ou choisissez une suggestion, pour l’ajouter ; cliquez sur le **×** d’un tag pour le retirer. Un tag que la photo a déjà est listé avec une coche et n’est pas ajouté deux fois ; le texte collé attend Entrée dans le champ. Échap ferme d’abord la liste, puis vide le champ. Cliquez sur le nom d’un tag pour aller à la page de ce tag. Un tag venu des mots-clés du fichier y porte une petite icône de fichier ; voir [Tags](./photo-details.md#tags).
 
 ## Retirer des photos d’un tag {#removing-photos-from-a-tag}
 
@@ -44,14 +44,16 @@ La page d’un tag montre son chemin en haut (**Tags › Travel › Italy** ; c
 
 <Since version="1.10.0" /> Une analyse imbrique les nouveaux tags selon le chemin d’un mot-clé hiérarchique : `Places|Italy|Rome` fait de `Rome` un tag dans `Italy` dans `Places`. Si un nom du chemin est déjà un tag, l’analyse ne crée que les noms après le dernier d’entre eux, dans celui-ci : avec un tag `Italy`, elle n’ajoute que `Rome`, dans `Italy`. Les tags que vous avez déjà ne sont jamais déplacés.
 
+<Since version="1.10.0" /> Chercher le nom d’un tag trouve aussi les photos des tags qu’il contient : `Italy` trouve les photos de `Rome`, mais `Rome` ne trouve pas les photos qui n’ont que `Italy`.
+
 Un tag a au plus un parent, et un nom de tag n’est utilisé qu’une fois dans toute votre bibliothèque, quel que soit son parent. Là où vous choisissez un tag, par exemple pour taguer une sélection, un tag imbriqué montre son chemin, estompé, avant son nom.
 
 ## Renommer, déplacer, fusionner et supprimer des tags {#renaming-merging-and-deleting-tags}
 
-<Since version="1.10.0" /> Sur la page d’un tag, cliquez sur son nom pour le renommer sur place : Entrée enregistre, Échap annule. Le nouveau nom est la seule confirmation, aucun message n’apparaît. Le menu **⋮** de la page (**Tag actions**) propose :
+<Since version="1.10.0" /> Sur la page d’un tag, cliquez sur son nom pour le renommer sur place : Entrée enregistre, Échap annule. Cliquer ailleurs enregistre aussi et vous laisse là où vous avez cliqué. Le nouveau nom est la seule confirmation, aucun message n’apparaît. Le menu **⋮** de la page (**Tag actions**) propose :
 
 - **Renommer** : le tag garde ses photos.
-- **Move to…** : placez le tag dans un autre tag, ou remettez-le au **Top level**. Un tag ne peut pas aller dans lui-même ni dans un tag qu’il contient.
+- **Move to…** : placez le tag dans un autre tag, ou remettez-le au **Top level**. Un tag ne peut pas aller dans lui-même ni dans un tag qu’il contient. Tapez pour filtrer : Entrée choisit le premier résultat, une seconde Entrée déplace.
 - **Merge into…** : choisissez un autre tag ; les photos de ce tag et les tags qu’il contient y passent, et ce tag est supprimé.
 - **Delete tag** : demande d’abord, puis supprime le tag et vous emmène à son parent. Vos photos ne sont pas touchées, et les tags qu’il contient remontent dans son parent.
 

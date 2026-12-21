@@ -11,7 +11,7 @@ Tags tippst du selbst: einen Ortsnamen, ein Projekt, „zum Drucken“, was du e
 
 1. Wähle die Fotos und Videos aus, die du taggen willst.
 2. Drücke **`t`**, klicke auf das Tag-Symbol (**Tags hinzufügen**) in der Auswahlleiste, oder öffne das Menü **+** (**Zu Album oder Tags hinzufügen**) und klicke auf **Tags**.
-3. Tippe die Tags ein und trenne mehrere mit einem Komma. Während du tippst, werden die Vorschläge enger. Tags, die *mit* deiner Eingabe beginnen, stehen zuerst. Meist reichen ein oder zwei Buchstaben. <Since version="1.10.0" /> Ein Vorschlag passt auf seinen ganzen Pfad, `ital` findet also `Travel › Italy`. Enter oder ein Komma nimmt den hervorgehobenen Vorschlag. Ein neuer Tag kommt aus der Zeile **Create “…”**, die hervorgehoben ist, wenn kein Tag passt.
+3. Tippe die Tags ein und trenne mehrere mit einem Komma. Während du tippst, werden die Vorschläge enger. Tags, die *mit* deiner Eingabe beginnen, stehen zuerst. Meist reichen ein oder zwei Buchstaben. <Since version="1.10.0" /> Ein Vorschlag passt auf seinen ganzen Pfad, `ital` findet also `Travel › Italy`. Enter oder ein Komma nimmt den hervorgehobenen Vorschlag. Ein neuer Tag kommt aus der Zeile **Create “…”**, die hervorgehoben ist, wenn kein Tag passt. Die Liste öffnet sich, wenn du tippst, in das Feld klickst oder die Pfeiltaste nach unten drückst. Ein Tag, der schon im Feld steht, hat einen Haken, **Create “…”** erscheint nur für einen Namen, den kein Tag hat, egal in welcher Schreibweise, und eine eingefügte Liste fügt jeden Namen hinzu.
 4. Klicke auf **Tags hinzufügen** (oder drücke Enter in einem leeren Feld).
 
 Jeder Tag im Feld wird jedem Foto der Auswahl zugewiesen. Taggen fügt nur hinzu. Es entfernt nie einen Tag, den ein Foto schon hat.
@@ -26,7 +26,7 @@ Jeder Tag im Feld wird jedem Foto der Auswahl zugewiesen. Taggen fügt nur hinzu
 
 ## Ein einzelnes Foto taggen {#tagging-one-photo}
 
-Öffne ein Foto und nutze den Bereich **Tags** der [Seitenleiste](./viewing-photos.md). <Since version="1.10.0" /> Änderungen werden sofort gespeichert, ohne Knopf zum Speichern: Tippe einen Namen in **Tag hinzufügen** und drücke Enter, oder wähle einen Vorschlag, um ihn hinzuzufügen. Klicke auf das **×** an einem Tag, um ihn zu entfernen. Ein Klick auf den Namen eines Tags springt zur Seite dieses Tags. Ein Tag, der aus den Schlagwörtern der Datei stammt, hat dort ein kleines Dateisymbol. Siehe [Tags](./photo-details.md#tags).
+Öffne ein Foto und nutze den Bereich **Tags** der [Seitenleiste](./viewing-photos.md). <Since version="1.10.0" /> Änderungen werden sofort gespeichert, ohne Knopf zum Speichern: Tippe einen Namen in **Tag hinzufügen** und drücke Enter, oder wähle einen Vorschlag, um ihn hinzuzufügen. Klicke auf das **×** an einem Tag, um ihn zu entfernen. Ein Tag, den das Foto schon hat, steht mit Haken in der Liste und wird nicht doppelt hinzugefügt. Eingefügter Text wartet im Feld auf Enter. Escape schließt erst die Liste und leert dann das Feld. Ein Klick auf den Namen eines Tags springt zur Seite dieses Tags. Ein Tag, der aus den Schlagwörtern der Datei stammt, hat dort ein kleines Dateisymbol. Siehe [Tags](./photo-details.md#tags).
 
 ## Fotos aus einem Tag entfernen {#removing-photos-from-a-tag}
 
@@ -44,14 +44,16 @@ Die Seite eines Tags zeigt oben seinen Pfad (**Tags › Travel › Italy**; ein 
 
 <Since version="1.10.0" /> Ein Scan legt neue Tags entlang des Pfads eines hierarchischen Schlagworts ineinander: `Places|Italy|Rome` macht `Rome` zu einem Tag in `Italy` in `Places`. Ist ein Name des Pfads schon ein Tag, legt der Scan nur die Namen nach dem letzten solchen an, in ihm: Mit einem Tag `Italy` fügt er nur `Rome` hinzu, in `Italy`. Tags, die du schon hast, werden nie verschoben.
 
+<Since version="1.10.0" /> Die Suche nach dem Namen eines Tags findet auch die Fotos der Tags darin: `Italy` findet Fotos mit `Rome`, aber `Rome` findet keine Fotos, die nur `Italy` haben.
+
 Ein Tag hat höchstens einen übergeordneten Tag, und ein Tag-Name kommt in deiner ganzen Bibliothek nur einmal vor, egal wo er liegt. Wo du einen Tag wählst, etwa beim Taggen einer Auswahl, zeigt ein Tag in einem anderen seinen Pfad abgeblendet vor dem Namen.
 
 ## Tags umbenennen, verschieben, zusammenführen und löschen {#renaming-merging-and-deleting-tags}
 
-<Since version="1.10.0" /> Klicke auf der Seite eines Tags auf seinen Namen, um ihn direkt umzubenennen: Enter speichert, Escape bricht ab. Das Neue ist die ganze Bestätigung, eine Meldung erscheint nicht. Das Menü **⋮** der Seite (**Tag actions**) bietet:
+<Since version="1.10.0" /> Klicke auf der Seite eines Tags auf seinen Namen, um ihn direkt umzubenennen: Enter speichert, Escape bricht ab. Ein Klick woanders speichert auch und lässt dich dort, wo du geklickt hast. Das Neue ist die ganze Bestätigung, eine Meldung erscheint nicht. Das Menü **⋮** der Seite (**Tag actions**) bietet:
 
 - **Umbenennen**: Der Tag behält seine Fotos.
-- **Move to…**: Lege den Tag in einen anderen Tag oder zurück auf die **Top level**. Ein Tag kann nicht in sich selbst oder in einen Tag darin.
+- **Move to…**: Lege den Tag in einen anderen Tag oder zurück auf die **Top level**. Ein Tag kann nicht in sich selbst oder in einen Tag darin. Tippe zum Filtern: Enter wählt den ersten Treffer, ein zweites Enter verschiebt.
 - **Merge into…**: Wähle einen anderen Tag. Die Fotos dieses Tags und die Tags darin wandern hinüber, und dieser Tag wird gelöscht.
 - **Delete tag**: Fragt vorher, entfernt dann den Tag und bringt dich zu seinem übergeordneten Tag. Deine Fotos bleiben unverändert, und die Tags darin rücken zu seinem übergeordneten Tag auf.
 
