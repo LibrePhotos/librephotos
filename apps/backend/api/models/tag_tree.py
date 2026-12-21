@@ -22,7 +22,12 @@ from api.models.user import User
 
 
 class TagTree:
-    def __init__(self, parents: Iterable[tuple[int, int | None]]) -> None:
+    def __init__(
+        self,
+        parents: Iterable[tuple[int, int | None]],
+        owner: User | AnonymousUser | None = None,
+    ) -> None:
+        self.owner = owner
         self.parents = dict(parents)
         self.children: defaultdict[int, list[int]] = defaultdict(list)
         for pk, parent in self.parents.items():
@@ -31,7 +36,7 @@ class TagTree:
 
     @classmethod
     def of(cls, owner: User | AnonymousUser | None) -> Self:
-        return cls(Tag.objects.owned_by(owner).values_list("pk", "parent_id"))
+        return cls(Tag.objects.owned_by(owner).values_list("pk", "parent_id"), owner)
 
     def __contains__(self, pk: object) -> bool:
         return pk in self.parents
@@ -75,8 +80,7 @@ def subtree_photos(tree: TagTree, pk: int) -> QuerySet[Photo]:
 
 def attach_tree_counts(tags: Sequence[Tag], tree: TagTree, totals: bool = True) -> None:
     nested = {tag.pk: tree.subtree(tag.pk) for tag in tags if tree.child_count(tag.pk)}
-    owners = {tag.owner_id for tag in tags if tag.owner_id is not None}
-    found = _visible_photo_counts(nested, owners) if totals else {}
+    found = _visible_photo_counts(nested, tree.owner) if totals else {}
     for tag in tags:
         tag.child_count = tree.child_count(tag.pk)
         tag.total_photo_count = found.get(tag.pk, tag.photo_count)
@@ -100,9 +104,11 @@ def _linked_photo_count(pks: set[int]) -> Subquery:
     return Subquery(links.values(total=distinct))
 
 
-def _hidden_links(pks: set[int], owners: set[int]) -> dict[int, set[object]]:
+def _hidden_links(
+    pks: set[int], owner: User | AnonymousUser | None
+) -> dict[int, set[object]]:
     hidden = [Q(**{field: not value}) for field, value in VISIBLE_PHOTO_FILTER.items()]
-    photos = Photo.objects.filter(reduce(or_, hidden), owner_id__in=owners)
+    photos = Photo.objects.owned_by(owner).filter(reduce(or_, hidden))
     links = Tag.photos.through.objects.filter(photo_id__in=photos.values("pk"))
     found: defaultdict[int, set[object]] = defaultdict(set)
     for tag_id, photo_id in links.values_list("tag_id", "photo_id"):
@@ -112,7 +118,7 @@ def _hidden_links(pks: set[int], owners: set[int]) -> dict[int, set[object]]:
 
 
 def _visible_photo_counts(
-    subtrees: Mapping[int, set[int]], owners: set[int]
+    subtrees: Mapping[int, set[int]], owner: User | AnonymousUser | None
 ) -> dict[int, int]:
     if not subtrees:
         return {}
@@ -122,7 +128,7 @@ def _visible_photo_counts(
     rows = Tag.objects.filter(pk__in=list(subtrees)).annotate(
         total=Case(*branches, output_field=IntegerField())
     )
-    hidden = _hidden_links(set().union(*subtrees.values()), owners)
+    hidden = _hidden_links(set().union(*subtrees.values()), owner)
     return {
         pk: max(0, total - len(set().union(*(hidden[tag] for tag in subtrees[pk]))))
         for pk, total in rows.values_list("pk", "total")

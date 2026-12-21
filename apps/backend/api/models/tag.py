@@ -197,7 +197,7 @@ def nest_tags_from_paths(
 
 def _create_missing_tail(names: Sequence[str], owner: User) -> None:
     existing = dict(
-        Tag.objects.filter(owner=owner, name__in=names).values_list("name", "pk")
+        Tag.objects.owned_by(owner).filter(name__in=names).values_list("name", "pk")
     )
     found = [index for index, name in enumerate(names) if name in existing]
     start = found[-1] if found else -1
