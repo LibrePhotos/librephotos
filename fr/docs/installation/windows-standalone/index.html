@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"fr",defaultLocale:"en",locales:["en","de","fr"],baseUrl:"/fr/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/fr/assets/css/styles.48f3cdfb.css">
-<script src="/fr/assets/js/runtime~main.68bb5a62.js" defer="defer"></script>
+<script src="/fr/assets/js/runtime~main.6f0c7a2f.js" defer="defer"></script>
 <script src="/fr/assets/js/main.c87c29de.js" defer="defer"></script>
 </head>
 <body>
@@ -121,12 +121,14 @@ et le commutateur ne sont affichés qu’à un administrateur, dans un navigateu
 <strong>Photos (E:)</strong>, vos dossiers Bureau, Documents et Téléchargements, et en dessous les autres dossiers de votre dossier
 utilisateur sous <strong>Autres dossiers de</strong> et votre nom. Cliquez sur le dossier qui contient vos photos. Les dossiers qu’il contient
 sont inclus. Cliquez sur la flèche devant un dossier pour voir les dossiers qu’il contient.</p>
-<p><img decoding="async" loading="lazy" alt="Question 3 sur 3, Où sont vos photos ? La liste affiche Images, les lecteurs Data (D:) et Photos (E:), Bureau, Documents, Téléchargements et Autres dossiers de Anna, avec l’indication : Vos photos sont sur un disque externe ? Branchez-le. Il apparaît ici." src="/fr/assets/images/choose-photo-folder-1d3160c12202769baf33ace4e3441144.webp" width="600" height="780" class="img_ev3q"></p>
+<p><span class="since_Hom5" data-since="1.10.0" data-released="false">Pas encore publié (arrive après 1.9.0)</span> En dernier, la liste affiche le lecteur où se trouve Windows, comme <strong>Windows (C:)</strong>. Cliquez
+dessus pour voir ses dossiers, puis sur celui qui contient vos photos, comme <code>C:\Photos</code>.</p>
+<p><img decoding="async" loading="lazy" alt="Question 3 sur 3, Où sont vos photos ? La liste affiche Images, les lecteurs Data (D:) et Photos (E:), Bureau, Documents, Téléchargements, Autres dossiers de Anna et Windows (C:), avec l’indication : Vos photos sont sur un disque externe ? Branchez-le. Il apparaît ici." src="/fr/assets/images/choose-photo-folder-71528f823ac667ad5f18bbf36983d1c1.webp" width="600" height="808" class="img_ev3q"></p>
 <p>Vous pouvez choisir un autre dossier plus tard : cliquez sur le bouton rond avec vos initiales, choisissez <strong>Paramètres</strong>, et sous
 <strong>Compte et dossier de photos</strong> cliquez sur <strong>Choisir un autre dossier</strong>. La même liste s’affiche. Cela fonctionne aussi quand le
 lecteur de l’ancien dossier n’est pas connecté.</p>
 <p>Un lecteur réseau apparaît dès qu’il a une lettre de lecteur (Explorateur de fichiers → <strong>Ce PC</strong> → <strong>Connecter un lecteur réseau</strong>). Les dossiers
-du lecteur système en dehors de votre dossier utilisateur (<code>C:\Photos</code>), les dossiers de Windows et <code>AppData</code> ne sont pas proposés,
+de Windows et de vos programmes, ainsi que <code>AppData</code>, ne sont pas proposés,
 voir <a class="" href="/fr/docs/installation/windows-administrators#photos-option">Dossiers que LibrePhotos ne propose pas</a>.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="external-drive">Mes photos sont sur un disque externe<a href="#external-drive" class="hash-link" aria-label="Lien direct vers Mes photos sont sur un disque externe" title="Lien direct vers Mes photos sont sur un disque externe" translate="no">​</a></h3>
 <p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/fr/blog/1-8-0">Nouveau dans 1.8.0</a> Branchez le disque. Il apparaît dans la liste après quelques secondes. Cliquez sur le dossier qui contient vos

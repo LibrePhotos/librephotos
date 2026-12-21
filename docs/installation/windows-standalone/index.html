@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de","fr"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.6662916b.css">
-<script src="/assets/js/runtime~main.b6d8e423.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.1278aad0.js" defer="defer"></script>
 <script src="/assets/js/main.a8a07329.js" defer="defer"></script>
 </head>
 <body>
@@ -121,13 +121,15 @@ and the switch are only shown to an admin, in a browser on the PC LibrePhotos ru
 <strong>Photos (E:)</strong>, your Desktop, Documents and Downloads folders, and below them the other folders of your user
 folder under <strong>Other folders of</strong> and your name. Click the folder with your photos. The folders inside it are
 included. Click the arrow in front of a folder to see the folders inside it.</p>
-<p><img decoding="async" loading="lazy" alt="Question 3 of 3, Where are your photos? The list shows Pictures, the drives Data (D:) and Photos (E:), Desktop, Documents, Downloads and Other folders of Anna, with the hint: Are your photos on an external drive? Plug it in. It appears here." src="/assets/images/choose-photo-folder-1d3160c12202769baf33ace4e3441144.webp" width="600" height="780" class="img_ev3q"></p>
+<p><span class="since_Hom5" data-since="1.10.0" data-released="false">Not released yet (comes after 1.9.0)</span> Last in the list is the drive Windows is on, such as <strong>Windows (C:)</strong>. Click it to see its
+folders, and then the one with your photos, such as <code>C:\Photos</code>.</p>
+<p><img decoding="async" loading="lazy" alt="Question 3 of 3, Where are your photos? The list shows Pictures, the drives Data (D:) and Photos (E:), Desktop, Documents, Downloads, Other folders of Anna and Windows (C:), with the hint: Are your photos on an external drive? Plug it in. It appears here." src="/assets/images/choose-photo-folder-71528f823ac667ad5f18bbf36983d1c1.webp" width="600" height="808" class="img_ev3q"></p>
 <p>You can choose another folder later: click the round button with your initials, choose <strong>Settings</strong>, and under
 <strong>Account and photo folder</strong> click <strong>Choose another folder</strong>. It shows the same list. That also works while the
 drive with the old folder is not connected.</p>
-<p>A network drive appears once it has a drive letter (File Explorer → <strong>This PC</strong> → <strong>Map network drive</strong>). Folders
-on the system drive outside your user folder (<code>C:\Photos</code>), the folders of Windows and <code>AppData</code> are not offered,
-see <a class="" href="/docs/installation/windows-administrators#photos-option">Folders LibrePhotos does not offer</a>.</p>
+<p>A network drive appears once it has a drive letter (File Explorer → <strong>This PC</strong> → <strong>Map network drive</strong>). The
+folders of Windows and of your programs, and <code>AppData</code>, are not offered, see
+<a class="" href="/docs/installation/windows-administrators#photos-option">Folders LibrePhotos does not offer</a>.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="external-drive">My photos are on an external drive<a href="#external-drive" class="hash-link" aria-label="Direct link to My photos are on an external drive" title="Direct link to My photos are on an external drive" translate="no">​</a></h3>
 <p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> Plug the drive in. It appears in the list after a few seconds. Click the folder with your
 photos on it.</p>

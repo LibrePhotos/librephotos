@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"de",defaultLocale:"en",locales:["en","de","fr"],baseUrl:"/de/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/de/assets/css/styles.b3967586.css">
-<script src="/de/assets/js/runtime~main.4a159ac7.js" defer="defer"></script>
+<script src="/de/assets/js/runtime~main.9a0c8a32.js" defer="defer"></script>
 <script src="/de/assets/js/main.64ff477a.js" defer="defer"></script>
 </head>
 <body>
@@ -131,13 +131,15 @@ LibrePhotos läuft.</p>
 Beispiel <strong>Photos (E:)</strong>, deine Ordner Desktop, Dokumente und Downloads und darunter die anderen Ordner deines
 Benutzerordners unter <strong>Weitere Ordner von</strong> und deinem Namen. Klicke auf den Ordner mit deinen
 Fotos. Die Ordner darin sind eingeschlossen. Klicke auf den Pfeil vor einem Ordner, um die Ordner darin zu sehen.</p>
-<p><img decoding="async" loading="lazy" alt="Frage 3 von 3, Wo sind deine Fotos? Die Liste zeigt Bilder, die Laufwerke Data (D:) und Photos (E:), Desktop, Dokumente, Downloads und Weitere Ordner von Anna, mit dem Hinweis: Sind deine Fotos auf einem externen Laufwerk? Schließe es an. Es erscheint hier." src="/de/assets/images/choose-photo-folder-1d3160c12202769baf33ace4e3441144.webp" width="600" height="780" class="img_ev3q"></p>
+<p><span class="since_Hom5" data-since="1.10.0" data-released="false">Noch nicht erschienen (kommt nach 1.9.0)</span> Als Letztes steht in der Liste das Laufwerk, auf dem Windows ist, zum Beispiel
+<strong>Windows (C:)</strong>. Klicke darauf, um seine Ordner zu sehen, und dann auf den mit deinen Fotos, zum Beispiel <code>C:\Photos</code>.</p>
+<p><img decoding="async" loading="lazy" alt="Frage 3 von 3, Wo sind deine Fotos? Die Liste zeigt Bilder, die Laufwerke Data (D:) und Photos (E:), Desktop, Dokumente, Downloads, Weitere Ordner von Anna und Windows (C:), mit dem Hinweis: Sind deine Fotos auf einem externen Laufwerk? Schließe es an. Es erscheint hier." src="/de/assets/images/choose-photo-folder-71528f823ac667ad5f18bbf36983d1c1.webp" width="600" height="808" class="img_ev3q"></p>
 <p>Du kannst später einen anderen Ordner wählen: Klicke auf den runden Knopf mit deinen Initialen, wähle
 <strong>Einstellungen</strong> und klicke unter <strong>Konto und Fotoordner</strong> auf <strong>Anderen Ordner wählen</strong>. Es zeigt dieselbe Liste. Das
 geht auch, während das Laufwerk mit dem alten Ordner nicht angeschlossen ist.</p>
 <p>Ein Netzlaufwerk erscheint, sobald es einen Laufwerksbuchstaben hat (Explorer → <strong>Dieser PC</strong> → <strong>Netzlaufwerk
-verbinden</strong>). Ordner auf dem Systemlaufwerk außerhalb deines Benutzerordners (<code>C:\Photos</code>), die Ordner von Windows und
-<code>AppData</code> werden nicht angeboten, siehe <a class="" href="/de/docs/installation/windows-administrators#photos-option">Ordner, die LibrePhotos nicht anbietet</a>.</p>
+verbinden</strong>). Die Ordner von Windows und von deinen Programmen und <code>AppData</code> werden nicht angeboten, siehe
+<a class="" href="/de/docs/installation/windows-administrators#photos-option">Ordner, die LibrePhotos nicht anbietet</a>.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="external-drive">Meine Fotos sind auf einem externen Laufwerk<a href="#external-drive" class="hash-link" aria-label="Direkter Link zur Meine Fotos sind auf einem externen Laufwerk" title="Direkter Link zur Meine Fotos sind auf einem externen Laufwerk" translate="no">​</a></h3>
 <p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Schließe das Laufwerk an. Es erscheint nach ein paar Sekunden in der Liste. Klicke auf den
 Ordner mit deinen Fotos darauf.</p>
