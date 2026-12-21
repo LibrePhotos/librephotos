@@ -9,6 +9,8 @@ import { refreshTagViews } from "./tagRefresh";
 
 const isGone = (error: unknown) => error instanceof ApiError && error.status === 404;
 
+const toldByTransport = (error: unknown) => error instanceof ApiError && (error.status === 500 || error.status === 401);
+
 async function removeTag(tag: Tag, photoId: string) {
   try {
     await endpoints.removePhotosFromTag(apiClient, tag.id, [photoId]);
@@ -63,8 +65,11 @@ export const usePhotoTagChangeMutation = () => {
       void queryClient.invalidateQueries({ queryKey: photoGridKeys.kind("tagAlbum") });
       void queryClient.invalidateQueries({ queryKey: photoGridKeys.kind("search") });
     },
-    onError: (_error, change) =>
-      notification.tagChangeFailed(change.kind, change.kind === "add" ? change.name : change.tag.name),
+    onError: (error, change) => {
+      if (isGone(error)) void queryClient.invalidateQueries({ queryKey: tagKeys.list() });
+      if (toldByTransport(error)) return;
+      notification.tagChangeFailed(change.kind, change.kind === "add" ? change.name : change.tag.name);
+    },
   });
 };
 

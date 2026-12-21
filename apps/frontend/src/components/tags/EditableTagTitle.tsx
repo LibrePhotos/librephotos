@@ -6,7 +6,7 @@ import { TitleNameField, TitleRenameButton, useTitleFocusReturn } from "../commo
 
 type Tag = Readonly<{ id: number; name: string }>;
 
-function TagTitleField({ tag, onDone }: Readonly<{ tag: Tag; onDone: () => void }>) {
+function TagTitleField({ tag, onDone }: Readonly<{ tag: Tag; onDone: (byKey: boolean) => void }>) {
   const { t } = useTranslation();
   const { data: tags } = useFetchTagsQuery();
   const rename = useRenameTagMutation({ reportsErrors: true, announces: false });
@@ -35,7 +35,7 @@ function TagTitleField({ tag, onDone }: Readonly<{ tag: Tag; onDone: () => void 
 type Props = Readonly<{ tag: Tag; editing: boolean; onEditingChange: (editing: boolean) => void }>;
 
 export function EditableTagTitle({ tag, editing, onEditingChange }: Props) {
-  const button = useTitleFocusReturn(editing);
-  if (editing) return <TagTitleField tag={tag} onDone={() => onEditingChange(false)} />;
+  const { button, done } = useTitleFocusReturn(onEditingChange);
+  if (editing) return <TagTitleField tag={tag} onDone={done} />;
   return <TitleRenameButton ref={button} title={tag.name} onEdit={() => onEditingChange(true)} />;
 }

@@ -7,7 +7,7 @@ import { z } from "zod";
 import { newName } from "../../util/formSchemas";
 import classes from "./EditableTitle.module.css";
 
-type TitleRename = (name: string, done: () => void, refused: (message?: string) => void) => void;
+type TitleRename = (name: string, done: () => void, refused: (message: string) => void) => void;
 
 type FieldProps = Readonly<{
   title: string;
@@ -16,7 +16,7 @@ type FieldProps = Readonly<{
   taken: (name: string) => string;
   pending: boolean;
   onRename: TitleRename;
-  onDone: () => void;
+  onDone: (byKey: boolean) => void;
 }>;
 
 export function TitleNameField({ title, label, existing, taken, pending, onRename, onDone }: FieldProps) {
@@ -30,18 +30,15 @@ export function TitleNameField({ title, label, existing, taken, pending, onRenam
     transformValues: values => ({ name: values.name.trim() }),
   });
 
-  const sent = useRef(false);
+  const byKey = useRef(false);
+  const finish = () => onDone(byKey.current);
   const save = form.onSubmit(({ name }) => {
-    if (sent.current) return;
+    if (pending) return;
     if (name === title) {
-      onDone();
+      finish();
       return;
     }
-    sent.current = true;
-    onRename(name, onDone, message => {
-      sent.current = false;
-      if (message) form.setFieldError("name", message);
-    });
+    onRename(name, finish, message => form.setFieldError("name", message));
   });
 
   return (
@@ -53,23 +50,36 @@ export function TitleNameField({ title, label, existing, taken, pending, onRenam
       {...form.getInputProps("name")}
       onFocus={event => event.currentTarget.select()}
       onKeyDown={event => {
+        if (event.key !== "Enter" && event.key !== "Escape") return;
+        event.preventDefault();
+        byKey.current = true;
         if (event.key === "Enter") save();
-        if (event.key === "Escape") onDone();
+        else onDone(true);
       }}
-      onBlur={() => (form.isValid() ? save() : onDone())}
+      onBlur={() => {
+        if (pending) return;
+        byKey.current = false;
+        if (form.isValid()) save();
+        else onDone(false);
+      }}
       disabled={pending}
     />
   );
 }
 
-export function useTitleFocusReturn(editing: boolean) {
+export function useTitleFocusReturn(setEditing: (editing: boolean) => void) {
   const button = useRef<HTMLButtonElement>(null);
-  const wasEditing = useRef(editing);
+  const refocus = useRef(false);
   useEffect(() => {
-    if (wasEditing.current && !editing) button.current?.focus();
-    wasEditing.current = editing;
-  }, [editing]);
-  return button;
+    if (!refocus.current) return;
+    refocus.current = false;
+    button.current?.focus();
+  });
+  const done = (byKey: boolean) => {
+    refocus.current = byKey;
+    setEditing(false);
+  };
+  return { button, done };
 }
 
 type ButtonProps = Readonly<{ title: string; onEdit: () => void; ref?: React.Ref<HTMLButtonElement> }>;

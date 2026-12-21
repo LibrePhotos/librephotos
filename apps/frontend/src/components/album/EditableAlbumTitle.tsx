@@ -5,9 +5,8 @@ import { TitleNameField, TitleRenameButton, useTitleFocusReturn } from "../commo
 
 type Props = Readonly<{ albumId: string; title: string }>;
 
-function TitleField({ albumId, title, onDone }: Props & Readonly<{ onDone: () => void }>) {
+function TitleField({ albumId, title, onDone }: Props & Readonly<{ onDone: (byKey: boolean) => void }>) {
   const { t } = useTranslation();
-  // The other titles, for the duplicate check; usually cached from My Albums.
   const { data: albums } = useFetchUserAlbumsQuery();
   const rename = useRenameUserAlbumMutation();
   const existing = (albums ?? []).filter(album => String(album.id) !== albumId).map(album => album.title);
@@ -18,9 +17,7 @@ function TitleField({ albumId, title, onDone }: Props & Readonly<{ onDone: () =>
       existing={existing}
       taken={name => t("useralbum.albumalreadyexists", { name })}
       pending={rename.isPending}
-      onRename={(newTitle, done, refused) =>
-        rename.mutate({ id: albumId, title, newTitle }, { onSuccess: done, onError: () => refused() })
-      }
+      onRename={(newTitle, done) => rename.mutate({ id: albumId, title, newTitle }, { onSuccess: done })}
       onDone={onDone}
     />
   );
@@ -33,7 +30,7 @@ function TitleField({ albumId, title, onDone }: Props & Readonly<{ onDone: () =>
  */
 export function EditableAlbumTitle({ albumId, title }: Props) {
   const [editing, setEditing] = useState(false);
-  const button = useTitleFocusReturn(editing);
-  if (editing) return <TitleField albumId={albumId} title={title} onDone={() => setEditing(false)} />;
+  const { button, done } = useTitleFocusReturn(setEditing);
+  if (editing) return <TitleField albumId={albumId} title={title} onDone={done} />;
   return <TitleRenameButton ref={button} title={title} onEdit={() => setEditing(true)} />;
 }

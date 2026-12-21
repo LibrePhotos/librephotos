@@ -14,10 +14,6 @@ import { appSources, filesWith } from "./sources.test-utils";
 
 const LOCAL_ON_ERROR = new Map<string, string>([
   [
-    "apps/frontend/src/components/album/EditableAlbumTitle.tsx",
-    "lets Enter send the title again after a failure; the toast reports",
-  ],
-  [
     "apps/frontend/src/components/facedashboard/hooks/useFaceActions.ts",
     "undims the face it acted on; the toast reports",
   ],

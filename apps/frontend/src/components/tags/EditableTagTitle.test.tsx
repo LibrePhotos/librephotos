@@ -24,7 +24,21 @@ vi.mock("../../api_client/tags/hooks", () => ({
   }),
   useRenameTagMutation: (options: unknown) => {
     stubs.options.push(options);
-    return { mutate: stubs.rename, isPending: false };
+    const [isPending, setPending] = useState(false);
+    const mutate = (params: RenameTagParams, callbacks: Callbacks) => {
+      setPending(true);
+      stubs.rename(params, {
+        onSuccess: () => {
+          setPending(false);
+          callbacks.onSuccess?.();
+        },
+        onError: error => {
+          setPending(false);
+          callbacks.onError?.(error);
+        },
+      });
+    };
+    return { mutate, isPending };
   },
 }));
 
@@ -89,8 +103,16 @@ async function edit(container: HTMLElement, text: string) {
 
 const press = (input: HTMLInputElement, key: string) =>
   act(async () => {
-    input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
   });
+
+async function pressed(input: HTMLInputElement, key: string) {
+  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+  await act(async () => {
+    input.dispatchEvent(event);
+  });
+  return event;
+}
 
 describe("EditableTagTitle", () => {
   it("renames on Enter and shows the title again once saved", async () => {
@@ -162,6 +184,32 @@ describe("EditableTagTitle", () => {
     expect(document.activeElement).toBe(container.querySelector("button"));
 
     await press(await edit(container, "Italia"), "Escape");
+    expect(document.activeElement).toBe(container.querySelector("button"));
+  });
+
+  it("leaves focus where the user clicked after a rename saved by leaving the field", async () => {
+    const container = await render();
+    const search = document.createElement("input");
+    document.body.appendChild(search);
+    stubs.rename.mockImplementation((_, { onSuccess }) => onSuccess?.());
+    const input = await edit(container, "Italia");
+    expect(document.activeElement).toBe(input);
+    await act(async () => search.focus());
+
+    expect(stubs.rename).toHaveBeenCalledTimes(1);
+    expect(field(container)).toBeNull();
+    expect(document.activeElement).toBe(search);
+    search.remove();
+  });
+
+  it("closes the field on Enter with the name unchanged, sends nothing, and keeps the key from reopening it", async () => {
+    const container = await render();
+    const input = await edit(container, " Italy ");
+    const event = await pressed(input, "Enter");
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(field(container)).toBeNull();
+    expect(stubs.rename).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(container.querySelector("button"));
   });
 });
