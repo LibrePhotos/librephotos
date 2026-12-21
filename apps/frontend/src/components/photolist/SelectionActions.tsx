@@ -154,7 +154,12 @@ function SelectionActionsBody(props: Readonly<Props & { tagRemoval?: TagRemoval 
   const albumPage = albumPageKind(location.pathname);
   const { tagRemoval } = props;
   const removeFromAlbum = () => {
-    removePhotosFromAlbum.mutate({ id: `${albumID ?? ""}`, title, photos: getImageHashes() });
+    removePhotosFromAlbum.mutate({
+      id: `${albumID ?? ""}`,
+      title,
+      photos: getImageHashes(),
+      photoIds: selectedItems.map(item => item.id),
+    });
     resetSelection();
   };
   let pageAction: React.ReactNode;

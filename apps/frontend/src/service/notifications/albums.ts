@@ -12,8 +12,13 @@ function addPhotosToAlbum(title: string, count: number) {
   toast.success(i18n.t("toasts.addtoalbum", { title, count, numberOfPhotos: count }));
 }
 
-function removePhotosFromAlbum(title: string, count: number) {
-  toast.success(i18n.t("toasts.removefromalbum", { title, count, numberOfPhotos: count }));
+function removePhotosFromAlbum(title: string, count: number, undo?: () => Promise<unknown>) {
+  toast.successCounted(
+    `album-removed-${title}`,
+    count,
+    total => i18n.t("toasts.removefromalbum", { title, count: total, numberOfPhotos: total }),
+    { undo }
+  );
 }
 
 function createAlbum(title: string, count: number) {

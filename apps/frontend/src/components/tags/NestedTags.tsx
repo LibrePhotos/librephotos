@@ -39,10 +39,10 @@ function NestedTagCard({ tag }: Readonly<{ tag: TagListEntry }>) {
         )}
       </span>
       <span className={classes.text}>
-        <Text fw={600} size="sm" truncate>
+        <Text fw={600} size="sm" lineClamp={2}>
           {tag.name}
         </Text>
-        <Text size="xs" c="dimmed" truncate>
+        <Text size="xs" c="dimmed" lineClamp={2}>
           {tagMeta(t, tag)}
         </Text>
       </span>

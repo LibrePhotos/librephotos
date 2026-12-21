@@ -155,7 +155,8 @@ describe("the selection bar on a tag's page", () => {
     await act(async () => defined(bar.button(i18n.t("selectionactions.removefromtag"))).click());
     await settle();
     expect(hooks.removeFromTag).not.toHaveBeenCalled();
-    expect(document.body.textContent).toContain(i18n.t("tagalbum.removeallquestion", { count: 4, name: "Italy" }));
+    expect(document.body.textContent).toContain(i18n.t("tagalbum.removecountquestion", { count: 4, name: "Italy" }));
+    expect(document.body.textContent).not.toContain(i18n.t("tagalbum.removeallquestion", { count: 4, name: "Italy" }));
     expect(document.body.textContent).toContain(i18n.t("tagalbum.removeallinside"));
 
     const confirm = Array.from(document.querySelectorAll<HTMLButtonElement>(".mantine-Modal-root button")).find(
@@ -206,7 +207,12 @@ describe("the selection bar elsewhere", () => {
     const bar = await renderBar({ albumID: "867", title: "Trip" });
     expect(bar.button(i18n.t("selectionactions.deleted"))).toBeUndefined();
     await act(async () => defined(bar.button(i18n.t("selectionactions.removefromalbum"))).click());
-    expect(hooks.removeFromAlbum).toHaveBeenCalledWith({ id: "867", title: "Trip", photos: ["h1"] });
+    expect(hooks.removeFromAlbum).toHaveBeenCalledWith({
+      id: "867",
+      title: "Trip",
+      photos: ["h1"],
+      photoIds: ["00000000-0000-4000-8000-000000000001"],
+    });
     expect(bar.onDone).toHaveBeenCalledTimes(1);
     await bar.cleanup();
 

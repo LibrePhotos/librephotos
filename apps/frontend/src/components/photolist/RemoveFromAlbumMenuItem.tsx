@@ -13,7 +13,6 @@ type RemoveFromAlbumMenuItemProps = Readonly<{
   onRemove: () => void;
 }>;
 
-/** "Remove photos" in a user album's selection menu, saying why it is off when it is (#2237). */
 function removeFromAlbumReason(
   t: TFunction,
   { hasSelection, selectAllMode, albumLocked }: Omit<RemoveFromAlbumMenuItemProps, "onRemove">
@@ -35,7 +34,7 @@ export function RemoveFromAlbumMenuItem({
   return (
     <DisabledReason reason={reason} position="left">
       <Menu.Item leftSection={<FileMinus size={ICON_SIZE.menu} />} onClick={onRemove}>
-        {t("selectionactions.removephotos")}
+        {t("selectionactions.removefromalbum")}
       </Menu.Item>
     </DisabledReason>
   );

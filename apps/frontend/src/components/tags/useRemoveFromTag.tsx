@@ -21,6 +21,7 @@ export function useRemoveFromTag({ tagId, name, selected, onDone }: RemoveFromTa
   const id = Number(tagId);
   const count = selectedCount(selected);
   const hasInside = (tags ?? []).some(tag => tag.parent === id);
+  const leavesSomeOut = selected.kind === "all" && selected.leftOut > 0;
 
   const send = () => {
     remove.mutate({
@@ -42,7 +43,7 @@ export function useRemoveFromTag({ tagId, name, selected, onDone }: RemoveFromTa
         ask.close();
         send();
       }}
-      title={t("tagalbum.removeallquestion", { count, name })}
+      title={t(leavesSomeOut ? "tagalbum.removecountquestion" : "tagalbum.removeallquestion", { count, name })}
       message={t(hasInside ? "tagalbum.removeallinside" : "tagalbum.removeallstay")}
       confirmLabel={t("selectionactions.removefromtag")}
     />
