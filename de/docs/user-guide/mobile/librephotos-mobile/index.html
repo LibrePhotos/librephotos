@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"de",defaultLocale:"en",locales:["en","de","fr"],baseUrl:"/de/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/de/assets/css/styles.b3967586.css">
-<script src="/de/assets/js/runtime~main.cfb10bec.js" defer="defer"></script>
+<script src="/de/assets/js/runtime~main.4a159ac7.js" defer="defer"></script>
 <script src="/de/assets/js/main.64ff477a.js" defer="defer"></script>
 </head>
 <body>
@@ -369,6 +369,16 @@ Wiederherstellen, nach links zum Überspringen.</li>
 <p><strong>Rückgängig</strong> nimmt deine letzte Antwort zurück, die die Person eines
 Gesichts geändert hat: <strong>Bestätigen</strong>, <strong>Nicht</strong> <em>Name</em>, <strong>Zu Unbekannt verschieben</strong> oder
 einen neuen Namen.</p>
+<p><span class="since_Hom5" data-since="1.10.0" data-released="false">Noch nicht erschienen (kommt nach 1.9.0)</span> Wenn ein anderer Benutzer <a class="" href="/de/docs/user-guide/sharing#sharing-names">seine Namen mit dir
+teilt</a>, beginnt <strong>Vorgeschlagen</strong> mit einem Eintrag
+für jeden seiner Namen, der zu deinen Gesichtern passt, etwa <strong>Gerda? · 6</strong>.
+Seine Karte sagt, um wie viele deiner Gesichter es geht und von wem der Name
+kommt. <strong>Ja</strong> benennt die gezeigten Gesichter, <strong>Nein</strong> sagt, dass sie nicht
+Gerda sind, und ein Tippen auf den Namen lässt dich einen anderen geben. Das ✓
+und ✗ unter einem Gesicht oder eine Auswahl antworten für einzelne Gesichter.
+Hast du schon jemanden namens Gerda, fragt die App zuerst: <strong>Dieselbe Person</strong>
+oder <strong>Jemand anderes</strong>. Eine Leiste unten sagt, was geschehen ist, und ihr
+<strong>Rückgängig</strong> nimmt es zurück.</p>
 <p>Im Fotobetrachter kann der Abschnitt <strong>Personen</strong> des Infoblatts ein Gesicht
 auch einer anderen Person geben (<strong>Person ändern</strong>) oder vom Foto nehmen
 (<strong>Gesicht entfernen</strong>). Beides braucht eine Verbindung.</p>
@@ -818,6 +828,12 @@ von Personen, Kamerainformationen, Beschriftungen, Originaldateien). Tippe auf
 eine Person, um das zu ändern oder <strong>Teilen beenden</strong> zu wählen. Darunter stehen
 die Bibliotheken, die andere mit dir teilen: Tippe auf eine, um sie
 anzusehen, oder auf das Verlassen-Symbol, um sie zu verlassen.</p>
+<p><span class="since_Hom5" data-since="1.10.0" data-released="false">Noch nicht erschienen (kommt nach 1.9.0)</span> <strong>Namen</strong> <a class="" href="/de/docs/user-guide/sharing#sharing-names">teilt die Namen, die du Gesichtern
+gegeben hast</a>: <strong>Namen teilen</strong>, einen Benutzer
+wählen, dann <strong>Alle</strong> oder einige deiner Personengruppen. Nur Namen gehen mit,
+keine Fotos. Tippe auf eine Person, um das zu ändern oder <strong>Nicht mehr teilen</strong>
+zu wählen. Teilt jemand seine Namen mit dir, zeigt <strong>Mit mir geteilt</strong> ebenfalls
+<strong>Namen</strong>, wo <strong>Beenden</strong> es beendet.</p>
 <p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/de/blog/1-9-0">Neu in 1.9.0</a> <strong>Von mir geteilt</strong> zeigt jedes Album mit Titelbild, Anzahl der Fotos und den
 Personen, mit denen es geteilt ist. <strong>Öffentliche Links</strong> zeigt, wie viele Links du hast, und <strong>Bibliothek teilen</strong>, mit wie vielen Personen du deine Bibliothek teilst.</p>
 <p>Unter <strong>Mit mir geteilt</strong> kommen vor den Alben und Fotos die Personen, Orte und

@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"fr",defaultLocale:"en",locales:["en","de","fr"],baseUrl:"/fr/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/fr/assets/css/styles.48f3cdfb.css">
-<script src="/fr/assets/js/runtime~main.84969b64.js" defer="defer"></script>
+<script src="/fr/assets/js/runtime~main.68bb5a62.js" defer="defer"></script>
 <script src="/fr/assets/js/main.c87c29de.js" defer="defer"></script>
 </head>
 <body>
@@ -341,6 +341,15 @@ pour passer.</li>
 </ul>
 <p><strong>Annuler</strong> reprend votre dernière réponse qui a changé la personne d’un visage : <strong>Confirmer</strong>,
 <strong>Pas</strong> <em>nom</em>, <strong>Déplacer vers Inconnus</strong> ou un nouveau nom.</p>
+<p><span class="since_Hom5" data-since="1.10.0" data-released="false">Pas encore publié (arrive après 1.9.0)</span> Quand un autre utilisateur <a class="" href="/fr/docs/user-guide/sharing#sharing-names">partage ses noms</a>
+avec vous, <strong>Suggérés</strong> commence par une entrée pour chacun de ses noms qui
+correspond à vos visages, par exemple <strong>Gerda ? · 6</strong>. Sa carte indique combien
+de vos visages sont concernés et de qui vient le nom. <strong>Oui</strong> nomme les visages
+affichés, <strong>Non</strong> dit qu’ils ne sont pas Gerda, et toucher le nom permet d’en
+donner un autre. Le ✓ et le ✗ sous un visage, ou une sélection, répondent pour
+des visages seuls. Si vous avez déjà quelqu’un appelé Gerda, l’application
+demande d’abord : <strong>Même personne</strong> ou <strong>Quelqu’un d’autre</strong>. Une barre en bas
+dit ce qui s’est passé, et son <strong>Annuler</strong> le reprend.</p>
 <p>Dans la visionneuse de photos, la section <strong>Personnes</strong> de la feuille d’informations peut aussi donner un
 visage à une autre personne (<strong>Changer de personne</strong>) ou le retirer de la photo
 (<strong>Retirer le visage</strong>). Les deux exigent une connexion.</p>
@@ -772,6 +781,12 @@ Un lien expiré l’indique sous son adresse.</p>
 informations sur l’appareil, légendes, fichiers originaux). Touchez une personne pour changer cela ou
 pour <strong>Arrêter le partage</strong>. Les bibliothèques que d’autres partagent avec vous sont listées dessous :
 touchez-en une pour la parcourir, ou touchez l’icône de sortie pour la quitter.</p>
+<p><span class="since_Hom5" data-since="1.10.0" data-released="false">Pas encore publié (arrive après 1.9.0)</span> <strong>Noms</strong> <a class="" href="/fr/docs/user-guide/sharing#sharing-names">partage les noms que vous avez donnés aux
+visages</a> : <strong>Partager les noms</strong>, choisissez un
+utilisateur, puis <strong>Tout le monde</strong> ou certains de vos groupes de personnes.
+Seuls les noms partent, aucune photo. Touchez une personne pour changer cela ou
+pour <strong>Arrêter le partage</strong>. Quand quelqu’un partage ses noms avec vous,
+<strong>Partagé avec moi</strong> affiche aussi <strong>Noms</strong>, où <strong>Arrêter</strong> y met fin.</p>
 <p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/fr/blog/1-9-0">Nouveau dans 1.9.0</a> <strong>Partagé par moi</strong> affiche chaque album avec sa couverture, son nombre de photos et
 les personnes avec qui il est partagé. <strong>Liens publics</strong> indique combien de liens vous avez, et <strong>Partage de
 bibliothèque</strong> avec combien de personnes vous partagez votre bibliothèque.</p>

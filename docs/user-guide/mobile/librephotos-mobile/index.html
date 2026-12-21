@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de","fr"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.6662916b.css">
-<script src="/assets/js/runtime~main.db0682c0.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.b6d8e423.js" defer="defer"></script>
 <script src="/assets/js/main.a8a07329.js" defer="defer"></script>
 </head>
 <body>
@@ -345,6 +345,14 @@ to skip.</li>
 </ul>
 <p><strong>Undo</strong> takes back your last answer that changed a face&#x27;s person: <strong>Confirm</strong>,
 <strong>Not</strong> <em>name</em>, <strong>Move to Unknown</strong> or a new name.</p>
+<p><span class="since_Hom5" data-since="1.10.0" data-released="false">Not released yet (comes after 1.9.0)</span> When another user <a class="" href="/docs/user-guide/sharing#sharing-names">shares their names</a>
+with you, <strong>Suggested</strong> starts with one entry for each of their names that fits
+your faces, such as <strong>Gerda? · 6</strong>. Its card says how many of your faces it is
+about and who the name comes from. <strong>Yes</strong> names the faces shown, <strong>No</strong> says
+they are not Gerda, and tapping the name lets you give another one. The ✓ and
+✗ under a face, or a selection, answer for single faces. If you already have
+someone called Gerda, the app asks first: <strong>Same person</strong> or <strong>Someone else</strong>.
+A bar at the bottom says what happened, and its <strong>Undo</strong> takes it back.</p>
 <p>In the photo viewer, the <strong>People</strong> section of the info sheet can also give a
 face to another person (<strong>Change person</strong>) or take it off the photo
 (<strong>Remove face</strong>). Both need a connection.</p>
@@ -782,6 +790,11 @@ A link that expired says so under its address.</p>
 camera information, captions, original files). Tap a person to change that or
 to <strong>Stop sharing</strong>. The libraries others share with you are listed below it:
 tap one to browse it, or tap the exit icon to leave it.</p>
+<p><span class="since_Hom5" data-since="1.10.0" data-released="false">Not released yet (comes after 1.9.0)</span> <strong>Names</strong> <a class="" href="/docs/user-guide/sharing#sharing-names">shares the names you gave to
+faces</a>: <strong>Share names</strong>, pick a user, then
+<strong>Everyone</strong> or some of your groups of people. Only names go, no photos. Tap a
+person to change that or to <strong>Stop sharing</strong>. When someone shares their names
+with you, <strong>Shared with me</strong> shows <strong>Names</strong> too, where <strong>Stop</strong> ends it.</p>
 <p><a class="since_Hom5" data-since="1.9.0" data-released="true" href="/blog/1-9-0">New in 1.9.0</a> <strong>Shared by me</strong> shows each album with its cover, its number of photos and
 the people it is shared with. <strong>Public links</strong> shows how many links you have, and <strong>Library
 sharing</strong> with how many people you share your library.</p>
