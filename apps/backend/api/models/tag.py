@@ -1,4 +1,4 @@
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Sequence
 from typing import Any
 
 from django.db import models, transaction
@@ -40,10 +40,21 @@ class Tag(SyncedModel):
     )
     photos = models.ManyToManyField(Photo, related_name="tags")
     photo_count = models.IntegerField(default=0)
+    parent = models.ForeignKey(
+        "self",
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        default=None,
+        related_name="children",
+    )
     # Delta-sync ordering key (mobile v2, doc 04).
     last_modified = models.DateTimeField(auto_now=True, db_index=True)
 
     objects = TagQuerySet.as_manager()
+
+    child_count: int
+    total_photo_count: int
 
     class Meta:
         constraints = [
@@ -168,6 +179,26 @@ def link_tags_from_keywords(
         tag.photos.add(photo)
         tags.append(tag)
     return tags
+
+
+def nest_tags_from_paths(
+    photo: Photo, paths: Iterable[Sequence[str]], keywords: Iterable[object] | None
+) -> None:
+    if photo.owner_id is None:
+        return
+    imported = tag_names(keywords)
+    for path in paths:
+        names = [name[:NAME_MAX_LENGTH] for name in path]
+        if names[-1] in imported:
+            _get_tag_chain(names, photo.owner)
+
+
+def _get_tag_chain(names: Sequence[str], owner: User) -> None:
+    parent: Tag | None = None
+    for name in names:
+        parent = Tag.objects.get_or_create(
+            name=name, owner=owner, defaults={"parent": parent}
+        )[0]
 
 
 def sync_tags_from_keywords(

@@ -9515,6 +9515,56 @@
       "mutation": "Delete without a lock (the code up to this PR): a photo added between reading the tag's photos and the delete loses the tag without a keyword write-back"
     },
     {
+      "spec": "organize/TagTree.tla",
+      "config": "organize/TagTree.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/TagTree.tla",
+      "config": "organize/TagTreeUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoCycle"
+      },
+      "mutation": "A move's cycle check and its write without the owner's lock between them: two crossing moves put each tag inside the other"
+    },
+    {
+      "spec": "organize/TagTree.tla",
+      "config": "organize/TagTreeKeepChildren.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoOrphan"
+      },
+      "mutation": "A delete that leaves the tags inside pointing at the deleted tag"
+    },
+    {
+      "spec": "organize/TagTree.tla",
+      "config": "organize/TagTreeMergeNoLift.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoCycle"
+      },
+      "mutation": "A merge into a tag inside the source without moving the target up first: the target, one of the source's tags, becomes its own parent"
+    },
+    {
+      "spec": "organize/TagTree.tla",
+      "config": "organize/TagTreeAnyOwner.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SameOwner"
+      },
+      "mutation": "The parent's owner not compared: a tag moves inside another account's tag"
+    },
+    {
+      "spec": "organize/TagTree.tla",
+      "config": "organize/TagTreeImportReparents.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoCycle"
+      },
+      "mutation": "The scan re-parents an existing tag from a HierarchicalSubject path"
+    },
+    {
       "spec": "organize/MovePathRace.tla",
       "config": "organize/MovePathRace.cfg",
       "expect": "ok"
