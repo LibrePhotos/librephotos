@@ -9533,9 +9533,18 @@
       "config": "organize/TagTreeKeepChildren.cfg",
       "expect": {
         "status": "invariant",
-        "name": "NoOrphan"
+        "name": "NoRestrictedDelete"
       },
-      "mutation": "A delete that leaves the tags inside pointing at the deleted tag"
+      "mutation": "A delete that leaves the tags inside pointing at the deleted tag: RESTRICT refuses it and the request fails"
+    },
+    {
+      "spec": "organize/TagTree.tla",
+      "config": "organize/TagTreeHandoverKeepsChildren.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRestrictedDelete"
+      },
+      "mutation": "Deleting an account merges its tag into the deleted account's tag of that name without moving the tags inside: RESTRICT fails the account deletion"
     },
     {
       "spec": "organize/TagTree.tla",

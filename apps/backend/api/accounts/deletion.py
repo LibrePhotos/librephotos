@@ -129,6 +129,7 @@ def _hand_over_unique_rows(user: User, deleted_user: User) -> None:
         photos = list(source.photos.only("id"))
         for start in range(0, len(photos), MERGE_BATCH_SIZE):
             target.photos.add(*photos[start : start + MERGE_BATCH_SIZE])
+        source.children.update(parent=target)
         source.delete()
     for owned_model in (*(model for model, _ in GENERATED_ALBUMS), AlbumUser, Tag):
         owned_model.objects.filter(owner=user).update(owner=deleted_user)

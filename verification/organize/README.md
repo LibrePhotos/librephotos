@@ -149,7 +149,7 @@ Constants: switches `Crossing` (two merges of the same tags into each other), `A
 
 ## TagTree
 
-Confirmed against the code of the nested tags PR. Promise: no tag is inside itself however deep (`NoCycle`), a tag's parent exists (`NoOrphan`) and belongs to the tag's owner (`SameOwner`), while moves, deletes, merges and scans run at once.
+Confirmed against the code of the nested tags PR. Promise: no tag is inside itself however deep (`NoCycle`), a tag's parent exists (`NoOrphan`) and belongs to the tag's owner (`SameOwner`), and no delete fails on `RESTRICT` (`NoRestrictedDelete`), while moves, deletes, merges, scans and the deletion of the account run at once.
 
 | Action | Backend |
 |---|---|
@@ -158,20 +158,22 @@ Confirmed against the code of the nested tags PR. Promise: no tag is inside itse
 | `MCheck`, `MWrite` | the mutation: the check and the write as two steps without the owner's lock |
 | `DGet`, `DLocked` | `perform_destroy`: `get_object()`, then `lock_account`, the children read under it, `_lock_tags` of the tag and its children, `children.update(parent=<the tag's parent>)`, `delete()` |
 | `XGet`, `XLocked` | `merge`: `get_object()` and the source, then `lock_account`, `TagTree.of`, `_lock_tags`, `apps/backend/api/models/tag_tree.py` `take_children` (a target inside the source first takes the source's parent, then every tag inside the source moves into the target), the source's photos, `delete()` |
-| `IGet`, `ICommit` | `apps/backend/api/models/tag.py` `nest_tags_from_paths` from `PhotoMetadata.apply_file_values`: `get_or_create` of each name of a `HierarchicalSubject` path, no owner lock; a created tag gets the parent in its INSERT, the foreign key is checked at commit, so a parent deleted meanwhile fails the scan's transaction; an existing tag is left where it is |
+| `IGet`, `ICommit` | `apps/backend/api/models/tag.py` `nest_tags_from_paths` from `PhotoMetadata.apply_file_values`: for a `HierarchicalSubject` path whose leaf the scan imports, `_create_missing_tail` reads the last name that already is a tag and `get_or_create`s only the names after it, chained under it; no owner lock; a created tag gets the parent in its INSERT, the foreign key is checked at commit, so a parent deleted meanwhile fails that path (`IntegrityError` is caught, the keyword is still linked flat); an existing tag is left where it is |
+| `Handover` | `apps/backend/api/accounts/deletion.py` `_hand_over_unique_rows` when the owner is deleted: a tag whose name the `deleted` account holds gets its photos merged there, its tags inside move into that tag (`source.children.update(parent=target)`), it is deleted, then every tag of the owner goes to `deleted`. It holds the owner's `User` row, so it is one step; the owner's requests and scans fail after it |
 
-Every write of `Tag.parent` except the import's INSERT holds the owner's lock, so each locked request is one step. A create with a parent (`perform_create` -> `check_parent`) is an INSERT under the owner's lock: it cannot form a cycle and is not a separate action. `Tag.parent` is `on_delete=RESTRICT`: a delete that has not moved the tags inside fails instead of taking them with it.
+Every write of `Tag.parent` except the import's INSERT holds the owner's lock, so each locked request is one step. A create with a parent (`perform_create` -> `check_parent`) is an INSERT under the owner's lock: it cannot form a cycle and is not a separate action. `Tag.parent` is `on_delete=RESTRICT`: a delete that has not moved the tags inside fails instead of taking them with it (`restricted`, checked by `NoRestrictedDelete`).
 
-Constants: switches `OwnerLock`, `Reparent`, `Lift`, `OwnerCheck`, `ReparentExisting` (TRUE is a mutation). Tags `a`, `b`, `c` (inside `a`) and `f` of another owner; moves `a` into `b`, `b` into `a` and `c` into `f`; a delete of `b`; a merge of `a` into `c`; imports of the paths `b|n` (a new tag) and `c|a` (an existing one).
+Constants: switches `OwnerLock`, `Reparent`, `Lift`, `OwnerCheck`, `HandoverMoves`, `ReparentExisting` (the `TagTree` row is the code). Tags `a`, `b`, `c` (inside `a`), `f` of another owner and `d` of the `deleted` account, with the name of `a`; the deletion of the account of `a`, `b` and `c`; moves `a` into `b`, `b` into `a` and `c` into `f`; a delete of `b`; a merge of `a` into `c`; imports of the paths `b|n` (a new tag) and `c|a` (an existing one).
 
-| Config | OwnerLock | Reparent | Lift | OwnerCheck | ReparentExisting | Invariants | Kind | Expected |
-|---|---|---|---|---|---|---|---|---|
-| TagTree | TRUE | TRUE | TRUE | TRUE | FALSE | all | current code | ok |
-| TagTreeUnlocked | FALSE | TRUE | TRUE | TRUE | FALSE | NoCycle | mutation | NoCycle |
-| TagTreeKeepChildren | TRUE | FALSE | TRUE | TRUE | FALSE | NoOrphan | mutation | NoOrphan |
-| TagTreeMergeNoLift | TRUE | TRUE | FALSE | TRUE | FALSE | NoCycle | mutation | NoCycle |
-| TagTreeAnyOwner | TRUE | TRUE | TRUE | FALSE | FALSE | SameOwner | mutation | SameOwner |
-| TagTreeImportReparents | TRUE | TRUE | TRUE | TRUE | TRUE | NoCycle | mutation | NoCycle |
+| Config | OwnerLock | Reparent | Lift | OwnerCheck | HandoverMoves | ReparentExisting | Invariants | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|---|
+| TagTree | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | all | current code | ok |
+| TagTreeUnlocked | FALSE | TRUE | TRUE | TRUE | TRUE | FALSE | NoCycle | mutation | NoCycle |
+| TagTreeKeepChildren | TRUE | FALSE | TRUE | TRUE | TRUE | FALSE | NoRestrictedDelete | mutation | NoRestrictedDelete |
+| TagTreeMergeNoLift | TRUE | TRUE | FALSE | TRUE | TRUE | FALSE | NoCycle | mutation | NoCycle |
+| TagTreeAnyOwner | TRUE | TRUE | TRUE | FALSE | TRUE | FALSE | SameOwner | mutation | SameOwner |
+| TagTreeHandoverKeepsChildren | TRUE | TRUE | TRUE | TRUE | FALSE | FALSE | NoRestrictedDelete | mutation: the handover up to this PR | NoRestrictedDelete |
+| TagTreeImportReparents | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | NoCycle | mutation | NoCycle |
 
 Not modelled: the photo links (`TagMerge`, `TagCount`) and `remove` with `include_descendants`, which reads the subtree under the owner's lock and changes no parent.
 

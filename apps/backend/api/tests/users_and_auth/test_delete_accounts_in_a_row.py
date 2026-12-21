@@ -214,6 +214,20 @@ class AccountsDeletedInARowTest(TestCase):
 
         self.assert_handed_over(2)
 
+    def test_a_tag_with_tags_inside_joins_the_tag_of_the_same_name(self) -> None:
+        self.delete(self.account())
+        owner = self.account()
+        family = Tag.objects.owned_by(owner).get(name="family")
+        cousins = create_test_tag(owner, name="cousins", parent=family)
+
+        self.delete(owner)
+
+        held = Tag.objects.owned_by(get_deleted_user()).get(name="family")
+        self.assertEqual(
+            (held.pk, get_deleted_user().pk),
+            Tag.objects.values_list("parent_id", "owner_id").get(pk=cousins.pk),
+        )
+
     def test_everything_unique_per_owner_is_known(self) -> None:
         found = {
             model
