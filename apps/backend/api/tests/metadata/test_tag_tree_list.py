@@ -1,8 +1,13 @@
+from collections.abc import Sequence
+from unittest.mock import patch
+
 from django.db import connection
+from django.db.models import Model
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
+from api.albums.covers import attach_cover_photos
 from api.models import Photo, Tag
 from api.models.tag_tree import TagTree
 from api.tests.utils import (
@@ -37,6 +42,28 @@ class TagTreeListTest(TestCase):
         for name in ("Travel", "Italy"):
             covers = [cover["image_hash"] for cover in rows[name]["cover_photos"]]
             self.assertEqual([shown.image_hash], covers)
+
+    def test_covers_from_inside_read_only_the_tags_needed(self) -> None:
+        empty = create_test_tag(name="Empty", owner=self.user, parent=self.travel)
+        places = [
+            create_test_tag(name=f"Place {n}", owner=self.user, parent=self.travel)
+            for n in range(6)
+        ]
+        shown = [self._photo() for _ in places]
+        for place, photo in zip(places, shown, strict=True):
+            place.photos.add(photo)
+        read: list[int] = []
+
+        def record(albums: Sequence[Model], *args: object) -> None:
+            read.extend(album.pk for album in albums)
+            attach_cover_photos(albums, "cover_photos")
+
+        with patch("api.albums.covers.attach_cover_photos", record):
+            rows = self._rows("/api/tags/")
+
+        self.assertEqual(4, len(rows["Travel"]["cover_photos"]))
+        self.assertNotIn(empty.pk, read)
+        self.assertLessEqual(len(read), 4)
 
     def test_own_photos_stay_the_cover(self) -> None:
         own, inside = self._photo(), self._photo()

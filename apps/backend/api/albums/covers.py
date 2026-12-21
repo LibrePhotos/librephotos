@@ -82,11 +82,28 @@ def attach_nested_covers(
     if not bare:
         return
     model = type(bare[0])
-    inner = [
-        model(pk=pk) for pk in sorted({pk for album in bare for pk in nested[album.pk]})
-    ]
+    counts = dict(
+        model._default_manager.filter(
+            pk__in={pk for album in bare for pk in nested[album.pk]},
+            photo_count__gt=0,
+        ).values_list("pk", "photo_count")
+    )
+    picked = {album.pk: _enough_for_covers(nested[album.pk], counts) for album in bare}
+    inner = [model(pk=pk) for pk in sorted(set().union(*picked.values()))]
     attach_cover_photos(inner, to_attr)
     covers = {album.pk: getattr(album, to_attr) for album in inner}
     for album in bare:
-        found = {photo.pk: photo for pk in nested[album.pk] for photo in covers[pk]}
+        found = {photo.pk: photo for pk in picked[album.pk] for photo in covers[pk]}
         setattr(album, to_attr, list(found.values())[:COVER_PHOTO_COUNT])
+
+
+def _enough_for_covers(pks: Sequence[int], counts: Mapping[int, int]) -> list[int]:
+    picked: list[int] = []
+    seen = 0
+    for pk in pks:
+        if seen >= COVER_PHOTO_COUNT:
+            break
+        if counts.get(pk):
+            picked.append(pk)
+            seen += counts[pk]
+    return picked

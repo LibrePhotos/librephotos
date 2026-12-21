@@ -75,7 +75,8 @@ def subtree_photos(tree: TagTree, pk: int) -> QuerySet[Photo]:
 
 def attach_tree_counts(tags: Sequence[Tag], tree: TagTree, totals: bool = True) -> None:
     nested = {tag.pk: tree.subtree(tag.pk) for tag in tags if tree.child_count(tag.pk)}
-    found = _visible_photo_counts(nested) if totals else {}
+    owners = {tag.owner_id for tag in tags if tag.owner_id is not None}
+    found = _visible_photo_counts(nested, owners) if totals else {}
     for tag in tags:
         tag.child_count = tree.child_count(tag.pk)
         tag.total_photo_count = found.get(tag.pk, tag.photo_count)
@@ -99,18 +100,20 @@ def _linked_photo_count(pks: set[int]) -> Subquery:
     return Subquery(links.values(total=distinct))
 
 
-def _hidden_links(pks: set[int]) -> dict[int, set[object]]:
+def _hidden_links(pks: set[int], owners: set[int]) -> dict[int, set[object]]:
     hidden = [Q(**{field: not value}) for field, value in VISIBLE_PHOTO_FILTER.items()]
-    links = Tag.photos.through.objects.filter(
-        tag_id__in=pks, photo_id__in=Photo.objects.filter(reduce(or_, hidden))
-    )
+    photos = Photo.objects.filter(reduce(or_, hidden), owner_id__in=owners)
+    links = Tag.photos.through.objects.filter(photo_id__in=photos.values("pk"))
     found: defaultdict[int, set[object]] = defaultdict(set)
     for tag_id, photo_id in links.values_list("tag_id", "photo_id"):
-        found[tag_id].add(photo_id)
+        if tag_id in pks:
+            found[tag_id].add(photo_id)
     return found
 
 
-def _visible_photo_counts(subtrees: Mapping[int, set[int]]) -> dict[int, int]:
+def _visible_photo_counts(
+    subtrees: Mapping[int, set[int]], owners: set[int]
+) -> dict[int, int]:
     if not subtrees:
         return {}
     branches = [
@@ -119,8 +122,8 @@ def _visible_photo_counts(subtrees: Mapping[int, set[int]]) -> dict[int, int]:
     rows = Tag.objects.filter(pk__in=list(subtrees)).annotate(
         total=Case(*branches, output_field=IntegerField())
     )
-    hidden = _hidden_links(set().union(*subtrees.values()))
+    hidden = _hidden_links(set().union(*subtrees.values()), owners)
     return {
-        pk: total - len(set().union(*(hidden[tag] for tag in subtrees[pk])))
+        pk: max(0, total - len(set().union(*(hidden[tag] for tag in subtrees[pk]))))
         for pk, total in rows.values_list("pk", "total")
     }
