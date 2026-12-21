@@ -27,10 +27,18 @@
 \*           "n" is the tag a scan creates; a path whose existing leaf was
 \*           deleted meanwhile creates a new row, which is left out here.
 \*  Handover api/accounts/deletion.py _hand_over_unique_rows when u1 is
-\*           deleted: u1's tag "a" has the name of "d", a tag of the deleted
-\*           account; a's tags inside move into d, a is deleted, then every
-\*           tag of u1 goes to the deleted account. It holds u1's User row,
-\*           so it is one step; u1's requests and scans fail after it.
+\*           deleted, in one transaction that holds u1's User row (u1's
+\*           locked requests wait for it and fail after it): u1's tag "a"
+\*           has the name of "d", a tag of the deleted account. HLock reads
+\*           the colliding names and locks a and d (_lock_tags, FOR UPDATE);
+\*           HMove moves a's tags inside into d (children.update); HDelete
+\*           deletes a (Django's RESTRICT check reads a's tags inside) and
+\*           gives every tag of u1 to the deleted account. The scan's INSERT
+\*           of a tag inside a checks its foreign key with FOR KEY SHARE on
+\*           a, which waits for the FOR UPDATE lock: ICommit of a path under
+\*           a cannot run between HLock and the end of the handover. Its
+\*           writes are seen by others only when it ends, so SameOwner is
+\*           checked outside it.
 \* Tag.parent is on_delete=RESTRICT: deleting a tag that still has tags
 \* inside raises RestrictedError and the request fails (restricted).
 \* Every write of Tag.parent but the import's INSERT holds the owner's lock,
@@ -43,10 +51,13 @@
 \* the source does not move the target up first), OwnerCheck (FALSE: the
 \* parent's owner is not compared), ReparentExisting (TRUE: the import moves
 \* an existing tag under the path's parent), HandoverMoves (FALSE: the
-\* handover deletes a without moving its tags inside).
+\* handover deletes a without moving its tags inside), HandoverLock (FALSE:
+\* the handover does not lock a, so a scan can nest a tag in a between the
+\* move and the delete).
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS OwnerLock, Reparent, Lift, OwnerCheck, ReparentExisting, HandoverMoves
+CONSTANTS OwnerLock, Reparent, Lift, OwnerCheck, ReparentExisting, HandoverMoves,
+          HandoverLock
 
 None == "none"
 Tags == {"a", "b", "c", "d", "f", "n"}
@@ -59,7 +70,7 @@ HandHeld == "d"
 Moves == {<<"a", "b">>, <<"b", "a">>, <<"c", "f">>}
 Merges == {<<"a", "c">>}
 Deletes == {"b"}
-Imports == {<<"b", "n">>, <<"c", "a">>}
+Imports == {<<"b", "n">>, <<"c", "a">>, <<"a", "n">>}
 
 Child(x) == x[1]
 Par(x) == x[2]
@@ -73,6 +84,7 @@ VARIABLES alive, parent, mpc, ok, xpc, dpc, ipc, owner, hpc, restricted
 vars == <<alive, parent, mpc, ok, xpc, dpc, ipc, owner, hpc, restricted>>
 
 Live == hpc # "done"
+Holding == hpc \in {"move", "delete"}
 Frozen == <<owner, hpc, restricted>>
 
 RECURSIVE Up(_, _)
@@ -96,7 +108,7 @@ TypeOK ==
   /\ dpc \in [Deletes -> {"get", "lock", "done", "failed"}]
   /\ ipc \in [Imports -> {"get", "commit", "done", "failed"}]
   /\ owner \in [Tags -> Owners]
-  /\ hpc \in {"run", "done", "failed"}
+  /\ hpc \in {"run", "move", "delete", "done", "failed"}
   /\ restricted \in BOOLEAN
 
 Init ==
@@ -119,7 +131,7 @@ MGet(m) ==
   /\ UNCHANGED <<alive, parent, ok, xpc, dpc, ipc>> /\ UNCHANGED Frozen
 
 MLocked(m) ==
-  /\ OwnerLock /\ mpc[m] = "lock"
+  /\ OwnerLock /\ mpc[m] = "lock" /\ ~Holding
   /\ IF Live /\ CanHold(Child(m), Par(m))
        THEN /\ parent' = [parent EXCEPT ![Child(m)] = Par(m)]
             /\ mpc' = [mpc EXCEPT ![m] = "done"]
@@ -148,7 +160,7 @@ DGet(d) ==
   /\ UNCHANGED <<alive, parent, mpc, ok, xpc, ipc>> /\ UNCHANGED Frozen
 
 DLocked(d) ==
-  /\ dpc[d] = "lock"
+  /\ dpc[d] = "lock" /\ ~Holding
   /\ LET moved == IF Reparent
                      THEN [t \in Tags |->
                              IF t \in ChildrenOf(d) THEN parent[d] ELSE parent[t]]
@@ -178,7 +190,7 @@ Lifted(x) ==
     ELSE parent
 
 XLocked(x) ==
-  /\ xpc[x] = "lock"
+  /\ xpc[x] = "lock" /\ ~Holding
   /\ IF Live /\ alive[Src(x)] /\ alive[Tgt(x)]
        THEN LET lifted == Lifted(x)
             IN /\ parent' = [t \in Tags |->
@@ -197,6 +209,7 @@ IGet(i) ==
 
 ICommit(i) ==
   /\ ipc[i] = "commit"
+  /\ ~(HandoverLock /\ Holding /\ ImportParent(i) = HandSrc)
   /\ CASE ~Live ->
             /\ ipc' = [ipc EXCEPT ![i] = "failed"]
             /\ UNCHANGED <<alive, parent>>
@@ -219,30 +232,44 @@ ICommit(i) ==
             /\ UNCHANGED <<alive, parent>>
   /\ UNCHANGED <<mpc, ok, xpc, dpc>> /\ UNCHANGED Frozen
 
-Handover ==
+HandOverOwners == [t \in Tags |-> IF owner[t] = "u1" THEN "del" ELSE owner[t]]
+
+HLock ==
   /\ hpc = "run"
-  /\ LET collide == alive[HandSrc]
-         moved == IF collide /\ HandoverMoves
-                    THEN [t \in Tags |->
-                            IF alive[t] /\ parent[t] = HandSrc THEN HandHeld ELSE parent[t]]
-                    ELSE parent
-     IN IF collide /\ HasInside(HandSrc, moved)
-          THEN /\ hpc' = "failed"
-               /\ restricted' = TRUE
-               /\ UNCHANGED <<alive, parent, owner>>
-          ELSE /\ parent' = moved
-               /\ alive' = IF collide THEN [alive EXCEPT ![HandSrc] = FALSE] ELSE alive
-               /\ owner' = [t \in Tags |-> IF owner[t] = "u1" THEN "del" ELSE owner[t]]
-               /\ hpc' = "done"
-               /\ UNCHANGED restricted
-  /\ UNCHANGED <<mpc, ok, xpc, dpc, ipc>>
+  /\ IF alive[HandSrc]
+       THEN /\ hpc' = "move"
+            /\ UNCHANGED owner
+       ELSE /\ owner' = HandOverOwners
+            /\ hpc' = "done"
+  /\ UNCHANGED <<alive, parent, restricted, mpc, ok, xpc, dpc, ipc>>
+
+HMove ==
+  /\ hpc = "move"
+  /\ parent' = IF HandoverMoves
+                  THEN [t \in Tags |->
+                          IF alive[t] /\ parent[t] = HandSrc THEN HandHeld ELSE parent[t]]
+                  ELSE parent
+  /\ hpc' = "delete"
+  /\ UNCHANGED <<alive, owner, restricted, mpc, ok, xpc, dpc, ipc>>
+
+HDelete ==
+  /\ hpc = "delete"
+  /\ IF HasInside(HandSrc, parent)
+       THEN /\ hpc' = "failed"
+            /\ restricted' = TRUE
+            /\ UNCHANGED <<alive, owner>>
+       ELSE /\ alive' = [alive EXCEPT ![HandSrc] = FALSE]
+            /\ owner' = HandOverOwners
+            /\ hpc' = "done"
+            /\ UNCHANGED restricted
+  /\ UNCHANGED <<parent, mpc, ok, xpc, dpc, ipc>>
 
 Next ==
   \/ \E m \in Moves : MGet(m) \/ MLocked(m) \/ MCheck(m) \/ MWrite(m)
   \/ \E d \in Deletes : DGet(d) \/ DLocked(d)
   \/ \E x \in Merges : XGet(x) \/ XLocked(x)
   \/ \E i \in Imports : IGet(i) \/ ICommit(i)
-  \/ Handover
+  \/ HLock \/ HMove \/ HDelete
 
 Spec == Init /\ [][Next]_vars
 
@@ -250,7 +277,8 @@ NoCycle == \A t \in Tags : alive[t] => t \notin Above(t)
 
 NoOrphan == \A t \in Tags : alive[t] /\ parent[t] # None => alive[parent[t]]
 
-SameOwner == \A t \in Tags : alive[t] /\ parent[t] # None => owner[parent[t]] = owner[t]
+SameOwner ==
+  ~Holding => \A t \in Tags : alive[t] /\ parent[t] # None => owner[parent[t]] = owner[t]
 
 NoRestrictedDelete == ~restricted
 ====

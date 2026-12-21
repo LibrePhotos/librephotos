@@ -9574,6 +9574,15 @@
       "mutation": "The scan re-parents an existing tag from a HierarchicalSubject path"
     },
     {
+      "spec": "organize/TagTree.tla",
+      "config": "organize/TagTreeHandoverUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRestrictedDelete"
+      },
+      "mutation": "Deleting an account without locking its colliding tag: a scan nests a tag in it between the move of the tags inside and the delete, and RESTRICT fails the account deletion"
+    },
+    {
       "spec": "organize/MovePathRace.tla",
       "config": "organize/MovePathRace.cfg",
       "expect": "ok"

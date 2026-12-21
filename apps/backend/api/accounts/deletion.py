@@ -122,7 +122,9 @@ def _hand_over_unique_rows(user: User, deleted_user: User) -> None:
         album.title = _free_album_title(album.title, user, deleted_user)
         # last_modified too: people it is shared with sync the new title.
         album.save(update_fields=["title", "last_modified"])
-    for pk, held_pk in _colliding(Tag, ("name",), user, deleted_user):
+    tags = _colliding(Tag, ("name",), user, deleted_user)
+    _lock_tags([pk for pair in tags for pk in pair])
+    for pk, held_pk in tags:
         source = Tag.objects.get(pk=pk)
         target = Tag.objects.get(pk=held_pk)
         # Whole rows, reduced to the id: add() takes the photo instances.
@@ -133,6 +135,15 @@ def _hand_over_unique_rows(user: User, deleted_user: User) -> None:
         source.delete()
     for owned_model in (*(model for model, _ in GENERATED_ALBUMS), AlbumUser, Tag):
         owned_model.objects.filter(owner=user).update(owner=deleted_user)
+
+
+def _lock_tags(pks: list[int]) -> None:
+    list(
+        Tag.objects.select_for_update()
+        .filter(pk__in=pks)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
 
 
 def _lock_library(user: User) -> None:
