@@ -23,6 +23,7 @@ from api.runtime.drives import (
     silent_windows_drives,
     windows_drives,
     windows_places,
+    windows_system_drive,
 )
 
 REMOVABLE, FIXED, REMOTE, CDROM = 2, 3, 4, 5
@@ -68,6 +69,18 @@ class WindowsDrivesTest(TestCase):
             windows_drives(volumes, "C"),
             [Drive("D:\\", "D:"), Drive("E:\\", "Fotos (E:)")],
         )
+
+    def test_the_system_drive_is_named_like_in_the_explorer_too(self):
+        named = FakeVolumes(C=(FIXED, "Windows"), D=(FIXED, "Daten"))
+        unnamed = FakeVolumes(C=(FIXED, ""))
+        unreadable = FakeVolumes(C=(FIXED, None))
+
+        self.assertEqual(
+            windows_system_drive(named, "C"), Drive("C:\\", "Windows (C:)")
+        )
+        self.assertEqual(windows_system_drive(unnamed, "C"), Drive("C:\\", "C:"))
+        self.assertEqual(windows_system_drive(unreadable, "C"), Drive("C:\\", "C:"))
+        self.assertIsNone(windows_system_drive(FakeVolumes(D=(FIXED, "")), "C"))
 
     def test_an_empty_card_reader_is_left_out(self):
         volumes = FakeVolumes(F=(CDROM, None), G=(1, None))

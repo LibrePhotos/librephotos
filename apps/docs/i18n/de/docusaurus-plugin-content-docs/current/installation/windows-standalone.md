@@ -166,15 +166,18 @@ Beispiel **Photos (E:)**, deine Ordner Desktop, Dokumente und Downloads und daru
 Benutzerordners unter **Weitere Ordner von** und deinem Namen. Klicke auf den Ordner mit deinen
 Fotos. Die Ordner darin sind eingeschlossen. Klicke auf den Pfeil vor einem Ordner, um die Ordner darin zu sehen.
 
-![Frage 3 von 3, Wo sind deine Fotos? Die Liste zeigt Bilder, die Laufwerke Data (D:) und Photos (E:), Desktop, Dokumente, Downloads und Weitere Ordner von Anna, mit dem Hinweis: Sind deine Fotos auf einem externen Laufwerk? Schließe es an. Es erscheint hier.](/img/guide/choose-photo-folder.webp)
+<Since version="1.10.0" /> Als Letztes steht in der Liste das Laufwerk, auf dem Windows ist, zum Beispiel
+**Windows (C:)**. Klicke darauf, um seine Ordner zu sehen, und dann auf den mit deinen Fotos, zum Beispiel `C:\Photos`.
+
+![Frage 3 von 3, Wo sind deine Fotos? Die Liste zeigt Bilder, die Laufwerke Data (D:) und Photos (E:), Desktop, Dokumente, Downloads, Weitere Ordner von Anna und Windows (C:), mit dem Hinweis: Sind deine Fotos auf einem externen Laufwerk? Schließe es an. Es erscheint hier.](/img/guide/choose-photo-folder.webp)
 
 Du kannst später einen anderen Ordner wählen: Klicke auf den runden Knopf mit deinen Initialen, wähle
 **Einstellungen** und klicke unter **Konto und Fotoordner** auf **Anderen Ordner wählen**. Es zeigt dieselbe Liste. Das
 geht auch, während das Laufwerk mit dem alten Ordner nicht angeschlossen ist.
 
 Ein Netzlaufwerk erscheint, sobald es einen Laufwerksbuchstaben hat (Explorer → **Dieser PC** → **Netzlaufwerk
-verbinden**). Ordner auf dem Systemlaufwerk außerhalb deines Benutzerordners (`C:\Photos`), die Ordner von Windows und
-`AppData` werden nicht angeboten, siehe [Ordner, die LibrePhotos nicht anbietet](windows-administrators.md#photos-option).
+verbinden**). Die Ordner von Windows und von deinen Programmen und `AppData` werden nicht angeboten, siehe
+[Ordner, die LibrePhotos nicht anbietet](windows-administrators.md#photos-option).
 
 ### Meine Fotos sind auf einem externen Laufwerk {#external-drive}
 

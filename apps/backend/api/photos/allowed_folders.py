@@ -8,14 +8,21 @@ from django.conf import settings
 from rest_framework.exceptions import ErrorDetail
 
 from api.photos.paths import is_valid_path, resolves_inside
-from api.runtime.drives import Drive, connected_drives, drive_of, on_another_drive
+from api.runtime.drives import (
+    Drive,
+    connected_drives,
+    drive_of,
+    on_another_drive,
+    system_drive,
+)
 from api.runtime.user_folders import UserFolderKind, hidden_in_home, user_folders
 
-FolderKind = Literal["folder", "home", "drive"] | UserFolderKind
+FolderKind = Literal["folder", "home", "drive", "system_drive"] | UserFolderKind
 FOLDER_KINDS: Sequence[FolderKind] = (
-    *("folder", "home", "drive"),
+    *("folder", "home", "drive", "system_drive"),
     *("pictures", "desktop", "documents", "downloads"),
 )
+DRIVE_KINDS: Final[frozenset[FolderKind]] = frozenset({"drive", "system_drive"})
 
 FolderProblem = Literal[
     "folder_missing",
@@ -31,7 +38,7 @@ SYSTEM_DISK_MARKERS: Mapping[str, tuple[str, frozenset[str]]] = {
         os.path.join("Windows", "System32"),
         frozenset(
             {"windows", "program files", "program files (x86)", "programdata"}
-            | {"recovery", "perflogs"}
+            | {"recovery", "perflogs", "$recycle.bin", "system volume information"}
         ),
     ),
     "darwin": (
@@ -48,7 +55,7 @@ SYSTEM_DISK_MARKERS: Mapping[str, tuple[str, frozenset[str]]] = {
 
 DATA_ROOT_HINT: Final = "must be inside the data root."
 ANY_DRIVE_HINT: Final = (
-    "must be in your home folder or on another drive, and not a folder that"
+    "must be in a place LibrePhotos offers, and not a folder that"
     " belongs to the system or to LibrePhotos itself."
 )
 PROBLEM_TEXTS: Mapping[FolderProblem, str] = {
@@ -88,7 +95,12 @@ def top_folders() -> list[TopFolder]:
     pictures = [top for top in own if top.kind == "pictures"]
     others = [top for top in own if top.kind != "pictures"]
     home = TopFolder(root, folder_name(root), "home")
-    return [*pictures, *_drive_tops(connected_drives()), *others, home]
+    return [*pictures, *_drive_tops(connected_drives()), *others, home, *_system_top()]
+
+
+def _system_top() -> list[TopFolder]:
+    drive = system_drive()
+    return [] if drive is None else [TopFolder(drive.path, drive.name, "system_drive")]
 
 
 def top_holding(path: str, tops: Sequence[TopFolder]) -> TopFolder | None:
@@ -125,8 +137,16 @@ def _system_folders(drive: str) -> list[str]:
 
 
 def closed_folders(top: TopFolder) -> list[str]:
-    system = _system_folders(top.path) if top.kind == "drive" else []
+    system = _system_folders(top.path) if top.kind in DRIVE_KINDS else []
     return [*own_data_folders(), *system]
+
+
+def _closed_on_the_way(
+    path: str, top: TopFolder, tops: Sequence[TopFolder]
+) -> list[str]:
+    landing = top_holding(os.path.realpath(path), tops)
+    beyond = [] if landing is None or landing == top else closed_folders(landing)
+    return list(dict.fromkeys([*closed_folders(top), *beyond]))
 
 
 def unlisted_folders(top: TopFolder) -> list[str]:
@@ -189,7 +209,8 @@ def place_problem(path: str) -> FolderProblem | None:
         return "drive_not_connected" if unplugged else "folder_not_allowed"
     if not any(resolves_inside(path, each.path) for each in (top, *tops)):
         return "folder_not_allowed"
-    return "folder_not_allowed" if _is_closed(path, closed_folders(top)) else None
+    closed = _closed_on_the_way(path, top, tops)
+    return "folder_not_allowed" if _is_closed(path, closed) else None
 
 
 class UnpluggedDrives:

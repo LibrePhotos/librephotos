@@ -125,6 +125,10 @@ def _windows_name(volumes: WindowsVolumes, letter: str, root: str) -> str | None
     return volumes.label(root)
 
 
+def _windows_shown(name: str, letter: str) -> str:
+    return f"{name} ({letter}:)" if name else f"{letter}:"
+
+
 def windows_drives(volumes: WindowsVolumes, system_letter: str) -> list[Drive]:
     drives = []
     for letter in volumes.letters():
@@ -133,9 +137,16 @@ def windows_drives(volumes: WindowsVolumes, system_letter: str) -> list[Drive]:
         root = f"{letter}:\\"
         name = _windows_name(volumes, letter, root)
         if name is not None:
-            shown = f"{name} ({letter}:)" if name else f"{letter}:"
+            shown = _windows_shown(name, letter)
             drives.append(Drive(root, shown, volumes.kind(root) == DRIVE_REMOTE))
     return drives
+
+
+def windows_system_drive(volumes: WindowsVolumes, system_letter: str) -> Drive | None:
+    if system_letter not in volumes.letters():
+        return None
+    root = f"{system_letter}:\\"
+    return Drive(root, _windows_shown(volumes.label(root) or "", system_letter))
 
 
 def windows_places(volumes: WindowsVolumes) -> tuple[str, ...]:
@@ -309,6 +320,12 @@ def connected_drives() -> list[Drive]:
             return linux_drives(table)
     except OSError:
         return []
+
+
+def system_drive() -> Drive | None:
+    if sys.platform != "win32":
+        return None
+    return windows_system_drive(SystemWindowsVolumes(), system_drive_letter())
 
 
 def drive_places() -> tuple[str, ...]:

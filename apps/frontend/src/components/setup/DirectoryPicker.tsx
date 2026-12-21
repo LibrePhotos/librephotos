@@ -62,7 +62,7 @@ export function DirectoryPicker(props: DirectoryPickerProps) {
     hint,
     description,
     name = "scan_directory",
-    treeHeight = 240,
+    treeHeight = 300,
   } = props;
   const { t } = useTranslation();
   const listRef = useRef<HTMLDivElement>(null);
