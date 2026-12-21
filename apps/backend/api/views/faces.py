@@ -67,7 +67,12 @@ from api.jobs.queue import JobStep
 from api.jobs.start import start_job, start_jobs
 from api.models import Face, LongRunningJob, Photo, User
 from api.models.face import FaceQuerySet, face_photo_shown_q
-from api.models.person import Person, get_or_create_person
+from api.models.person import (
+    Person,
+    clean_person_name,
+    get_or_create_person,
+    normalize_person_name,
+)
 from api.models.thumbnail import Thumbnail
 from api.photos.library_files import in_library
 from api.runtime.features import feature_enabled
@@ -472,8 +477,10 @@ class SetFacePersonLabel(APIView):
         # and an album to go with it. Surrounding whitespace is trimmed for the same
         # reason: " Bob " would otherwise become a second person next to "Bob".
         # The serializer refuses a blank name and trims the rest.
-        person_name = data["person_name"]
-        if person_name != Person.UNKNOWN_PERSON_NAME:
+        person_name = clean_person_name(data["person_name"])
+        if normalize_person_name(person_name) != normalize_person_name(
+            Person.UNKNOWN_PERSON_NAME
+        ):
             # A cluster's label is not a person's name. Clustering backs every
             # unnamed cluster with a Person of kind CLUSTER called "Unknown NNN",
             # and that label reaches the client in the same field a real name

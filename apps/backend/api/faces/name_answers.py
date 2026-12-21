@@ -23,7 +23,13 @@ from api.faces.shared_names import (
 )
 from api.faces.twins import twin_faces
 from api.models import Face, NameRejection, Person, User
-from api.models.person import PersonQuerySet, get_or_create_person, recount_people
+from api.models.person import (
+    PersonQuerySet,
+    clean_person_name,
+    get_or_create_person,
+    normalize_person_name,
+    recount_people,
+)
 from api.photos.row_locks import lock_photos_of_faces
 
 logger = logging.getLogger(__name__)
@@ -72,7 +78,7 @@ def people_by_name(user: User) -> dict[str, Person]:
     for relation in faces:
         with_a_face |= Q(Exists(Face.objects.filter(**{relation: OuterRef("pk")})))
     people = _own_people(user).filter(with_a_face).order_by("-pk")
-    return {person.name.casefold(): person for person in people}
+    return {normalize_person_name(person.name): person for person in people}
 
 
 def accept_name(
@@ -102,12 +108,15 @@ def _person_to_name(user: User, name_or_person: str | int) -> Person:
         if person is None:
             raise NoSuchPersonError
         return person
-    name = name_or_person
-    if name == Person.UNKNOWN_PERSON_NAME or is_cluster_label(user, name):
+    name = clean_person_name(name_or_person)
+    key = normalize_person_name(name)
+    if key == normalize_person_name(Person.UNKNOWN_PERSON_NAME) or is_cluster_label(
+        user, name
+    ):
         raise ClusterLabelError(name)
     with transaction.atomic():
         lock_account(user)
-        taken = people_by_name(user).get(name.casefold())
+        taken = people_by_name(user).get(key)
         if taken is not None:
             raise NameTakenError(taken)
         return _person_without_faces(user, name) or get_or_create_person(
@@ -116,12 +125,14 @@ def _person_to_name(user: User, name_or_person: str | int) -> Person:
 
 
 def _person_without_faces(user: User, name: str) -> Person | None:
+    cleaned = clean_person_name(name)
+    key = normalize_person_name(cleaned)
     people = _own_people(user).order_by("pk")
-    alike = [one for one in people if one.name.casefold() == name.casefold()]
-    person = min(alike, key=lambda one: one.name != name, default=None)
-    if person is None or person.name == name:
+    alike = [one for one in people if normalize_person_name(one.name) == key]
+    person = min(alike, key=lambda one: one.name != cleaned, default=None)
+    if person is None or person.name == cleaned:
         return person
-    person.name = name
+    person.name = cleaned
     try:
         with transaction.atomic():
             person.save(update_fields=["name"])

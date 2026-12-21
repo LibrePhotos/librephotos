@@ -7,7 +7,12 @@ from django.db.models import Q
 from api.accounts.user_locks import lock_account
 from api.models import User
 from api.models.face import Face
-from api.models.person import Person, PersonQuerySet, get_or_create_person
+from api.models.person import (
+    Person,
+    PersonQuerySet,
+    get_or_create_person,
+    matching_person_ids,
+)
 from api.photos.row_locks import lock_photos
 
 MAX_LOCK_TRIES = 3
@@ -43,9 +48,9 @@ def delete_people(people: PersonQuerySet) -> None:
 
 def is_cluster_label(user: User, name: str) -> bool:
     labels = Person.objects.owned_by(user).filter(
-        name=name, kind__in=(Person.KIND_CLUSTER, Person.KIND_UNKNOWN)
+        kind__in=(Person.KIND_CLUSTER, Person.KIND_UNKNOWN)
     )
-    return labels.exists()
+    return bool(matching_person_ids(labels, name))
 
 
 class PeopleChangedError(Exception):

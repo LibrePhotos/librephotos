@@ -20,6 +20,7 @@ from api.faces.merge_suggestions import (
 )
 from api.faces.name_matching import recipients_of, request_name_matching
 from api.models import Face, Person, PersonGroup, Photo, User
+from api.models.person import clean_person_name, matching_person_ids
 from api.serializers.fields import loaded_list
 
 _T = TypeVar("_T")
@@ -59,12 +60,10 @@ def person_groups_prefetch(through: str = "") -> Prefetch:
 
 
 def name_taken(user: User, person: Person, name: str) -> bool:
-    return (
-        Person.objects.owned_by(user)
-        .filter(kind=person.kind, name=name)
-        .exclude(pk=person.pk)
-        .exists()
+    others = (
+        Person.objects.owned_by(user).filter(kind=person.kind).exclude(pk=person.pk)
     )
+    return bool(matching_person_ids(others, name))
 
 
 def _name_taken_error(name: str) -> serializers.ValidationError:
@@ -248,7 +247,7 @@ class PersonSerializer(serializers.ModelSerializer):
             instance.birth_date = validated_data["birth_date"]
             fields.append("birth_date")
         if "newPersonName" in validated_data:
-            instance.name = validated_data["newPersonName"]
+            instance.name = clean_person_name(validated_data["newPersonName"])
             fields.append("name")
         elif "cover_photo" in validated_data:
             fields += ["cover_photo", "cover_face"]
