@@ -48,6 +48,7 @@ export type RemovePhotoFromUserAlbumParams = {
   id: string;
   title: string;
   photos: string[];
+  photoIds: string[];
 };
 
 export type AddPhotoFromUserAlbumParams = SelectAllAlbumFields & {

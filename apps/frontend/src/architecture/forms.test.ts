@@ -21,7 +21,7 @@ import { appSources, filesWith } from "./sources.test-utils";
 const ALLOW_LIST = new Set<string>([]);
 
 const SUBMITS = /type=(\{\s*)?["']submit["']|<form[\s>]|component=["']form["']/;
-const USES_FORM = /\buseForm\(/;
+const USES_FORM = /\buseForm(<[^>]*>)?\(/;
 const INPUT_TAG =
   /<(TextInput|PasswordInput|Textarea|NumberInput|Select|MultiSelect|Autocomplete|TagsInput|PinInput|JsonInput|ColorInput|DateInput|DateTimePicker|DatePickerInput|TimeInput)\b/g;
 const STATE = /const \[(\w+), set\w+\] = useState\b/g;
@@ -125,6 +125,7 @@ describe("forms", () => {
       true
     );
     expect(isHandRolledForm(converted)).toBe(false);
+    expect(isHandRolledForm(converted.replace("useForm(", "useForm<{ name: string }>("))).toBe(false);
   });
 
   // The shapes TagRenameModal, TagMergeModal, ModalNextcloudScanDirectoryEdit and PasswordEntry

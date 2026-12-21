@@ -10,7 +10,6 @@
   "apps/frontend/src/components/lightbox/MediaDisplay.tsx": { "inlineStyles": 2 },
   "apps/frontend/src/components/lightbox/OcrTextOverlay.tsx": { "inlineStyles": 2 },
   "apps/frontend/src/components/lightbox/StackSection.tsx": { "inlineStyles": 2 },
-  "apps/frontend/src/components/lightbox/TagsSection.tsx": { "inlineStyles": 1 },
   "apps/frontend/src/components/lightbox/VersionComponent.tsx": { "inlineStyles": 1 },
   "apps/frontend/src/components/lightbox/VideoPlayer.tsx": { "inlineStyles": 8 },
   "apps/frontend/src/components/map/MapDisabledPlaceholder.tsx": { "inlineStyles": 1 },

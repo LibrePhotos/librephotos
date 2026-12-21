@@ -1,0 +1,11 @@
+.path {
+  color: var(--mantine-color-dimmed);
+}
+
+[data-combobox-selected] .path {
+  color: inherit;
+}
+
+.check {
+  flex-shrink: 0;
+}

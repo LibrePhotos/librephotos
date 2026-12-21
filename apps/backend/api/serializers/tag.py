@@ -1,11 +1,16 @@
 from typing import Any
 
+from django.db.models import QuerySet
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from api.albums.covers import attach_cover_photos, attach_nested_covers
 from api.drf.params import JsonStringField
 from api.models import SmartTag, SmartTagPhoto, Tag
 from api.models.smart_tag import MAX_THRESHOLD, MIN_THRESHOLD
+from api.models.tag_tree import attach_tree_counts, nested_tags
+from api.serializers.fields import declare_fields
 from api.serializers.photos import (
     GroupedPhotosSerializer,
     PhotoHashListSerializer,
@@ -18,11 +23,25 @@ from api.smart_tags import examples
 from api.smart_tags.classifier import MIN_CLASSIFIER_EXAMPLES
 from api.smart_tags.suggestions import MAX_SUGGESTIONS
 
+UNKNOWN_TAG = "Unknown tag."
+TAG_INSIDE_ITSELF = "A tag cannot go inside itself or a tag inside it."
+
+
+@extend_schema_field(OpenApiTypes.INT)
+class OwnedTagField(serializers.PrimaryKeyRelatedField):
+    default_error_messages = {
+        **serializers.PrimaryKeyRelatedField.default_error_messages,
+        "does_not_exist": UNKNOWN_TAG,
+    }
+
+    def get_queryset(self) -> QuerySet[Tag]:
+        return Tag.objects.owned_by(getattr(self.context.get("request"), "user", None))
+
 
 class TagSerializer(serializers.ModelSerializer):
     class Meta:
         model = Tag
-        fields = ("id", "name", "photo_count")
+        fields = ("id", "name", "photo_count", "parent")
         read_only_fields = ("id", "photo_count")
 
     def validate_name(self, value: str) -> str:
@@ -40,25 +59,79 @@ class TagSerializer(serializers.ModelSerializer):
         return name
 
 
+declare_fields(TagSerializer, parent=OwnedTagField(allow_null=True, required=False))
+
+
 class TagListSerializer(serializers.ModelSerializer):
     cover_photos = PhotoHashListSerializer(many=True, read_only=True)
+    child_count = serializers.IntegerField(read_only=True)
+    total_photo_count = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = Tag
-        fields = ("id", "name", "photo_count", "cover_photos")
+        fields = (
+            "id",
+            "name",
+            "photo_count",
+            "cover_photos",
+            "parent",
+            "child_count",
+            "total_photo_count",
+        )
+        read_only_fields = ("parent",)
+
+
+class TagAncestorSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Tag
+        fields = ("id", "name")
 
 
 class GroupedTagPhotosSerializer(serializers.ModelSerializer):
+    total_photo_count = serializers.IntegerField(read_only=True)
+    ancestors = serializers.SerializerMethodField()
+    children = serializers.SerializerMethodField()
     grouped_photos = serializers.SerializerMethodField()
 
     class Meta:
         model = Tag
-        fields = ("id", "name", "grouped_photos")
+        fields = (
+            "id",
+            "name",
+            "parent",
+            "photo_count",
+            "total_photo_count",
+            "ancestors",
+            "children",
+            "grouped_photos",
+        )
+        read_only_fields = ("parent", "photo_count")
+
+    @extend_schema_field(TagAncestorSerializer(many=True))
+    def get_ancestors(self, obj: Tag) -> list[dict[str, Any]]:
+        pks = self.context["tree"].ancestors(obj.pk)
+        owner = getattr(self.context.get("request"), "user", None)
+        found = Tag.objects.owned_by(owner).in_bulk(pks)
+        return serializers.ListSerializer(
+            child=TagAncestorSerializer(),
+            instance=[found[pk] for pk in pks if pk in found],
+        ).data
+
+    @extend_schema_field(TagListSerializer(many=True))
+    def get_children(self, obj: Tag) -> list[dict[str, Any]]:
+        tree = self.context["tree"]
+        children = list(obj.children.order_by("name"))
+        attach_cover_photos(children, "cover_photos")
+        attach_nested_covers(children, "cover_photos", nested_tags(children, tree))
+        attach_tree_counts(children, tree)
+        return serializers.ListSerializer(
+            child=TagListSerializer(), instance=children, context=self.context
+        ).data
 
     @extend_schema_field(GroupedPhotosSerializer(many=True))
     def get_grouped_photos(self, obj: Tag) -> list[dict[str, Any]]:
         photos = filter_photos_by_media_type(
-            obj.photos.all(), self.context.get("request")
+            self.context["photos"], self.context.get("request")
         )
         grouped_photos = get_photos_ordered_by_date(photos)
         # ``.data`` of a many=True serializer is a ReturnList; build it through
@@ -95,6 +168,25 @@ class TagPhotosRequest(serializers.Serializer[None]):
     excluded_hashes = serializers.ListField(
         child=JsonStringField(), default=list, allow_null=True
     )
+
+
+class TagRemoveRequest(TagPhotosRequest):
+    include_descendants = serializers.BooleanField(default=False)
+
+
+class RemovedPhotosSerializer(serializers.Serializer[None]):
+    tag = serializers.IntegerField()
+    photos = serializers.ListField(child=serializers.UUIDField())
+
+
+class TagRemoveResponse(serializers.ModelSerializer):
+    removed = RemovedPhotosSerializer(many=True, read_only=True)
+    removed_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = Tag
+        fields = ("id", "name", "photo_count", "parent", "removed", "removed_count")
+        read_only_fields = fields
 
 
 class TagMergeRequest(serializers.Serializer[None]):

@@ -175,7 +175,7 @@ describe("owner's photo details", () => {
   });
 
   it("gives every detail the photo has its own card, and offers nothing", async () => {
-    stubs.tags = [{ id: 1, name: "family", photo_count: 1 }];
+    stubs.tags = [{ id: 1, name: "family", photo_count: 1, parent: null }];
     stubs.albums = [{ id: 7 }];
     const container = await renderDetails(full);
     expect(sections(container)).toEqual(["people", "caption", "tags", "place", "file", "rights", "albums", "similar"]);
@@ -194,7 +194,7 @@ describe("owner's photo details", () => {
     expect(last(stubs.caption).startEditing).toBe(true);
 
     await act(async () => button(container, "photopage.add.tags").click());
-    expect(last(stubs.tagSections).startEditing).toBe(true);
+    expect(last(stubs.tagSections).autoFocus).toBe(true);
 
     await act(async () => button(container, "photopage.add.place").click());
     expect(last(stubs.place).startEditing).toBe(true);

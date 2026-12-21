@@ -9515,6 +9515,74 @@
       "mutation": "Delete without a lock (the code up to this PR): a photo added between reading the tag's photos and the delete loses the tag without a keyword write-back"
     },
     {
+      "spec": "organize/TagTree.tla",
+      "config": "organize/TagTree.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/TagTree.tla",
+      "config": "organize/TagTreeUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoCycle"
+      },
+      "mutation": "A move's cycle check and its write without the owner's lock between them: two crossing moves put each tag inside the other"
+    },
+    {
+      "spec": "organize/TagTree.tla",
+      "config": "organize/TagTreeKeepChildren.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRestrictedDelete"
+      },
+      "mutation": "A delete that leaves the tags inside pointing at the deleted tag: RESTRICT refuses it and the request fails"
+    },
+    {
+      "spec": "organize/TagTree.tla",
+      "config": "organize/TagTreeHandoverKeepsChildren.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRestrictedDelete"
+      },
+      "mutation": "Deleting an account merges its tag into the deleted account's tag of that name without moving the tags inside: RESTRICT fails the account deletion"
+    },
+    {
+      "spec": "organize/TagTree.tla",
+      "config": "organize/TagTreeMergeNoLift.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoCycle"
+      },
+      "mutation": "A merge into a tag inside the source without moving the target up first: the target, one of the source's tags, becomes its own parent"
+    },
+    {
+      "spec": "organize/TagTree.tla",
+      "config": "organize/TagTreeAnyOwner.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SameOwner"
+      },
+      "mutation": "The parent's owner not compared: a tag moves inside another account's tag"
+    },
+    {
+      "spec": "organize/TagTree.tla",
+      "config": "organize/TagTreeImportReparents.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoCycle"
+      },
+      "mutation": "The scan re-parents an existing tag from a HierarchicalSubject path"
+    },
+    {
+      "spec": "organize/TagTree.tla",
+      "config": "organize/TagTreeHandoverUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRestrictedDelete"
+      },
+      "mutation": "Deleting an account without locking its colliding tag: a scan nests a tag in it between the move of the tags inside and the delete, and RESTRICT fails the account deletion"
+    },
+    {
       "spec": "organize/MovePathRace.tla",
       "config": "organize/MovePathRace.cfg",
       "expect": "ok"
@@ -12061,27 +12129,95 @@
       "mutation": "Load the picture as soon as the answer comes, although it says a newer picture is still being rendered: the viewer keeps an older picture without the user's turn (#3297)"
     },
     {
-      "spec": "web-ui/TagDraft.tla",
-      "config": "web-ui/TagDraft.cfg",
+      "spec": "web-ui/TagLive.tla",
+      "config": "web-ui/TagLive.cfg",
       "expect": "ok"
     },
     {
-      "spec": "web-ui/TagDraft.tla",
-      "config": "web-ui/TagDraftLive.cfg",
+      "spec": "web-ui/TagLive.tla",
+      "config": "web-ui/TagLiveWholeList.cfg",
       "expect": {
         "status": "invariant",
-        "name": "OnlyTheUsersChanges"
+        "name": "ShowsTheServer"
       },
-      "mutation": "The code before 1.8.0: the draft is compared with the tags as they are at the save, so a tag added elsewhere is removed"
+      "mutation": "Write the photo's tag list as the click saw it and do not fetch it again: of two changes in flight, the second answer drops the first tag"
     },
     {
-      "spec": "web-ui/TagDraft.tla",
-      "config": "web-ui/TagDraftOpening.cfg",
+      "spec": "web-ui/TagLive.tla",
+      "config": "web-ui/TagLiveEarly.cfg",
       "expect": {
         "status": "invariant",
-        "name": "OnlyTheUsersChanges"
+        "name": "ShowsTheServer"
       },
-      "mutation": "The draft is compared with the tags at the opening also after a save of which a part failed"
+      "mutation": "Write the tag into the cache at the click and leave it there when the server refuses it"
+    },
+    {
+      "spec": "web-ui/TagLive.tla",
+      "config": "web-ui/TagLiveNoCancel.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShowsTheServer"
+      },
+      "mutation": "Write the answer without stopping a fetch of the photo's tags still in flight: the older list lands after it"
+    },
+    {
+      "spec": "web-ui/TagLive.tla",
+      "config": "web-ui/TagLiveShownPhoto.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyWhereMeant"
+      },
+      "mutation": "Send the change for the photo on screen when it goes out, not the photo it was made on: stepping on tags the next photo"
+    },
+    {
+      "spec": "web-ui/TagLive.tla",
+      "config": "web-ui/TagLiveNoRefetch.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShowsTheServer"
+      },
+      "mutation": "Write the answer into a photo's tags that are not loaded yet, or stop their fetch, without fetching them again: the section stays empty"
+    },
+    {
+      "spec": "web-ui/TagRemoveUndo.tla",
+      "config": "web-ui/TagRemoveUndo.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/TagRemoveUndo.tla",
+      "config": "web-ui/TagRemoveUndoTopOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "GoneFromThePage"
+      },
+      "mutation": "Take the photos off the tag only, not the tags inside it: they stay on the tag's page"
+    },
+    {
+      "spec": "web-ui/TagRemoveUndo.tla",
+      "config": "web-ui/TagRemoveUndoPicked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UndoPutsBack"
+      },
+      "mutation": "Undo adds every picked photo to every tag of the page instead of the links the answer lists"
+    },
+    {
+      "spec": "web-ui/TagRemoveUndo.tla",
+      "config": "web-ui/TagRemoveUndoStops.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UndoPutsBack"
+      },
+      "mutation": "Undo stops at the first tag whose add request fails: the tags after it never get their photos back and nobody says so"
+    },
+    {
+      "spec": "web-ui/TagRemoveUndo.tla",
+      "config": "web-ui/TagRemoveUndoSilent.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UndoPutsBack"
+      },
+      "mutation": "Undo swallows a failed add request: the toast closes and the photos stay off that tag without a word"
     },
     {
       "spec": "web-ui/SearchDraft.tla",

@@ -1,8 +1,10 @@
 import type { BulkPhotoQuery, PigPhoto } from "@librephotos/api-client";
-import { Button, Group, Text } from "@mantine/core";
+import { Button, Group, Text, VisuallyHidden } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { IconChecks as Checks } from "@tabler/icons-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { SHEET_QUERY } from "../../theme/menuTheme";
 import { ICON_SIZE, TOOLBAR_CONTROL_HEIGHT } from "../../uiConstants";
 import { pickedPhotos, selectedOf } from "./photoListSelection";
 import type { ListSelection, SelectionEvent } from "./photoListSelection";
@@ -20,6 +22,7 @@ type Props = {
 export function SelectionBar(props: Readonly<Props>) {
   const { t } = useTranslation();
   const { selection, dispatch, idx2hash, photosetQuery, totalCount } = props;
+  const isPhone = useMediaQuery(SHEET_QUERY) === true;
   const selected = selectedOf(selection, totalCount);
   const picked = pickedPhotos(selected).length;
 
@@ -33,6 +36,9 @@ export function SelectionBar(props: Readonly<Props>) {
     selected.kind === "some" && selectsLoadedOnly && picked > 0
       ? t("selectionbar.selectedoftotal", { selected: picked, total: totalCount })
       : selectionLabel(t, selected);
+
+  const shortText =
+    selected.kind === "all" ? t("selectionbar.allshort") : t("selectionbar.countshort", { value: picked });
 
   // An empty grid is not "all selected" (0 === 0)
   const isAllSelected = selected.kind === "all" || (idx2hash.length > 0 && picked === idx2hash.length);
@@ -57,7 +63,14 @@ export function SelectionBar(props: Readonly<Props>) {
   return (
     <Group gap="xs" wrap="nowrap" className={classes.root}>
       <Text fw={600} px={4} aria-live="polite" className={classes.count}>
-        {displayText}
+        {isPhone ? (
+          <>
+            <span aria-hidden>{shortText}</span>
+            <VisuallyHidden>{displayText}</VisuallyHidden>
+          </>
+        ) : (
+          displayText
+        )}
       </Text>
       <Button
         variant="subtle"

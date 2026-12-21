@@ -1,7 +1,8 @@
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Sequence
+from contextlib import suppress
 from typing import Any
 
-from django.db import models, transaction
+from django.db import IntegrityError, models, transaction
 from django.db.models import Count, IntegerField, OuterRef, QuerySet, Subquery
 from django.db.models.functions import Coalesce
 from django.db.models.signals import m2m_changed
@@ -40,10 +41,21 @@ class Tag(SyncedModel):
     )
     photos = models.ManyToManyField(Photo, related_name="tags")
     photo_count = models.IntegerField(default=0)
+    parent = models.ForeignKey(
+        "self",
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        default=None,
+        related_name="children",
+    )
     # Delta-sync ordering key (mobile v2, doc 04).
     last_modified = models.DateTimeField(auto_now=True, db_index=True)
 
     objects = TagQuerySet.as_manager()
+
+    child_count: int
+    total_photo_count: int
 
     class Meta:
         constraints = [
@@ -168,6 +180,32 @@ def link_tags_from_keywords(
         tag.photos.add(photo)
         tags.append(tag)
     return tags
+
+
+def nest_tags_from_paths(
+    photo: Photo, paths: Iterable[Sequence[str]], keywords: Iterable[object] | None
+) -> None:
+    if photo.owner_id is None:
+        return
+    imported = tag_names(keywords)
+    for path in paths:
+        names = [name[:NAME_MAX_LENGTH] for name in path]
+        if names[-1] in imported:
+            with suppress(IntegrityError):
+                _create_missing_tail(names, photo.owner)
+
+
+def _create_missing_tail(names: Sequence[str], owner: User) -> None:
+    existing = dict(
+        Tag.objects.owned_by(owner).filter(name__in=names).values_list("name", "pk")
+    )
+    found = [index for index, name in enumerate(names) if name in existing]
+    start = found[-1] if found else -1
+    parent_id = existing[names[start]] if found else None
+    for name in names[start + 1 :]:
+        parent_id = Tag.objects.get_or_create(
+            name=name, owner=owner, defaults={"parent_id": parent_id}
+        )[0].pk
 
 
 def sync_tags_from_keywords(

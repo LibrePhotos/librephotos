@@ -11,7 +11,7 @@ The sidebar of the [photo viewer](photo-viewer.md) shows what LibrePhotos knows 
 
 ## Unsaved changes {#unsaved-changes}
 
-<Since version="1.4.0" /> An edit is kept only once you save it: the check (✓) of the date, caption and tags editors, or **Save** in the location picker. While the date, caption or tags you typed differ from what is saved, an orange **Unsaved** mark sits next to that editor's title. With such an edit, or a spot picked in the location picker and not saved yet, stepping to another photo (with the arrows, the arrow keys or a swipe), picking a stack or similar photo, closing the viewer, or going **Back** then asks **Discard unsaved changes?** first: **Keep editing** leaves you where you were with your text intact, **Discard** drops the edit and goes on. An editor you opened but did not change never asks. On the [photo page](#photo-page), leaving with an unsaved edit asks **Leave without saving?**, and reloading or closing the tab asks through the browser's own dialog in both places.
+<Since version="1.4.0" /> An edit is kept only once you save it: the check (✓) of the date and caption editors, or **Save** in the location picker. Tags are saved at once and never ask. While the date or caption you typed differs from what is saved, an orange **Unsaved** mark sits next to that editor's title. With such an edit, or a spot picked in the location picker and not saved yet, stepping to another photo (with the arrows, the arrow keys or a swipe), picking a stack or similar photo, closing the viewer, or going **Back** then asks **Discard unsaved changes?** first: **Keep editing** leaves you where you were with your text intact, **Discard** drops the edit and goes on. An editor you opened but did not change never asks. On the [photo page](#photo-page), leaving with an unsaved edit asks **Leave without saving?**, and reloading or closing the tab asks through the browser's own dialog in both places.
 
 <Since version="1.8.0" /> When the caption changes somewhere else while you edit it, in another tab, another device, or by a caption job, the editor keeps what you typed and says **The caption was changed somewhere else while you edited it.** Click **Use that caption** to replace your text with it, or save yours to keep yours. An editor you opened but did not change shows the new caption straight away.
 
@@ -106,15 +106,15 @@ The AI-generated or manually entered caption for the photo. You can:
 
 ## Tags {#tags}
 
-Your own tags for the photo, shown as teal badges. This section always appears in the sidebar when you are signed in, showing **Add tags** when none are set. Click the pencil button to open an editor where you can add or remove tags — separate entries with a comma, and existing tags are offered as autocomplete suggestions, the ones beginning with what you typed first — then use the check to save or the X to cancel. Click a tag badge to open that tag's album.
+Your own tags for the photo. This section always appears in the sidebar when you are signed in. <Since version="1.10.0" /> There is no editor to open and nothing to save: type in **Add tag** and press Enter, or pick a suggestion, and the tag is added at once; existing tags are suggested, the ones beginning with what you typed first, and a nested tag shows its path before its name. Enter takes the highlighted suggestion; a new name comes from the **Create “…”** row. The **×** on a tag removes it at once; you can reach it with Tab. A tag being saved looks faded; if the server refuses a change, the tag goes back to how it was and a message says so. Escape clears what you typed; in an empty field it closes the viewer. The list opens when you type, click the field or press the Down arrow, and Escape closes it first; a tag the photo has shows with a check, and pasted text waits for Enter. Click a tag's name to open that tag's page.
 
-Tags also come from the photo file: a scan turns each keyword stored in it (XMP `Subject`, IPTC `Keywords`, the `PersonInImage` names and the last level of each `HierarchicalSubject` keyword, including `.xmp` sidecars) into a tag. Those tags carry a small file icon, and hovering or focusing one says **From the file's keywords**. You edit them like any other tag. With [Write edits to files](./settings/index.md#metadata-options) set to **Off**, removing one here does not change the file, so a rescan adds it back, and the editor says so. With a sidecar or the media file chosen, your tag changes are written to the file's keywords (see [EXIF Data](./exif-data.md#what-librephotos-writes)). <Since version="1.4.0" /> A removed tag stays removed.
+Tags also come from the photo file: a scan turns each keyword stored in it (XMP `Subject`, IPTC `Keywords`, the `PersonInImage` names and the last level of each `HierarchicalSubject` keyword, including `.xmp` sidecars) into a tag. <Since version="1.10.0" /> A new hierarchical keyword is nested along its path; see [Tags inside tags](./tags.md#nested-tags). Those tags carry a small file icon, and hovering or focusing one says **From the file's keywords**. You edit them like any other tag. With [Write edits to files](./settings/index.md#metadata-options) set to **Off**, removing one here does not change the file, so a rescan adds it back, and a line under **Add tag** says so while you use it. With a sidecar or the media file chosen, your tag changes are written to the file's keywords (see [EXIF Data](./exif-data.md#what-librephotos-writes)). <Since version="1.4.0" /> A removed tag stays removed.
 
 These are not the same as the **Things** list under the caption: those come from OpenCLIP and are not editable here.
 
 To tag many photos in one go, select them in the grid and press **`t`** instead — see [Tagging photos](./tags.md).
 
-<Since version="1.8.0" /> Saving changes only the tags you added or removed.
+<Since version="1.8.0" /> A change touches only the tag you added or removed.
 
 Tags are not shown on public or shared album pages.
 
@@ -175,6 +175,10 @@ On a photo someone shared with you, the page shows the photo, its date and the n
 ## Earlier versions {#earlier-versions}
 
 How older releases differed, newest first.
+
+**Up to 1.9.0**
+
+- [Tags](#tags): The pencil opened an editor; the check saved its tags and the X dropped them, and unsaved tags asked before you left the photo.
 
 **Up to 1.7.0**
 

@@ -26,6 +26,7 @@ type Props = Readonly<{
   // Under the title row, in the text's column: what the page adds to its header (an event's
   // description, the timeline filter's summary). The actions stay centred on the title row.
   below?: ReactNode;
+  above?: ReactNode;
   // "collection" for an album, event, place, thing or person: a larger title (34px/700, a page's is
   // 26px/700), so a collection reads as a place of its own rather than a filtered timeline (Immich,
   // Apple).
@@ -46,6 +47,7 @@ export function PageHeader({
   titleOrder = 1,
   leading,
   below,
+  above,
   size = "page",
 }: Props) {
   // The page's own header (not one nested under it) gets the detail pages' back chevron.
@@ -69,6 +71,7 @@ export function PageHeader({
         </div>
       ) : null}
       <div ref={textRef} className={classes.text}>
+        {above}
         <Title
           order={titleOrder}
           size="h2"

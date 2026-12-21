@@ -29,11 +29,15 @@ import { SelectionNewMovieItem } from "../movies/SelectionNewMovieItem";
 import { useSelectionNewPhotoBook } from "../photobooks/SelectionNewPhotoBook";
 import { shareReach } from "../sharing/shareReach";
 import { useShowsSharing } from "../sharing/useShowsSharing";
+import { RemoveFromTagButton, RemoveFromTagIcon } from "../tags/RemoveFromTagButton";
+import { TagSelectionItems } from "../tags/TagSelectionItems";
+import { useRemoveFromTag } from "../tags/useRemoveFromTag";
 import { AddToMenu } from "./AddToMenu";
 import { albumPageKind, AlbumSelectionActions, type AlbumPageKind } from "./AlbumSelectionActions";
 import { SelectionFileItems } from "./FileActionItems";
 import { hasSelection, pickedPhotos, selectedCount, toPhotoSelection } from "./photoListSelection";
 import type { Selected } from "./photoListSelection";
+import { RemoveFromAlbumButton } from "./RemoveFromAlbumMenuItem";
 import { SelectionEditDialogs } from "./SelectionEditDialogs";
 import { SelectionEditItems, SelectionMarkAsItems } from "./SelectionEditItems";
 import { selectionLabel } from "./selectionLabel";
@@ -62,7 +66,25 @@ type Props = {
   albumLocked?: boolean;
 };
 
+type TagRemoval = ReturnType<typeof useRemoveFromTag>;
+
+function TagPageSelectionActions(props: Readonly<Props>) {
+  const tagRemoval = useRemoveFromTag({
+    tagId: props.albumID,
+    name: props.title,
+    selected: props.selected,
+    onDone: props.onDone,
+  });
+  return <SelectionActionsBody {...props} tagRemoval={tagRemoval} />;
+}
+
 export function SelectionActions(props: Readonly<Props>) {
+  const location = useLocation();
+  const onTagPage = location.pathname.startsWith("/album/tags/") && props.albumID !== undefined;
+  return onTagPage ? <TagPageSelectionActions {...props} /> : <SelectionActionsBody {...props} />;
+}
+
+function SelectionActionsBody(props: Readonly<Props & { tagRemoval?: TagRemoval }>) {
   const { t } = useTranslation();
   const location = useLocation();
   const { userId } = useAuth();
@@ -130,6 +152,28 @@ export function SelectionActions(props: Readonly<Props>) {
   const editDialogs = useSelectionEditDialogs();
   const newPhotoBook = useSelectionNewPhotoBook(selected);
   const albumPage = albumPageKind(location.pathname);
+  const { tagRemoval } = props;
+  const removeFromAlbum = () => {
+    removePhotosFromAlbum.mutate({
+      id: `${albumID ?? ""}`,
+      title,
+      photos: getImageHashes(),
+      photoIds: selectedItems.map(item => item.id),
+    });
+    resetSelection();
+  };
+  let pageAction: React.ReactNode;
+  if (tagRemoval) pageAction = <RemoveFromTagButton disabledReason={noSelection} onRemove={tagRemoval.onRemove} />;
+  else if (albumPage === "useralbum") {
+    pageAction = (
+      <RemoveFromAlbumButton
+        hasSelection={hasSelection(selected)}
+        selectAllMode={selectAllMode}
+        albumLocked={albumLocked}
+        onRemove={removeFromAlbum}
+      />
+    );
+  }
 
   // After Select all an upper bound: the excluded photos may include some the query no longer matches
   const downloadPhotoCount = selectedCount(selected);
@@ -168,8 +212,16 @@ export function SelectionActions(props: Readonly<Props>) {
         selection={photoSelection}
         onShare={showsSharing ? onSharePhotos : undefined}
         onDownload={openDownloadModal}
+        onAddTags={onAddTags}
+        pageAction={pageAction}
         onDone={resetSelection}
       />
+      {tagRemoval && (
+        <>
+          <RemoveFromTagIcon disabledReason={noSelection} onRemove={tagRemoval.onRemove} />
+          {tagRemoval.dialog}
+        </>
+      )}
       <AddToMenu
         reason={noSelection}
         selection={selection}
@@ -197,6 +249,8 @@ export function SelectionActions(props: Readonly<Props>) {
           <Menu.Label>
             {t("selectionactions.labelwithselection", { label: t("selectionactions.photoactions"), selection })}
           </Menu.Label>
+
+          {tagRemoval && <TagSelectionItems disabledReason={noSelection} onRemove={tagRemoval.onRemove} />}
 
           <SelectionRatingItems
             disabledReason={noSelection}
@@ -262,10 +316,7 @@ export function SelectionActions(props: Readonly<Props>) {
                 resetSelection();
               }}
               onShareAlbum={showsSharing ? onShareAlbum : undefined}
-              onRemoveFromAlbum={() => {
-                removePhotosFromAlbum.mutate({ id: `${albumID ?? ""}`, title, photos: getImageHashes() });
-                resetSelection();
-              }}
+              onRemoveFromAlbum={removeFromAlbum}
               onRemoveFromPerson={openRemoveFromPerson}
             />
           )}

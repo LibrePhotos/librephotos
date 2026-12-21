@@ -17889,7 +17889,7 @@
     "/api/tags/{id}/remove/": {
       "post": {
         "operationId": "api_tags_remove_create",
-        "description": "Detach photos from this tag. Takes the same explicit `photos` list or `select_all` payload as the add action.",
+        "description": "Detach photos from this tag, and with `include_descendants` from every tag inside it. Takes the same explicit `photos` list or `select_all` payload as the add action. `removed` lists the photos each tag lost, for an explicit `photos` list only; `removed_count` is the number of photos that lost a link.",
         "parameters": [
           {
             "in": "path",
@@ -17908,17 +17908,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TagPhotosRequestRequest"
+                "$ref": "#/components/schemas/TagRemoveRequestRequest"
               }
             },
             "application/x-www-form-urlencoded": {
               "schema": {
-                "$ref": "#/components/schemas/TagPhotosRequestRequest"
+                "$ref": "#/components/schemas/TagRemoveRequestRequest"
               }
             },
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/TagPhotosRequestRequest"
+                "$ref": "#/components/schemas/TagRemoveRequestRequest"
               }
             }
           }
@@ -17936,7 +17936,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Tag"
+                  "$ref": "#/components/schemas/TagRemoveResponse"
                 }
               }
             },
@@ -25874,6 +25874,33 @@
             "type": "string",
             "maxLength": 512
           },
+          "parent": {
+            "type": "integer",
+            "readOnly": true,
+            "nullable": true
+          },
+          "photo_count": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "total_photo_count": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "ancestors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TagAncestor"
+            },
+            "readOnly": true
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TagList"
+            },
+            "readOnly": true
+          },
           "grouped_photos": {
             "type": "array",
             "items": {
@@ -25883,9 +25910,14 @@
           }
         },
         "required": [
+          "ancestors",
+          "children",
           "grouped_photos",
           "id",
-          "name"
+          "name",
+          "parent",
+          "photo_count",
+          "total_photo_count"
         ]
       },
       "HeaderSizeEnum": {
@@ -30773,6 +30805,10 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 512
+          },
+          "parent": {
+            "type": "integer",
+            "nullable": true
           }
         }
       },
@@ -35393,6 +35429,25 @@
           "removed"
         ]
       },
+      "RemovedPhotos": {
+        "type": "object",
+        "properties": {
+          "tag": {
+            "type": "integer"
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "photos",
+          "tag"
+        ]
+      },
       "RenamePhotosRequestRequest": {
         "type": "object",
         "description": "The photos (as every bulk photo action names them) and their new name.",
@@ -39826,12 +39881,34 @@
           "photo_count": {
             "type": "integer",
             "readOnly": true
+          },
+          "parent": {
+            "type": "integer",
+            "nullable": true
           }
         },
         "required": [
           "id",
           "name",
+          "parent",
           "photo_count"
+        ]
+      },
+      "TagAncestor": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 512
+          }
+        },
+        "required": [
+          "id",
+          "name"
         ]
       },
       "TagList": {
@@ -39857,13 +39934,29 @@
               "$ref": "#/components/schemas/PhotoHashList"
             },
             "readOnly": true
+          },
+          "parent": {
+            "type": "integer",
+            "readOnly": true,
+            "nullable": true
+          },
+          "child_count": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "total_photo_count": {
+            "type": "integer",
+            "readOnly": true
           }
         },
         "required": [
+          "child_count",
           "cover_photos",
           "id",
           "name",
-          "photo_count"
+          "parent",
+          "photo_count",
+          "total_photo_count"
         ]
       },
       "TagMergeRequestRequest": {
@@ -39906,6 +39999,79 @@
           }
         }
       },
+      "TagRemoveRequestRequest": {
+        "type": "object",
+        "description": "Photos to attach or detach: ``photos`` (ids or image hashes), or\n``select_all`` with the ``query`` on screen minus ``excluded_hashes``.",
+        "properties": {
+          "select_all": {
+            "type": "boolean",
+            "default": false
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "query": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "excluded_hashes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "include_descendants": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "TagRemoveResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "name": {
+            "type": "string",
+            "readOnly": true
+          },
+          "photo_count": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "parent": {
+            "type": "integer",
+            "readOnly": true,
+            "nullable": true
+          },
+          "removed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RemovedPhotos"
+            },
+            "readOnly": true
+          },
+          "removed_count": {
+            "type": "integer",
+            "readOnly": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "parent",
+          "photo_count",
+          "removed",
+          "removed_count"
+        ]
+      },
       "TagRequest": {
         "type": "object",
         "properties": {
@@ -39913,6 +40079,10 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 512
+          },
+          "parent": {
+            "type": "integer",
+            "nullable": true
           }
         },
         "required": [

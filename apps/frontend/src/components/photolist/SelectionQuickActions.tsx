@@ -1,5 +1,5 @@
 import { ActionIcon, Group } from "@mantine/core";
-import { IconDownload, IconShare, IconStar, IconTrash } from "@tabler/icons-react";
+import { IconDownload, IconShare, IconStar, IconTag, IconTrash } from "@tabler/icons-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { useMarkPhotosDeletedMutation, useSetFavoritePhotosMutation } from "../../api_client/photos/hooks";
@@ -14,6 +14,8 @@ type Props = Readonly<{
   selection: () => PhotoSelection;
   onDownload: () => void;
   onShare?: () => void;
+  onAddTags: () => void;
+  pageAction?: React.ReactNode;
   /** Called after a request was sent, to end the selection. */
   onDone: () => void;
 }>;
@@ -40,7 +42,8 @@ function QuickAction({ label, disabledReason, onClick, children }: QuickActionPr
  * The selection bar's direct actions, as Google Photos and Immich show them: favourite, share,
  * download and move to trash, each one click away. The ⋮ beside them holds these and the rest.
  */
-export function SelectionQuickActions({ disabledReason, selection, onDownload, onShare, onDone }: Props) {
+export function SelectionQuickActions(props: Props) {
+  const { disabledReason, selection, onDownload, onShare, onAddTags, pageAction, onDone } = props;
   const { t } = useTranslation();
   const setFavoritePhotos = useSetFavoritePhotosMutation();
   const setPhotosDeleted = useMarkPhotosDeletedMutation();
@@ -58,6 +61,9 @@ export function SelectionQuickActions({ disabledReason, selection, onDownload, o
       >
         <IconStar {...icon} />
       </QuickAction>
+      <QuickAction label={t("selectionactions.addtags")} disabledReason={disabledReason} onClick={onAddTags}>
+        <IconTag {...icon} />
+      </QuickAction>
       {onShare && (
         <QuickAction label={t("selectionactions.sharing")} disabledReason={disabledReason} onClick={onShare}>
           <IconShare {...icon} />
@@ -66,16 +72,18 @@ export function SelectionQuickActions({ disabledReason, selection, onDownload, o
       <QuickAction label={t("selectionactions.download")} disabledReason={disabledReason} onClick={onDownload}>
         <IconDownload {...icon} />
       </QuickAction>
-      <QuickAction
-        label={t("selectionactions.deleted")}
-        disabledReason={disabledReason}
-        onClick={() => {
-          setPhotosDeleted.mutate({ ...selection(), deleted: true });
-          onDone();
-        }}
-      >
-        <IconTrash {...icon} />
-      </QuickAction>
+      {pageAction ?? (
+        <QuickAction
+          label={t("selectionactions.deleted")}
+          disabledReason={disabledReason}
+          onClick={() => {
+            setPhotosDeleted.mutate({ ...selection(), deleted: true });
+            onDone();
+          }}
+        >
+          <IconTrash {...icon} />
+        </QuickAction>
+      )}
     </Group>
   );
 }

@@ -124,13 +124,13 @@ Confirmed against the code of the tag locks PR. Promise: a merge loses no photo'
 |---|---|
 | `MGet` | `apps/backend/api/views/tags.py` `TagViewSet.merge`: `get_object()` for the target, the source by pk |
 | `MRead`, `MAdd`, `MDelete` | up to a1779aa48: `source.photos.all()`, `tag.photos.add(...)`, `source.delete()`, three autocommitted steps |
-| `FMerge` | now: one `transaction.atomic()` block, `_lock_tags` locks both tags in pk order (404 if one is gone), then both names and the source's photos are read, the photos added to the target and the source is deleted; the keyword write-back gets the names read under the lock |
+| `FMerge` | now: one `transaction.atomic()` block, `lock_account` (the owner's row, for `TagTree`), `_lock_tags` locks both tags and the source's children in pk order (404 if one is gone), then both names and the source's photos are read, the photos added to the target and the source is deleted; the keyword write-back gets the names read under the lock |
 | `FRead` | the mutation: the source's photos read before the lock |
 | `AGet`, `AAdd` | `TagViewSet.add_photos`: `get_object()`, then in `atomic()` `_lock_tags` (404 if the tag is gone) and the links; the `m2m_changed` receiver recounts `photo_count` under the tag's lock |
 | `RGet`, `RSave` | up to this PR, `TagViewSet.perform_update`: `get_object()`, then the serializer's full save of every column, an INSERT when a merge deleted the row meanwhile |
 | `RLocked` | now: one `atomic()` block, `_lock_tags` (404 if the tag is gone), `save(update_fields=[...])` of the fields the request changed |
 | `DRead`, `DDelete` | up to this PR, `TagViewSet.perform_destroy`: the photo ids for the keyword write-back, then the delete |
-| `DLocked` | now: one `atomic()` block, `_lock_tags`, the photo ids, the delete |
+| `DLocked` | now: one `atomic()` block, `lock_account`, `_lock_tags` (with the tag's children), the photo ids, the children moved up (`TagTree`), the delete |
 
 Constants: switches `Crossing` (two merges of the same tags into each other), `Adding` (an add to the source), `Fixed`, `ReadOutside`, `Renaming` (a rename of the source), `Destroying` (a delete of the source), `EditLocked` (the rename and delete of the code).
 
@@ -146,6 +146,37 @@ Constants: switches `Crossing` (two merges of the same tags into each other), `A
 | TagMergeRenameStaleCount | FALSE | TRUE | TRUE | FALSE | TRUE | FALSE | FALSE | mutation: the rename up to this PR | CountMatches |
 | TagMergeRenameRecreates | FALSE | FALSE | TRUE | FALSE | TRUE | FALSE | FALSE | mutation: the rename up to this PR | DeletedStaysGone |
 | TagMergeDestroyUnlocked | FALSE | TRUE | TRUE | FALSE | FALSE | TRUE | FALSE | mutation: the delete up to this PR | DeleteWritesEveryPhoto |
+
+## TagTree
+
+Confirmed against the code of the nested tags PR. Promise: no tag is inside itself however deep (`NoCycle`), a tag's parent exists (`NoOrphan`) and belongs to the tag's owner (`SameOwner`), and no delete fails on `RESTRICT` (`NoRestrictedDelete`), while moves, deletes, merges, scans and the deletion of the account run at once.
+
+| Action | Backend |
+|---|---|
+| `MGet` | `apps/backend/api/views/tags.py` `PATCH /api/tags/{id}/ {parent}`: `get_object()` and `OwnedTagField` (the parent among the owner's tags), no lock |
+| `MLocked` | `perform_update`: one `atomic()` block, `apps/backend/api/views/tag_edits.py` `check_parent` (`lock_account`: the owner's `User` row; then `TagTree.of`, the parent's existence and the cycle check), `_lock_tags`, `save(update_fields=["parent"])` |
+| `MCheck`, `MWrite` | the mutation: the check and the write as two steps without the owner's lock |
+| `DGet`, `DLocked` | `perform_destroy`: `get_object()`, then `lock_account`, the children read under it, `_lock_tags` of the tag and its children, `children.update(parent=<the tag's parent>)`, `delete()` |
+| `XGet`, `XLocked` | `merge`: `get_object()` and the source, then `lock_account`, `TagTree.of`, `_lock_tags`, `apps/backend/api/models/tag_tree.py` `take_children` (a target inside the source first takes the source's parent, then every tag inside the source moves into the target), the source's photos, `delete()` |
+| `IGet`, `ICommit` | `apps/backend/api/models/tag.py` `nest_tags_from_paths` from `PhotoMetadata.apply_file_values`: for a `HierarchicalSubject` path whose leaf the scan imports, `_create_missing_tail` reads the last name that already is a tag and `get_or_create`s only the names after it, chained under it; no owner lock; a created tag gets the parent in its INSERT, the foreign key is checked at commit, so a parent deleted meanwhile fails that path (`IntegrityError` is caught, the keyword is still linked flat); an existing tag is left where it is |
+| `HLock`, `HMove`, `HDelete` | `apps/backend/api/accounts/deletion.py` `_hand_over_unique_rows` when the owner is deleted, one transaction holding the owner's `User` row (`FOR NO KEY UPDATE`; the owner's locked requests wait for it and fail after it): `HLock` reads the tags whose name the `deleted` account holds and locks both rows of each pair (`_lock_tags`, `FOR UPDATE`); `HMove` merges the photos and moves the tag's tags inside into the held tag (`source.children.update(parent=target)`); `HDelete` deletes it (Django's `RESTRICT` check reads its tags inside) and gives every tag of the owner to `deleted`. A scan's INSERT of a tag inside the locked tag checks its foreign key with `FOR KEY SHARE`, which waits for the lock, so it cannot land between the move and the delete; it fails after the handover, as for a deleted parent. Others see the handover's writes only when it ends, so `SameOwner` is checked outside it |
+
+Every write of `Tag.parent` except the import's INSERT holds the owner's lock, so each locked request is one step. A create with a parent (`perform_create` -> `check_parent`) is an INSERT under the owner's lock: it cannot form a cycle and is not a separate action. `Tag.parent` is `on_delete=RESTRICT`: a delete that has not moved the tags inside fails instead of taking them with it (`restricted`, checked by `NoRestrictedDelete`).
+
+Constants: switches `OwnerLock`, `Reparent`, `Lift`, `OwnerCheck`, `HandoverMoves`, `HandoverLock`, `ReparentExisting` (the `TagTree` row is the code). Tags `a`, `b`, `c` (inside `a`), `f` of another owner and `d` of the `deleted` account, with the name of `a`; the deletion of the account of `a`, `b` and `c`; moves `a` into `b`, `b` into `a` and `c` into `f`; a delete of `b`; a merge of `a` into `c`; imports of the paths `b|n` and `a|n` (a new tag) and `c|a` (an existing one).
+
+| Config | OwnerLock | Reparent | Lift | OwnerCheck | HandoverMoves | HandoverLock | ReparentExisting | Invariants | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|---|---|
+| TagTree | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | all | current code | ok |
+| TagTreeUnlocked | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | NoCycle | mutation | NoCycle |
+| TagTreeKeepChildren | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | FALSE | NoRestrictedDelete | mutation | NoRestrictedDelete |
+| TagTreeMergeNoLift | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | FALSE | NoCycle | mutation | NoCycle |
+| TagTreeAnyOwner | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | FALSE | SameOwner | mutation | SameOwner |
+| TagTreeHandoverKeepsChildren | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | FALSE | NoRestrictedDelete | mutation: the handover up to this PR | NoRestrictedDelete |
+| TagTreeImportReparents | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | NoCycle | mutation | NoCycle |
+| TagTreeHandoverUnlocked | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | FALSE | NoRestrictedDelete | mutation: the handover before round 2 (no tag lock) | NoRestrictedDelete |
+
+Not modelled: the photo links (`TagMerge`, `TagCount`) and `remove` with `include_descendants`, which reads the subtree under the owner's lock and changes no parent.
 
 ## TagCount
 

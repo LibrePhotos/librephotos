@@ -101,6 +101,8 @@ export const CONTRACT_MAP: Readonly<Record<string, ContractEntry>> = {
   RejectedPerson: { schema: S.RejectedPerson, components: ["RejectedPerson"] },
   Tag: { schema: S.Tag, components: ["Tag"] },
   TagAlbum: { schema: S.TagAlbum, components: ["GroupedTagPhotos"] },
+  TagAncestor: { schema: S.TagAncestor, components: ["TagAncestor"] },
+  TagRemoval: { schema: S.TagRemoval, components: ["TagRemoveResponse"] },
   SmartTag: { schema: S.SmartTag, components: ["SmartTag"] },
   SmartTagSuggestions: { schema: S.SmartTagSuggestions, components: ["SmartTagSuggestions"] },
   // jobs
