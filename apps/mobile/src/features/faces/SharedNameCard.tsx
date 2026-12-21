@@ -4,6 +4,7 @@ import { Icon } from "@/components/Icon";
 import { useTheme } from "@/theme";
 import { firstName, type SharedCard } from "./sharedNames";
 import type { SharedOutcome } from "./useSharedNameAnswers";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const CONFIRM_COLOR = "#16a34a";
 const REJECT_COLOR = "#dc2626";
@@ -139,10 +140,11 @@ export function canUndo(outcome: SharedOutcome): boolean {
 export function SharedOutcomeBar({ outcome, busy, onUndo }: { outcome: SharedOutcome; busy: boolean; onUndo: () => void }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   return (
     <View
       testID="shared-name-outcome"
-      style={{ flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 16, marginBottom: 8, padding: 12, borderRadius: 10, backgroundColor: theme.card }}
+      style={{ flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 16, marginBottom: 8 + insets.bottom, padding: 12, borderRadius: 10, backgroundColor: theme.card }}
     >
       <Text numberOfLines={1} style={{ color: theme.text, flex: 1 }}>
         {outcomeText(outcome, t)}

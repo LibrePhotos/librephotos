@@ -191,7 +191,8 @@ export function SharingScreen({ initialTab = "byMe" }: { initialTab?: Tab }) {
   const sharedPlaces = useSharedGroupsQuery("places", tab === "withMe");
   const sharedThings = useSharedGroupsQuery("things", tab === "withMe");
   const groupCount = tab === "withMe" ? [sharedPeople, sharedPlaces, sharedThings].reduce((sum, q) => sum + (q.data?.length ?? 0), 0) : 0;
-  const nothingShared = albums.length === 0 && groupCount === 0;
+  const nameCount = tab === "byMe" ? names.given.length : names.received.length;
+  const nothingShared = albums.length === 0 && groupCount === 0 && nameCount === 0;
 
   const albumSubtitle = (album: UserAlbumInfo) => {
     const photos = t("sharing.photoCount", { count: album.photo_count });
