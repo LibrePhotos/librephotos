@@ -13,7 +13,7 @@ which stops after the first visible ones: a few index lookups per album and
 no hash table, then one query loads the photos.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from django.db.models import ManyToManyField, Model, OuterRef, Subquery
 
@@ -69,3 +69,24 @@ def attach_cover_photos(
     for album in albums:
         ids = cover_ids.get(album.pk, [])
         setattr(album, to_attr, [photos[i] for i in ids if i in photos])
+
+
+def attach_nested_covers(
+    albums: Sequence[Model], to_attr: str, nested: Mapping[int, Sequence[int]]
+) -> None:
+    bare = [
+        album
+        for album in albums
+        if not getattr(album, to_attr) and nested.get(album.pk)
+    ]
+    if not bare:
+        return
+    model = type(bare[0])
+    inner = [
+        model(pk=pk) for pk in sorted({pk for album in bare for pk in nested[album.pk]})
+    ]
+    attach_cover_photos(inner, to_attr)
+    covers = {album.pk: getattr(album, to_attr) for album in inner}
+    for album in bare:
+        found = {photo.pk: photo for pk in nested[album.pk] for photo in covers[pk]}
+        setattr(album, to_attr, list(found.values())[:COVER_PHOTO_COUNT])

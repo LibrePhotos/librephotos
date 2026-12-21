@@ -17889,7 +17889,7 @@
     "/api/tags/{id}/remove/": {
       "post": {
         "operationId": "api_tags_remove_create",
-        "description": "Detach photos from this tag, and with `include_descendants` from every tag inside it. Takes the same explicit `photos` list or `select_all` payload as the add action. `removed` lists the photos each tag lost, for an explicit `photos` list only.",
+        "description": "Detach photos from this tag, and with `include_descendants` from every tag inside it. Takes the same explicit `photos` list or `select_all` payload as the add action. `removed` lists the photos each tag lost, for an explicit `photos` list only; `removed_count` is the number of photos that lost a link.",
         "parameters": [
           {
             "in": "path",
@@ -40056,6 +40056,10 @@
               "$ref": "#/components/schemas/RemovedPhotos"
             },
             "readOnly": true
+          },
+          "removed_count": {
+            "type": "integer",
+            "readOnly": true
           }
         },
         "required": [
@@ -40063,7 +40067,8 @@
           "name",
           "parent",
           "photo_count",
-          "removed"
+          "removed",
+          "removed_count"
         ]
       },
       "TagRequest": {

@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
 
 from api.accounts.user_locks import lock_account
+from api.albums.covers import attach_nested_covers
 from api.drf.exceptions import ServiceUnavailable
 from api.drf.pagination import DefaultPagination
 from api.drf.params import parse_body, parse_query
@@ -24,6 +25,7 @@ from api.models import Tag
 from api.models.tag_tree import (
     TagTree,
     attach_tree_counts,
+    nested_tags,
     subtree_photos,
     take_children,
 )
@@ -153,10 +155,12 @@ class TagViewSet(
     ) -> list[_Row] | None:
         page = super().paginate_queryset(queryset)
         if page is not None and self.action == "list":
-            attach_tree_counts(
-                [row for row in page if isinstance(row, Tag)],
-                TagTree.of(request_user(self.request)),
-            )
+            tags = [row for row in page if isinstance(row, Tag)]
+            tree = TagTree.of(request_user(self.request))
+            of_photo = bool(parse_query(self.request, TagListQuery).get("photo"))
+            attach_tree_counts(tags, tree, totals=not of_photo)
+            if not of_photo:
+                attach_nested_covers(tags, "cover_photos", nested_tags(tags, tree))
         return page
 
     @staticmethod
@@ -248,7 +252,8 @@ class TagViewSet(
             "Detach photos from this tag, and with `include_descendants` from "
             "every tag inside it. Takes the same explicit `photos` list or "
             "`select_all` payload as the add action. `removed` lists the "
-            "photos each tag lost, for an explicit `photos` list only."
+            "photos each tag lost, for an explicit `photos` list only; "
+            "`removed_count` is the number of photos that lost a link."
         ),
         request=TagRemoveRequest,
         responses={200: TagRemoveResponse},
@@ -272,7 +277,11 @@ class TagViewSet(
             for scoped, photo_ids in removed.items()
         ]
         return Response(
-            {**TagSerializer(tag).data, "removed": [] if data["select_all"] else answer}
+            {
+                **TagSerializer(tag).data,
+                "removed": [] if data["select_all"] else answer,
+                "removed_count": len({pk for ids in removed.values() for pk in ids}),
+            }
         )
 
     def _lock_scope(
@@ -281,7 +290,7 @@ class TagViewSet(
         pks = [tag.pk]
         if include_descendants:
             lock_account(user)
-            pks = sorted(TagTree.of(user).subtree(tag.pk))
+            pks = sorted(TagTree.of(user).subtree(tag.pk)) or [tag.pk]
         self._lock_tags(user, pks)
         tag.refresh_from_db(fields=["name"])
         nested = Tag.objects.owned_by(user).filter(pk__in=pks).exclude(pk=tag.pk)

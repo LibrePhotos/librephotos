@@ -281,8 +281,8 @@ class TagRemoveTreeTest(TagTreeTestCase):
         response = self._remove(photos=[str(self.p1.pk), str(self.p2.pk)])
 
         self.assertEqual(
-            [{"tag": self.travel.pk, "photos": [str(self.p1.pk)]}],
-            response.json()["removed"],
+            ([{"tag": self.travel.pk, "photos": [str(self.p1.pk)]}], 1),
+            (response.json()["removed"], response.json()["removed_count"]),
         )
         self.assertEqual(2, self.italy.photos.count())
 
@@ -305,6 +305,7 @@ class TagRemoveTreeTest(TagTreeTestCase):
             openapi_mismatches("/api/tags/{id}/remove/", "post", 200, response.json()),
         )
         both = sorted([str(self.p1.pk), str(self.p2.pk)])
+        self.assertEqual(2, response.json()["removed_count"])
         self.assertEqual(
             [
                 {"tag": self.travel.pk, "photos": [str(self.p1.pk)]},
@@ -331,7 +332,9 @@ class TagRemoveTreeTest(TagTreeTestCase):
     def test_a_select_all_removal_answers_no_list(self) -> None:
         response = self._remove(select_all=True, query={}, include_descendants=True)
 
-        self.assertEqual([], response.json()["removed"])
+        self.assertEqual(
+            ([], 2), (response.json()["removed"], response.json()["removed_count"])
+        )
         self.assertFalse(
             Photo.objects.filter(tags__in=[self.travel, self.italy]).exists()
         )

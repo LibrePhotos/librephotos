@@ -1,9 +1,20 @@
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
+from functools import reduce
+from operator import or_
 from typing import Self
 
 from django.contrib.auth.models import AnonymousUser
-from django.db.models import Count, Q, QuerySet
+from django.db.models import (
+    Case,
+    F,
+    Func,
+    IntegerField,
+    Q,
+    QuerySet,
+    Subquery,
+    When,
+)
 
 from api.models.photo import Photo
 from api.models.tag import VISIBLE_PHOTO_FILTER, Tag
@@ -29,6 +40,8 @@ class TagTree:
         return len(self.children.get(pk, ()))
 
     def subtree(self, pk: int) -> set[int]:
+        if pk not in self.parents:
+            return set()
         found = {pk}
         pending = [pk]
         while pending:
@@ -60,25 +73,54 @@ def subtree_photos(tree: TagTree, pk: int) -> QuerySet[Photo]:
     return Photo.visible.filter(pk__in=links.values("photo_id"))
 
 
-def attach_tree_counts(tags: Sequence[Tag], tree: TagTree) -> None:
+def attach_tree_counts(tags: Sequence[Tag], tree: TagTree, totals: bool = True) -> None:
     nested = {tag.pk: tree.subtree(tag.pk) for tag in tags if tree.child_count(tag.pk)}
-    totals = _visible_photo_counts(nested)
+    found = _visible_photo_counts(nested) if totals else {}
     for tag in tags:
         tag.child_count = tree.child_count(tag.pk)
-        tag.total_photo_count = totals.get(tag.pk, tag.photo_count)
+        tag.total_photo_count = found.get(tag.pk, tag.photo_count)
+
+
+def nested_tags(tags: Sequence[Tag], tree: TagTree) -> dict[int, list[int]]:
+    return {
+        tag.pk: sorted(tree.subtree(tag.pk) - {tag.pk})
+        for tag in tags
+        if tree.child_count(tag.pk)
+    }
+
+
+def _linked_photo_count(pks: set[int]) -> Subquery:
+    links = Tag.photos.through.objects.filter(tag_id__in=pks)
+    distinct = Func(
+        F("photo_id"),
+        template="COUNT(DISTINCT %(expressions)s)",
+        output_field=IntegerField(),
+    )
+    return Subquery(links.values(total=distinct))
+
+
+def _hidden_links(pks: set[int]) -> dict[int, set[object]]:
+    hidden = [Q(**{field: not value}) for field, value in VISIBLE_PHOTO_FILTER.items()]
+    links = Tag.photos.through.objects.filter(
+        tag_id__in=pks, photo_id__in=Photo.objects.filter(reduce(or_, hidden))
+    )
+    found: defaultdict[int, set[object]] = defaultdict(set)
+    for tag_id, photo_id in links.values_list("tag_id", "photo_id"):
+        found[tag_id].add(photo_id)
+    return found
 
 
 def _visible_photo_counts(subtrees: Mapping[int, set[int]]) -> dict[int, int]:
     if not subtrees:
         return {}
-    links = Tag.photos.through.objects.filter(
-        tag_id__in=set().union(*subtrees.values()),
-        **{f"photo__{field}": value for field, value in VISIBLE_PHOTO_FILTER.items()},
+    branches = [
+        When(pk=pk, then=_linked_photo_count(pks)) for pk, pks in subtrees.items()
+    ]
+    rows = Tag.objects.filter(pk__in=list(subtrees)).annotate(
+        total=Case(*branches, output_field=IntegerField())
     )
-    totals = links.aggregate(
-        **{
-            f"tag_{pk}": Count("photo_id", distinct=True, filter=Q(tag_id__in=pks))
-            for pk, pks in subtrees.items()
-        }
-    )
-    return {pk: totals[f"tag_{pk}"] for pk in subtrees}
+    hidden = _hidden_links(set().union(*subtrees.values()))
+    return {
+        pk: total - len(set().union(*(hidden[tag] for tag in subtrees[pk])))
+        for pk, total in rows.values_list("pk", "total")
+    }

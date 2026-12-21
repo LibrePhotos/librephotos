@@ -5,11 +5,11 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from api.albums.covers import attach_cover_photos
+from api.albums.covers import attach_cover_photos, attach_nested_covers
 from api.drf.params import JsonStringField
 from api.models import SmartTag, SmartTagPhoto, Tag
 from api.models.smart_tag import MAX_THRESHOLD, MIN_THRESHOLD
-from api.models.tag_tree import attach_tree_counts
+from api.models.tag_tree import attach_tree_counts, nested_tags
 from api.serializers.fields import declare_fields
 from api.serializers.photos import (
     GroupedPhotosSerializer,
@@ -113,14 +113,17 @@ class GroupedTagPhotosSerializer(serializers.ModelSerializer):
         owner = getattr(self.context.get("request"), "user", None)
         found = Tag.objects.owned_by(owner).in_bulk(pks)
         return serializers.ListSerializer(
-            child=TagAncestorSerializer(), instance=[found[pk] for pk in pks]
+            child=TagAncestorSerializer(),
+            instance=[found[pk] for pk in pks if pk in found],
         ).data
 
     @extend_schema_field(TagListSerializer(many=True))
     def get_children(self, obj: Tag) -> list[dict[str, Any]]:
+        tree = self.context["tree"]
         children = list(obj.children.order_by("name"))
         attach_cover_photos(children, "cover_photos")
-        attach_tree_counts(children, self.context["tree"])
+        attach_nested_covers(children, "cover_photos", nested_tags(children, tree))
+        attach_tree_counts(children, tree)
         return serializers.ListSerializer(
             child=TagListSerializer(), instance=children, context=self.context
         ).data
@@ -178,10 +181,11 @@ class RemovedPhotosSerializer(serializers.Serializer[None]):
 
 class TagRemoveResponse(serializers.ModelSerializer):
     removed = RemovedPhotosSerializer(many=True, read_only=True)
+    removed_count = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = Tag
-        fields = ("id", "name", "photo_count", "parent", "removed")
+        fields = ("id", "name", "photo_count", "parent", "removed", "removed_count")
         read_only_fields = fields
 
 
