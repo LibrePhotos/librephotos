@@ -11,7 +11,7 @@ Die Seitenleiste der [Fotoansicht](photo-viewer.md) zeigt, was LibrePhotos über
 
 ## Ungespeicherte Änderungen {#unsaved-changes}
 
-<Since version="1.4.0" /> Eine Änderung wird nur behalten, wenn du sie speicherst: mit dem Häkchen (✓) bei den Editoren für Datum, Bildbeschreibung und Tags oder mit **Speichern** in der Ortsauswahl. Weicht das Datum, die Bildbeschreibung oder die Tags, die du eingegeben hast, von dem gespeicherten ab, erscheint neben dem Titel des Editors eine orange Markierung **Nicht gespeichert**. Bei einer solchen Änderung, oder wenn du in der Ortsauswahl einen Punkt gewählt, aber noch nicht gespeichert hast, fragt LibrePhotos zuerst nach, bevor du zu einem anderen Foto wechselst (mit den Pfeilen, den Pfeiltasten oder einem Wischen). Das gilt auch, wenn du einen Stapel oder ein ähnliches Foto wählst, die Fotoansicht schließt oder **Zurück** drückst. Die Frage lautet **Ungespeicherte Änderungen verwerfen?**. **Weiter bearbeiten** lässt dich dort, wo du warst, mit deinem Text. **Verwerfen** löscht die Änderung und geht weiter. Ein Editor, den du geöffnet, aber nicht geändert hast, fragt nie. Auf der [Fotoseite](#photo-page) fragt das Verlassen mit einer ungespeicherten Änderung **Ohne Speichern verlassen?**. Beim Neuladen oder Schließen des Tabs fragt der Browser selbst nach. Das gilt an beiden Stellen.
+<Since version="1.4.0" /> Eine Änderung wird nur behalten, wenn du sie speicherst: mit dem Häkchen (✓) bei den Editoren für Datum und Bildbeschreibung oder mit **Speichern** in der Ortsauswahl. Tags werden sofort gespeichert und fragen nie. Weicht das Datum oder die Bildbeschreibung, die du eingegeben hast, von dem gespeicherten ab, erscheint neben dem Titel des Editors eine orange Markierung **Nicht gespeichert**. Bei einer solchen Änderung, oder wenn du in der Ortsauswahl einen Punkt gewählt, aber noch nicht gespeichert hast, fragt LibrePhotos zuerst nach, bevor du zu einem anderen Foto wechselst (mit den Pfeilen, den Pfeiltasten oder einem Wischen). Das gilt auch, wenn du einen Stapel oder ein ähnliches Foto wählst, die Fotoansicht schließt oder **Zurück** drückst. Die Frage lautet **Ungespeicherte Änderungen verwerfen?**. **Weiter bearbeiten** lässt dich dort, wo du warst, mit deinem Text. **Verwerfen** löscht die Änderung und geht weiter. Ein Editor, den du geöffnet, aber nicht geändert hast, fragt nie. Auf der [Fotoseite](#photo-page) fragt das Verlassen mit einer ungespeicherten Änderung **Ohne Speichern verlassen?**. Beim Neuladen oder Schließen des Tabs fragt der Browser selbst nach. Das gilt an beiden Stellen.
 
 <Since version="1.8.0" /> Wird die Bildbeschreibung geändert, während du sie bearbeitest, etwa in einem anderen Tab, auf einem anderen Gerät oder durch einen Auftrag für Bildbeschreibungen, behält der Editor deinen Text und sagt **Die Bildbeschreibung wurde woanders geändert, während du sie bearbeitet hast.** Klicke auf **Diese Bildbeschreibung verwenden**, um deinen Text durch sie zu ersetzen. Oder speichere deine eigene, um sie zu behalten. Ein Editor, den du geöffnet, aber nicht geändert hast, zeigt die neue Bildbeschreibung sofort.
 
@@ -106,15 +106,15 @@ Die automatisch erstellte oder von Hand eingegebene Bildbeschreibung des Fotos. 
 
 ## Tags {#tags}
 
-Deine eigenen Tags für das Foto, als türkisfarbene Markierungen. Dieser Bereich erscheint in der Seitenleiste immer, wenn du angemeldet bist. Sind keine Tags gesetzt, steht dort **Tags hinzufügen**. Klicke auf die Stift-Schaltfläche, um einen Editor zu öffnen. Dort fügst du Tags hinzu oder entfernst sie. Trenne mehrere Einträge mit einem Komma. Vorhandene Tags werden als Vorschläge angeboten, und die Tags, die mit deiner Eingabe beginnen, stehen oben. Dann speichert der Haken, und das X bricht ab. Ein Klick auf eine Tag-Markierung öffnet das Album dieses Tags.
+Deine eigenen Tags für das Foto. Dieser Bereich erscheint in der Seitenleiste immer, wenn du angemeldet bist. <Since version="1.10.0" /> Es gibt keinen Editor zu öffnen und nichts zu speichern: Tippe in **Tag hinzufügen** und drücke Enter, oder wähle einen Vorschlag, und der Tag ist sofort hinzugefügt. Vorhandene Tags werden vorgeschlagen, die mit deiner Eingabe beginnenden zuerst, und ein Tag in einem anderen zeigt seinen Pfad vor dem Namen. Das **×** an einem Tag entfernt ihn sofort. Du erreichst es mit Tab. Ein Tag, der gerade gespeichert wird, ist blass. Lehnt der Server eine Änderung ab, wird der Tag wieder wie vorher, und eine Meldung sagt es. Escape leert deine Eingabe. Ein Klick auf den Namen eines Tags öffnet die Seite dieses Tags.
 
-Tags kommen auch aus der Fotodatei. Beim Scannen wird jedes Schlagwort, das darin steht (XMP `Subject`, IPTC `Keywords`, die Namen aus `PersonInImage` und die letzte Ebene jedes `HierarchicalSubject`-Schlagworts, auch in `.xmp`-Begleitdateien), zu einem Tag. Diese Tags tragen ein kleines Datei-Symbol. Fährst du mit der Maus darüber oder wählst du sie aus, steht dort **Aus den Schlüsselwörtern der Datei**. Du bearbeitest sie wie jeden anderen Tag. Steht [Änderungen in Dateien schreiben](./settings/index.md#metadata-options) auf **Aus**, ändert das Entfernen hier die Datei nicht. Ein erneuter Scan fügt den Tag dann wieder hinzu, und der Editor sagt dir das. Ist eine Begleitdatei oder die Mediendatei gewählt, werden deine Änderungen an den Tags in die Schlagwörter der Datei geschrieben (siehe [EXIF-Daten](./exif-data.md#what-librephotos-writes)). <Since version="1.4.0" /> Ein entfernter Tag bleibt entfernt.
+Tags kommen auch aus der Fotodatei. Beim Scannen wird jedes Schlagwort, das darin steht (XMP `Subject`, IPTC `Keywords`, die Namen aus `PersonInImage` und die letzte Ebene jedes `HierarchicalSubject`-Schlagworts, auch in `.xmp`-Begleitdateien), zu einem Tag. Diese Tags tragen ein kleines Datei-Symbol. Fährst du mit der Maus darüber oder wählst du sie aus, steht dort **Aus den Schlüsselwörtern der Datei**. Du bearbeitest sie wie jeden anderen Tag. Steht [Änderungen in Dateien schreiben](./settings/index.md#metadata-options) auf **Aus**, ändert das Entfernen hier die Datei nicht. Ein erneuter Scan fügt den Tag dann wieder hinzu, und eine Zeile unter **Tag hinzufügen** sagt dir das, während du es nutzt. Ist eine Begleitdatei oder die Mediendatei gewählt, werden deine Änderungen an den Tags in die Schlagwörter der Datei geschrieben (siehe [EXIF-Daten](./exif-data.md#what-librephotos-writes)). <Since version="1.4.0" /> Ein entfernter Tag bleibt entfernt.
 
 Das sind nicht dieselben wie die Liste **Dinge** unter der Bildbeschreibung. Die kommt von OpenCLIP und lässt sich hier nicht bearbeiten.
 
 Um viele Fotos auf einmal zu taggen, wähle sie in der Übersicht aus und drücke stattdessen **`t`**. Siehe [Fotos taggen](./tags.md).
 
-<Since version="1.8.0" /> Beim Speichern ändern sich nur die Tags, die du hinzugefügt oder entfernt hast.
+<Since version="1.8.0" /> Eine Änderung betrifft nur den Tag, den du hinzugefügt oder entfernt hast.
 
 Auf öffentlichen oder geteilten Album-Seiten werden keine Tags angezeigt.
 
@@ -175,6 +175,10 @@ Bei einem Foto, das dir jemand geteilt hat, zeigt die Seite das Foto, sein Datum
 ## Frühere Versionen {#earlier-versions}
 
 Was in älteren Versionen anders war, die neueste zuerst.
+
+**Bis 1.9.0**
+
+- [Tags](#tags): Der Stift öffnete einen Editor. Der Haken speicherte seine Tags, das X verwarf sie, und ungespeicherte Tags fragten nach, bevor du das Foto verlassen hast.
 
 **Bis 1.7.0**
 

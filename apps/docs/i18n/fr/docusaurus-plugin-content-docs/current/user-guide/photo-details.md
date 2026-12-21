@@ -11,7 +11,7 @@ Le panneau latéral de la [visionneuse de photos](photo-viewer.md) montre ce que
 
 ## Modifications non enregistrées {#unsaved-changes}
 
-<Since version="1.4.0" /> Une modification n’est conservée qu’une fois enregistrée : la coche (✓) des éditeurs de date, de légende et de tags, ou **Enregistrer** dans le sélecteur de localisation. Tant que la date, la légende ou les tags que vous avez saisis diffèrent de ce qui est enregistré, une marque orange **Non enregistré** se trouve à côté du titre de cet éditeur. Avec une telle modification, ou un endroit choisi dans le sélecteur de localisation mais pas encore enregistré, passer à une autre photo (avec les flèches, les touches fléchées ou un balayage), choisir une pile ou une photo similaire, fermer la visionneuse ou cliquer sur **Retour** demande d’abord **Abandonner les modifications non enregistrées ?** : **Continuer la modification** vous laisse où vous étiez avec votre texte intact, **Abandonner** supprime la modification et continue. Un éditeur que vous avez ouvert sans rien changer ne demande jamais rien. Sur la [page de la photo](#photo-page), quitter avec une modification non enregistrée demande **Quitter sans enregistrer ?**, et recharger ou fermer l’onglet demande confirmation par la boîte de dialogue propre au navigateur, aux deux endroits.
+<Since version="1.4.0" /> Une modification n’est conservée qu’une fois enregistrée : la coche (✓) des éditeurs de date et de légende, ou **Enregistrer** dans le sélecteur de localisation. Les tags sont enregistrés tout de suite et ne demandent jamais rien. Tant que la date ou la légende que vous avez saisie diffère de ce qui est enregistré, une marque orange **Non enregistré** se trouve à côté du titre de cet éditeur. Avec une telle modification, ou un endroit choisi dans le sélecteur de localisation mais pas encore enregistré, passer à une autre photo (avec les flèches, les touches fléchées ou un balayage), choisir une pile ou une photo similaire, fermer la visionneuse ou cliquer sur **Retour** demande d’abord **Abandonner les modifications non enregistrées ?** : **Continuer la modification** vous laisse où vous étiez avec votre texte intact, **Abandonner** supprime la modification et continue. Un éditeur que vous avez ouvert sans rien changer ne demande jamais rien. Sur la [page de la photo](#photo-page), quitter avec une modification non enregistrée demande **Quitter sans enregistrer ?**, et recharger ou fermer l’onglet demande confirmation par la boîte de dialogue propre au navigateur, aux deux endroits.
 
 <Since version="1.8.0" /> Quand la légende change ailleurs pendant que vous la modifiez, dans un autre onglet, sur un autre appareil ou par une tâche de légendes, l’éditeur garde ce que vous avez saisi et indique **La légende a été modifiée ailleurs pendant que vous la modifiiez.** Cliquez sur **Utiliser cette légende** pour remplacer votre texte par elle, ou enregistrez la vôtre pour la garder. Un éditeur que vous avez ouvert sans rien changer affiche tout de suite la nouvelle légende.
 
@@ -106,15 +106,15 @@ La légende de la photo, générée par l’IA ou saisie à la main. Vous pouvez
 
 ## Tags {#tags}
 
-Vos propres tags pour la photo, affichés sous forme de badges turquoise. Cette section apparaît toujours dans le panneau latéral quand vous êtes connecté, avec **Ajouter des tags** quand aucun n’est défini. Cliquez sur le bouton en forme de crayon pour ouvrir un éditeur où vous pouvez ajouter ou retirer des tags (séparez les entrées par une virgule ; les tags existants sont proposés en saisie semi-automatique, ceux qui commencent par ce que vous avez tapé en premier), puis utilisez la coche pour enregistrer ou le X pour annuler. Cliquez sur un badge de tag pour ouvrir l’album de ce tag.
+Vos propres tags pour la photo. Cette section apparaît toujours dans le panneau latéral quand vous êtes connecté. <Since version="1.10.0" /> Il n’y a pas d’éditeur à ouvrir ni rien à enregistrer : tapez dans **Ajouter un tag** et appuyez sur Entrée, ou choisissez une suggestion, et le tag est ajouté tout de suite ; les tags existants sont proposés, ceux qui commencent par ce que vous avez tapé en premier, et un tag imbriqué montre son chemin avant son nom. Le **×** d’un tag le retire tout de suite ; vous l’atteignez avec Tab. Un tag en cours d’enregistrement paraît estompé ; si le serveur refuse une modification, le tag revient à son état d’avant et un message le dit. Échap efface ce que vous avez tapé. Cliquez sur le nom d’un tag pour ouvrir la page de ce tag.
 
-Des tags viennent aussi du fichier de la photo : une analyse transforme chaque mot-clé qui y est stocké (XMP `Subject`, IPTC `Keywords`, les noms `PersonInImage` et le dernier niveau de chaque mot-clé `HierarchicalSubject`, y compris dans les fichiers side-car `.xmp`) en tag. Ces tags portent une petite icône de fichier, et les survoler ou leur donner le focus affiche **Issu des mots-clés du fichier**. Vous les modifiez comme n’importe quel autre tag. Quand [Écrire les modifications dans les fichiers](./settings/index.md#metadata-options) est réglé sur **Désactivé**, en retirer un ici ne modifie pas le fichier, si bien qu’une nouvelle analyse le rajoute, et l’éditeur le dit. Avec un fichier side-car ou le fichier multimédia choisi, vos modifications de tags sont écrites dans les mots-clés du fichier (voir [Données EXIF](./exif-data.md#what-librephotos-writes)). <Since version="1.4.0" /> Un tag retiré reste retiré.
+Des tags viennent aussi du fichier de la photo : une analyse transforme chaque mot-clé qui y est stocké (XMP `Subject`, IPTC `Keywords`, les noms `PersonInImage` et le dernier niveau de chaque mot-clé `HierarchicalSubject`, y compris dans les fichiers side-car `.xmp`) en tag. Ces tags portent une petite icône de fichier, et les survoler ou leur donner le focus affiche **Issu des mots-clés du fichier**. Vous les modifiez comme n’importe quel autre tag. Quand [Écrire les modifications dans les fichiers](./settings/index.md#metadata-options) est réglé sur **Désactivé**, en retirer un ici ne modifie pas le fichier, si bien qu’une nouvelle analyse le rajoute, et une ligne sous **Ajouter un tag** le dit pendant que vous l’utilisez. Avec un fichier side-car ou le fichier multimédia choisi, vos modifications de tags sont écrites dans les mots-clés du fichier (voir [Données EXIF](./exif-data.md#what-librephotos-writes)). <Since version="1.4.0" /> Un tag retiré reste retiré.
 
 Ils ne sont pas identiques à la liste **Objets** sous la légende : ceux-là viennent d’OpenCLIP et ne sont pas modifiables ici.
 
 Pour taguer beaucoup de photos d’un coup, sélectionnez-les dans la grille et appuyez plutôt sur **`t`** : voir [Taguer des photos](./tags.md).
 
-<Since version="1.8.0" /> L’enregistrement ne modifie que les tags que vous avez ajoutés ou retirés.
+<Since version="1.8.0" /> Une modification ne touche que le tag que vous avez ajouté ou retiré.
 
 Les tags ne sont pas affichés sur les pages d’albums publiques ou partagées.
 
@@ -175,6 +175,10 @@ Sur une photo que quelqu’un a partagée avec vous, la page affiche la photo, s
 ## Versions précédentes {#earlier-versions}
 
 En quoi les versions plus anciennes différaient, de la plus récente à la plus ancienne.
+
+**Jusqu’à la version 1.9.0**
+
+- [Tags](#tags) : le crayon ouvrait un éditeur ; la coche enregistrait ses tags, le X les abandonnait, et des tags non enregistrés demandaient confirmation avant de quitter la photo.
 
 **Jusqu’à la version 1.7.0**
 
