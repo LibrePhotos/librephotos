@@ -11,13 +11,13 @@ sidebar_position: 18
 | Mode | Where | Allowed |
 | --- | --- | --- |
 | off | Docker, development, and the desktop program with `--photos` or `PHOTOS` | `DATA_ROOT` and what is in it |
-| on | the desktop program otherwise (`settings/standalone.py`) | the home folder and every other connected drive, without the closed folders below |
+| on | the desktop program otherwise (`settings/standalone.py`) | the home folder, every other connected drive and, on Windows, the system drive, without the closed folders below |
 
 With the mode on, `DATA_ROOT` is the home folder. It stays the place for what has no folder of its own: Nextcloud downloads (`nextcloud_media_root`), the folders `AUTO_CREATE_USER_DIRECTORY` makes, and the storage figures of a user whose own folder is not reachable.
 
 ## Functions
 
-- `top_folders()`: the tops of the folder tree. One (`DATA_ROOT`) with the mode off; otherwise Pictures, the drives, Desktop, Documents, Downloads and the home folder. Each has a `kind`, which the picker turns into an icon and a translated name.
+- `top_folders()`: the tops of the folder tree. One (`DATA_ROOT`) with the mode off; otherwise Pictures, the drives, Desktop, Documents, Downloads, the home folder and, on Windows, the system drive. Each has a `kind`, which the picker turns into an icon and a translated name.
 - `place_problem(path)`: whether the folder's place is allowed. It never reads the folder.
 - `folder_problem(path)`: the same, and then whether the folder is there and can be read.
 - `reading_problem(path)`: only whether the folder is there and can be read. The empty timeline asks this one, because an older library may be in a place that is not offered any more and still be fine.
@@ -151,11 +151,15 @@ The drives (`api/runtime/drives.py`) and the user's folders (`api/runtime/user_f
 | macOS | the mounted folders in `/Volumes` | the English folder names, which macOS uses on disk in every language |
 | Linux | `/proc/self/mounts` in `/media`, `/run/media` and `/mnt` | `~/.config/user-dirs.dirs` |
 
+<Since version="1.10.0" /> On Windows the system drive is a place of its own (`system_drive()`, kind `system_drive`), last in the list and named like the other drives. Before, a folder on it outside the home folder, such as `C:\Photos`, could only be used with `--photos`. On macOS and Linux the system disk outside the home folder is still not offered.
+
 ## The folder tree
 
 `GET /api/dirtree/` without a path answers the tops. With the mode on it reads into none of them: on macOS each first look into Desktop, Documents, Downloads or a drive makes the system ask the user. `path` lists one folder, `open` answers the tops with the folders on the way down to one folder listed. Each folder that cannot be listed has its own code and is not answered as an empty one.
 
 The picker (`apps/frontend/src/components/setup/useFolderTree.ts`) builds its rows from three answers: the tops, the tree opened to the chosen folder, and one listing for each opened folder. It asks for the tops every `POLL_DRIVES_MS`. When they changed, it asks for everything else again. A refused folder is asked for again after the same time, so the message goes away once the user has allowed or plugged in something. `verification/web-ui/FolderPicker.tla` checks this.
+
+A click on the row of the home folder or of the system drive only opens it (`FolderRow.tsx`), so neither is chosen as a whole by one click. Both can still be typed.
 
 ## The Folders page
 
@@ -166,8 +170,8 @@ The picker (`apps/frontend/src/components/setup/useFolderTree.ts`) builds its ro
 Choosing a library lets LibrePhotos read the folder, show its photos to its owner, and write to it (uploads, edits, deleting).
 
 - Only admins list folders, make folders and choose a library (`IsAdminUser`). Someone who runs the program with `--host 0.0.0.0` and has not finished the setup lets everyone on the network become that admin. That was so before and already opened the home folder; now it also opens the connected drives. Finish the setup before you open the program to the network, or start it with `--photos`.
-- Closed, as written and by any other way to them: the data folder of LibrePhotos (database, secret key, thumbnails), its program folder, and on a drive with another system on it the folders of that system. `_is_closed` compares the file system's own identity of the folder and of every folder above it, so a short name, another case or a link does not get around it.
-- A path is made absolute first, so `..` does not lead out. A symlink or junction has to end in an allowed place too.
+- Closed, as written and by any other way to them: the data folder of LibrePhotos (database, secret key, thumbnails), its program folder, and on a drive with a system on it the folders of that system (`SYSTEM_DISK_MARKERS`: on Windows `Windows`, `Program Files`, `Program Files (x86)`, `ProgramData`, `Recovery`, `PerfLogs`, `$Recycle.Bin` and `System Volume Information`). That holds for the system drive itself and for a drive with another system on it. `_is_closed` compares the file system's own identity of the folder and of every folder above it, so a short name, another case or a link does not get around it.
+- A path is made absolute first, so `..` does not lead out. A symlink or junction has to end in an allowed place too, and the closed folders of the place it ends in count as well (`_closed_on_the_way`): a link from the home folder to `C:\Windows` is refused.
 - On Windows a path has to start with a drive letter that is offered. `\\server\share` and `\\?\` are refused, so nobody can make the program contact a server by typing one.
 - `AppData` and `~/Library` are not listed but may be typed, because cloud drives keep their folders there.
 - A scan of the home folder leaves out the folders of LibrePhotos (`_own_data_in` in `api/directory_watcher/scan_jobs.py`).

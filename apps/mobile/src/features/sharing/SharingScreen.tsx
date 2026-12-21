@@ -25,6 +25,7 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { CARD_RADIUS } from "@/components/Card";
 import { SharedWithMeSections, useSharedGroupsQuery, useSharedPeopleQuery } from "@/features/sharedWithMe/SharedWithMeSections";
 import { useLibraryShares } from "@/features/libraryShare/libraryShareQueries";
+import { useNameShares } from "@/features/nameShare/nameShareQueries";
 import { usePhotoShareLinksQuery } from "@/features/links/PublicLinksScreen";
 import { useAccessToken } from "@/hooks/use-access-token";
 import { serverAddress } from "@/lib/apiClient";
@@ -184,12 +185,14 @@ export function SharingScreen({ initialTab = "byMe" }: { initialTab?: Tab }) {
   const ownAlbums = useUserAlbumsQuery();
   const photoLinks = usePhotoShareLinksQuery(tab === "byMe");
   const { given } = useLibraryShares(tab === "byMe");
+  const names = useNameShares();
   const publicCount = (ownAlbums.data ?? []).filter((album) => album.public).length + (photoLinks.data ?? []).length;
   const sharedPeople = useSharedPeopleQuery(tab === "withMe");
   const sharedPlaces = useSharedGroupsQuery("places", tab === "withMe");
   const sharedThings = useSharedGroupsQuery("things", tab === "withMe");
   const groupCount = tab === "withMe" ? [sharedPeople, sharedPlaces, sharedThings].reduce((sum, q) => sum + (q.data?.length ?? 0), 0) : 0;
-  const nothingShared = albums.length === 0 && groupCount === 0;
+  const nameCount = tab === "byMe" ? names.given.length : names.received.length;
+  const nothingShared = albums.length === 0 && groupCount === 0 && nameCount === 0;
 
   const albumSubtitle = (album: UserAlbumInfo) => {
     const photos = t("sharing.photoCount", { count: album.photo_count });
@@ -214,13 +217,36 @@ export function SharingScreen({ initialTab = "byMe" }: { initialTab?: Tab }) {
             label={t("librarySharing.title")}
             value={given.length > 0 ? t("sharing.libraryOn", { count: given.length }) : t("sharing.libraryOff")}
             href="/sharing/library"
+          />
+          <HubRow
+            testID="sharing-names"
+            icon="people"
+            label={t("nameSharing.title")}
+            value={names.given.length > 0 ? t("sharing.libraryOn", { count: names.given.length }) : t("sharing.libraryOff")}
+            href="/sharing/names"
             last
           />
         </GroupCard>
       ) : (
         <>
           <GroupCard>
-            <HubRow testID="sharing-library" icon="library" label={t("librarySharing.librariesWithYou")} href="/sharing/library" last />
+            <HubRow
+              testID="sharing-library"
+              icon="library"
+              label={t("librarySharing.librariesWithYou")}
+              href="/sharing/library"
+              last={names.received.length === 0}
+            />
+            {names.received.length > 0 ? (
+              <HubRow
+                testID="sharing-names"
+                icon="people"
+                label={t("nameSharing.title")}
+                value={names.received.map((share) => userDisplayName(share.owner)).join(", ")}
+                href="/sharing/names"
+                last
+              />
+            ) : null}
           </GroupCard>
           <SharedWithMeSections enabled />
         </>

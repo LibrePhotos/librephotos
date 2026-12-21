@@ -23,6 +23,7 @@ class AnyDriveComputer:
         self.usb = self.folder("mounts", "FOTOS")
         self.data = self.folder("home", "heinz", "librephotos")
         self.plugged_in = True
+        self.system: str | None = None
         self.identity: DriveIdentity | None = None
         self.listed: list[str] = []
         self.denied: set[str] = set()
@@ -39,6 +40,7 @@ class AnyDriveComputer:
         test.addCleanup(forget_drives)
         for target, replacement in (
             ("api.photos.allowed_folders.connected_drives", self._drives),
+            ("api.photos.allowed_folders.system_drive", self._system_drive),
             ("api.photos.allowed_folders.on_another_drive", self._on_a_drive),
             ("api.photos.allowed_folders.drive_of", self._drive_of),
             ("api.photos.library_drives.on_another_drive", self._on_a_drive),
@@ -70,6 +72,17 @@ class AnyDriveComputer:
     def on_usb(self, *parts: str) -> str:
         return self.folder("mounts", "FOTOS", *parts)
 
+    def on_system_drive(self, *parts: str) -> str:
+        self.system = self.root
+        return self.folder(*parts)
+
+    def system_folder(self) -> str:
+        marker = {
+            "win32": ("Windows", "System32"),
+            "darwin": ("System", "Library", "CoreServices"),
+        }.get(sys.platform, ("usr", "bin"))
+        return os.path.dirname(self.on_system_drive(*marker))
+
     def link_in_home(self, name: str, target: str) -> str:
         link = os.path.join(self.home, name)
         if sys.platform == "win32":
@@ -95,6 +108,9 @@ class AnyDriveComputer:
 
     def _drives(self) -> list[Drive]:
         return [Drive(self.usb, "FOTOS")] if self.plugged_in else []
+
+    def _system_drive(self) -> Drive | None:
+        return None if self.system is None else Drive(self.system, "Windows (C:)")
 
     def _drive_of(self, path: str) -> str:
         return self.usb

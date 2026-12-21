@@ -1,6 +1,7 @@
 ---------------------------- MODULE FolderPicker ----------------------------
 (* Choosing a library folder in the desktop program while drives come and    *)
-(* go. One folder of photos on the computer itself ("home") and one on each  *)
+(* go. One folder of photos in the home folder ("home"), one on the system   *)
+(* drive outside the home folder ("system", C:\Photos) and one on each other *)
 (* drive.                                                                    *)
 (*  AskTops, TopsArrive : useTopFoldersQuery, GET /api/dirtree/              *)
 (*  AskListing, ListingArrives : useFolderListings for the chosen folder     *)
@@ -17,9 +18,12 @@ CONSTANTS Drives,        \* the drives that can be plugged in
                          \* "frozen": it keeps the list it made when it started
           TreeStartsAt,  \* "tops": the places; "saved": the saved folder
           AsksAgain,     \* TRUE: a refused folder is asked for again after a while
-          ChecksAtSave   \* TRUE: the server looks for the folder when it saves it
+          ChecksAtSave,  \* TRUE: the server looks for the folder when it saves it
+          OffersSystemDrive  \* TRUE: the system drive is a place too (system_drive,
+                         \* top_folders); FALSE: only the home folder on it is
 
-Folders == {"home"} \cup Drives
+OnTheComputer == {"home", "system"}
+Folders == OnTheComputer \cup Drives
 None == "none"
 
 VARIABLES plugged, changes, atStart, tops, topsOnTheWay,
@@ -28,8 +32,9 @@ VARIABLES plugged, changes, atStart, tops, topsOnTheWay,
 vars == <<plugged, changes, atStart, tops, topsOnTheWay,
           chosen, saved, verdict, listingOnTheWay, savedUnchecked>>
 
-Reachable == {"home"} \cup plugged
-Offered == {"home"} \cup (IF TopsAre = "frozen" THEN atStart ELSE plugged)
+Reachable == OnTheComputer \cup plugged
+Offered == {"home"} \cup (IF OffersSystemDrive THEN {"system"} ELSE {})
+             \cup (IF TopsAre = "frozen" THEN atStart ELSE plugged)
 Rows == IF TreeStartsAt = "saved" /\ saved # None THEN {saved} \cap tops ELSE tops
 
 TypeOK ==
@@ -132,8 +137,8 @@ Spec ==
 \* Only a folder that was there is saved.
 SavedWasThere == ~savedUnchecked
 
-\* Every connected drive ends up among the rows, and no other one stays there,
-\* whatever is saved.
+\* Every connected drive ends up among the rows, the system drive included, and
+\* no other one stays there, whatever is saved.
 EveryConnectedDriveIsOffered == <>[](Rows = Reachable)
 
 \* A folder that is there is not refused for good.

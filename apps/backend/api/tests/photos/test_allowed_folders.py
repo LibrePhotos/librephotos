@@ -53,6 +53,49 @@ class AnyDriveTest(SimpleTestCase):
         self.assertEqual(folder_problem(elsewhere), "folder_not_allowed")
         self.assertEqual(folder_problem(self.computer.mounts), "folder_not_allowed")
 
+    def test_the_system_drive_is_the_last_top_where_it_is_offered(self):
+        self.computer.on_system_drive("photos")
+
+        self.assertEqual(
+            [(top.kind, top.name, top.path) for top in top_folders()][-2:],
+            [
+                ("home", "heinz", self.computer.home),
+                ("system_drive", "Windows (C:)", self.computer.root),
+            ],
+        )
+
+    def test_a_folder_elsewhere_on_an_offered_system_drive_is_allowed(self):
+        photos = self.computer.on_system_drive("photos", "1998")
+
+        self.assertIsNone(folder_problem(photos))
+        self.assertIsNone(folder_problem(os.path.dirname(photos)))
+
+    def test_the_folders_of_the_system_on_its_own_drive_are_not_allowed(self):
+        system = self.computer.system_folder()
+
+        self.assertEqual(folder_problem(system), "folder_not_allowed")
+        self.assertEqual(
+            folder_problem(os.path.join(system, os.listdir(system)[0])),
+            "folder_not_allowed",
+        )
+
+    def test_the_folders_of_librephotos_stay_closed_on_an_offered_system_drive(self):
+        self.computer.on_system_drive("photos")
+
+        self.assertEqual(folder_problem(self.computer.data), "folder_not_allowed")
+
+    def test_a_link_from_the_home_folder_to_a_system_folder_is_not_followed(self):
+        system = self.computer.system_folder()
+        link = self.computer.link_in_home("Urlaub", system)
+
+        self.assertEqual(folder_problem(link), "folder_not_allowed")
+
+    def test_a_link_from_the_home_folder_to_the_system_drive_is_followed(self):
+        photos = self.computer.on_system_drive("photos")
+        link = self.computer.link_in_home("Urlaub", photos)
+
+        self.assertIsNone(folder_problem(link))
+
     def test_dots_do_not_lead_out_of_the_allowed_folders(self):
         self.computer.folder("etc")
         escape = os.path.join(self.computer.home, "..", "..", "etc")

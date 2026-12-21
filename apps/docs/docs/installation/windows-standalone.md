@@ -156,15 +156,18 @@ and the switch are only shown to an admin, in a browser on the PC LibrePhotos ru
 folder under **Other folders of** and your name. Click the folder with your photos. The folders inside it are
 included. Click the arrow in front of a folder to see the folders inside it.
 
-![Question 3 of 3, Where are your photos? The list shows Pictures, the drives Data (D:) and Photos (E:), Desktop, Documents, Downloads and Other folders of Anna, with the hint: Are your photos on an external drive? Plug it in. It appears here.](/img/guide/choose-photo-folder.webp)
+<Since version="1.10.0" /> Last in the list is the drive Windows is on, such as **Windows (C:)**. Click it to see its
+folders, and then the one with your photos, such as `C:\Photos`.
+
+![Question 3 of 3, Where are your photos? The list shows Pictures, the drives Data (D:) and Photos (E:), Desktop, Documents, Downloads, Other folders of Anna and Windows (C:), with the hint: Are your photos on an external drive? Plug it in. It appears here.](/img/guide/choose-photo-folder.webp)
 
 You can choose another folder later: click the round button with your initials, choose **Settings**, and under
 **Account and photo folder** click **Choose another folder**. It shows the same list. That also works while the
 drive with the old folder is not connected.
 
-A network drive appears once it has a drive letter (File Explorer → **This PC** → **Map network drive**). Folders
-on the system drive outside your user folder (`C:\Photos`), the folders of Windows and `AppData` are not offered,
-see [Folders LibrePhotos does not offer](windows-administrators.md#photos-option).
+A network drive appears once it has a drive letter (File Explorer → **This PC** → **Map network drive**). The
+folders of Windows and of your programs, and `AppData`, are not offered, see
+[Folders LibrePhotos does not offer](windows-administrators.md#photos-option).
 
 ### My photos are on an external drive {#external-drive}
 

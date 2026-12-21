@@ -396,6 +396,15 @@ time with large buttons, and you can swipe the face instead:
 **Undo** takes back your last answer that changed a face's person: **Confirm**,
 **Not** *name*, **Move to Unknown** or a new name.
 
+<Since version="1.10.0" /> When another user [shares their names](../sharing.md#sharing-names)
+with you, **Suggested** starts with one entry for each of their names that fits
+your faces, such as **Gerda? · 6**. Its card says how many of your faces it is
+about and who the name comes from. **Yes** names the faces shown, **No** says
+they are not Gerda, and tapping the name lets you give another one. The ✓ and
+✗ under a face, or a selection, answer for single faces. If you already have
+someone called Gerda, the app asks first: **Same person** or **Someone else**.
+A bar at the bottom says what happened, and its **Undo** takes it back.
+
 In the photo viewer, the **People** section of the info sheet can also give a
 face to another person (**Change person**) or take it off the photo
 (**Remove face**). Both need a connection.
@@ -899,6 +908,12 @@ A link that expired says so under its address.
 camera information, captions, original files). Tap a person to change that or
 to **Stop sharing**. The libraries others share with you are listed below it:
 tap one to browse it, or tap the exit icon to leave it.
+
+<Since version="1.10.0" /> **Names** [shares the names you gave to
+faces](../sharing.md#sharing-names): **Share names**, pick a user, then
+**Everyone** or some of your groups of people. Only names go, no photos. Tap a
+person to change that or to **Stop sharing**. When someone shares their names
+with you, **Shared with me** shows **Names** too, where **Stop** ends it.
 
 <Since version="1.9.0" /> **Shared by me** shows each album with its cover, its number of photos and
 the people it is shared with. **Public links** shows how many links you have, and **Library

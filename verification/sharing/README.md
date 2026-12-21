@@ -584,6 +584,37 @@ Left out: the rows of one kind count as one lock. Two transactions that both del
 merge and the removal of many photos of the recipient) go through them in the order of the table, and PostgreSQL may have
 to end one of them; the same holds for the `rejected_persons` rows of a merge.
 
+## PhoneNameAnswers
+
+Promise: on the phone, a Yes to a shared name puts faces on the user's own person of that name only after the user
+said it is the same person, and the phone never asks "You already have someone called Gerda" about the person a
+Yes on this card made itself.
+
+| Action | Phone (`apps/mobile/src/features/faces/`) |
+|---|---|
+| `ClickYes(F)`, `ClickNo(F)`, `ClickRename(F)` | `accept`, `reject`, `rename` of `useSharedNameAnswers.ts`, from the card, a face or the selection |
+| `SamePerson`, `SomeoneElse` | the buttons of the `askWho` alert |
+| `NameNew`, `PickOwn` | `named` from `AssignNameSheet`: a new name, or one of the user's people from its list |
+| `Send(i)` | `send`: `acceptTarget` reads the person an earlier Yes of the card went to (`chosenPerson`, `leftoverPerson`) |
+| `Serve(i)` | `POST /api/faces/name-suggestions/{id}/accept/` or `.../reject/`; `name_taken` when the name has a person with faces |
+| `Answer(i)` | the reply: `remembered` and the Undo bar, or the alert again with the person from the 409 |
+| `Fail(i)` | the request fails or its reply is lost |
+| `Undo` | `undo`: `restoreFaceLabels` or `restoreNameSuggestion`, and `undoneIn` keeps the person a Yes made as left over |
+| `Refresh` | the card list is read again (`useSharedNameCards`) and `existing_person` changes |
+
+Constants: `Guard` (one answer at a time: `run` returns while `inFlight` is set), `KnowLeftover` (an undone Yes that
+made a person keeps it), `ReadAtSend` (the person is read when the request starts). Bounds: three faces, two
+requests, one name the user may type.
+
+| Config | Guard | KnowLeftover | Kind | Expected |
+|---|---|---|---|---|
+| PhoneNameAnswers | TRUE | TRUE | current code | ok |
+| PhoneNameAnswersBrokenNoGuard | FALSE | TRUE | mutation | AsksOnlyAboutOthers |
+| PhoneNameAnswersBrokenNoLeftover | TRUE | FALSE | mutation | AsksOnlyAboutOthers |
+
+Left out: the server's side of an answer (NameYesNo, NameCard), and the request of an Undo, which runs under the same
+guard as the answers.
+
 ## DeletedOwnerLinks
 
 Promise: no public link of a deleted account's photos and albums is left on.

@@ -439,9 +439,12 @@ Protokollverzeichnis aufbewahrt, und eine neuere Version verschiebt ihn beim ers
 
 ## Ordner, die LibrePhotos nicht anbietet {#photos-option}
 
-Nicht angeboten werden Ordner auf dem Systemlaufwerk außerhalb deines Benutzerordners (`C:\Photos`), die Ordner von
-Windows, `AppData` und der Datenordner von LibrePhotos selbst. Benutze `--photos`, um einen solchen Ordner zu erlauben.
-Dann können nur er und das, was in ihm ist, gewählt werden.
+Nicht angeboten werden die Ordner von Windows und von deinen Programmen (`C:\Windows`, `C:\Program Files`,
+`C:\ProgramData`), `AppData` und der Datenordner von LibrePhotos selbst. Benutze `--photos`, um einen solchen Ordner zu
+erlauben. Dann können nur er und das, was in ihm ist, gewählt werden.
+
+<Since version="1.10.0" /> Jeder andere Ordner auf dem Laufwerk, auf dem Windows ist, kann gewählt werden, zum Beispiel
+`C:\Photos`. Vorher ging das nur mit den Ordnern in deinem Benutzerordner.
 
 ## Einen Befehl ausführen {#running-a-command}
 

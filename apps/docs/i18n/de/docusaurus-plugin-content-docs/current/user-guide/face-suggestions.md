@@ -48,6 +48,8 @@ Hast du schon jemanden mit diesem Namen, zeigt LibrePhotos beide Gesichter und f
 
 Deine eigenen Vorschläge gehen vor: Ein Gesicht, das einer von dir benannten Person ähnlich genug sieht, wird als diese Person vorgeschlagen. Willst du keine Namen mehr von jemandem, öffne **Teilen** und klicke neben **Namen von Anna** auf **Beenden**.
 
+<Since version="1.10.0" /> Die [App fürs Handy](./mobile/librephotos-mobile.md#people-and-faces) zeigt dieselben Karten zuerst unter **Vorgeschlagen**.
+
 ## Personen durchsehen {#browse-people}
 
 <Since version="1.4.0" />

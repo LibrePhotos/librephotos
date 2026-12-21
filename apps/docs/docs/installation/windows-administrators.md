@@ -436,9 +436,12 @@ the logs directory, and a newer release moves it on its first start).
 
 ## Folders LibrePhotos does not offer {#photos-option}
 
-Not offered are folders on the system drive outside your user folder (`C:\Photos`), the folders of
-Windows, `AppData` and the data folder of LibrePhotos itself. Use `--photos` to allow such a folder; then
+Not offered are the folders of Windows and of your programs (`C:\Windows`, `C:\Program Files`,
+`C:\ProgramData`), `AppData` and the data folder of LibrePhotos itself. Use `--photos` to allow such a folder; then
 only it and what is in it can be chosen.
+
+<Since version="1.10.0" /> Every other folder on the drive Windows is on can be chosen, such as `C:\Photos`.
+Before, only the folders in your user folder could.
 
 ## Running a command {#running-a-command}
 

@@ -10,7 +10,7 @@
     "build": "bun build --compile --bytecode --minify src/main.ts --outfile dist/report-mail-bridge"
   },
   "dependencies": {
-    "postal-mime": "4.2.1"
+    "postal-mime": "4.2.2"
   },
   "devDependencies": {
     "@types/bun": "1.5.0",

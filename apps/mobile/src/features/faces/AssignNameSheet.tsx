@@ -3,6 +3,7 @@ import { FlatList, Modal, Pressable, Text, TextInput, View } from "react-native"
 import { useTranslation } from "react-i18next";
 import { useReactiveQuery } from "@/db/provider";
 import { people, type PersonRow } from "@librephotos/local-db";
+import type { NamedPerson } from "@librephotos/api-client";
 import { useTheme } from "@/theme";
 
 /**
@@ -12,16 +13,20 @@ import { useTheme } from "@/theme";
  */
 export function AssignNameSheet({
   visible,
+  title,
+  initialText = "",
   onAssign,
   onCancel,
 }: {
   visible: boolean;
-  onAssign: (name: string) => void;
+  title?: string;
+  initialText?: string;
+  onAssign: (name: string, person?: NamedPerson) => void;
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText);
   const { data: persons } = useReactiveQuery(["people"], (db) => people(db), [] as PersonRow[], { tables: ["person"] });
 
   const matches = useMemo(() => {
@@ -45,7 +50,7 @@ export function AssignNameSheet({
           style={{ backgroundColor: theme.card, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16, maxHeight: "75%", gap: 8 }}
         >
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-            <Text style={{ color: theme.text, fontWeight: "700", fontSize: 16 }}>{t("faces.assignName")}</Text>
+            <Text style={{ color: theme.text, fontWeight: "700", fontSize: 16 }}>{title ?? t("faces.assignName")}</Text>
             <Pressable testID="assign-name-cancel" onPress={onCancel} hitSlop={8}>
               <Text style={{ color: theme.brand, fontWeight: "600" }}>{t("common.cancel")}</Text>
             </Pressable>
@@ -75,7 +80,7 @@ export function AssignNameSheet({
             renderItem={({ item }) => (
               <Pressable
                 testID={`assign-person-${item.id}`}
-                onPress={() => onAssign(item.name)}
+                onPress={() => onAssign(item.name, { id: item.id, name: item.name })}
                 style={{ paddingVertical: 12, borderBottomColor: theme.border, borderBottomWidth: 1 }}
               >
                 <Text style={{ color: theme.text }}>{item.name}</Text>

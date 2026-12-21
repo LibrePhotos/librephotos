@@ -23024,7 +23024,7 @@
                 "$ref": "#/components/schemas/DirTreeKindEnum"
               }
             ],
-            "description": "What a folder at the top of the tree is; missing below it\n\n* `folder` - folder\n* `home` - home\n* `drive` - drive\n* `pictures` - pictures\n* `desktop` - desktop\n* `documents` - documents\n* `downloads` - downloads"
+            "description": "What a folder at the top of the tree is; missing below it\n\n* `folder` - folder\n* `home` - home\n* `drive` - drive\n* `system_drive` - system_drive\n* `pictures` - pictures\n* `desktop` - desktop\n* `documents` - documents\n* `downloads` - downloads"
           },
           "children": {
             "type": "array",
@@ -23045,13 +23045,14 @@
           "folder",
           "home",
           "drive",
+          "system_drive",
           "pictures",
           "desktop",
           "documents",
           "downloads"
         ],
         "type": "string",
-        "description": "* `folder` - folder\n* `home` - home\n* `drive` - drive\n* `pictures` - pictures\n* `desktop` - desktop\n* `documents` - documents\n* `downloads` - downloads"
+        "description": "* `folder` - folder\n* `home` - home\n* `drive` - drive\n* `system_drive` - system_drive\n* `pictures` - pictures\n* `desktop` - desktop\n* `documents` - documents\n* `downloads` - downloads"
       },
       "DismissDuplicateResponse": {
         "type": "object",

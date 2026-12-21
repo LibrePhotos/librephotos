@@ -16,7 +16,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 Last confirmed against the code at aacc2621d with the web UI race fixes (fix/race-web-ui) applied; UndoToast,
 UndoOrder, UndoLabel, CategoryUndo, ListSelection and SlideshowStep at ab639ef8a with their fixes applied;
-FolderPicker at d01d7ec55 with the fix of the PR that added it; MemoriesStripSwitch at f6e798e64 with the fix of the PR that added it; ViewerSteps at fa7a8c8e7 with the coalesced step
+FolderPicker at df1e6b4605 with the PR that offers the system drive; MemoriesStripSwitch at f6e798e64 with the fix of the PR that added it; ViewerSteps at fa7a8c8e7 with the coalesced step
 addresses (fix/web-replacestate-play-abort) applied; SearchDraft and DraftSeqWholeValue with the PR that added them; TagLive and TagRemoveUndo with the PR that added them (feat/tag-interactions).
 
 ## FacePending
@@ -620,19 +620,20 @@ The switch starts on or off. A tab whose profile is older than another tab's sav
 
 ## FolderPicker
 
-Promises: every connected drive ends up among the rows of the folder picker, and no unplugged one stays there, whatever
-folder is saved (`EveryConnectedDriveIsOffered`); a folder that is there is not refused for good (`NoLastingRefusal`);
+Promises: every connected drive ends up among the rows of the folder picker, the system drive included, and no
+unplugged one stays there, whatever folder is saved (`EveryConnectedDriveIsOffered`); a folder that is there is not refused for good (`NoLastingRefusal`);
 only a folder that was there is saved (`SavedWasThere`).
 
 | Action | Code |
 |---|---|
 | `PlugOrUnplug(d)` | a drive comes or goes while the server runs and the dialog is open |
-| `AskTops`, `TopsArrive` | `useTopFoldersQuery`, every `POLL_DRIVES_MS`; `top_folders()` in `api/photos/allowed_folders.py` looks the drives up for each request; other places than before ask for every folder again |
+| `AskTops`, `TopsArrive` | `useTopFoldersQuery`, every `POLL_DRIVES_MS`; `top_folders()` in `api/photos/allowed_folders.py` looks the drives up for each request, and on Windows adds the system drive (`system_drive()` in `api/runtime/drives.py`); other places than before ask for every folder again |
 | `AskListing`, `ListingArrives` | `useFolderListings` for the chosen folder; a refused one is asked for again every `POLL_DRIVES_MS` |
 | `Choose(f)` | a click on a row of `DirectoryPicker` |
 | `Save` | `normalize_scan_directory`, `normalize_library_folder`: `folder_problem` looks again |
 
-Bounds: the home folder, 2 drives that change 3 times (2 in the mutations), any saved folder.
+Bounds: the home folder, a folder on the system drive outside it, 2 drives that change 3 times (2 in the mutations),
+any saved folder.
 
 | Config | Differs in | Kind | Expected |
 |---|---|---|---|
@@ -641,9 +642,12 @@ Bounds: the home folder, 2 drives that change 3 times (2 in the mutations), any 
 | FolderPickerSavedFolderOnly | TreeStartsAt = "saved" | mutation (the code before 1.8.0) | liveness (EveryConnectedDriveIsOffered) |
 | FolderPickerRefusedOnce | AsksAgain = FALSE | mutation | liveness (NoLastingRefusal) |
 | FolderPickerTrustsPicker | ChecksAtSave = FALSE | mutation | SavedWasThere |
+| FolderPickerNoSystemDrive | OffersSystemDrive = FALSE | mutation (the code before 1.10.0) | liveness (EveryConnectedDriveIsOffered) |
 
 A folder that was listed on a drive that came and went between two looks at the places is still shown as usable; saving
 it says that the drive is not connected. A drive that goes after the save is the scan's business (`library_root_problem`).
+The model has the system drive on every system; on macOS and Linux the code does not offer it (`system_drive()` answers
+`None`), which is the `FolderPickerNoSystemDrive` configuration. Which folders of a place are closed is not modelled.
 
 ## MovieAutosave
 

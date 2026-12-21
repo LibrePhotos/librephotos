@@ -11237,6 +11237,29 @@
       "mutation": "A Yes takes the recipient's NameMatching row after the people and faces: it and a running matching wait for each other"
     },
     {
+      "spec": "sharing/PhoneNameAnswers.tla",
+      "config": "sharing/PhoneNameAnswers.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/PhoneNameAnswers.tla",
+      "config": "sharing/PhoneNameAnswersBrokenNoGuard.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AsksOnlyAboutOthers"
+      },
+      "mutation": "The phone sends a second answer while the first is under way: a Yes that read no person before the first Yes made one is refused as name_taken, and the phone asks about the person its own Yes just made"
+    },
+    {
+      "spec": "sharing/PhoneNameAnswers.tla",
+      "config": "sharing/PhoneNameAnswersBrokenNoLeftover.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AsksOnlyAboutOthers"
+      },
+      "mutation": "Undo of a Yes forgets the person that Yes made: the card still names it as existing until the next reload, and the next Yes asks about it"
+    },
+    {
       "spec": "caches/TranscodeCache.tla",
       "config": "caches/TranscodeCache.cfg",
       "expect": "ok"
@@ -13624,6 +13647,15 @@
         "name": "SavedWasThere"
       },
       "mutation": "The server saves what the picker sends without looking for the folder: a drive unplugged a moment ago is saved"
+    },
+    {
+      "spec": "web-ui/FolderPicker.tla",
+      "config": "web-ui/FolderPickerNoSystemDrive.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "EveryConnectedDriveIsOffered"
+      },
+      "mutation": "The system drive is not a place (the code before 1.10.0): a folder on it outside the home folder, such as C:\\Photos, is never offered"
     },
     {
       "spec": "organize/NaturePack.tla",
