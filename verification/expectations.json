@@ -13513,6 +13513,15 @@
       "mutation": "The server saves what the picker sends without looking for the folder: a drive unplugged a moment ago is saved"
     },
     {
+      "spec": "web-ui/FolderPicker.tla",
+      "config": "web-ui/FolderPickerNoSystemDrive.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "EveryConnectedDriveIsOffered"
+      },
+      "mutation": "The system drive is not a place (the code before 1.10.0): a folder on it outside the home folder, such as C:\\Photos, is never offered"
+    },
+    {
       "spec": "organize/NaturePack.tla",
       "config": "organize/NaturePack.cfg",
       "expect": "ok"
