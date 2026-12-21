@@ -74,3 +74,7 @@ input[data-disabled]:checked + .switchTrack.switchTrack {
   background: var(--mantine-primary-color-filled);
   color: var(--mantine-primary-color-contrast);
 }
+
+.comboboxOption:where([data-combobox-selected]) {
+  color: var(--mantine-primary-color-contrast);
+}

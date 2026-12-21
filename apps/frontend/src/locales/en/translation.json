@@ -1082,6 +1082,8 @@
     "toastFromStopped": "Names from {{name}} are no longer suggested."
   },
   "selectionbar": {
+    "allshort": "All",
+    "countshort": "{{value, number}}",
     "deselect": "Deselect all",
     "select": "Select all",
     "selectloaded": "Select the loaded photos",
@@ -1160,7 +1162,6 @@
     "albumcovermultiselect": "Select only one photo to set as cover",
     "albumcoverpickinmenu": "Select one photo, or pick one with Set as cover… in the page's ⋮ menu",
     "albumsharingdescription": "Open sharing panel for the current album",
-    "removephotos": "Remove photos",
     "removephotosdescription": "Remove the selected photos from the current album",
     "removefromperson": "Remove from this person",
     "removefrompersonselectall": "Select the photos one by one to remove them from this person",
@@ -2739,6 +2740,7 @@
     "mergeinto": "Merge into…",
     "deletetag": "Delete tag",
     "toplevel": "Top level",
+    "cleartarget": "Clear choice",
     "movetag": "Move {{name}}",
     "move": "Move",
     "mergeintotitle": "Merge {{name}} into…",
@@ -2748,6 +2750,8 @@
     "deletewithinside": "Its photos stay; the tags inside it move up.",
     "removeallquestion_one": "Remove {{count}} photo from {{name}}?",
     "removeallquestion_other": "Remove all {{count}} photos from {{name}}?",
+    "removecountquestion_one": "Remove {{count}} photo from {{name}}?",
+    "removecountquestion_other": "Remove {{count}} photos from {{name}}?",
     "removeallinside": "The tags inside it lose them too.",
     "removeallstay": "They stay in your library.",
     "renamenamed": "Rename {{name}}"
@@ -6180,6 +6184,9 @@
     "zoomOut": "Zoom out"
   },
   "tagpicker": {
-    "create": "Create “{{name}}”"
+    "create": "Create “{{name}}”",
+    "added": "Added",
+    "more_one": "{{count}} more, keep typing",
+    "more_other": "{{count}} more, keep typing"
   }
 }

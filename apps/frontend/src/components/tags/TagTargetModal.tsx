@@ -1,13 +1,13 @@
-import { Button, Group, Modal, Select, Stack, Text } from "@mantine/core";
+import { Button, Group, Modal, Pill, Stack, Text } from "@mantine/core";
 import { schemaResolver, useForm } from "@mantine/form";
 import { useMediaQuery } from "@mantine/hooks";
-import React from "react";
+import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { SHEET_QUERY } from "../../theme/menuTheme";
 import { DIALOG_SIZE } from "../modals/dialogSize";
-import { renderTagOption } from "./TagOption";
-import { pickerTags, tagPickerFilter } from "./tagPicker";
+import { TagPicker } from "./TagPicker";
+import { pickerTags, type PickerTag } from "./tagPickerRules";
 import { subtreeIds, type TagNode } from "./tagTree";
 
 const TOP_LEVEL = "top";
@@ -29,22 +29,27 @@ function targetsOf(mode: Props["mode"], tag: TagNode, tags: readonly TagNode[]):
   return tags.filter(other => !inside.has(other.id) && other.id !== tag.parent);
 }
 
+function useTargetEntries(mode: Props["mode"], tag: TagNode, tags: readonly TagNode[]): PickerTag[] {
+  const { t } = useTranslation();
+  const allowed = new Set(targetsOf(mode, tag, tags).map(target => target.id));
+  const entries = pickerTags(tags, "id").filter(entry => allowed.has(entry.tag.id));
+  if (mode === "merge" || tag.parent === null) return entries;
+  const name = t("tagalbum.toplevel");
+  return [{ value: TOP_LEVEL, tag: { id: -1, name, parent: null }, path: [name], label: name }, ...entries];
+}
+
 function TargetForm({ mode, tag, tags, onClose, onSubmit }: Omit<Props, "opened"> & Readonly<{ tag: TagNode }>) {
   const { t } = useTranslation();
   const isPhone = useMediaQuery(SHEET_QUERY) === true;
+  const [typed, setTyped] = useState("");
   const form = useForm<{ target: string | null }>({
     initialValues: { target: null },
     validate: schemaResolver(targetSchema, { sync: true }),
   });
-  const targets = targetsOf(mode, tag, tags);
-  const allowed = new Set(targets.map(target => target.id));
-  const entries = pickerTags(tags, "id").filter(entry => allowed.has(entry.tag.id));
-  const data = [
-    ...(mode === "move" && tag.parent !== null ? [{ value: TOP_LEVEL, label: t("tagalbum.toplevel") }] : []),
-    ...entries.map(({ value, label }) => ({ value, label })),
-  ];
+  const entries = useTargetEntries(mode, tag, tags);
+  const chosen = entries.find(entry => entry.value === form.values.target);
   const submit = form.onSubmit(({ target }) => {
-    onSubmit(target === TOP_LEVEL ? null : (targets.find(other => String(other.id) === target) ?? null));
+    onSubmit(target === TOP_LEVEL ? null : (tags.find(other => String(other.id) === target) ?? null));
     onClose();
   });
   const label = t(mode === "move" ? "tagalbum.moveto" : "tagalbum.mergeinto");
@@ -52,16 +57,32 @@ function TargetForm({ mode, tag, tags, onClose, onSubmit }: Omit<Props, "opened"
     <form onSubmit={submit}>
       <Stack>
         {mode === "merge" && <Text size="sm">{t("tagalbum.mergeintoexplanation", { name: tag.name })}</Text>}
-        <Select
+        <TagPicker
           data-autofocus={isPhone ? undefined : true}
-          searchable
           aria-label={label}
-          placeholder={label}
-          data={data}
-          {...form.getInputProps("target")}
-          filter={tagPickerFilter(entries)}
-          renderOption={renderTagOption(entries)}
-          comboboxProps={{ withinPortal: true }}
+          placeholder={chosen ? undefined : label}
+          entries={entries}
+          taken={chosen ? [chosen.tag.name] : []}
+          creates={false}
+          inline
+          typed={typed}
+          onTypedChange={setTyped}
+          onPick={pick => {
+            if (pick.kind === "tag") form.setFieldValue("target", pick.entry.value);
+          }}
+          onBackspaceEmpty={() => form.setFieldValue("target", null)}
+          onSubmitEmpty={() => submit()}
+          pills={
+            chosen && (
+              <Pill
+                withRemoveButton
+                onRemove={() => form.setFieldValue("target", null)}
+                removeButtonProps={{ tabIndex: 0, "aria-hidden": undefined, "aria-label": t("tagalbum.cleartarget") }}
+              >
+                {chosen.label}
+              </Pill>
+            )
+          }
         />
         <Group justify="flex-end">
           <Button variant="light" onClick={onClose}>

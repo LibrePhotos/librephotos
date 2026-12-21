@@ -18,6 +18,7 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "../../i18n";
+import { SHEET_QUERY } from "../../theme/menuTheme";
 import { defined } from "../../util/defined.test-utils";
 import { ModalTagEdit } from "./ModalTagEdit";
 
@@ -52,10 +53,12 @@ vi.mock("../../api_client/api", () => ({
   },
 }));
 
+let phone = false;
+
 beforeAll(async () => {
   // jsdom has no matchMedia, MantineProvider needs it
   window.matchMedia = (query: string): MediaQueryList => ({
-    matches: false,
+    matches: phone && query === SHEET_QUERY,
     media: query,
     onchange: null,
     addListener: () => {},
@@ -95,7 +98,6 @@ function setInputValue(input: HTMLInputElement, value: string) {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
-/** TagsInput renders a hidden input for the committed value; the first one is the search box. */
 function tagInput(): HTMLInputElement {
   const input = document.querySelector("input");
   if (!input) throw new Error("the tag input is not rendered");
@@ -323,15 +325,43 @@ describe("ModalTagEdit", () => {
     await modal.unmount();
   });
 
-  it("shows its suggestions above the dialog, with a Create row for a new name", async () => {
+  it("rule 7: shows its suggestions inside the dialog above its buttons, so they never cover them, with a Create row", async () => {
     const modal = await renderModal();
     await modal.type("sun");
-    const dropdown = defined(document.querySelector<HTMLElement>(".mantine-TagsInput-dropdown"), "the suggestions");
-    const dialog = defined(document.querySelector<HTMLElement>(".mantine-Modal-root"), "the dialog");
-    const dialogLayer = Number(dialog.style.getPropertyValue("--mb-z-index"));
-    expect(dialogLayer).toBeGreaterThan(0);
-    expect(Number(dropdown.style.zIndex)).toBeGreaterThan(dialogLayer);
-    expect(dropdown.textContent).toContain(i18n.t("tagpicker.create", { name: "sun" }));
+    const list = defined(document.querySelector<HTMLElement>('[role="listbox"]'), "the suggestions");
+    const body = defined(document.querySelector<HTMLElement>(".mantine-Modal-body"), "the dialog body");
+    expect(body.contains(list)).toBe(true);
+    expect(list.compareDocumentPosition(addButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(list.textContent).toContain(i18n.t("tagpicker.create", { name: "sun" }));
+    await modal.unmount();
+  });
+
+  it("rule 10: on a phone the field is not focused as the sheet opens, and the list stays inside the sheet", async () => {
+    phone = true;
+    try {
+      const modal = await renderModal();
+      expect(tagInput().hasAttribute("data-autofocus")).toBe(false);
+      expect(document.querySelector('[role="listbox"]')).toBeNull();
+      await modal.type("sun");
+      const list = defined(document.querySelector<HTMLElement>('[role="listbox"]'), "the suggestions");
+      expect(defined(document.querySelector(".mantine-Modal-body")).contains(list)).toBe(true);
+      await modal.unmount();
+    } finally {
+      phone = false;
+    }
+  });
+
+  it("puts the pills' × in the tab order, named after the tag", async () => {
+    const modal = await renderModal();
+    await modal.type("beach,");
+    const remove = defined(
+      document.querySelector<HTMLButtonElement>(
+        `button[aria-label="${i18n.t("lightbox.sidebar.removeTag", { name: "beach" })}"]`
+      )
+    );
+    expect(remove.tabIndex).toBe(0);
+    await act(async () => remove.click());
+    expect(document.querySelector(".mantine-Pill-root")).toBeNull();
     await modal.unmount();
   });
 });

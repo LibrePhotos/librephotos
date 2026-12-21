@@ -1,0 +1,25 @@
+.options {
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
+.inline {
+  margin-top: var(--mantine-spacing-xs);
+  padding: 4px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-default);
+}
+
+.inline .options {
+  max-height: 12rem;
+}
+
+.option[data-combobox-disabled] {
+  opacity: 1;
+  cursor: default;
+  color: var(--mantine-color-dimmed);
+}
+
+.more {
+  padding: 4px var(--mantine-spacing-xs);
+}

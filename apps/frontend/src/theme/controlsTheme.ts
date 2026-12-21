@@ -1,4 +1,16 @@
-import { Button, Checkbox, Input, Pagination, Radio, Switch } from "@mantine/core";
+import {
+  Autocomplete,
+  Button,
+  Checkbox,
+  Combobox,
+  Input,
+  MultiSelect,
+  Pagination,
+  Radio,
+  Select,
+  Switch,
+  TagsInput,
+} from "@mantine/core";
 import classes from "./controlsTheme.module.css";
 
 /**
@@ -25,6 +37,11 @@ export const controlsTheme = {
   Button: Button.extend({ classNames: { root: classes.button } }),
   // The current page's number in the scheme's contrast colour: white on the pastel dark accent was
   // 1.6:1.
+  Combobox: Combobox.extend({ classNames: { option: classes.comboboxOption } }),
+  Select: Select.extend({ classNames: { option: classes.comboboxOption } }),
+  MultiSelect: MultiSelect.extend({ classNames: { option: classes.comboboxOption } }),
+  Autocomplete: Autocomplete.extend({ classNames: { option: classes.comboboxOption } }),
+  TagsInput: TagsInput.extend({ classNames: { option: classes.comboboxOption } }),
   Pagination: Pagination.extend({
     vars: () => ({ root: { "--pagination-active-color": "var(--mantine-primary-color-contrast)" } }),
   }),

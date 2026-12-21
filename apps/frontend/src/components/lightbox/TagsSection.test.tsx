@@ -146,9 +146,7 @@ async function addTag(container: HTMLElement, name: string) {
 }
 
 const optionTexts = () =>
-  Array.from(document.querySelectorAll<HTMLElement>(".mantine-TagsInput-option")).map(option =>
-    option.textContent?.trim()
-  );
+  Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).map(option => option.textContent?.trim());
 const createLabel = (name: string) => i18n.t("tagpicker.create", { name });
 
 const removeButton = (container: HTMLElement, name: string) =>
@@ -284,10 +282,12 @@ describe("TagsSection editing live", () => {
     expect(pillNames(container)).toEqual(["Beach", "sunset"]);
   });
 
-  it("Escape clears what is typed, and Backspace in the empty field removes nothing", async () => {
+  it("Escape closes the list, then clears what is typed, and Backspace in the empty field removes nothing", async () => {
     stubs.tags = [tag(1, "family")];
     const { container } = await renderTags();
     await type(container, "sun");
+    await press(container, "Escape");
+    expect(input(container).value).toBe("sun");
     await press(container, "Escape");
     expect(input(container).value).toBe("");
 
@@ -306,7 +306,7 @@ describe("TagsSection editing live", () => {
   it("shows a nested tag's path before its name in the suggestions", async () => {
     stubs.allTags = [tag(1, "Travel"), tag(2, "Italy", 1), tag(3, "Rome", 2)];
     await type((await renderTags()).container, "Ro");
-    const option = defined(document.querySelector<HTMLElement>(".mantine-TagsInput-option"), "an option");
+    const option = defined(document.querySelector<HTMLElement>('[role="option"]'), "an option");
     expect(option.textContent).toBe("Travel › Italy › Rome");
   });
 });

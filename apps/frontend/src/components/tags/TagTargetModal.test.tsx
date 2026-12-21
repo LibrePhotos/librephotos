@@ -33,6 +33,7 @@ beforeAll(async () => {
     unobserve() {}
     disconnect() {}
   };
+  Element.prototype.scrollIntoView = () => {};
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   await i18n.changeLanguage("en");
 });
@@ -64,7 +65,7 @@ async function render(
   return onSubmit;
 }
 
-const options = () => Array.from(document.querySelectorAll<HTMLElement>(".mantine-Select-option"));
+const options = () => Array.from(document.querySelectorAll<HTMLElement>('[role="option"]'));
 const optionTexts = () => options().map(option => option.textContent);
 const confirm = (label: string) =>
   defined(
