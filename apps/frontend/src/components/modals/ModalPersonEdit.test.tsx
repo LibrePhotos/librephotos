@@ -11,6 +11,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { useSetFacesPersonLabelMutation } from "../../api_client/faces";
 import i18n from "../../i18n";
 import { defined } from "../../util/defined.test-utils";
+import { ViewerDarkScope } from "../lightbox/ViewerDarkScope";
 import { ModalPersonEdit } from "./ModalPersonEdit";
 
 const stubs = vi.hoisted(() => ({
@@ -158,5 +159,32 @@ describe("ModalPersonEdit new person", () => {
 
     expect(stubs.close).toHaveBeenCalledTimes(1);
     expect(nameInput().value).toBe("");
+  });
+});
+
+describe("ModalPersonEdit person list in the photo viewer", () => {
+  // The viewer says dark to every hook inside it, but the dialog is portalled out to the app's
+  // scheme. A row coloured from the hook was dark under dark names in light mode; its colour must
+  // come from the CSS of the scheme it renders in.
+  it("does not colour the rows from the viewer's forced-dark scheme", async () => {
+    await act(async () => {
+      root.render(
+        <MantineProvider env="test" forceColorScheme="light">
+          <ViewerDarkScope>
+            <ModalPersonEdit
+              isOpen
+              onRequestClose={stubs.close}
+              selectedFaces={[{ face_id: 42, face_url: "/face42" }]}
+            />
+          </ViewerDarkScope>
+        </MantineProvider>
+      );
+    });
+
+    const rows = Array.from(container.querySelectorAll("h4"), title =>
+      defined(title.closest("button"), "a person row")
+    );
+    expect(rows).toHaveLength(2);
+    for (const row of rows) expect(row.style.backgroundColor).toBe("");
   });
 });
