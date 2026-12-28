@@ -297,8 +297,8 @@ def _people_at(
     return None
 
 
-def _place_words(place: str) -> list[str]:
-    return [fold(word) for word in tokenize(place)]
+def _folded_words(name: str) -> list[str]:
+    return [fold(word) for word in tokenize(name)]
 
 
 def _place_at(
@@ -323,8 +323,10 @@ def _matches(
     vocabulary: Vocabulary,
     today: datetime.date,
 ) -> list[_Match]:
-    people = {fold(name): pid for name, pid in vocabulary.people.items()}
-    places = [(place, _place_words(place)) for place in vocabulary.places]
+    people = {
+        " ".join(_folded_words(name)): pid for name, pid in vocabulary.people.items()
+    }
+    places = [(place, _folded_words(place)) for place in vocabulary.places]
     found: list[_Match] = []
     i = 0
     while i < len(tokens):

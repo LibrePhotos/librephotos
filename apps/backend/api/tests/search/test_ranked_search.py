@@ -7,6 +7,7 @@ from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from api.models import Person
 from api.search import ranked
 from api.search.ranked import ANY_SIMILARITY, FEW_PLACE_MATCHES, PLACELESS_FUSION
 from api.search.semantic import OPENCLIP
@@ -64,6 +65,14 @@ class RankedSearchTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.last_semantic_call = ranked.call_args
         return [item["image_hash"] for item in response.data["results"]]
+
+    def test_an_abbreviated_title_is_not_a_first_name(self):
+        create_test_person(
+            name="St. Nicholas", kind=Person.KIND_USER, cluster_owner=self.user
+        )
+        people = ranked.vocabulary(self.user).people
+        self.assertIn("St. Nicholas", people)
+        self.assertNotIn("St.", people)
 
     def test_best_matches_first(self):
         found = self._search(
