@@ -163,9 +163,6 @@ describe("ModalPersonEdit new person", () => {
 });
 
 describe("ModalPersonEdit person list in the photo viewer", () => {
-  // The viewer says dark to every hook inside it, but the dialog is portalled out to the app's
-  // scheme. A row coloured from the hook was dark under dark names in light mode; its colour must
-  // come from the CSS of the scheme it renders in.
   it("does not colour the rows from the viewer's forced-dark scheme", async () => {
     await act(async () => {
       root.render(

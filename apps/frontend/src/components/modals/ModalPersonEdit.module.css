@@ -1,6 +1,3 @@
-/* The colour comes from CSS, not useComputedColorScheme(): opened from the photo viewer, that hook
-   says dark (ViewerDarkScope) while the dialog is portalled out to the app's scheme, which in light
-   mode painted dark rows under dark names. */
 .personRow {
   display: block;
   border-radius: var(--mantine-radius-xl);
