@@ -19,6 +19,7 @@ from typing import Protocol
 
 import psutil
 from django import db
+from django.db import DatabaseError
 from django.db.models import F
 from django.utils import timezone
 
@@ -317,7 +318,13 @@ class Pool:
             if now >= due:
                 del self.restart_at[slot]
         if not self.stopping.is_set():
-            self.start_missing()
+            try:
+                self.start_missing()
+            except DatabaseError as error:
+                logger.warning(
+                    "the worker pool could not start missing workers: %s", error
+                )
+                db.connections.close_all()
         db.close_old_connections()
 
     def wanted(self) -> int:

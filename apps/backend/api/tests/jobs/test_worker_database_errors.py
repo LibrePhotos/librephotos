@@ -117,3 +117,35 @@ class DeadWorkerWarningTest(TestCase):
         self.assertIn(
             "api.tests.jobs.test_worker_database_errors.record", logs.output[0]
         )
+
+
+class PoolDatabaseErrorTest(TestCase):
+    def test_a_failed_start_missing_logs_a_warning_and_recovers_on_the_next_tick(
+        self,
+    ) -> None:
+        pool = Pool(PoolSettings(workers=1, on_demand=True))
+        pool.periodic = []
+        side_effects: list[Exception | int] = [
+            OperationalError("the database system is in recovery mode"),
+            1,
+        ]
+
+        def demand(*args: object, **kwargs: object) -> int:
+            value = side_effects.pop(0)
+            if isinstance(value, Exception):
+                raise value
+            return value
+
+        with (
+            patch.object(store, "demand", side_effect=demand),
+            patch.object(pool, "start_worker") as start_worker,
+            self.assertLogs("api.jobs.pool", "WARNING") as logs,
+        ):
+            pool.tick()
+            start_worker.assert_not_called()
+            pool.tick()
+            start_worker.assert_called_once_with(0)
+
+        self.assertEqual(1, len(logs.output))
+        self.assertTrue(logs.output[0].startswith("WARNING"))
+        self.assertIn("the database system is in recovery mode", logs.output[0])
