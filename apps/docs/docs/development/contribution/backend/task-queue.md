@@ -274,6 +274,12 @@ manage.py run_workers  (supervisor: one per host or container)
   error left `Pool.run` and stopped every worker until LibrePhotos was started again. Any other
   `PermissionError` (Windows refusing to start the worker program itself) still leaves the pool, and so does
   a `FileNotFoundError`, so `standalone.run_manage` can start the workers from the binary.
+- <Since version="1.10.0" /> **A database error while the supervisor counts the tasks.** While fewer than `W`
+  workers run, the supervisor asks the database every second how many workers the waiting tasks need
+  (`store.demand`). When that fails, for example because the database restarts, `Pool.tick` logs it as a
+  warning, closes its connections and asks again on the next tick, one second later. Workers start again as
+  soon as the database answers. Up to 1.9.0 the error left `Pool.run` and stopped every worker until
+  LibrePhotos was started again, while the web server kept running.
 - `W` (the effective width) changes at runtime without a restart, from the setting, the capacity check
   and the memory left; at most `N_max` workers run.
 - <Since version="1.7.0" /> **Workers on demand.** The supervisor starts a worker only for work: every

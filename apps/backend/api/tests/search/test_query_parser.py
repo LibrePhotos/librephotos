@@ -56,6 +56,20 @@ class PeopleAndPlacesTest(SimpleTestCase):
     def test_a_first_name_the_vocabulary_lists(self):
         self.assertEqual(parsed("Angelina smiling").people, (2,))
 
+    def test_a_name_with_punctuation_is_a_filter(self):
+        people = {"Jean-Luc": 3, "Sean O'Brien": 4, "Dr. Smith": 5}
+        query = parsed("Jean-Luc at the beach", people=people)
+        self.assertEqual(query.people, (3,))
+        self.assertEqual(query.semantic_text, "the beach")
+        self.assertEqual(parsed("Sean O'Brien", people=people).people, (4,))
+        self.assertEqual(parsed("dr smith", people=people).people, (5,))
+
+    def test_a_full_name_beats_the_first_name_of_somebody_else(self):
+        people = {"Jean Luc": 3, "Jean-Luc Picard": 4, "Jean-Luc": 4}
+        self.assertEqual(parsed("Jean Luc", people=people).people, (3,))
+        self.assertEqual(parsed("jean-luc", people=people).people, (3,))
+        self.assertEqual(parsed("Jean-Luc Picard", people=people).people, (4,))
+
     def test_a_whole_place_title(self):
         query = parsed("selfie in Berlin")
         self.assertEqual(query.places, ("Berlin",))

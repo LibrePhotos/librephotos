@@ -16,7 +16,13 @@ from api.models import AlbumPlace, Person, Photo, User, UserPlace
 from api.search.hybrid import FusionSettings, cut_semantic, fuse
 from api.search.lexical import lexical_matches
 from api.search.metadata_filter import people_q
-from api.search.query_parser import DateSpec, ParsedQuery, Vocabulary, parse
+from api.search.query_parser import (
+    DateSpec,
+    ParsedQuery,
+    Vocabulary,
+    parse,
+    tokenize,
+)
 from api.search.semantic import SEARCH_COSINE_FLOOR, calculate_query_embeddings
 from api.search.similarity import search_ranked_embedding
 from api.search.translate import lexicon_for
@@ -56,7 +62,7 @@ def vocabulary(user: User, language: str = "") -> Vocabulary:
             continue
         people[name] = person_id
         first = name.split()[0]
-        if len(first) >= MIN_FIRST_NAME:
+        if len("".join(tokenize(first))) >= MIN_FIRST_NAME:
             by_first_name[first].add(person_id)
     for first, ids in by_first_name.items():
         if len(ids) == 1 and first not in people:
