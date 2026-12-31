@@ -36,7 +36,7 @@ Its face count is recomputed, and each merged person gets a tombstone (`Deletion
 
 ## Migration 0297
 
-<Since version="1.10.0" /> `0297_normalize_person_name` drops the exact constraint of `0265`, adds `name_key`, merges the people of one owner and kind whose names have the same key, fills `name_key` for everyone, and puts the constraint on it. The kept person is chosen as in `0265`: the one shared with someone, then the one with the most faces labelled as it, then the lowest id. It keeps its name, trimmed and in NFC. A person whose name nobody shares keeps it as it is, and people whose names are only spaces are left alone.
+<Since version="1.10.0" /> `0297_normalize_person_name` drops the exact constraint of `0265`, adds `name_key`, merges the people of one owner and kind whose names have the same key, fills `name_key` for everyone, and puts the constraint on it. The kept person is chosen as in `0265`: the one shared with someone, then the one with the most faces labelled as it, then the lowest id. It keeps its name, trimmed and in NFC, or unchanged when that is longer than 128 characters. A person whose name nobody shares keeps it as it is, and people whose names are only spaces are left alone.
 
 It moves and fills in what `0265` does (faces, clusters, groups, "not this person", a missing cover and birth date, the face count, the tombstones), and what came since:
 

@@ -176,7 +176,7 @@ def _merge(apps, keep, others):
 
     fields = _take_missing_values(keep, others)
     cleaned = _clean_name(keep.name)
-    if keep.name != cleaned:
+    if keep.name != cleaned and len(cleaned) <= MAX_NAME_LENGTH:
         keep.name = cleaned
         fields.append("name")
     person_model.objects.filter(pk__in=drop_ids).delete()

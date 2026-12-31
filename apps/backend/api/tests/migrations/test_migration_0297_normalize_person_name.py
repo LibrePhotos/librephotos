@@ -335,6 +335,17 @@ class MergeCaseVariantPeopleMigrationTest(TestCase):
         smaller.refresh_from_db()
         self.assertEqual("a" * 124 + " (2)", smaller.name)
 
+    def test_a_name_that_nfc_makes_too_long_stays_as_it_is(self) -> None:
+        longer_in_nfc = "\u0958" * 28
+        kept = self.person("a" * 100 + longer_in_nfc)
+        self.person("A" * 100 + longer_in_nfc)
+
+        self.run_merge()
+
+        self.assertEqual([kept.pk], self.remaining())
+        kept.refresh_from_db()
+        self.assertEqual("a" * 100 + longer_in_nfc, kept.name)
+
     def test_the_merged_person_is_hidden_only_when_all_of_them_were(self) -> None:
         for kept_hidden, dropped_hidden, expected in (
             (True, True, True),
