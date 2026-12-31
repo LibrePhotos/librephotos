@@ -1,18 +1,26 @@
 ---
 title: "People: names and locks"
-description: "Why a person's name is unique per owner and kind, how 0265 merged the duplicates, the lock order of people and faces, and how merge suggestions are found and answered"
+description: "Why a person's name is unique per owner and kind, how 0265 and 0297 merged the duplicates, the lock order of people and faces, and how merge suggestions are found and answered"
 sidebar_position: 14
 ---
 
-<Since version="1.8.0" /> A person is found by its name. `get_or_create_person` (`apps/backend/api/models/person.py`) looks one up by owner, kind and name and creates it when there is none; a face label (`SetFacePersonLabel`), a drawn face (`AddFaceView`), the face regions a scan reads (`api/faces/photo_faces.py`) and the clustering's "Unknown NNN" (`api/faces/cluster_manager.py`) all go through it. Django's `get_or_create` is a lookup, then an insert, then on `IntegrityError` a lookup again, so it is only safe with a unique constraint behind it. The model is `verification/faces/PersonGetOrCreate.tla`.
+<Since version="1.8.0" /> A person is found by its name. `get_or_create_person` (`apps/backend/api/models/person.py`) looks one up by owner, kind and name and creates it when there is none; a face label (`SetFacePersonLabel`), a drawn face (`AddFaceView`), the face regions a scan reads (`api/faces/photo_faces.py`) and the clustering's "Unknown NNN" (`api/faces/cluster_manager.py`) all go through it. It is a lookup, then an insert, then on `IntegrityError` a lookup again, so it is only safe with a unique constraint behind it. The model is `verification/faces/PersonGetOrCreate.tla`.
 
 ## The constraint
 
-`unique_person_name_per_owner_and_kind` on `Person` (`cluster_owner`, `kind`, `name`), for people with an owner. It is per user: two users may each have an "Anna". It is per kind: a named person and a cluster person may share a name, as the clustering's "Unknown NNN" never collides with a person someone named so. A person without an owner (a legacy row) is not covered.
+`unique_person_name_per_owner_and_kind` on `Person` (`cluster_owner`, `kind`, `name_key` <Since version="1.10.0" />), for people with an owner. It is per user: two users may each have an "Anna". It is per kind: a named person and a cluster person may share a name, as the clustering's "Unknown NNN" never collides with a person someone named so. A person without an owner (a legacy row) is not covered.
 
-Two callers that miss the lookup at once both insert; the second insert fails on the constraint and its `get_or_create` finds the first one's person. On PostgreSQL the second insert waits for the first one's transaction and fails once it commits; on SQLite the inserts run one after the other under `BEGIN IMMEDIATE`. Either way there is one person, and no later lookup raises `MultipleObjectsReturned`.
+<Since version="1.10.0" /> `Person.name_key` is the name as it is compared: `normalize_person_name` (`apps/backend/api/models/person.py`), which is NFC, trimmed and casefolded. It is computed in Python and stored, not a `Lower(Trim("name"))` index, because the databases do not agree with Python or with each other: SQLite lowers ASCII only, and PostgreSQL lowers by the locale of the database, where `İ` becomes `i` and in a Turkish one `I` becomes `ı`. An index would then refuse a name the lookup had not found. Unicode guarantees that the casefolding and the NFC form of an assigned character never change, so a stored key stays right with a newer Python. "İbrahim" and "Ibrahim" are two people on every database.
 
-`PATCH /api/persons/<id>/` with a `newPersonName` that another of the owner's people of the same kind has answers `400` with the code `unique` on `newPersonName`, as a taken group name does. The field validator (`FreePersonName`) checks first; a rename racing a create hits the constraint, which answers the same `400` and code, without the field. The rename saves only the changed columns (`save(update_fields=...)`).
+A name is never written without its key: `Person.save` (also with `update_fields`) and `PersonQuerySet`'s `update`, `bulk_update` and `bulk_create` set both. Face labels (`SetFacePersonLabel`), drawn faces (`AddFaceView`), XMP face regions (whitespace-only names are skipped), renames, shared names and the clustering all go through them. In a migration the model has no such methods, so one that writes `Person.name` has to write `name_key` too.
+
+`people_named` finds the people of a name in a set of people, for `get_or_create_person`, the cluster label check (`is_cluster_label`) and the rename check. It is one query on every hit and miss: the people with the key, the people without one (`name_key` is empty) and the people with exactly this name, whose names it then compares.
+
+The last two are for a [rolling upgrade](../../../installation/upgrading.md#rolling-update). The release before does not know the column: a person it inserts gets the empty key from the column's default, which the constraint leaves out, and a person it renames keeps the key of the old name. `people_named` finds the first by its name, and takes an outdated key off the second when someone asks for that key, so it neither gets the faces of the old name nor blocks it. Two things stay as they were before 1.10.0 for what the old container writes in those minutes: it can make an "anna" next to an "Anna" (the one with a key is then found; **Merge into** joins them), and a person it renamed is found by the exact new name only, until someone asks for the old one or renames it again.
+
+Two callers that miss the lookup at once both insert; the second insert fails on the constraint, inside a savepoint, and `get_or_create_person` looks up the first one's person again, up to `CREATE_ATTEMPTS` (3) inserts. On PostgreSQL the second insert waits for the first one's transaction and fails once it commits; on SQLite the inserts run one after the other under `BEGIN IMMEDIATE`. Either way there is one person, and no later lookup raises `MultipleObjectsReturned`. `PersonGetOrCreateRolling.cfg` adds the release before to the model.
+
+`PATCH /api/persons/<id>/` with a `newPersonName` that another of the owner's people of the same kind has (in any letter case, spacing or Unicode form) answers `400` with the code `unique` on `newPersonName`, as a taken group name does. The field validator (`FreePersonName`) checks first; a rename racing a create hits the constraint, which answers the same `400` and code, without the field. The rename saves only the changed columns (`save(update_fields=...)`).
 
 ## Migration 0265
 
@@ -25,6 +33,20 @@ Two callers that miss the lookup at once both insert; the second insert fails on
 The others' shares and share decisions go with them, as in **Merge into**: moving them would show the users they were shared with the kept person's photos, places and people, which its owner never shared with them. A share set only on one of the others has to be made again on the kept person.
 
 Its face count is recomputed, and each merged person gets a tombstone (`DeletionLog`) for the sync clients. The tests are in `apps/backend/api/tests/migrations/test_migration_0265_unique_person_name.py` and `apps/backend/api/tests/faces/test_person_unique_name.py`.
+
+## Migration 0297
+
+<Since version="1.10.0" /> `0297_normalize_person_name` drops the exact constraint of `0265`, adds `name_key`, merges the people of one owner and kind whose names have the same key, fills `name_key` for everyone, and puts the constraint on it. The kept person is chosen as in `0265`: the one shared with someone, then the one with the most faces labelled as it, then the lowest id. It keeps its name, trimmed and in NFC, or unchanged when that is longer than 128 characters. A person whose name nobody shares keeps it as it is, and people whose names are only spaces are left alone.
+
+It moves and fills in what `0265` does (faces, clusters, groups, "not this person", a missing cover and birth date, the face count, the tombstones), and what came since:
+
+- **"Not the same person"** (`DifferentPeople`). Marks with other people move to the kept person, lower id first and without duplicates. People marked as different from each other are not merged. They are taken in the order above, and each joins the first merge that holds nobody it is marked against. What is left after the first merge gets the next free name of the owner and kind, "anna (2)", cut to fit 128 characters. So with "Anna" and "anna" marked and "ANNA" not, "ANNA" joins the one that would be kept.
+- **Answers about [shared names](#shared-names)** (`NameSuggestion`, `NameRejection`, `NameAcceptance`), other users' too, as `move_shared_name` does. A face rejected for two of them keeps one rejection, and a suggestion of a name rejected for the same face is deleted.
+- **"Not this person"** also clears a suggestion of the kept person that the face had for one of the others.
+- **Hidden** stays only if all of them were hidden.
+- **Shares.** The kept person's shares stay and the others' go, as in `0265`: a recipient added to the kept person would see its photos, which the owner never shared with them. A photo keeps its approval when every recipient of the kept person already saw it: all of them had the other person shared too, the photo was approved for it, and the kept person shows no more about a photo (`share_location`, `share_other_people`). Any other photo that comes from the others waits for review, also when the kept person has an old approval for it. Declined photos stay declined.
+
+The relations are listed in `test_every_relation_to_a_person_is_known_to_the_merge`; `DifferentPeople` has no reverse accessor, so `_meta.related_objects` leaves it out. The migration can be reversed, but merged people are not split again. Its tests are in `apps/backend/api/tests/migrations/test_migration_0297_normalize_person_name.py` and run on both databases.
 
 ## Lock order
 

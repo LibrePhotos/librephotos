@@ -5,7 +5,7 @@ from django.db.models import Exists, OuterRef, Q
 from api.models import NameRejection, NameShare, NameSuggestion, Person, User
 from api.models.face import Face, face_photo_shown_q
 from api.models.name_share import SharedNameFaceQuerySet
-from api.models.person import PersonQuerySet
+from api.models.person import NO_NAME_KEY, PersonQuerySet
 
 FACES_TO_SHARE_A_NAME = 3
 
@@ -43,10 +43,11 @@ def live_suggestions(
     if not NameShare.objects.received_by(user).exists():
         return mine.none()
     labels = Person.objects.owned_by(user).exclude(kind=Person.KIND_USER)
+    label_keys = labels.exclude(name_key=NO_NAME_KEY).values("name_key")
     suggested = (
         shared_people(user)
         .filter(pk__in=mine.values("source_person"))
-        .exclude(name__in=labels.values("name"))
+        .exclude(name_key__in=label_keys)
     )
     covered = set(suggested.values_list("pk", flat=True))
     if not covered:

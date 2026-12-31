@@ -24,6 +24,7 @@ from api.faces.name_answers import (
 )
 from api.faces.shared_names import SuggestionView, live_suggestions
 from api.models import Person, User
+from api.models.person import normalize_person_name
 from api.serializers.fields import MAX_ID
 from api.serializers.name_suggestion import (
     AcceptNameRequest,
@@ -73,7 +74,7 @@ def _suggested_names(user: User, view: SuggestionView) -> list[dict[str, object]
             "name": source.name,
             "from": source.cluster_owner,
             "face_count": counts[source.pk],
-            "existing_person": own.get(source.name.casefold()),
+            "existing_person": own.get(normalize_person_name(source.name)),
         }
         for source in sources.order_by("name", "pk")
     ]

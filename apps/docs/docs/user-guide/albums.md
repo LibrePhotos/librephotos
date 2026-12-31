@@ -69,6 +69,13 @@ A merge cannot be undone. If you write face tags to your files, the files of the
 
 <Since version="1.8.0" /> The server holds to one person per name too: a rename to a name another of your people already has is refused, and two face labels or scans that name a new person at the same moment make one person, not two. Updating to 1.8.0 merges the people that already share a name, as **Merge into** would: the one shared with someone stays, else the one with the most faces, else the oldest. It keeps its name, cover, birth date and shares, and takes the faces and groups of the others. As with **Merge into**, the others' shares go with them: if you shared only one of the others with someone, share the kept person with them again.
 
+<Since version="1.10.0" /> Upper and lower case and spaces around a name do not count: "Anna", "anna" and "Anna " are one person, whether the name comes from you or from a photo's face tags. `ß` counts as `ss`. Updating to 1.10.0 merges the people whose names differ only in that, with the same rule for who stays:
+
+- The merge cannot be undone. With PostgreSQL, [make a backup](../installation/upgrading.md) before you update; with SQLite and on Windows, LibrePhotos [makes one itself](../installation/upgrading.md#sqlite-backups).
+- Two people you marked as **Not the same person** stay two. The one with fewer faces gets a number, for example "anna (2)". Rename it as you like.
+- The merged person is hidden only if all of them were hidden.
+- Nobody sees more photos than before. The kept person stays shared with the same users; the shares of the others end. When a user could see both people, they still see the photos of both. Otherwise the photos that came from the others wait for your approval on the kept person.
+
 #### Suggested merges {#suggested-merges}
 
 <Since version="1.9.0" /> LibrePhotos can point out people who are probably the same person ([#3037](https://github.com/LibrePhotos/librephotos/issues/3037)). On the **People** page, choose **Suggested merges** in the toolbar (on a phone, it is in the **⋯** menu, **Sort, filter and manage people**). The dialog lists pairs of your people whose faces look alike, the most alike first. Each pair shows up to four faces of both people side by side, their face counts and how alike they are, for example "92% alike". Above the list, pick which people to compare: **Named** pairs the people you named with each other, **Unnamed** pairs the groups that [Find similar faces](./face-suggestions.md) made, such as "Unnamed person 14", with each other, and **All** also pairs such a group with a person you named. The dialog shows the 50 most alike pairs; open it again after you answered them to see the next ones.

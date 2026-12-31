@@ -534,7 +534,7 @@ def _most_overlapping_face(
 def _get_or_create_named_person(
     photo: Photo, person_name: str | None
 ) -> api.models.person.Person | None:
-    if not person_name:
+    if not person_name or not api.models.person.clean_person_name(person_name):
         return None
     return api.models.person.get_or_create_person(
         name=person_name,

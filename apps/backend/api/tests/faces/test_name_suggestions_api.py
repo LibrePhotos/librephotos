@@ -65,7 +65,6 @@ class NameSuggestionCase(TestCase):
 class NameSuggestionListTest(NameSuggestionCase):
     def test_a_name_carries_nothing_about_the_owners_library(self):
         own = create_test_person(cluster_owner=self.ben, name="gerda")
-        create_test_person(cluster_owner=self.ben, name="GERDA")
         self.own_face(person=own)
         faces = [self.suggested(), self.suggested()]
 
