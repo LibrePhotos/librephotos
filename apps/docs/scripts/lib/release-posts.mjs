@@ -231,7 +231,7 @@ export function shotsErrors(shotsDir = SHOTS_DIR) {
   if (!shots) {
     return errors;
   }
-  const files = new Set(fs.readdirSync(shotsDir));
+  const files = new Set(fs.readdirSync(shotsDir).sort());
   return [...duplicateShotErrors(shots), ...missingShotFileErrors(shots, files), ...unlistedShotFileErrors(shots, files)];
 }
 
