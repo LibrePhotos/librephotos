@@ -27,7 +27,7 @@
     "react-native-screens": "~4.26.0",
     "react-native-safe-area-context": "~5.7.0",
     "@expo/fingerprint": {
-      "minimatch": "^11.0.5"
+      "minimatch": "^11.0.25"
     },
     "@esbuild-kit/core-utils": {
       "esbuild": "^0.28.0"
