@@ -2,9 +2,10 @@
 # /bin/sh for Coolify's health check. Builds natively on amd64 and arm64.
 FROM oven/bun:1.4.5 AS build
 WORKDIR /app
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile --production
 COPY . .
-RUN bun install --frozen-lockfile --production \
- && bun test \
+RUN bun test \
  && bun build --compile --bytecode --minify src/main.ts --outfile /report-mail-bridge
 
 FROM debian:13.8-slim
