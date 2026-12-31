@@ -5,6 +5,7 @@ import struct
 import tempfile
 from collections.abc import Iterator, Sequence
 from contextlib import ExitStack, contextmanager
+from dataclasses import dataclass
 from typing import BinaryIO
 
 import brotli
@@ -20,6 +21,20 @@ DECOMPRESS_CHUNK_BYTES = 64 * 1024
 
 class InvalidBoxError(ValueError):
     pass
+
+
+class MetadataTooLargeError(Exception):
+    pass
+
+
+@dataclass
+class UnpackBudget:
+    remaining: int
+
+    def spend(self, size: int) -> None:
+        self.remaining -= size
+        if self.remaining < 0:
+            raise MetadataTooLargeError("JPEG XL metadata is too large")
 
 
 def _box_header(source: BinaryIO, file_size: int) -> tuple[bytes, bytes, int] | None:
@@ -66,10 +81,9 @@ def has_brotli_boxes(path: str) -> bool:
     return False
 
 
-def _decompress_limited(source: BinaryIO, size: int) -> bytes:
+def _decompress_limited(source: BinaryIO, size: int, budget: UnpackBudget) -> bytes:
     decompressor = brotli.Decompressor()
     parts: list[bytes] = []
-    unpacked_size = 0
     compressed_remaining = size
     while compressed_remaining or not decompressor.can_accept_more_data():
         chunk = b""
@@ -78,11 +92,8 @@ def _decompress_limited(source: BinaryIO, size: int) -> bytes:
             if not chunk:
                 raise InvalidBoxError("truncated JPEG XL metadata box")
             compressed_remaining -= len(chunk)
-        remaining = MAX_UNPACKED_METADATA_BYTES + 1 - unpacked_size
-        part = decompressor.process(chunk, output_buffer_limit=remaining)
-        unpacked_size += len(part)
-        if unpacked_size > MAX_UNPACKED_METADATA_BYTES:
-            raise ValueError("JPEG XL metadata is too large")
+        part = decompressor.process(chunk, output_buffer_limit=budget.remaining + 1)
+        budget.spend(len(part))
         parts.append(part)
     if not decompressor.is_finished():
         raise ValueError("truncated Brotli-compressed JPEG XL metadata")
@@ -110,6 +121,7 @@ def _unpack_into(source: BinaryIO, target: BinaryIO) -> bool:
     if source.read(len(CONTAINER_SIGNATURE)) != CONTAINER_SIGNATURE:
         return False
     target.write(CONTAINER_SIGNATURE)
+    budget = UnpackBudget(MAX_UNPACKED_METADATA_BYTES)
     changed = False
     while source.tell() < file_size:
         header = _box_header(source, file_size)
@@ -127,7 +139,7 @@ def _unpack_into(source: BinaryIO, target: BinaryIO) -> bool:
         if unpacked_type is not None and payload_size >= len(compressed_type):
             try:
                 unpacked = _decompress_limited(
-                    source, payload_size - len(compressed_type)
+                    source, payload_size - len(compressed_type), budget
                 )
             except ValueError, brotli.error:
                 unpacked = None
@@ -158,7 +170,7 @@ def unpacked_jpeg_xl(path: str) -> Iterator[str]:
                     changed = _unpack_into(source, target)
             if changed:
                 readable = candidate
-        except InvalidBoxError, OSError:
+        except InvalidBoxError, MetadataTooLargeError, OSError:
             pass
         yield readable
     finally:

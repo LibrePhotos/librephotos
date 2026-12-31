@@ -4,12 +4,15 @@ import struct
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
+import brotli
 import PIL.Image
 import pillow_jxl
 from django.test import SimpleTestCase
 
 from api.tests.sidecar_client import test_client
+from service.exif import jpeg_xl
 from service.exif import main as exif_main
 from service.exif.jpeg_xl import CONTAINER_SIGNATURE, has_brotli_boxes, unpacked_jpeg_xl
 
@@ -41,6 +44,62 @@ def box_types(data: bytes) -> list[bytes]:
         found.append(box_type)
         position += size
     return found
+
+
+def brob(box_type: bytes, content: bytes) -> bytes:
+    payload = box_type + brotli.compress(content)
+    return struct.pack(">I4s", len(payload) + 8, b"brob") + payload
+
+
+class UnpackBudgetTest(SimpleTestCase):
+    def setUp(self) -> None:
+        self.directory = tempfile.mkdtemp(prefix="librephotos-jxl-budget-")
+        self.addCleanup(shutil.rmtree, self.directory, True)
+        self.path = os.path.join(self.directory, "boxes.jxl")
+        for change in (
+            patch.object(tempfile, "tempdir", self.directory),
+            patch.object(jpeg_xl, "MAX_UNPACKED_METADATA_BYTES", 1000),
+        ):
+            change.start()
+            self.addCleanup(change.stop)
+
+    def write(self, *boxes: bytes) -> None:
+        with open(self.path, "wb") as file:
+            file.write(CONTAINER_SIGNATURE + b"".join(boxes))
+
+    def assert_reads_the_original_file(self) -> None:
+        with unpacked_jpeg_xl(self.path) as readable:
+            self.assertEqual(readable, self.path)
+            size = sum(entry.stat().st_size for entry in os.scandir(self.directory))
+            self.assertLess(size, 2000)
+        self.assertEqual(os.listdir(self.directory), ["boxes.jxl"])
+
+    def test_boxes_within_the_budget_are_unpacked(self) -> None:
+        self.write(brob(b"Exif", b"a" * 500), brob(b"xml ", b"b" * 500))
+        with unpacked_jpeg_xl(self.path) as readable:
+            self.assertNotEqual(readable, self.path)
+            with open(readable, "rb") as unpacked:
+                self.assertEqual(box_types(unpacked.read()), [b"Exif", b"xml "])
+        self.assertEqual(os.listdir(self.directory), ["boxes.jxl"])
+
+    def test_all_boxes_of_a_file_share_one_budget(self) -> None:
+        self.write(*[brob(b"Exif", b"a" * 400)] * 10)
+        self.assert_reads_the_original_file()
+
+    def test_one_box_over_the_budget_reads_the_original_file(self) -> None:
+        self.write(brob(b"xml ", b"b" * 10), brob(b"Exif", b"a" * 1001))
+        self.assert_reads_the_original_file()
+
+    def test_a_truncated_box_uses_up_the_budget_too(self) -> None:
+        compressor = brotli.Compressor()
+        unfinished = compressor.process(b"a" * 600) + compressor.flush()
+        payload = b"Exif" + unfinished
+        truncated = struct.pack(">I4s", len(payload) + 8, b"brob") + payload
+        self.write(brob(b"xml ", b"b" * 10), truncated)
+        with unpacked_jpeg_xl(self.path) as readable:
+            self.assertNotEqual(readable, self.path)
+        self.write(brob(b"xml ", b"b" * 10), truncated, truncated)
+        self.assert_reads_the_original_file()
 
 
 @unittest.skipUnless(EXIFTOOL, "exiftool binary not available")
@@ -129,6 +188,22 @@ class JpegXlMetadataTest(SimpleTestCase):
                 "origins": [0, 0, 0, 0, 0, 0],
             },
         )
+
+    def test_ungrouped_file_tags_describe_the_original_file(self) -> None:
+        for struct_read in (False, True):
+            with self.subTest(struct=struct_read):
+                response = test_client(exif_main.app).post(
+                    "/get-tags",
+                    json={
+                        "files_by_reverse_priority": [self.jxl],
+                        "tags": ["FileName", "Directory", "Make"],
+                        "struct": struct_read,
+                    },
+                )
+                name, directory, make = response.get_json()["values"]
+                self.assertEqual(name, "camera.jxl")
+                self.assertTrue(os.path.samefile(directory, self.directory))
+                self.assertEqual(make, "Canon")
 
     def test_all_tags_shows_compressed_metadata(self) -> None:
         response = test_client(exif_main.app).post("/all-tags", json={"path": self.jxl})

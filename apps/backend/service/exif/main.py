@@ -116,6 +116,27 @@ def value_with_origin(
     return value, origin
 
 
+FILE_SYSTEM_TAGS = frozenset(
+    {
+        "directory",
+        "fileaccessdate",
+        "fileattributes",
+        "filecreatedate",
+        "fileinodechangedate",
+        "filemodifydate",
+        "filename",
+        "filepath",
+        "filepermissions",
+        "filesize",
+    }
+)
+
+
+def _is_file_property(tag: str) -> bool:
+    group, name = _split_tag(tag)
+    return group in MEDIA_FILE_ONLY_GROUPS or (not group and name in FILE_SYSTEM_TAGS)
+
+
 def _split_tag(tag: str) -> tuple[str, str]:
     group, _, name = tag.rpartition(":")
     return group.lower(), name.lower()
@@ -227,9 +248,7 @@ def values_with_origins(
     requested = _with_equivalents(tags)
     with readable_media_files(files_by_reverse_priority) as readable_files:
         file_property_indexes = [
-            index
-            for index, tag in enumerate(tags)
-            if _split_tag(tag)[0] in MEDIA_FILE_ONLY_GROUPS
+            index for index, tag in enumerate(tags) if _is_file_property(tag)
         ]
         file_properties: dict[int, object] = {}
         if (
