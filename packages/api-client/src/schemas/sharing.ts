@@ -94,6 +94,29 @@ export type LibraryShareSwitches = Pick<
   "share_location" | "share_faces" | "share_camera_info" | "share_captions" | "share_originals"
 >;
 
+export const NameShareGroup = z.object({
+  id: IntegerId,
+  name: z.string(),
+});
+export type NameShareGroup = z.infer<typeof NameShareGroup>;
+
+export const NameShare = z.object({
+  id: IntegerId,
+  owner: SimpleUser,
+  recipient: SimpleUser,
+  everyone: z.boolean().nullable(),
+  groups: NameShareGroup.array().nullable(),
+  created_at: z.string(),
+});
+export type NameShare = z.infer<typeof NameShare>;
+
+export const NameSharesResponse = z.object({
+  results: NameShare.array(),
+});
+export type NameSharesResponse = z.infer<typeof NameSharesResponse>;
+
+export type NameShareChoice = Readonly<{ everyone: boolean; group_ids: readonly number[] }>;
+
 /** Albums shared by-me / with-me reuse the UserAlbumInfo row shape. */
 export const SharedAlbumsResponse = z.object({
   results: UserAlbumInfo.array(),

@@ -18,6 +18,7 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "../../i18n";
+import { SHEET_QUERY } from "../../theme/menuTheme";
 import { defined } from "../../util/defined.test-utils";
 import { ModalTagEdit } from "./ModalTagEdit";
 
@@ -25,8 +26,8 @@ const stubs = vi.hoisted(() => ({
   // Shaped like apiClient.post
   post: vi.fn<(endpoint: string, data?: unknown) => Promise<unknown>>(),
   tags: [
-    { id: 7, name: "beach", photo_count: 2, cover_photos: [] },
-    { id: 8, name: "holiday", photo_count: 5, cover_photos: [] },
+    { id: 7, name: "beach", photo_count: 2, cover_photos: [], parent: null },
+    { id: 8, name: "holiday", photo_count: 5, cover_photos: [], parent: null },
   ],
   taggedPhotos: vi.fn<(names: string[], numberOfPhotos: number) => void>(),
 }));
@@ -52,10 +53,12 @@ vi.mock("../../api_client/api", () => ({
   },
 }));
 
+let phone = false;
+
 beforeAll(async () => {
   // jsdom has no matchMedia, MantineProvider needs it
   window.matchMedia = (query: string): MediaQueryList => ({
-    matches: false,
+    matches: phone && query === SHEET_QUERY,
     media: query,
     onchange: null,
     addListener: () => {},
@@ -72,6 +75,7 @@ beforeAll(async () => {
 
     disconnect() {}
   };
+  Element.prototype.scrollIntoView = () => {};
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   await i18n.changeLanguage("en");
 });
@@ -94,7 +98,6 @@ function setInputValue(input: HTMLInputElement, value: string) {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
-/** TagsInput renders a hidden input for the committed value; the first one is the search box. */
 function tagInput(): HTMLInputElement {
   const input = document.querySelector("input");
   if (!input) throw new Error("the tag input is not rendered");
@@ -102,7 +105,7 @@ function tagInput(): HTMLInputElement {
 }
 
 function pressKey(key: string) {
-  tagInput().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+  tagInput().dispatchEvent(new KeyboardEvent("keydown", { key, code: key === "," ? "Comma" : key, bubbles: true }));
 }
 
 function addButton(): HTMLButtonElement {
@@ -294,6 +297,71 @@ describe("ModalTagEdit", () => {
     await modal.submit();
 
     expect(stubs.post).not.toHaveBeenCalled();
+    await modal.unmount();
+  });
+
+  it("takes the highlighted tag on a comma or Enter, so a partial name never makes a new tag", async () => {
+    const modal = await renderModal();
+    await modal.type("hol,");
+    await act(async () => {
+      setInputValue(tagInput(), "bea");
+    });
+    await modal.pressEnter();
+    await modal.submit();
+
+    expect(stubs.post.mock.calls).toEqual([
+      ["/tags/8/add/", { photos: ["photo-1", "photo-2"] }],
+      ["/tags/7/add/", { photos: ["photo-1", "photo-2"] }],
+    ]);
+    await modal.unmount();
+  });
+
+  it("resolves a name still in the box the way Enter would", async () => {
+    const modal = await renderModal();
+    await modal.type("hol");
+    await modal.submit();
+
+    expect(stubs.post.mock.calls).toEqual([["/tags/8/add/", { photos: ["photo-1", "photo-2"] }]]);
+    await modal.unmount();
+  });
+
+  it("rule 7: shows its suggestions inside the dialog above its buttons, so they never cover them, with a Create row", async () => {
+    const modal = await renderModal();
+    await modal.type("sun");
+    const list = defined(document.querySelector<HTMLElement>('[role="listbox"]'), "the suggestions");
+    const body = defined(document.querySelector<HTMLElement>(".mantine-Modal-body"), "the dialog body");
+    expect(body.contains(list)).toBe(true);
+    expect(list.compareDocumentPosition(addButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(list.textContent).toContain(i18n.t("tagpicker.create", { name: "sun" }));
+    await modal.unmount();
+  });
+
+  it("rule 10: on a phone the field is not focused as the sheet opens, and the list stays inside the sheet", async () => {
+    phone = true;
+    try {
+      const modal = await renderModal();
+      expect(tagInput().hasAttribute("data-autofocus")).toBe(false);
+      expect(document.querySelector('[role="listbox"]')).toBeNull();
+      await modal.type("sun");
+      const list = defined(document.querySelector<HTMLElement>('[role="listbox"]'), "the suggestions");
+      expect(defined(document.querySelector(".mantine-Modal-body")).contains(list)).toBe(true);
+      await modal.unmount();
+    } finally {
+      phone = false;
+    }
+  });
+
+  it("puts the pills' × in the tab order, named after the tag", async () => {
+    const modal = await renderModal();
+    await modal.type("beach,");
+    const remove = defined(
+      document.querySelector<HTMLButtonElement>(
+        `button[aria-label="${i18n.t("lightbox.sidebar.removeTag", { name: "beach" })}"]`
+      )
+    );
+    expect(remove.tabIndex).toBe(0);
+    await act(async () => remove.click());
+    expect(document.querySelector(".mantine-Pill-root")).toBeNull();
     await modal.unmount();
   });
 });

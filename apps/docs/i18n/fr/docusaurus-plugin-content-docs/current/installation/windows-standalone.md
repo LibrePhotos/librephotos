@@ -156,14 +156,17 @@ et le commutateur ne sont affichés qu’à un administrateur, dans un navigateu
 utilisateur sous **Autres dossiers de** et votre nom. Cliquez sur le dossier qui contient vos photos. Les dossiers qu’il contient
 sont inclus. Cliquez sur la flèche devant un dossier pour voir les dossiers qu’il contient.
 
-![Question 3 sur 3, Où sont vos photos ? La liste affiche Images, les lecteurs Data (D:) et Photos (E:), Bureau, Documents, Téléchargements et Autres dossiers de Anna, avec l’indication : Vos photos sont sur un disque externe ? Branchez-le. Il apparaît ici.](/img/guide/choose-photo-folder.webp)
+<Since version="1.10.0" /> En dernier, la liste affiche le lecteur où se trouve Windows, comme **Windows (C:)**. Cliquez
+dessus pour voir ses dossiers, puis sur celui qui contient vos photos, comme `C:\Photos`.
+
+![Question 3 sur 3, Où sont vos photos ? La liste affiche Images, les lecteurs Data (D:) et Photos (E:), Bureau, Documents, Téléchargements, Autres dossiers de Anna et Windows (C:), avec l’indication : Vos photos sont sur un disque externe ? Branchez-le. Il apparaît ici.](/img/guide/choose-photo-folder.webp)
 
 Vous pouvez choisir un autre dossier plus tard : cliquez sur le bouton rond avec vos initiales, choisissez **Paramètres**, et sous
 **Compte et dossier de photos** cliquez sur **Choisir un autre dossier**. La même liste s’affiche. Cela fonctionne aussi quand le
 lecteur de l’ancien dossier n’est pas connecté.
 
 Un lecteur réseau apparaît dès qu’il a une lettre de lecteur (Explorateur de fichiers → **Ce PC** → **Connecter un lecteur réseau**). Les dossiers
-du lecteur système en dehors de votre dossier utilisateur (`C:\Photos`), les dossiers de Windows et `AppData` ne sont pas proposés,
+de Windows et de vos programmes, ainsi que `AppData`, ne sont pas proposés,
 voir [Dossiers que LibrePhotos ne propose pas](windows-administrators.md#photos-option).
 
 ### Mes photos sont sur un disque externe {#external-drive}

@@ -5,16 +5,16 @@ import { createUnsavedDrafts } from "./unsavedDrafts";
 describe("createUnsavedDrafts", () => {
   it("lists the dirty fields in a fixed order, the same array until they change", () => {
     const drafts = createUnsavedDrafts();
-    drafts.set("tags", true);
+    drafts.set("location", true);
     drafts.set("date", true);
     const first = drafts.dirtyFields();
 
-    expect(first).toEqual(["date", "tags"]);
-    drafts.set("tags", true);
+    expect(first).toEqual(["date", "location"]);
+    drafts.set("location", true);
     expect(drafts.dirtyFields()).toBe(first);
 
     drafts.set("date", false);
-    expect(drafts.dirtyFields()).toEqual(["tags"]);
+    expect(drafts.dirtyFields()).toEqual(["location"]);
   });
 
   it("tells subscribers about a change only, and stops after unsubscribing", () => {

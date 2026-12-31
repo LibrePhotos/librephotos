@@ -9,6 +9,7 @@ export function isFaceTab(value: unknown): value is FaceTab {
 
 export const SUGGESTION_METHOD = "clustering" as const;
 export const SUGGESTION_MIN_CONFIDENCE = 0.7;
+export const SUGGESTION_VIEW = { analysisMethod: SUGGESTION_METHOD, minConfidence: SUGGESTION_MIN_CONFIDENCE } as const;
 
 export type FaceGroup = Pick<IncompletePersonFace, "id" | "name" | "kind" | "face_count">;
 
@@ -26,7 +27,7 @@ export function isNamedPerson(group: Pick<FaceGroup, "kind">): boolean {
 export function groupListParams(tab: FaceTab): GroupListParams | null {
   switch (tab) {
     case "inferred":
-      return { inferred: true, analysisMethod: SUGGESTION_METHOD, minConfidence: SUGGESTION_MIN_CONFIDENCE };
+      return { inferred: true, ...SUGGESTION_VIEW, sharedNames: true };
     case "labeled":
       return { inferred: false };
     case "deleted":
@@ -39,14 +40,18 @@ export function groupListParams(tab: FaceTab): GroupListParams | null {
 export function faceListParams(tab: FaceTab, person: number): Omit<FaceListParams, "page"> {
   switch (tab) {
     case "inferred":
-      return { person, inferred: true, analysisMethod: SUGGESTION_METHOD, minConfidence: SUGGESTION_MIN_CONFIDENCE };
+      return { person, inferred: true, ...SUGGESTION_VIEW, sharedNames: true };
     case "unknown":
-      return { person: 0, inferred: true, analysisMethod: SUGGESTION_METHOD, minConfidence: SUGGESTION_MIN_CONFIDENCE };
+      return { person: 0, inferred: true, ...SUGGESTION_VIEW, sharedNames: true };
     case "labeled":
       return { person, inferred: false };
     case "deleted":
       return { person, deleted: true };
   }
+}
+
+export function sharedNameFaceParams(suggestedName: number): Omit<FaceListParams, "page"> {
+  return { suggestedName, inferred: true, orderBy: "newest", ...SUGGESTION_VIEW };
 }
 
 export function groupsShown(tab: FaceTab, groups: readonly FaceGroup[]): FaceGroup[] {

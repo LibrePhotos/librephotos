@@ -26,6 +26,7 @@ export type FaceEdits = {
   remove: (faceIds: number[], photoHash?: string) => Promise<boolean>;
   restore: (faceIds: number[]) => Promise<boolean>;
   undoLabel: (answer: SetFacesLabelResponse) => Promise<boolean>;
+  refresh: (photoHash?: string) => void;
   busy: boolean;
 };
 
@@ -137,5 +138,5 @@ export function useFaceEdits(): FaceEdits {
   );
 
   const busy = labelMutation.isPending || removeMutation.isPending || restoreMutation.isPending || undoMutation.isPending;
-  return { label, remove, restore, undoLabel, busy };
+  return { label, remove, restore, undoLabel, refresh, busy };
 }

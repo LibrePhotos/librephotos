@@ -12,6 +12,11 @@ def lock_photos(photo_ids: Iterable[UUID], no_key: bool = False) -> list[UUID]:
     return list(rows.values_list("pk", flat=True))
 
 
+def lock_photos_of_faces(face_ids: Iterable[int]) -> None:
+    photos = Photo.objects.filter(faces__in=list(face_ids))
+    lock_photos(photos.values_list("pk", flat=True).distinct(), no_key=True)
+
+
 def lock_edits_and_photos(photo_ids: Iterable[UUID]) -> list[UUID]:
     ids = list(photo_ids)
     list(PhotoEdit.objects.select_for_update().filter(pk__in=ids).order_by("pk"))

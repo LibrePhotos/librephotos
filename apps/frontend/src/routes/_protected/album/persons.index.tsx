@@ -6,7 +6,6 @@ import {
   IconEyeOff,
   IconFilterOff,
   IconTrash as Trash,
-  IconUsers as Users,
   IconUsersGroup as UsersGroup,
 } from "@tabler/icons-react";
 import { createFileRoute } from "@tanstack/react-router";
@@ -22,6 +21,7 @@ import {
 } from "../../../api_client/albums/hooks";
 import type { Person, PersonList } from "../../../api_client/albums/hooks";
 import { PEOPLE_SORT } from "../../../components/album/albumSortConfigs";
+import { NoPeopleYet } from "../../../components/album/NoPeopleYet";
 import {
   HiddenPeopleParam,
   isPeopleFiltered,
@@ -44,7 +44,6 @@ import { EmptyState } from "../../../components/common/EmptyState";
 import { ErrorState } from "../../../components/common/ErrorState";
 import { Panel } from "../../../components/common/surfaces/Panel";
 import { useListFailure } from "../../../components/common/useListFailure";
-import { LibraryEmptyState } from "../../../components/preparation/LibraryEmptyState";
 import { TileGrid } from "../../../components/virtual/TileGrid";
 import { useAlbumListGridConfig } from "../../../hooks/useAlbumListGridConfig";
 
@@ -227,13 +226,7 @@ function AlbumPeople() {
           onAction={() => changeFilter({ hidden: false })}
         />
       ) : !isFetching && !hasAlbums ? (
-        <LibraryEmptyState
-          icon={<Users size={40} />}
-          title={t("emptystate.people.title")}
-          description={t("emptystate.people.description")}
-          actionLabel={t("emptystate.goToFaces")}
-          actionLink="/faces"
-        />
+        <NoPeopleYet />
       ) : hasAlbums && shown.length === 0 ? (
         <EmptyState
           icon={<UsersGroup size={40} />}

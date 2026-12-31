@@ -58,7 +58,7 @@ export interface ApiClientConfig {
    */
   onUnauthorized?: (endpoint: string, response: Response, session: string | null) => void | Promise<void>;
   /** Called on 500 responses (surface a notification, etc.). Gets a clone of the response. */
-  onServerError?: (endpoint: string, response: Response) => void;
+  onServerError?: (endpoint: string, response: Response, method: string) => void;
 }
 
 /**

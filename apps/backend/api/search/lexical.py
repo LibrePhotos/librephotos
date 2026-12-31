@@ -20,6 +20,8 @@ from django.db.models.functions import Greatest
 
 from api.models import Face, Photo, Tag
 from api.models.photo_search import fold
+from api.models.tag_tree import TagTree
+from api.models.user import User
 from api.search.semantic import OPENCLIP
 
 FIELD_WEIGHTS: Mapping[str, float] = {
@@ -38,11 +40,26 @@ def term_pattern(term: str) -> str:
     return rf"(^|\W){re.escape(term)}{WORD_ENDINGS}(\W|$)"
 
 
-def _tagged(pattern: str) -> Q:
+def _in_tags(tag_ids: set[int]) -> Q:
+    if not tag_ids:
+        return Q(pk__in=[])
     links = Tag.photos.through.objects.filter(
-        photo_id=OuterRef("pk"), tag__name__iregex=pattern
+        photo_id=OuterRef("pk"), tag_id__in=sorted(tag_ids)
     )
     return Q(Exists(links))
+
+
+def _tagged_q(owner: User, groups: Sequence[Sequence[str]]) -> dict[str, Q]:
+    terms = {term for group in groups for term in group}
+    if not terms:
+        return {}
+    tree = TagTree.of(owner)
+    found: dict[str, Q] = {}
+    for term in terms:
+        named = Tag.objects.owned_by(owner).filter(name__iregex=term_pattern(term))
+        inside = (tree.subtree(pk) for pk in named.values_list("pk", flat=True))
+        found[term] = _in_tags(set().union(*inside))
+    return found
 
 
 def _named(pattern: str) -> Q:
@@ -54,14 +71,13 @@ def _named(pattern: str) -> Q:
     return Q(Exists(faces))
 
 
-def field_q(term: str) -> dict[str, Q]:
+def field_q(term: str, tagged: Q) -> dict[str, Q]:
     pattern = term_pattern(term)
     captions = "caption_instance__captions_json"
     return {
         "people": _named(pattern),
         "place": Q(search_instance__search_location__iregex=pattern),
-        "things": Q(**{f"{captions}__{OPENCLIP}__tags__iregex": pattern})
-        | _tagged(pattern),
+        "things": Q(**{f"{captions}__{OPENCLIP}__tags__iregex": pattern}) | tagged,
         "caption": Q(**{f"{captions}__user_caption__iregex": pattern})
         | Q(**{f"{captions}__im2txt__iregex": pattern}),
         "ocr": Q(ocr__text__iregex=pattern),
@@ -69,13 +85,13 @@ def field_q(term: str) -> dict[str, Q]:
     }
 
 
-def candidate_q(group: Sequence[str]) -> Q:
+def candidate_q(group: Sequence[str], tagged: Mapping[str, Q]) -> Q:
     return reduce(
         operator.or_,
         (
             Q(search_instance__search_folded__icontains=term)
             | Q(ocr__text__icontains=term)
-            | _tagged(term_pattern(term))
+            | tagged[term]
             for term in group
         ),
     )
@@ -87,7 +103,7 @@ def phrase_q(phrase: str) -> Q:
     )
 
 
-def _group_score(group: Sequence[str]) -> Greatest:
+def _group_score(group: Sequence[str], tagged: Mapping[str, Q]) -> Greatest:
     return Greatest(
         *(
             Case(
@@ -95,7 +111,7 @@ def _group_score(group: Sequence[str]) -> Greatest:
                 default=Value(0.0),
                 output_field=FloatField(),
             )
-            for fields in (field_q(term) for term in group)
+            for fields in (field_q(term, tagged[term]) for term in group)
             for name, weight in FIELD_WEIGHTS.items()
         ),
         output_field=FloatField(),
@@ -104,18 +120,23 @@ def _group_score(group: Sequence[str]) -> Greatest:
 
 def lexical_matches(
     queryset: QuerySet[Photo],
+    owner: User,
     groups: Sequence[Sequence[str]],
     phrases: Sequence[str] = (),
 ) -> QuerySet[Photo]:
+    tagged = _tagged_q(owner, groups)
     for group in groups:
-        queryset = queryset.filter(candidate_q(group))
+        queryset = queryset.filter(candidate_q(group, tagged))
     for phrase in phrases:
         queryset = queryset.filter(phrase_q(phrase))
     if not groups:
         return queryset.annotate(lexical_score=Value(1.0, output_field=FloatField()))
     names = [f"lexical_{i}" for i in range(len(groups))]
     queryset = queryset.annotate(
-        **{name: _group_score(group) for name, group in zip(names, groups, strict=True)}
+        **{
+            name: _group_score(group, tagged)
+            for name, group in zip(names, groups, strict=True)
+        }
     )
     queryset = queryset.filter(**{f"{name}__gt": 0 for name in names})
     total = reduce(operator.add, (F(name) for name in names))

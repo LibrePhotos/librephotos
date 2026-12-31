@@ -6,6 +6,7 @@
 }
 
 .tab {
+  position: relative;
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
@@ -39,6 +40,16 @@
 .tab[data-active="true"] .pill {
   color: var(--mantine-primary-color-light-color);
   background-color: var(--mantine-primary-color-light);
+}
+
+.dot {
+  position: absolute;
+  top: 2px;
+  inset-inline-start: calc(50% + 10px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--mantine-primary-color-filled);
 }
 
 .label {

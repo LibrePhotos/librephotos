@@ -345,8 +345,9 @@ Pour retirer des photos d’un album d’utilisateur :
 
 1. Allez à l’album d’utilisateur
 2. Sélectionnez les photos que vous voulez retirer
-3. Cliquez sur le **menu à trois points** (⋮)
-4. Sous **Actions sur l’album**, cliquez sur **« Retirer les photos »**
+3. <Since version="1.10.0" /> Cliquez sur **Remove from album** dans la barre de sélection, ou ouvrez le **menu à trois points** (⋮) et cliquez sur **Remove from album** sous **Actions sur l’album**
+
+<Since version="1.10.0" /> Le message qui suit a un bouton **Annuler** qui remet les photos.
 
 :::caution
 Cela ne retire les photos que de l’album. Les photos originales restent dans votre bibliothèque.
@@ -365,6 +366,10 @@ L’API applique le verrou d’appartenance à l’album. Cela ne protège pas l
 ## Versions précédentes {#earlier-versions}
 
 En quoi les anciennes versions différaient, de la plus récente à la plus ancienne.
+
+**Jusqu’à la 1.9.0**
+
+- [Retirer des photos d’albums](#removing-photos-from-albums) : l’action n’était que dans le menu **⋮**, sous le nom **« Retirer les photos »**, et ne pouvait pas être annulée.
 
 **Jusqu’à la 1.7.0**
 

@@ -392,6 +392,16 @@ fois avec de grands boutons, et vous pouvez balayer le visage à la place :
 **Annuler** reprend votre dernière réponse qui a changé la personne d’un visage : **Confirmer**,
 **Pas** *nom*, **Déplacer vers Inconnus** ou un nouveau nom.
 
+<Since version="1.10.0" /> Quand un autre utilisateur [partage ses noms](../sharing.md#sharing-names)
+avec vous, **Suggérés** commence par une entrée pour chacun de ses noms qui
+correspond à vos visages, par exemple **Gerda ? · 6**. Sa carte indique combien
+de vos visages sont concernés et de qui vient le nom. **Oui** nomme les visages
+affichés, **Non** dit qu’ils ne sont pas Gerda, et toucher le nom permet d’en
+donner un autre. Le ✓ et le ✗ sous un visage, ou une sélection, répondent pour
+des visages seuls. Si vous avez déjà quelqu’un appelé Gerda, l’application
+demande d’abord : **Même personne** ou **Quelqu’un d’autre**. Une barre en bas
+dit ce qui s’est passé, et son **Annuler** le reprend.
+
 Dans la visionneuse de photos, la section **Personnes** de la feuille d’informations peut aussi donner un
 visage à une autre personne (**Changer de personne**) ou le retirer de la photo
 (**Retirer le visage**). Les deux exigent une connexion.
@@ -889,6 +899,13 @@ Un lien expiré l’indique sous son adresse.
 informations sur l’appareil, légendes, fichiers originaux). Touchez une personne pour changer cela ou
 pour **Arrêter le partage**. Les bibliothèques que d’autres partagent avec vous sont listées dessous :
 touchez-en une pour la parcourir, ou touchez l’icône de sortie pour la quitter.
+
+<Since version="1.10.0" /> **Noms** [partage les noms que vous avez donnés aux
+visages](../sharing.md#sharing-names) : **Partager les noms**, choisissez un
+utilisateur, puis **Tout le monde** ou certains de vos groupes de personnes.
+Seuls les noms partent, aucune photo. Touchez une personne pour changer cela ou
+pour **Arrêter le partage**. Quand quelqu’un partage ses noms avec vous,
+**Partagé avec moi** affiche aussi **Noms**, où **Arrêter** y met fin.
 
 <Since version="1.9.0" /> **Partagé par moi** affiche chaque album avec sa couverture, son nombre de photos et
 les personnes avec qui il est partagé. **Liens publics** indique combien de liens vous avez, et **Partage de

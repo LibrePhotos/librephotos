@@ -91,6 +91,8 @@ async function renderHeader(tab: FacesTab, cell: CompletePersonFace) {
             pendingFaceIds: new Set(),
             selectAll: vi.fn<GroupLoads["selectAll"]>(),
             confirmAll: vi.fn<GroupLoads["confirmAll"]>(),
+            rejectAll: vi.fn<GroupLoads["rejectAll"]>(),
+            nameAll: vi.fn<GroupLoads["nameAll"]>(),
           }}
         />
       </MantineProvider>

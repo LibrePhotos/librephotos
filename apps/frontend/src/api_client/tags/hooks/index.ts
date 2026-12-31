@@ -7,3 +7,4 @@ export * from "./useTagPhotosMutations";
 export * from "./useTagPhotosByNameMutation";
 export * from "./useMergeTagsMutation";
 export * from "./useSmartTag";
+export * from "./useMoveTagMutation";

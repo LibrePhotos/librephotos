@@ -3,7 +3,7 @@
 TLA+ models of the web app's UI state over server data: the photo editor's session and leave guard, the drafts of
 values the server stores (`hooks/useServerDraft.ts`), the face dashboard's pending faces, the checklists saved on
 every tick, a trashed photo taken out of a cached day list, the toasts with an Undo, the selection of a photo list
-while the list changes, the photo viewer's slideshow and steps, a photo turned in the viewer, its tags editor, the text of the search field, the
+while the list changes, the photo viewer's slideshow and steps, a photo turned in the viewer, its live tags editor, Remove from tag with its Undo, the text of the search field, the
 folder picker while drives come and go, and the row of memories on the Photos page behind its switch.
 
 Run one model from this folder:
@@ -16,8 +16,8 @@ everystate -config <X>.cfg <Spec>.tla
 
 Last confirmed against the code at aacc2621d with the web UI race fixes (fix/race-web-ui) applied; UndoToast,
 UndoOrder, UndoLabel, CategoryUndo, ListSelection and SlideshowStep at ab639ef8a with their fixes applied;
-FolderPicker at d01d7ec55 with the fix of the PR that added it; MemoriesStripSwitch at f6e798e64 with the fix of the PR that added it; ViewerSteps at fa7a8c8e7 with the coalesced step
-addresses (fix/web-replacestate-play-abort) applied; SearchDraft and DraftSeqWholeValue with the PR that added them.
+FolderPicker at df1e6b4605 with the PR that offers the system drive; MemoriesStripSwitch at f6e798e64 with the fix of the PR that added it; ViewerSteps at fa7a8c8e7 with the coalesced step
+addresses (fix/web-replacestate-play-abort) applied; SearchDraft and DraftSeqWholeValue with the PR that added them; TagLive and TagRemoveUndo with the PR that added them (feat/tag-interactions).
 
 ## FacePending
 
@@ -72,6 +72,66 @@ Every configuration sets the constants to TRUE but the one its mutation names.
 | FaceAnswersKeyOnPending | KeyPendingCheck | mutation: `C` and `X` act on a pending face | AnswersLiveFaces |
 | FaceAnswersConfirmAllStale | SkipAnswered | mutation: Confirm all sends faces answered since the click | AnswersLiveFaces |
 | FaceAnswersNextPending | NextLive | mutation: after an answer the lightbox may move on to a face whose answer is on its way | MovesToLiveFace |
+
+## SharedNameAnswers
+
+Promises for the answers to one name another user shares (Faces > Suggestions): faces go to a person the user had before
+only after they said it is the same person (`NamesOldOnlyWhenTold`); the page never asks about the person an earlier Yes
+just made, also after an Undo, unless that answer was lost on the way (`AsksOnlyAboutOthers`); the card goes by a name
+only while a face answered with it stands, so after Undo it is the card from before (`NameStands`); a face is in one request at a time
+(`OneAnswerPerFace`); and a question is only about faces without an answer (`AsksAboutOpenFaces`). `old` is a person of
+that name the user had before, `made` the one a Yes creates, `oma` another name they type.
+
+| Action | Code |
+|---|---|
+| `ClickYes(F)` | `useSharedNames.ts` `accept`: opens the question when the list says the name is taken and no Yes for it is on its way (`isNaming`), otherwise `send` |
+| `ClickNo(F)` | `reject` |
+| `ClickName(F)` | `rename`: the question without a person to compare |
+| `SamePerson`, `SomeoneElse`, `Cancel` | the buttons of `SharedNameDialog.tsx` (`dialog.samePerson`, `nameAs`, `cancel`); one typed name stands for all |
+| `Send(i)` | `inTurn("shared-name-<id>")`: one answer per name at a time; `sendAccept` reads the person of an earlier Yes, or the one an undone Yes left (`peopleOf(namedNow)`), when its turn comes |
+| `Serve(i)` | the server names the faces, makes the person, or refuses with `name_taken` |
+| `Answer(i)` | the answer reaches the page: the person joins `namedNow` inside the turn (`Chosen` is the last of them), `name_taken` opens the question (`sharedNameQuestions.ts` `asking`) |
+| `Fail(i)` | no answer; with `Lose` the server may have handled the request |
+| `Undo(i)` | Undo in the toast of an answer (`onUndone` → `undo`): its person leaves `namedNow`; one that a Yes made stays on the server without faces, and is kept as `leftovers` (`left`) |
+| `Refresh` | the list of shared names is fetched again and knows the person by now (`existing_person`) |
+
+Every configuration sets the constants to TRUE but the one its mutation names.
+
+| Config | Constant set to FALSE | Kind | Expected |
+|---|---|---|---|
+| SharedNameAnswers | none | current code | ok |
+| SharedNameAnswersNoAsk | Ask | mutation: a taken name is used without a question | NamesOldOnlyWhenTold |
+| SharedNameAnswersNoLine | InLine | mutation: the answers about a name go out side by side | AsksOnlyAboutOthers |
+| SharedNameAnswersPersonAtClick | ReadAtSend | mutation: the person as known at the click | AsksOnlyAboutOthers |
+| SharedNameAnswersAskUnderway | WaitForLine | mutation: asks also while a Yes for the name is on its way | AsksOnlyAboutOthers |
+| SharedNameAnswersKeepsUndone | Forget | mutation: the card keeps the name of an undone answer | NameStands |
+| SharedNameAnswersForgetsLeftover | KnowLeftover | mutation: the person an undone Yes made counts as one the user had before | AsksOnlyAboutOthers |
+
+Last confirmed against the code with the PR that added it.
+
+## NewNamesDot
+
+Promises for the dot on Sharing that announces names from others: it shows while a name waits that the signed-in account
+has never looked at (`NewNameShows`); names it has looked at are quiet, also after an answer, an Undo, or a share that
+ended and started again, as long as no more than the kept number were seen since (`SeenNameIsQuiet`); and opening the
+review always ends it (`LookingEnds`). Two accounts use the same browser.
+
+| Action | Code |
+|---|---|
+| `Share(u)`, `End(u)`, `Arrive(u, n)`, `Answered(u, n)` | what the server suggests to an account: a name arrives, also again after an Undo or with new photos, and leaves when it is answered or the share ends |
+| `Look` | Faces > Suggestions shows the names: `useNewNames.ts` `useNamesLookedAt` → `seenNames.ts` `markNamesSeen`; `Trimmed` keeps all that are shown, then earlier ones up to `KEPT_NAMES` |
+| `SignIn(u)` | another account on the same browser |
+| `Dot` | `useHasNewNames` |
+
+| Config | Constant set to FALSE | Kind | Expected |
+|---|---|---|---|
+| NewNamesDot | none | current code | ok |
+| NewNamesDotByShare | ByName | mutation: the share is remembered, not its names | NewNameShows |
+| NewNamesDotOneForAll | PerAccount | mutation: one list for all accounts of the browser | NewNameShows |
+| NewNamesDotOnlyLast | KeepEarlier | mutation: only the names shown last are remembered | SeenNameIsQuiet |
+| NewNamesDotCutsShown | KeepShown | mutation: the limit also cuts names that are shown | LookingEnds |
+
+Last confirmed against the code with the PR that added it.
 
 ## ChecklistSave
 
@@ -422,7 +482,7 @@ user's own.
 | `Fetch`, `Show` | the browser reads the address of the newest version once, and `onImageLoad` ends the turns in step `"loading"` |
 | `Leave`, `Back` | the arrows of the viewer. The store is per photo and outlives the viewer |
 
-RotationPreview was last confirmed against the code of #3297, TagDraft at 05d4bca5f (#3281). `Lag` FALSE is the server
+RotationPreview was last confirmed against the code of #3297. `Lag` FALSE is the server
 with the picture of each turn ready at once; the configs other than `RotationPreview` and
 `RotationPreviewNoPendingWatch` keep it so.
 
@@ -458,24 +518,61 @@ The slides beside the photo take the same version (`NeighbourMedia.tsx`), so a p
 is. A thumbnail the server fails to render after a turn is rendered by a queued
 repair (`derived/README.md`), and the old picture stays until it is loaded again.
 
-## TagDraft
+## TagLive
 
-Promise: a save of the tags editor changes the tags the user changed and no others, whatever a scan, another tab or the
-phone does to the photo's tags while the editor is open (`OnlyTheUsersChanges`).
+Promises (user guide `photo-details.md`, "Tags"): a tag added or removed in the viewer goes to the photo it was made on
+and to no other (`OnlyWhereMeant`), and once no change and no fetch is in flight the tags on screen are the server's
+(`ShowsTheServer`): no change is lost when two are in flight, a refused one is taken back, an older fetch does not
+land over an answer.
 
 | Action | Code |
 |---|---|
-| `Refetch` | `useFetchPhotoTagsQuery` |
-| `Open` | `handleEditOpen` in `lightbox/TagsSection.tsx`: the draft and `draftBase` are the tags shown |
-| `Toggle(n)` | the tags input |
-| `Elsewhere(n)` | `POST /api/tags/<id>/add/` and `/remove/`, a keyword re-read from the file |
-| `Save(ok)` | `handleSave`, `addTag`, `removeTag`: one request per tag that differs between the draft and `draftBase`; each that goes through also moves `draftBase`. Taking a tag off a photo that no longer has it answers 200; 404 means the tag or the photo is gone, which counts as done too (`useTagPhotosMutations.ts`). A tag added or still being typed while the save runs (`newestDraft`, `typing`) keeps the editor open as an unsaved change |
+| `Click(n)` | `add` and `remove` in `lightbox/useLiveTags.ts`: ignored while a change for the same name is in flight; the photo id goes into the mutation's variables |
+| `Step(p)` | the viewer's next photo; `TagsSection` is keyed by the photo |
+| `Arrive(c, ok)` | `sendChange` in `usePhotoTagChangeMutation` (`useTagPhotosMutations.ts`): add creates an unknown tag first, remove treats 404 as done |
+| `Settle(c)` | its `onSuccess` (`writePhotoTags`): `cancelQueries` of the photo's tags, `setQueryData` adds or drops the one tag in the list as it is then, and the photo's tags are invalidated so they are fetched again (`Refetch`); a refusal only ends the pending pill |
+| `Fetch(p)`, `Land(p)` | `useFetchPhotoTagsQuery`; a photo whose tags are not loaded yet starts with its first fetch in flight |
+| `Elsewhere(p, n)` | another tab or a scan changes the photo's tags; the viewer fetches them again |
 
-| Config | Against | Kind | Expected |
-|---|---|---|---|
-| TagDraft | "moving" | current code | ok |
-| TagDraftLive | "live" | mutation (the code before 1.8.0) | OnlyTheUsersChanges |
-| TagDraftOpening | "opening" | mutation | OnlyTheUsersChanges |
+| Config | Write | Cancel | Target | Refetch | Kind | Expected |
+|---|---|---|---|---|---|---|
+| TagLive | "change" | TRUE | "clicked" | TRUE | current code | ok |
+| TagLiveWholeList | "list" | TRUE | "clicked" | FALSE | mutation | ShowsTheServer |
+| TagLiveEarly | "early" | TRUE | "clicked" | TRUE | mutation | ShowsTheServer |
+| TagLiveNoCancel | "change" | FALSE | "clicked" | FALSE | mutation | ShowsTheServer |
+| TagLiveShownPhoto | "change" | TRUE | "shown" | TRUE | mutation | OnlyWhereMeant |
+| TagLiveNoRefetch | "change" | TRUE | "clicked" | FALSE | mutation | ShowsTheServer |
+
+TagLiveNoRefetch is the change answering while the photo's first load is in flight: `cancelQueries` stops it, the
+answer is written into an empty list, and without the fetch afterwards the section stays empty.
+
+Not covered: a tag renamed or deleted elsewhere while a change for it is in flight, and the one-photo order of an add of
+a new name (create, then add) beyond its outcome.
+
+## TagRemoveUndo
+
+Promises (user guide `tags.md`, "Remove photos from a tag"): after Remove from tag the picked photos are off the tag's
+page, also those that were only in a tag inside it (`GoneFromThePage`); Undo puts back exactly the links that were
+taken off and leaves alone what changed elsewhere meanwhile (`UndoPutsBack`).
+
+| Action | Code |
+|---|---|
+| `Remove(s)` | `tags/useRemoveFromTag.tsx` and `useRemoveFromTagMutation`: `POST /api/tags/<id>/remove/` with `include_descendants`; the answer's `removed` lists the links taken off |
+| `Elsewhere(l)` | another tab, the phone or a scan |
+| `Delete` | another tab deletes the tag inside, with its links |
+| `StartUndo`, `PutBackOne(ok)`, `FinishUndo` | the toast's Undo, `usePutBackMutation`: `putBack` sends one `POST /api/tags/<tag>/add/` per tag of `removed` in turn; a 404 counts as done, a failure is kept and the next tag still goes; at the end `undoIncomplete` names the tags that failed; Select all has no Undo |
+
+| Config | Inside | PutBack | OnFailure | Told | Kind | Expected |
+|---|---|---|---|---|---|---|
+| TagRemoveUndo | TRUE | "answer" | "continue" | TRUE | current code | ok |
+| TagRemoveUndoTopOnly | FALSE | "answer" | "continue" | TRUE | mutation | GoneFromThePage |
+| TagRemoveUndoPicked | TRUE | "picked" | "continue" | TRUE | mutation | UndoPutsBack |
+| TagRemoveUndoStops | TRUE | "answer" | "stop" | TRUE | mutation | UndoPutsBack |
+| TagRemoveUndoSilent | TRUE | "answer" | "continue" | FALSE | mutation | UndoPutsBack |
+
+`UndoPutsBack` holds for the links of every tag the user was not told about.
+
+Not covered: Select all, whose photos the server picks from the page's filter.
 
 ## SearchDraft
 
@@ -523,19 +620,20 @@ The switch starts on or off. A tab whose profile is older than another tab's sav
 
 ## FolderPicker
 
-Promises: every connected drive ends up among the rows of the folder picker, and no unplugged one stays there, whatever
-folder is saved (`EveryConnectedDriveIsOffered`); a folder that is there is not refused for good (`NoLastingRefusal`);
+Promises: every connected drive ends up among the rows of the folder picker, the system drive included, and no
+unplugged one stays there, whatever folder is saved (`EveryConnectedDriveIsOffered`); a folder that is there is not refused for good (`NoLastingRefusal`);
 only a folder that was there is saved (`SavedWasThere`).
 
 | Action | Code |
 |---|---|
 | `PlugOrUnplug(d)` | a drive comes or goes while the server runs and the dialog is open |
-| `AskTops`, `TopsArrive` | `useTopFoldersQuery`, every `POLL_DRIVES_MS`; `top_folders()` in `api/photos/allowed_folders.py` looks the drives up for each request; other places than before ask for every folder again |
+| `AskTops`, `TopsArrive` | `useTopFoldersQuery`, every `POLL_DRIVES_MS`; `top_folders()` in `api/photos/allowed_folders.py` looks the drives up for each request, and on Windows adds the system drive (`system_drive()` in `api/runtime/drives.py`); other places than before ask for every folder again |
 | `AskListing`, `ListingArrives` | `useFolderListings` for the chosen folder; a refused one is asked for again every `POLL_DRIVES_MS` |
 | `Choose(f)` | a click on a row of `DirectoryPicker` |
 | `Save` | `normalize_scan_directory`, `normalize_library_folder`: `folder_problem` looks again |
 
-Bounds: the home folder, 2 drives that change 3 times (2 in the mutations), any saved folder.
+Bounds: the home folder, a folder on the system drive outside it, 2 drives that change 3 times (2 in the mutations),
+any saved folder.
 
 | Config | Differs in | Kind | Expected |
 |---|---|---|---|
@@ -544,9 +642,12 @@ Bounds: the home folder, 2 drives that change 3 times (2 in the mutations), any 
 | FolderPickerSavedFolderOnly | TreeStartsAt = "saved" | mutation (the code before 1.8.0) | liveness (EveryConnectedDriveIsOffered) |
 | FolderPickerRefusedOnce | AsksAgain = FALSE | mutation | liveness (NoLastingRefusal) |
 | FolderPickerTrustsPicker | ChecksAtSave = FALSE | mutation | SavedWasThere |
+| FolderPickerNoSystemDrive | OffersSystemDrive = FALSE | mutation (the code before 1.10.0) | liveness (EveryConnectedDriveIsOffered) |
 
 A folder that was listed on a drive that came and went between two looks at the places is still shown as usable; saving
 it says that the drive is not connected. A drive that goes after the save is the scan's business (`library_root_problem`).
+The model has the system drive on every system; on macOS and Linux the code does not offer it (`system_drive()` answers
+`None`), which is the `FolderPickerNoSystemDrive` configuration. Which folders of a place are closed is not modelled.
 
 ## MovieAutosave
 

@@ -34,10 +34,16 @@ const ALBUM = {
 
 type Sent = { path: string; body: unknown };
 
-function client(sent: Sent[] = [], byMe = [{ user_id: 2, user: OWNER, photo: PIG("byme1") }]) {
+const NAMES_FROM_OWNER = { id: 9, owner: OWNER, recipient: SELF, everyone: null, groups: null, created_at: "2026-12-21T08:00:00Z" };
+
+function client(sent: Sent[] = [], byMe = [{ user_id: 2, user: OWNER, photo: PIG("byme1") }], onlyNames = false) {
   return makeMockClient(async (url, init) => {
     const path = url.replace(/^.*?\/api/, "");
     if ((init?.method ?? "GET") !== "GET") sent.push({ path, body: JSON.parse(String(init?.body ?? "null")) });
+    if (path.startsWith("/name-shares/")) {
+      return jsonResponse({ count: onlyNames ? 1 : 0, next: null, previous: null, results: onlyNames ? [NAMES_FROM_OWNER] : [] });
+    }
+    if (onlyNames && (path.startsWith("/albums/") || path.startsWith("/photos/shared/"))) return jsonResponse({ results: [] });
     if (path.startsWith("/photos/shared/fromme/")) return jsonResponse({ results: byMe });
     if (path.startsWith("/photos/shared/tome/people/")) {
       return jsonResponse({ results: [{ id: 4, name: "Ana", owner: OWNER, photo_count: 2, face_url: "/media/faces/4.jpg" }] });
@@ -89,6 +95,13 @@ describe("SharingScreen", () => {
 
     await waitFor(() => expect(getByTestId("shared-album-7-subtitle")).toHaveTextContent("3 photos · Me"));
     expect(queryByText("You haven't shared anything yet")).toBeNull();
+  });
+
+  it("shows names shared with me instead of saying nothing is shared", async () => {
+    const { getByTestId, queryByText } = await renderWithDb(<SharingScreen />, t.db, client([], [], true));
+    fireEvent.press(getByTestId("sharing-tab-withMe"));
+    await waitFor(() => expect(getByTestId("sharing-names")).toHaveTextContent("Bob R", { exact: false }));
+    expect(queryByText("Nothing has been shared with you")).toBeNull();
   });
 
   it("opens public links and library sharing", async () => {

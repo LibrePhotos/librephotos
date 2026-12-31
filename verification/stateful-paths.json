@@ -66,6 +66,7 @@
     "apps/mobile/src/features/{backup,shareIntent,mutations,auth,sharing}/**/*.{ts,tsx}",
     "apps/mobile/src/features/selection/{reducer,deletePermanently,saveToDevice,useGridSelection,useOnlineSelectionActions}.{ts,tsx}",
     "apps/mobile/src/features/albums/use*.ts",
+    "apps/mobile/src/features/faces/useSharedNameAnswers.ts",
     "apps/mobile/src/features/viewer/{useViewerEdits,usePhotoDetail}.ts",
     "apps/mobile/src/features/timeline/timelineFilter.ts",
     "apps/desktop/src/{db,edits,server}/**/*.{ts,tsx}",

@@ -26,7 +26,7 @@ from django.db.models import QuerySet
 
 from api.models.photo_labels import file_labels_of
 from api.models.photo_license import LICENSE_MAX_LENGTH, PhotoLicense, license_of
-from api.models.tag import link_tags_from_keywords, tag_names
+from api.models.tag import link_tags_from_keywords, nest_tags_from_paths, tag_names
 from api.models.user import User, get_deleted_user
 
 if TYPE_CHECKING:
@@ -383,10 +383,9 @@ def _merge_keywords(*values: object) -> list[str]:
     return sorted(merged)
 
 
-def _hierarchy_leaves(value: object) -> list[str]:
-    """The last level of each hierarchical keyword ("Places|USA|San Francisco")."""
-    leaves = [text.rsplit("|", 1)[-1].strip() for text in _texts(value)]
-    return [leaf for leaf in leaves if leaf]
+def _hierarchy_paths(value: object) -> list[list[str]]:
+    paths = [[part.strip() for part in text.split("|")] for text in _texts(value)]
+    return [[part for part in path if part] for path in paths if path[-1]]
 
 
 def merged_keywords_of(values: Mapping[str, object]) -> list[str]:
@@ -396,7 +395,7 @@ def merged_keywords_of(values: Mapping[str, object]) -> list[str]:
         values.get("xmp_subject"),
         values.get("iptc_keywords"),
         values.get("person_in_image"),
-        _hierarchy_leaves(values.get("hierarchical_subject")),
+        [path[-1] for path in _hierarchy_paths(values.get("hierarchical_subject"))],
     )
 
 
@@ -645,9 +644,13 @@ class PhotoMetadata(models.Model):
         if commit:
             metadata.save_changed_columns(loaded)
             if import_keywords:
-                link_tags_from_keywords(
-                    photo, keywords_to_import(metadata.keywords, known_keywords)
+                keywords = keywords_to_import(metadata.keywords, known_keywords)
+                nest_tags_from_paths(
+                    photo,
+                    _hierarchy_paths(values.get("hierarchical_subject")),
+                    keywords,
                 )
+                link_tags_from_keywords(photo, keywords)
             cls._import_description_to_caption(photo, description_of(values))
 
         return metadata

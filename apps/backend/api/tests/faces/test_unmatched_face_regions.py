@@ -125,6 +125,7 @@ class UnmatchedMarkClearedTest(TestCase):
         self.face.refresh_from_db()
         self.assertEqual(self.face.unmatched_by, "")
         self.assertNotEqual(self.face.encoding, "")
+        self.assertEqual("buffalo_sc", self.face.encoded_by)
 
     def test_an_overlapping_detection_clears_it(self):
         face = self.face
@@ -145,6 +146,7 @@ class UnmatchedMarkClearedTest(TestCase):
         face.refresh_from_db()
         self.assertEqual(face.unmatched_by, "")
         self.assertNotEqual(face.encoding, "")
+        self.assertEqual("buffalo_sc", face.encoded_by)
 
     def test_a_rescaled_box_clears_it(self):
         changed = rescale_face_boxes(self.face.photo, (200, 100), (400, 200))

@@ -31,6 +31,7 @@ from typing import TypedDict
 from django.db import transaction
 
 from api.faces.clustering_gate import record_face_label
+from api.faces.name_matching import match_after_naming
 from api.jobs.queue import enqueue_task
 from api.metadata.photo_writer import FIELD_WRITERS, write_target
 from api.metadata.writer import MetadataWriteError, one_exiftool_process
@@ -343,6 +344,7 @@ def _finish(
     """
     if faces:
         transaction.on_commit(partial(record_face_label, user))
+        transaction.on_commit(partial(match_after_naming, user))
     photos = _photos_of(faces)
     recreate_search_captions(photos, create=not merging)
     if queue_write:

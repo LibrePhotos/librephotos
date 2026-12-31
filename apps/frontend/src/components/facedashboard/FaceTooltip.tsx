@@ -12,7 +12,7 @@ import classes from "./FaceTooltip.module.css";
 
 type Props = Readonly<{
   tooltipOpened?: boolean;
-  probability: number;
+  probability: number | null;
   timestamp?: string | null;
   children?: React.ReactNode;
   tab?: FacesTab;
@@ -24,12 +24,14 @@ const tooltipClassNames = { tooltip: classes.tooltip };
 
 export function faceTooltipLabel(
   tab: FacesTab | undefined,
-  probability: number,
+  probability: number | null,
   timestamp: string | null | undefined,
   locale: string
 ): string {
   const confidencePercentageLabel =
-    tab === "inferred" ? t("settings.confidencepercent", { percent: formatPercent(probability, locale) }) : null;
+    tab === "inferred" && probability !== null
+      ? t("settings.confidencepercent", { percent: formatPercent(probability, locale) })
+      : null;
   const photoTime = timestamp ? parsePhotoTimestamp(timestamp) : null;
   const dateLabel = photoTime?.isValid ? photoTime.toLocaleString(DateTime.DATE_MED) : null;
   return [confidencePercentageLabel, dateLabel].filter(part => part !== null).join(" · ");

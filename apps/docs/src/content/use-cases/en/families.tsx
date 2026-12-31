@@ -220,7 +220,9 @@ const USE_CASE: UseCase = {
           Every photo has one owner. A shared library that several people change is not possible yet (
           <Link href="https://github.com/LibrePhotos/librephotos/issues/395">#395</Link>), and people someone shares
           with you cannot be added to your own People page (
-          <Link href="https://github.com/LibrePhotos/librephotos/issues/632">#632</Link>).
+          <Link href="https://github.com/LibrePhotos/librephotos/issues/632">#632</Link>). The names you gave to
+          faces can be shared: everyone gets them{" "}
+          <Link to="/docs/user-guide/sharing#sharing-names">as suggestions on their own photos</Link>.
         </>
       ),
     },

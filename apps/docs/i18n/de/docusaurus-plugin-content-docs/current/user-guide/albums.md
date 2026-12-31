@@ -345,8 +345,9 @@ So entfernst du Fotos aus einem eigenen Album:
 
 1. Öffne das eigene Album.
 2. Wähle die Fotos aus, die du entfernen willst.
-3. Klicke auf das Dreipunkt-Menü (⋮).
-4. Klicke unter **Albumaktionen** auf **„Fotos entfernen“**.
+3. <Since version="1.10.0" /> Klicke in der Auswahlleiste auf **Remove from album**, oder öffne das Dreipunkt-Menü (⋮) und klicke unter **Albumaktionen** auf **Remove from album**.
+
+<Since version="1.10.0" /> Die Meldung danach hat einen Knopf **Rückgängig**, der die Fotos zurücklegt.
 
 :::caution
 Das entfernt die Fotos nur aus dem Album. Die Originalfotos bleiben in deiner Bibliothek.
@@ -365,6 +366,10 @@ Die Schnittstelle erzwingt die Sperre der Album-Mitgliedschaft. Sie schützt die
 ## Frühere Versionen {#earlier-versions}
 
 Was in älteren Versionen anders war, die neueste zuerst.
+
+**Bis 1.9.0**
+
+- [Fotos aus Alben entfernen](#removing-photos-from-albums): Die Aktion stand nur im **⋮**-Menü, hieß **„Fotos entfernen“** und ließ sich nicht rückgängig machen.
 
 **Bis 1.7.0**
 

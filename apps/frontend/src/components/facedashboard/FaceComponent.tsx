@@ -14,6 +14,7 @@ import { FaceTooltip } from "./FaceTooltip";
 import { groupName } from "./groupName";
 import type { FaceCell } from "./hooks/useVirtualizedGrid";
 import { faceImageUrl } from "./personCover";
+import { isSharedName } from "./sharedNameGroups";
 
 type Props = Readonly<{
   cell: FaceCell;
@@ -126,8 +127,9 @@ function FaceComponentView({
     faceButton.current?.focus();
   };
   const entrySize = faceSize - (isSelected ? 2 * SELECTED_INSET : 0);
-  const probability = cell.person_label_probability ?? 0;
-  const unsure = tab === "inferred" && probability <= UNSURE_PROBABILITY;
+  const suggestedByName = group !== undefined && isSharedName(group);
+  const probability = suggestedByName ? null : (cell.person_label_probability ?? 0);
+  const unsure = tab === "inferred" && probability !== null && probability <= UNSURE_PROBABILITY;
 
   if (isScrollingFast) {
     return <Avatar radius={FACE_RADIUS} src="/thumbnail_placeholder.png" size={entrySize} />;

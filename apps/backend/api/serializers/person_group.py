@@ -7,9 +7,9 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from api.models import PersonGroup
+from api.models import Person, PersonGroup
 from api.models.user import User
-from api.serializers.fields import loaded_count
+from api.serializers.fields import MAX_ID, loaded_count
 
 
 def _requester(context: Mapping[str, object]) -> User | None:
@@ -39,7 +39,7 @@ class PersonGroupSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = PersonGroup
-        fields = ("id", "name", "person_count")
+        fields: tuple[str, ...] = ("id", "name", "person_count")
         read_only_fields = ("id",)
 
     def get_person_count(self, obj: PersonGroup) -> int:
@@ -64,10 +64,36 @@ class PersonGroupSerializer(serializers.ModelSerializer):
         return name
 
 
+class OwnIdField(serializers.PrimaryKeyRelatedField):
+    def to_internal_value(self, data: object) -> object:
+        if isinstance(data, int) and abs(data) > MAX_ID:
+            self.fail("does_not_exist", pk_value=data)
+        return super().to_internal_value(data)
+
+
+@extend_schema_field(OpenApiTypes.INT)
+class OwnedPersonField(OwnIdField):
+    def get_queryset(self) -> QuerySet[Person]:
+        own = Person.objects.owned_by(_requester(self.context))
+        return own.filter(kind=Person.KIND_USER)
+
+
+class CreatePersonGroupRequest(PersonGroupSerializer):
+    person_ids = OwnedPersonField(
+        many=True,
+        write_only=True,
+        required=False,
+        help_text="Your named people to put in the group",
+    )
+
+    class Meta(PersonGroupSerializer.Meta):
+        fields = (*PersonGroupSerializer.Meta.fields, "person_ids")
+
+
 # An id; the schema generator cannot find the model of a relation outside a
 # ModelSerializer on its own.
 @extend_schema_field(OpenApiTypes.INT)
-class OwnedPersonGroupField(serializers.PrimaryKeyRelatedField):
+class OwnedPersonGroupField(OwnIdField):
     """A group id in a write payload, resolved against the requester's own
     groups: another user's id is rejected like an unknown one."""
 

@@ -6,6 +6,8 @@ import { EmptyState } from "../../../components/common/EmptyState";
 import { GalleryLinkCard } from "../../../components/gallery/GalleryLinkCard";
 import { LibrariesSharedWithYouSection } from "../../../components/libraryShare/LibrariesSharedWithYouSection";
 import { YourLibrarySection } from "../../../components/libraryShare/YourLibrarySection";
+import { NamesFromOthersSection } from "../../../components/nameShare/NamesFromOthersSection";
+import { YourNamesSection } from "../../../components/nameShare/YourNamesSection";
 import { PageBody } from "../../../components/PageBody";
 import { PageHeader } from "../../../components/PageHeader";
 import { PublicLinksSection } from "../../../components/sharing/PublicLinksSection";
@@ -46,7 +48,9 @@ function SharingExplore() {
       <PageBody gap={0} pt={12}>
         <div className={overviewClasses.list}>
           <YourLibrarySection />
+          <YourNamesSection />
           <LibrariesSharedWithYouSection />
+          <NamesFromOthersSection />
           <GalleryLinkCard />
           <PublicUsersSection />
           <SharedWithYouSection />

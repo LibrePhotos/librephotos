@@ -7,6 +7,8 @@ from rest_framework import serializers
 
 from api.models import Photo
 
+MAX_ID = 2**63 - 1
+
 
 class OwnedPhotoField(serializers.PrimaryKeyRelatedField):
     """A photo id in a write payload, resolved against the requester's own photos.

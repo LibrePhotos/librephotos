@@ -1,35 +1,28 @@
-import { Button, Group, Modal, Stack, Text } from "@mantine/core";
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { DIALOG_SIZE } from "../modals/dialogSize";
+import { ConfirmModal } from "../modals/ConfirmModal";
 
 type Props = Readonly<{
   opened: boolean;
   onClose: () => void;
   onConfirm: () => void;
+  name: string;
+  hasInside: boolean;
 }>;
 
-export function TagDeleteModal({ opened, onClose, onConfirm }: Props) {
+export function TagDeleteModal({ opened, onClose, onConfirm, name, hasInside }: Props) {
   const { t } = useTranslation();
   return (
-    <Modal size={DIALOG_SIZE.sm} opened={opened} onClose={onClose} title={t("delete")}>
-      <Stack>
-        <Text>{t("tagalbum.deleteexplanation")}</Text>
-        <Group justify="flex-end">
-          <Button variant="light" onClick={onClose} data-autofocus>
-            {t("cancel")}
-          </Button>
-          <Button
-            color="red"
-            onClick={() => {
-              onConfirm();
-              onClose();
-            }}
-          >
-            {t("confirm")}
-          </Button>
-        </Group>
-      </Stack>
-    </Modal>
+    <ConfirmModal
+      opened={opened}
+      onClose={onClose}
+      onConfirm={() => {
+        onConfirm();
+        onClose();
+      }}
+      title={t("tagalbum.deletequestion", { name })}
+      message={t(hasInside ? "tagalbum.deletewithinside" : "tagalbum.deletekeepsphotos")}
+      confirmLabel={t("tagalbum.deletetag")}
+    />
   );
 }

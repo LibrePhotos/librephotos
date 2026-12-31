@@ -12,7 +12,8 @@ const UNNAMED_DRIVE = /^[A-Z]:$/;
 
 export function folderLabel(folder: DirTree, t: TFunction): string {
   if (folder.kind === "home") return t("directorypicker.home", { name: folder.title });
-  if (folder.kind === "drive" && UNNAMED_DRIVE.test(folder.title)) {
+  const isDrive = folder.kind === "drive" || folder.kind === "system_drive";
+  if (isDrive && UNNAMED_DRIVE.test(folder.title)) {
     return t("directorypicker.drive", { name: folder.title });
   }
   const key = folder.kind && KIND_KEYS[folder.kind];

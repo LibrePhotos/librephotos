@@ -39,6 +39,7 @@ export const STORAGE_KEYS = {
   sidebarPinned: "lp:sidebar.pinned.v1",
   // Whether the sidebar lists the recent albums
   sidebarRecentAlbums: "lp:sidebar.recentAlbums.v1",
+  suggestedNamesSeen: "lp:nameSuggestions.seen.v1",
 } as const;
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

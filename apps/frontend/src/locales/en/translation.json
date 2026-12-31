@@ -542,13 +542,14 @@
   },
   "modaltag": {
     "title": "Add tags",
-    "selectedimages": "Tag the selected {{count}} photo(s)",
     "andmore": "and {{count}} more",
     "label": "Tags",
-    "hint": "Separate several tags with commas. Existing tags autocomplete; new ones are created.",
     "placeholder": "beach, holiday, 2024",
     "add": "Add tags",
-    "savefailed": "The tags could not be saved. Nothing was changed."
+    "savefailed": "The tags could not be saved. Nothing was changed.",
+    "selectedcount_one": "{{count}} photo",
+    "selectedcount_other": "{{count}} photos",
+    "hintshort": "Enter or a comma adds the highlighted tag."
   },
   "topmenu": {
     "running": "Running",
@@ -1047,7 +1048,42 @@
     "toastLeftTitle": "Library left",
     "download": "Download"
   },
+  "nameSharing": {
+    "names": "Names",
+    "intro": "Let family use the names you gave to faces.",
+    "newNames": "New names",
+    "share": "Share names",
+    "change": "Change",
+    "changeFor": "Change: {{name}}",
+    "noOne": "No one",
+    "namesFor": "Names for {{name}}",
+    "whose": "Whose names",
+    "needsPhotos": "Each person needs 3 named photos.",
+    "groupName": "Group name",
+    "createGroup": "Create group",
+    "searchPeople": "Search people",
+    "onlyNames": "Only names. No photos.",
+    "chooseUser": "Choose who gets your names",
+    "chooseGroup": "Choose at least one group",
+    "choosePerson": "Choose at least one person",
+    "noUserFound": "No user found",
+    "namesFrom": "Names from {{name}}",
+    "fromIntro": "Suggested on your photos, under Faces.",
+    "review_one": "Review {{count, number}}",
+    "review_other": "Review {{count, number}}",
+    "reviewFrom_one": "Review {{count, number}} face named by {{name}}",
+    "reviewFrom_other": "Review {{count, number}} faces named by {{name}}",
+    "stop": "Stop",
+    "stopTitle": "Stop names from {{name}}?",
+    "stopMessage": "{{name}}'s names are no longer suggested. The ones you said yes to stay.",
+    "stopSharingMessage": "{{name}} no longer gets your names. The ones they said yes to stay.",
+    "toastShared": "{{name}} now gets your names as suggestions.",
+    "toastStopped": "{{name}} no longer gets your names.",
+    "toastFromStopped": "Names from {{name}} are no longer suggested."
+  },
   "selectionbar": {
+    "allshort": "All",
+    "countshort": "{{value, number}}",
     "deselect": "Deselect all",
     "select": "Select all",
     "selectloaded": "Select the loaded photos",
@@ -1126,7 +1162,6 @@
     "albumcovermultiselect": "Select only one photo to set as cover",
     "albumcoverpickinmenu": "Select one photo, or pick one with Set as cover… in the page's ⋮ menu",
     "albumsharingdescription": "Open sharing panel for the current album",
-    "removephotos": "Remove photos",
     "removephotosdescription": "Remove the selected photos from the current album",
     "removefromperson": "Remove from this person",
     "removefrompersonselectall": "Select the photos one by one to remove them from this person",
@@ -1155,7 +1190,10 @@
     "setlocation": "Set location…",
     "movetofolder": "Move to folder…",
     "renamefiles": "Rename files…",
-    "setrights": "Set rights…"
+    "setrights": "Set rights…",
+    "removefromtag": "Remove from tag",
+    "addtags": "Add tags",
+    "removefromalbum": "Remove from album"
   },
   "fileactions": {
     "files": "Files",
@@ -1274,13 +1312,11 @@
       "primary": "Primary",
       "multipleStacksInfo": "This photo belongs to multiple groupings",
       "tags": "Tags",
-      "editTags": "Edit tags",
-      "addTag": "Add tag…",
+      "addTag": "Add tag",
       "tagFromFile": "From the file's keywords",
       "tagsFromFileHint": "Tags with this icon came from the file's keywords. Removing one here leaves it in the file, and a rescan adds it back.",
       "tagsFromFileHintWritten": "Tags with this icon came from the file's keywords. Your changes to them are written back.",
       "noMentionResults": "No results",
-      "tagsSaveFailed": "The tags could not be saved. Please try again.",
       "writeback": {
         "sidecar": "Saved in LibrePhotos and written to the sidecar file.",
         "file": "Saved in LibrePhotos and written to the photo file.",
@@ -1300,7 +1336,8 @@
       "editCaption": "Edit caption",
       "noCaption": "No caption",
       "generateCaption": "Generate caption",
-      "saving": "Saving…"
+      "saving": "Saving…",
+      "removeTag": "Remove {{name}}"
     },
     "addface": {
       "tooltip": "Add a face the scan missed",
@@ -1335,7 +1372,6 @@
       "fields": {
         "date": "date",
         "caption": "caption",
-        "tags": "tags",
         "location": "location",
         "rights": "rights"
       }
@@ -2131,8 +2167,8 @@
     "confirmall": {
       "title_one": "Confirm {{count, number}} face as {{name}}?",
       "title_other": "Confirm {{count, number}} faces as {{name}}?",
-      "message_one": "The face of this group will be named {{name}}. The notice that follows lets you undo it.",
-      "message_other": "All {{count, number}} faces of this group will be named {{name}}. The notice that follows lets you undo it.",
+      "message_one": "The face of this group will be named {{name}}.",
+      "message_other": "All {{count, number}} faces of this group will be named {{name}}.",
       "confirm_one": "Confirm {{count, number}}",
       "confirm_other": "Confirm all {{count, number}}"
     }
@@ -2694,13 +2730,31 @@
     "renametag": "Rename tag",
     "tagalreadyexists": "Tag {{name}} already exists.",
     "tagplaceholder": "Tag name",
-    "errorchoosetag": "Choose the tag to merge.",
     "merge": "Merge",
-    "mergetag": "Merge tag",
-    "mergeexplanation": "Pick the tag to merge into {{name}}. Its photos move over and the merged tag is deleted.",
-    "deleteexplanation": "This action will permanently delete the tag. The photos themselves are not deleted.",
     "showingtags_one": "{{count}} tag",
-    "showingtags_other": "{{count}} tags"
+    "showingtags_other": "{{count}} tags",
+    "newtag": "New tag",
+    "path": "Tag path",
+    "actions": "Tag actions",
+    "moveto": "Move to…",
+    "mergeinto": "Merge into…",
+    "deletetag": "Delete tag",
+    "toplevel": "Top level",
+    "cleartarget": "Clear choice",
+    "movetag": "Move {{name}}",
+    "move": "Move",
+    "mergeintotitle": "Merge {{name}} into…",
+    "mergeintoexplanation": "Its photos and the tags inside it move over, and {{name}} is deleted.",
+    "deletequestion": "Delete {{name}}?",
+    "deletekeepsphotos": "Its photos stay.",
+    "deletewithinside": "Its photos stay; the tags inside it move up.",
+    "removeallquestion_one": "Remove {{count}} photo from {{name}}?",
+    "removeallquestion_other": "Remove all {{count}} photos from {{name}}?",
+    "removecountquestion_one": "Remove {{count}} photo from {{name}}?",
+    "removecountquestion_other": "Remove {{count}} photos from {{name}}?",
+    "removeallinside": "The tags inside it lose them too.",
+    "removeallstay": "They stay in your library.",
+    "renamenamed": "Rename {{name}}"
   },
   "useralbum": {
     "numberof": "Showing {{number}} user created albums",
@@ -2894,6 +2948,25 @@
     "restoreexplanation": "Give the selected faces back to the person each one had",
     "restoreall": "Restore every face of {{name}}",
     "restoreface": "Restore face",
+    "sharedname": {
+      "question": "{{name}}?",
+      "editname": "Change the name {{name}}",
+      "namedby": "Named by {{name}}",
+      "yes": "Yes",
+      "no": "No",
+      "yesall_one": "Yes, {{count}} face is {{name}}",
+      "yesall_other": "Yes, {{count}} faces are {{name}}",
+      "noall_one": "No, {{count}} face is not {{name}}",
+      "noall_other": "No, {{count}} faces are not {{name}}",
+      "alreadyhave": "You already have someone called {{name}}",
+      "yours": "Yours",
+      "suggested": "Suggested",
+      "sameperson": "Same person",
+      "someoneelse": "Someone else",
+      "whoisthis": "Who is this?",
+      "namefaces_one": "Name {{count}} face",
+      "namefaces_other": "Name {{count}} faces"
+    },
     "guide": {
       "title": "How naming people works",
       "namegroup": "Under \"{{tab}}\", choose \"{{button}}\" where a group of faces has its name, and type who it is.",
@@ -3026,22 +3099,10 @@
     "removefromalbum_other": "Removed {{count}} photos from {{title}}",
     "addtoalbum_one": "Added {{count}} photo to {{title}}",
     "addtoalbum_other": "Added {{count}} photos to {{title}}",
-    "createtag": "Tag {{name}} created.",
-    "createtagtitle": "Create tag",
-    "renametag": "{{oldName}} was successfully renamed to {{newName}}.",
-    "renametagtitle": "Rename tag",
-    "deletetag": "{{name}} deleted.",
-    "deletetagtitle": "Delete tag",
     "createalbumcollection": "Collection {{name}} created.",
     "renamealbumcollection": "{{oldName}} was renamed to {{newName}}.",
     "deletealbumcollection": "Collection {{name}} deleted.",
     "albumcollectiontitle": "Album collections",
-    "mergetags": "{{sourceName}} was merged into {{name}}.",
-    "mergetagstitle": "Merge tags",
-    "addtotag_one": "Added {{count}} photo to the tag {{name}}",
-    "addtotag_other": "Added {{count}} photos to the tag {{name}}",
-    "removefromtag_one": "Removed {{count}} photo from the tag {{name}}",
-    "removefromtag_other": "Removed {{count}} photos from the tag {{name}}",
     "sharingalbum": "Album shared",
     "sharingalbumtitle": "Share album",
     "unsharingalbum": "Album unshared",
@@ -3345,13 +3406,31 @@
     "deletealbumsbulk_other": "Deleted {{count}} albums",
     "deletealbumsbulktitle": "Albums deleted",
     "confirmallfailed": "Could not load all faces of {{name}}. Nothing was confirmed. Try again.",
+    "rejectsharedname_one": "{{name}} is no longer suggested for {{count}} face",
+    "rejectsharedname_other": "{{name}} is no longer suggested for {{count}} faces",
+    "sharednamegone": "{{name}} is no longer suggested here.",
+    "sharednameloadfailed": "Could not load all faces of {{name}}. Nothing changed. Try again.",
     "selectallfailed": "Could not load all faces of {{name}}. Nothing was selected. Try again.",
     "peoplehidden_one": "{{count}} person hidden",
     "peoplehidden_other": "{{count}} people hidden",
     "peopleshown_one": "{{count}} person shown again",
     "peopleshown_other": "{{count}} people shown again",
     "labelled_one": "{{count}} photo labelled.",
-    "labelled_other": "{{count}} photos labelled."
+    "labelled_other": "{{count}} photos labelled.",
+    "movetag": "Moved {{name}} into {{parentName}}",
+    "movetagtop": "Moved {{name}} to the top level",
+    "tagcreated": "{{name}} created",
+    "tagrenamed": "Renamed {{oldName}} to {{newName}}",
+    "tagdeleted": "{{name}} deleted",
+    "tagsmerged": "Merged {{sourceName}} into {{name}}",
+    "removedfromtag_one": "Removed {{count}} photo from {{name}}",
+    "removedfromtag_other": "Removed {{count}} photos from {{name}}",
+    "removedfromtaginside_one": "Removed {{count}} photo from {{name}} and the tags inside it",
+    "removedfromtaginside_other": "Removed {{count}} photos from {{name}} and the tags inside it",
+    "tagaddfailed": "Could not add {{name}}",
+    "tagremovefailed": "Could not remove {{name}}",
+    "tagundoincomplete_one": "Could not put the photos back in {{names}}",
+    "tagundoincomplete_other": "Could not put the photos back in {{names}}"
   },
   "rules": {
     "1": "Local time from DATE_TIME_ORIGINAL Exif tag",
@@ -3544,8 +3623,9 @@
     },
     "tag": {
       "title": "This tag has no photos",
-      "description": "The photos that carried it were deleted, or you have not tagged anything with it yet. Select photos anywhere and press t to tag them.",
-      "action": "Back to all tags"
+      "action": "Back to all tags",
+      "hint": "Select photos anywhere and press t to tag them.",
+      "backto": "Back to {{name}}"
     },
     "things": {
       "title": "No things detected",
@@ -6102,5 +6182,11 @@
     "zoom": "Zoom",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out"
+  },
+  "tagpicker": {
+    "create": "Create “{{name}}”",
+    "added": "Added",
+    "more_one": "{{count}} more, keep typing",
+    "more_other": "{{count}} more, keep typing"
   }
 }

@@ -1,7 +1,7 @@
 import type { MantineColorSchemeManager } from "@mantine/core";
 import { MantineProvider, useMantineCssVariablesResolver, useMantineEnv } from "@mantine/core";
 import cx from "clsx";
-import React, { useCallback, useRef } from "react";
+import React, { createContext, useCallback, useContext, useRef, useState } from "react";
 import classes from "./ViewerDarkScope.module.css";
 
 /** A scheme store that always says dark and keeps nothing: the app's own choice stays untouched. */
@@ -12,6 +12,10 @@ const ALWAYS_DARK: MantineColorSchemeManager = {
   unsubscribe: () => {},
   clear: () => {},
 };
+
+const ViewerScope = createContext<HTMLElement | null>(null);
+
+export const useViewerScope = () => useContext(ViewerScope);
 
 /**
  * The photo viewer is dark in either colour scheme, as in Google Photos, Apple Photos and Immich: a
@@ -26,7 +30,12 @@ export function ViewerDarkScope({ className, children }: Readonly<{ className?: 
   const ref = useRef<HTMLDivElement>(null);
   const resolver = useMantineCssVariablesResolver();
   const env = useMantineEnv();
+  const [scope, setScope] = useState<HTMLDivElement | null>(null);
   const getRootElement = useCallback(() => ref.current ?? undefined, []);
+  const attach = useCallback((element: HTMLDivElement | null) => {
+    ref.current = element;
+    setScope(element);
+  }, []);
   return (
     <MantineProvider
       forceColorScheme="dark"
@@ -38,8 +47,8 @@ export function ViewerDarkScope({ className, children }: Readonly<{ className?: 
       withGlobalClasses={false}
       env={env}
     >
-      <div ref={ref} className={cx(classes.scope, className)} data-mantine-color-scheme="dark">
-        {children}
+      <div ref={attach} className={cx(classes.scope, className)} data-mantine-color-scheme="dark">
+        <ViewerScope value={scope}>{children}</ViewerScope>
       </div>
     </MantineProvider>
   );

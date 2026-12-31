@@ -31,12 +31,34 @@
   line-height: 1.25;
 }
 
+.askedName {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--name-lines, 1);
+  overflow-wrap: anywhere;
+  white-space: normal;
+
+  @media (min-width: 36em) {
+    word-break: break-all;
+  }
+}
+
+.questionMark {
+  flex-shrink: 0;
+  align-self: flex-end;
+  margin-inline-start: -5px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
 /* The name as text that edits in place: no box, a pencil on hover and keyboard focus */
 .nameButton {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
+  max-width: calc(100% + 12px);
   padding: 0 6px;
   margin-inline: -6px;
   border-radius: var(--mantine-radius-sm);
@@ -66,6 +88,10 @@
   @media (hover: none) {
     opacity: 1;
   }
+}
+
+.pencil.pencilShown {
+  opacity: 1;
 }
 
 /* "Add a name" on a cluster nobody has named: a dimmed placeholder, its pencil always shown */
@@ -106,13 +132,54 @@
   flex-shrink: 0;
 }
 
-.confirmAll,
-.confirmAll:hover {
+.answer.answer {
+  @media (hover: none), (max-width: 36em) {
+    height: 36px;
+    padding-inline: 12px;
+  }
+}
+
+.answerIcon {
+  @media (max-width: 36em) {
+    display: none;
+  }
+}
+
+.confirmAll:not(:disabled),
+.confirmAll:not(:disabled):hover {
   border-color: light-dark(var(--mantine-color-green-9), var(--mantine-color-green-outline));
   color: light-dark(var(--mantine-color-green-9), var(--mantine-color-green-outline));
+}
+
+.rejectAll {
+  border-color: var(--mantine-color-default-border);
+  background-color: var(--mantine-color-body);
+  color: var(--mantine-color-text);
+
+  &:hover {
+    background-color: var(--mantine-color-default-hover);
+  }
 }
 
 .groupCheckLabel {
   white-space: nowrap;
   font-size: 13px;
+}
+
+.source {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.sourceName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--mantine-color-dimmed);
 }

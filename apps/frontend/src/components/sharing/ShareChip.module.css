@@ -1,0 +1,10 @@
+.shared {
+  color: light-dark(
+    color-mix(in srgb, var(--mantine-color-green-9) 80%, var(--mantine-color-black)),
+    var(--mantine-color-green-2)
+  );
+}
+
+.notShared {
+  color: light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1));
+}

@@ -83,7 +83,7 @@ export const TAG_SORT: AlbumSortConfig<TagList[number]> = {
   defaultSort: { key: "name", direction: "asc" },
   options: [
     { key: "name", value: tag => tag.name },
-    { key: "count", value: tag => tag.photo_count },
+    { key: "count", value: tag => tag.total_photo_count ?? tag.photo_count },
   ],
 };
 

@@ -683,6 +683,18 @@ class TagPhotoFilterTest(TestCase):
 
         self.assertEqual(list(queryset), [self.photos[0]])
 
+    def test_a_tag_covers_the_photos_of_the_tags_inside_it_once(self):
+        inner = create_test_tag(name="dunes", owner=self.user, parent=self.tag)
+        inner.photos.add(*self.photos)
+        other_user = create_test_user()
+        create_test_tag(name="theirs", owner=other_user, parent=None).photos.add(
+            create_test_photo(owner=other_user)
+        )
+
+        queryset = build_photo_queryset(self.user, {"tag": self.tag.id})
+
+        self.assertCountEqual(queryset, self.photos)
+
 
 class TagSearchTest(TestCase):
     def setUp(self):
@@ -934,7 +946,7 @@ class TagSelectAllTest(TestCase):
         self.assertNotIn(theirs.id, attached)
 
     def test_a_selection_larger_than_one_batch_is_fully_linked(self):
-        with patch("api.views.tags.PHOTO_LINK_BATCH_SIZE", 2):
+        with patch("api.views.tag_edits.PHOTO_LINK_BATCH_SIZE", 2):
             self.client.post(
                 f"/api/tags/{self.tag.id}/add/",
                 {"select_all": True, "query": {}},
@@ -944,7 +956,7 @@ class TagSelectAllTest(TestCase):
         self.assertEqual(self.tag.photos.count(), 3)
 
     def test_an_explicit_list_larger_than_one_batch_is_fully_linked(self):
-        with patch("api.views.tags.PHOTO_LINK_BATCH_SIZE", 2):
+        with patch("api.views.tag_edits.PHOTO_LINK_BATCH_SIZE", 2):
             self.client.post(
                 f"/api/tags/{self.tag.id}/add/",
                 {"photos": [str(photo.id) for photo in self.photos]},

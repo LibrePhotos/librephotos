@@ -54,6 +54,7 @@ export type CollectionHeader = Readonly<{
   dateSpan?: string | null;
   /** In place of the plain title text: the owner's inline rename (EditableAlbumTitle). */
   title?: React.ReactNode;
+  path?: React.ReactNode;
 }>;
 
 type PhotoCounterProps = Readonly<
@@ -268,6 +269,7 @@ export function DefaultHeader(props: Props) {
         />
       }
       size={collection ? "collection" : "page"}
+      above={collection?.path}
       below={belowHeader({ loading, numPhotosetItems, filterHint, additionalSubHeader })}
       actions={actions}
     />

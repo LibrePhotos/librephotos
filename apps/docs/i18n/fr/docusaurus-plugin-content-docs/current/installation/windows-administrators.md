@@ -434,9 +434,12 @@ le dossier des journaux, et une version plus récente le déplace à son premier
 
 ## Dossiers que LibrePhotos ne propose pas {#photos-option}
 
-Ne sont pas proposés les dossiers du lecteur système en dehors de votre dossier utilisateur (`C:\Photos`), les dossiers de
-Windows, `AppData` et le dossier de données de LibrePhotos lui-même. Utilisez `--photos` pour autoriser un tel dossier ; alors
+Ne sont pas proposés les dossiers de Windows et de vos programmes (`C:\Windows`, `C:\Program Files`,
+`C:\ProgramData`), `AppData` et le dossier de données de LibrePhotos lui-même. Utilisez `--photos` pour autoriser un tel dossier ; alors
 seuls lui et son contenu peuvent être choisis.
+
+<Since version="1.10.0" /> Tout autre dossier du lecteur où se trouve Windows peut être choisi, comme `C:\Photos`.
+Avant, seuls les dossiers de votre dossier utilisateur pouvaient l’être.
 
 ## Exécuter une commande {#running-a-command}
 

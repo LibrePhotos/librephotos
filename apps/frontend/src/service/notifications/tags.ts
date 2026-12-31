@@ -2,42 +2,59 @@ import i18n from "../../i18n";
 import { toast } from "./toast";
 
 function createTag(name: string) {
-  toast.success(i18n.t("toasts.createtag", { name }), { title: i18n.t("toasts.createtagtitle") });
+  toast.success(i18n.t("toasts.tagcreated", { name }));
 }
 
 function renameTag(oldName: string, newName: string) {
-  toast.success(i18n.t("toasts.renametag", { oldName, newName }), { title: i18n.t("toasts.renametagtitle") });
+  toast.success(i18n.t("toasts.tagrenamed", { oldName, newName }));
 }
 
 function deleteTag(name: string) {
-  toast.success(i18n.t("toasts.deletetag", { name }), { title: i18n.t("toasts.deletetagtitle") });
+  toast.success(i18n.t("toasts.tagdeleted", { name }));
 }
 
 function mergeTags(sourceName: string, name: string) {
-  toast.success(i18n.t("toasts.mergetags", { sourceName, name }), { title: i18n.t("toasts.mergetagstitle") });
+  toast.success(i18n.t("toasts.tagsmerged", { sourceName, name }));
 }
 
-// One short sentence with no title. `numberOfPhotos` is passed beside `count` for the translations
-// that still read "{{numberOfPhotos}} photo(s)".
-
-function addPhotosToTag(name: string, count: number) {
-  toast.success(i18n.t("toasts.addtotag", { name, count, numberOfPhotos: count }));
+function moveTag(name: string, parentName: string | null) {
+  toast.success(
+    parentName === null ? i18n.t("toasts.movetagtop", { name }) : i18n.t("toasts.movetag", { name, parentName })
+  );
 }
 
-function removePhotosFromTag(name: string, count: number) {
-  toast.success(i18n.t("toasts.removefromtag", { name, count, numberOfPhotos: count }));
+function removePhotosFromTag(name: string, count: number, inside: boolean, undo?: () => Promise<unknown>) {
+  toast.successCounted(
+    `tag-removed-${name}-${String(inside)}`,
+    count,
+    total =>
+      inside
+        ? i18n.t("toasts.removedfromtaginside", { name, count: total })
+        : i18n.t("toasts.removedfromtag", { name, count: total }),
+    { undo }
+  );
 }
 
 function taggedPhotos(names: string[], count: number) {
   toast.success(i18n.t("toasts.taggedphotos", { tags: names.join(", "), count }));
 }
 
+function tagChangeFailed(kind: "add" | "remove", name: string) {
+  toast.error(kind === "add" ? i18n.t("toasts.tagaddfailed", { name }) : i18n.t("toasts.tagremovefailed", { name }));
+}
+
+function undoIncomplete(names: readonly string[]) {
+  toast.warning(i18n.t("toasts.tagundoincomplete", { names: names.join(", "), count: names.length }));
+}
+
 export const tags = {
-  addPhotosToTag,
+  moveTag,
   taggedPhotos,
   createTag,
   deleteTag,
   mergeTags,
   removePhotosFromTag,
   renameTag,
+  tagChangeFailed,
+  undoIncomplete,
 };

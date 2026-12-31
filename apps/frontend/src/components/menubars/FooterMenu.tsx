@@ -9,11 +9,12 @@ import { useAuth } from "../../hooks/useAuth";
 import { UserAvatar } from "../common/UserAvatar";
 import { QuitDesktopAppModal } from "../desktopapp/QuitDesktopAppModal";
 import { useQuitDesktopApp } from "../desktopapp/useQuitDesktopApp";
+import { NewNamesDot } from "../nameShare/NewNamesDot";
 import { useShowsSharing } from "../sharing/useShowsSharing";
 import { LogoutWhileUploadingModal, useLogoutGuard, useOptionalUploadProcessing } from "../upload";
 import { AccountSheet } from "./AccountSheet";
 import classes from "./FooterMenu.module.css";
-import { getNavigationItems, isNavItemActive, TRASH_LINK } from "./navigation";
+import { getNavigationItems, isNavItemActive, SHARING_LINK, TRASH_LINK } from "./navigation";
 
 export function FooterMenu(): React.JSX.Element {
   const { isAuthenticated } = useAuth();
@@ -51,6 +52,7 @@ export function FooterMenu(): React.JSX.Element {
           <item.icon size={22} stroke={1.75} />
         </span>
         <span className={classes.label}>{item.label}</span>
+        {item.link === SHARING_LINK && <NewNamesDot className={classes.dot} />}
       </>
     );
     const link = item.submenu ? (

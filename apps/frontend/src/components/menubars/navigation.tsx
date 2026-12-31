@@ -25,6 +25,7 @@ type MenuItem = {
 };
 
 export const TRASH_LINK = "/deleted";
+export const SHARING_LINK = "/sharing";
 
 /** Whether a nav entry is the current section, e.g. Albums on /album/user/3. */
 export function isNavItemActive(item: Pick<MenuItem, "link" | "activePrefixes">, pathname: string): boolean {
@@ -73,7 +74,7 @@ export function getNavigationItems(
     },
     {
       label: t("sidemenu.sharing"),
-      link: "/sharing",
+      link: SHARING_LINK,
       display: isAuthenticated && showsSharing,
       icon: Users,
       color: "red",

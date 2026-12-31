@@ -8,7 +8,6 @@ import type { DraftField } from "./unsavedDrafts";
 const FIELD_NAME_KEYS: Record<DraftField, ParseKeys> = {
   date: "lightbox.unsaved.fields.date",
   caption: "lightbox.unsaved.fields.caption",
-  tags: "lightbox.unsaved.fields.tags",
   location: "lightbox.unsaved.fields.location",
   rights: "lightbox.unsaved.fields.rights",
 };

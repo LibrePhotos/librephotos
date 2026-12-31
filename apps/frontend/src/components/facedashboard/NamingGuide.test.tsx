@@ -7,6 +7,7 @@ import { click, renderInMantine, setUpMantineDom } from "../modals/confirmModal.
 import type { FacesTabLists } from "./facesCounters";
 import type { FacesTab } from "./facesTab";
 import { NamingGuide, useNamingGuide } from "./NamingGuide";
+import type { NamesFromOthers } from "./NamingGuide";
 
 const group = (name: string, kind: CompletePersonFace["kind"]): CompletePersonFace => ({
   id: 1,
@@ -26,16 +27,16 @@ const lists = (found: Partial<FacesTabLists>): FacesTabLists => ({
   ...found,
 });
 
-type PageProps = Readonly<{ found?: Partial<FacesTabLists>; activeTab?: FacesTab }>;
+type PageProps = Readonly<{ found?: Partial<FacesTabLists>; activeTab?: FacesTab; names?: NamesFromOthers }>;
 
-function Page({ found = { inferred: [CLUSTER] }, activeTab = "inferred" }: PageProps) {
+function Page({ found = { inferred: [CLUSTER] }, activeTab = "inferred", names = "none" }: PageProps) {
   const guide = useNamingGuide();
   return (
     <>
       <button type="button" onClick={guide.show}>
         Explain
       </button>
-      {guide.shown && <NamingGuide activeTab={activeTab} lists={lists(found)} onClose={guide.hide} />}
+      {guide.shownBeside(names) && <NamingGuide activeTab={activeTab} lists={lists(found)} onClose={guide.hide} />}
     </>
   );
 }
@@ -73,6 +74,18 @@ describe("the guide to naming people", () => {
     const { container: named } = await renderInMantine(<Page found={{ labeled: [PERSON] }} />);
     expect(named.querySelectorAll("li")).toHaveLength(2);
     expect(named.textContent).not.toContain("type who it is");
+  });
+
+  it("leaves the page to names from others, unless it is asked for", async () => {
+    const { container: loading } = await renderInMantine(<Page names="loading" />);
+    expect(loading.textContent).not.toContain("How naming people works");
+
+    const { container } = await renderInMantine(<Page names="waiting" />);
+    expect(container.textContent).not.toContain("How naming people works");
+    await click(button(container, "Explain"));
+    expect(container.textContent).toContain("How naming people works");
+    await click(button(container, "Got it"));
+    expect(container.textContent).not.toContain("How naming people works");
   });
 
   it("is shown once, and again when asked for", async () => {

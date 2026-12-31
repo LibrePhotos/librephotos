@@ -36,6 +36,7 @@ from api.faces.hidden_people import listed_people, set_people_hidden
 from api.faces.labels import PersonGoneError, relabel_faces
 from api.faces.merge import MergeRaceError, merge_people
 from api.faces.merge_suggestions import merge_suggestions
+from api.faces.name_matching import recipients_of, request_name_matching
 from api.faces.people import delete_people
 from api.models import (
     AlbumCollection,
@@ -166,7 +167,9 @@ class PersonViewSet(
         return listed_people(qs, user, hidden, query.get("min_photos"))
 
     def perform_destroy(self, instance: Person) -> None:
-        delete_people(Person.objects.filter(pk=instance.pk))
+        with transaction.atomic():
+            request_name_matching(recipients_of(request_user(self.request)))
+            delete_people(Person.objects.filter(pk=instance.pk))
 
     @extend_schema(
         description=(

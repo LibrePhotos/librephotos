@@ -16,6 +16,7 @@ from api.albums.timeline_filter import timeline_filter_q
 from api.drf.request_user import request_user
 from api.models.photo_search import fold
 from api.models.tag import Tag
+from api.models.tag_tree import TagTree
 from api.models.user_place import UserPlace
 from api.search.metadata_filter import metadata_filter_q, parse_metadata_filter
 from api.sharing.library_search import LibrarySearch, library_search
@@ -89,7 +90,9 @@ def build_user_place_q(folded_term: str, folded_places: dict[int, str]) -> Q:
     return Q(pk__in=inside.values("photo_id"))
 
 
-def build_folded_search_q(folded_term: str, folded_tags: dict[int, str]) -> Q:
+def build_folded_search_q(
+    folded_term: str, folded_tags: dict[int, str], tree: TagTree
+) -> Q:
     """Return a ``Q`` matching ``folded_term`` with case and accents ignored.
 
     ``folded_term`` is a search term after :func:`api.models.photo_search.fold`,
@@ -102,7 +105,8 @@ def build_folded_search_q(folded_term: str, folded_tags: dict[int, str]) -> Q:
     repeat a photo.
     """
     query = Q(search_instance__search_folded__icontains=folded_term)
-    tag_ids = [tag_id for tag_id, name in folded_tags.items() if folded_term in name]
+    named = [tag_id for tag_id, name in folded_tags.items() if folded_term in name]
+    tag_ids = sorted(set().union(*(tree.subtree(pk) for pk in named)))
     if tag_ids:
         tagged = Tag.photos.through.objects.filter(tag_id__in=tag_ids)
         query |= Q(pk__in=tagged.values("photo_id"))
@@ -190,11 +194,12 @@ class SemanticSearchFilter(filters.SearchFilter):
 
         fields = [str(f) for f in search_fields]
         folded_tags = self._folded_tags(request, fields)
+        tree = TagTree.of(request_user(request)) if folded_tags else TagTree([])
         folded_places = self._folded_user_places(request, fields)
         conditions = []
         for search_term in search_terms:
             queries = [Q(**{orm_lookup: search_term}) for orm_lookup in orm_lookups]
-            queries.append(build_folded_search_q(fold(search_term), folded_tags))
+            queries.append(build_folded_search_q(fold(search_term), folded_tags, tree))
             queries.append(build_user_place_q(fold(search_term), folded_places))
 
             # OR the OCR match in per-term, matching the shape of the field

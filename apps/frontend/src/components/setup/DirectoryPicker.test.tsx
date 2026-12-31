@@ -299,6 +299,8 @@ const PICTURES = String.raw`C:\Users\heinz\Pictures`;
 const DESKTOP = String.raw`C:\Users\heinz\Desktop`;
 const HOME = String.raw`C:\Users\heinz`;
 const DRIVE = "E:\\";
+const SYSTEM_DRIVE = "C:\\";
+const PHOTOS_ON_SYSTEM_DRIVE = String.raw`C:\photos`;
 const FOTOS = String.raw`E:\Fotos`;
 
 describe("DirectoryPicker on a computer with drives", () => {
@@ -352,6 +354,30 @@ describe("DirectoryPicker on a computer with drives", () => {
     await render("");
 
     expect(rows()).toEqual(["Drive E:"]);
+  });
+
+  it("opens the system drive when it is clicked, and chooses a folder on it", async () => {
+    server.tops = [...server.tops, { path: SYSTEM_DRIVE, title: "Windows (C:)", kind: "system_drive" }];
+    server.add(PHOTOS_ON_SYSTEM_DRIVE);
+    await render("");
+
+    await clickRow(SYSTEM_DRIVE);
+
+    expect(changes).toEqual([]);
+    expect(rows().slice(-3)).toEqual(["Windows (C:)", "Users", "photos"]);
+
+    await clickRow(PHOTOS_ON_SYSTEM_DRIVE);
+
+    expect(changes).toEqual([PHOTOS_ON_SYSTEM_DRIVE]);
+    expect(chosen()).toBe(PHOTOS_ON_SYSTEM_DRIVE);
+    expect(validity.at(-1)).toBe(true);
+  });
+
+  it("names a system drive without a name by its letter", async () => {
+    server.tops = [{ path: SYSTEM_DRIVE, title: "C:", kind: "system_drive" }];
+    await render("");
+
+    expect(rows()).toEqual(["Drive C:"]);
   });
 
   it("shows a drive that is plugged in while the dialog is open", async () => {

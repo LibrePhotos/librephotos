@@ -1,15 +1,19 @@
 import { Media } from "@librephotos/api-client";
-import { Badge, Button, Divider, Group, Modal, Stack, TagsInput, Text } from "@mantine/core";
-import React, { useState } from "react";
+import { Badge, Button, Divider, Group, Modal, Pill, Stack, Text } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
+import React, { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFetchTagsQuery, useTagPhotosByNameMutation } from "../../api_client/tags/hooks";
 import { notification } from "../../service/notifications";
-import { TAG_SUGGESTION_LIMIT, tagOptionsFilter } from "../../util/tagOptionsFilter";
+import { SHEET_QUERY } from "../../theme/menuTheme";
 import { pickedPhotos, selectAllOf, selectedCount } from "../photolist/photoListSelection";
 import type { PhotoRef, Selected } from "../photolist/photoListSelection";
 import { selectionLabel } from "../photolist/selectionLabel";
+import { TagPicker } from "../tags/TagPicker";
+import { pickerList, pickerTags, type PickerTag } from "../tags/tagPickerRules";
+import type { TagPick } from "../tags/useTagPicker";
 import { Tile } from "../Tile";
-import { DIALOG_SIZE } from "./dialogSize";
+import { DIALOG_SIZE, DIALOG_Z_INDEX } from "./dialogSize";
 import classes from "./ModalTagEdit.module.css";
 import { modalTitleStyles } from "./modalTitleStyles";
 
@@ -22,13 +26,19 @@ type Props = Readonly<{
   selection: Selected<PhotoRef>;
 }>;
 
+const pickedName = (pick: TagPick) => (pick.kind === "create" ? pick.name : pick.entry.tag.name);
+
+function leftoverName(entries: readonly PickerTag[], chosen: readonly string[], typed: string): string | undefined {
+  const list = pickerList(entries, typed, { taken: chosen, creates: true });
+  const row = list.best === null ? undefined : list.rows[list.best];
+  if (!row) return undefined;
+  return row.kind === "create" ? row.name : row.entry.tag.name;
+}
+
 export function ModalTagEdit(props: Props) {
   const { isOpen, onRequestClose, selection } = props;
   const { t } = useTranslation();
   const [draftTags, setDraftTags] = useState<string[]>([]);
-  // What is typed but not yet committed to a pill. TagsInput only turns text
-  // into a pill on a comma, Enter or a blur, so without this a user who types
-  // one tag and reaches straight for the button finds it disabled.
   const [pendingTag, setPendingTag] = useState("");
 
   const { data: allTags } = useFetchTagsQuery();
@@ -37,10 +47,10 @@ export function ModalTagEdit(props: Props) {
   const selectedImages = pickedPhotos(selection);
   const photoCount = selectedCount(selection);
 
-  // Trimmed, deduped, and empties dropped -- "beach, , beach," is one tag.
-  const names = Array.from(
-    new Set([...draftTags, pendingTag].map(name => name.trim()).filter(name => name.length > 0))
-  );
+  const isPhone = useMediaQuery(SHEET_QUERY) === true;
+  const entries = useMemo(() => pickerTags(allTags ?? [], "name"), [allTags]);
+  const typedName = leftoverName(entries, draftTags, pendingTag);
+  const names = typedName === undefined ? draftTags : [...draftTags, typedName];
 
   function close() {
     onRequestClose();
@@ -61,8 +71,6 @@ export function ModalTagEdit(props: Props) {
         photoCount,
       });
     } catch {
-      // Keep the dialog open so the typed tags are not lost, and say so: a
-      // spinner that just stops looks exactly like a successful save.
       notification.requestFailed(t("modaltag.title"), t("modaltag.savefailed"));
       return;
     }
@@ -74,13 +82,13 @@ export function ModalTagEdit(props: Props) {
     <Modal
       size={DIALOG_SIZE.md}
       styles={modalTitleStyles}
-      zIndex={1500}
+      zIndex={DIALOG_Z_INDEX}
       opened={isOpen}
       title={t("modaltag.title")}
       onClose={close}
     >
       <Stack>
-        <Text c="dimmed">{t("modaltag.selectedimages", { count: photoCount })}</Text>
+        <Text c="dimmed">{t("modaltag.selectedcount", { count: photoCount })}</Text>
 
         {selection.kind === "all" ? (
           <Badge size="lg" variant="light">
@@ -108,29 +116,37 @@ export function ModalTagEdit(props: Props) {
 
         <Divider />
 
-        <TagsInput
-          data-autofocus
+        <TagPicker
+          data-autofocus={isPhone ? undefined : true}
           label={t("modaltag.label")}
-          description={t("modaltag.hint")}
-          value={draftTags}
-          onChange={setDraftTags}
-          searchValue={pendingTag}
-          onSearchChange={setPendingTag}
-          data={(allTags ?? []).map(tag => tag.name)}
-          filter={tagOptionsFilter}
-          limit={TAG_SUGGESTION_LIMIT}
+          description={t("modaltag.hintshort")}
           placeholder={t("modaltag.placeholder")}
-          splitChars={[","]}
-          clearable
-          // Enter already commits the tag being typed; only submit once the
-          // input is empty, so a trailing Enter does not fire the dialog while
-          // the user is still listing names.
-          onKeyDown={event => {
-            if (event.key === "Enter" && pendingTag.trim().length === 0 && draftTags.length > 0) {
-              event.preventDefault();
-              handleSubmit();
-            }
+          entries={entries}
+          taken={draftTags}
+          creates
+          inline
+          splitsPaste
+          typed={pendingTag}
+          onTypedChange={setPendingTag}
+          onPick={pick => setDraftTags(current => [...current, pickedName(pick)])}
+          onBackspaceEmpty={() => setDraftTags(current => current.slice(0, -1))}
+          onSubmitEmpty={() => {
+            if (draftTags.length > 0) void handleSubmit();
           }}
+          pills={draftTags.map(name => (
+            <Pill
+              key={name}
+              withRemoveButton
+              onRemove={() => setDraftTags(current => current.filter(other => other !== name))}
+              removeButtonProps={{
+                tabIndex: 0,
+                "aria-hidden": undefined,
+                "aria-label": t("lightbox.sidebar.removeTag", { name }),
+              }}
+            >
+              {name}
+            </Pill>
+          ))}
         />
 
         <Group justify="flex-end">

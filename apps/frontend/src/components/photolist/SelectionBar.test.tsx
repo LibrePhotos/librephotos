@@ -9,6 +9,7 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import i18n from "../../i18n";
+import { SHEET_QUERY } from "../../theme/menuTheme";
 import { defined } from "../../util/defined.test-utils";
 import { tempPigPhoto } from "../../util/util";
 import type { ListSelection } from "./photoListSelection";
@@ -51,10 +52,12 @@ async function render(props: Partial<SelectionBarProps>) {
   return button;
 }
 
+let phone = false;
+
 beforeAll(async () => {
   // jsdom has no matchMedia, MantineProvider needs it
   window.matchMedia = (query: string): MediaQueryList => ({
-    matches: false,
+    matches: phone && query === SHEET_QUERY,
     media: query,
     onchange: null,
     addListener: () => {},
@@ -187,6 +190,22 @@ describe("SelectionBar count label", () => {
     } finally {
       await i18n.changeLanguage("en");
       i18n.removeResourceBundle("xx", "translation");
+    }
+  });
+
+  it("shows only the number on a phone, with the whole phrase for screen readers", async () => {
+    phone = true;
+    try {
+      await render({ idx2hash: photos, selection: picked(photos.slice(0, 2)), totalCount: 3 });
+      const live = defined(container?.querySelector('[aria-live="polite"]'));
+      expect(live.querySelector('[aria-hidden="true"]')?.textContent).toBe("2");
+      expect(live.textContent).toContain("2 selected");
+      await render({ selection: all([]), totalCount: 120 });
+      const allLive = defined(container?.querySelector('[aria-live="polite"]'));
+      expect(allLive.querySelector('[aria-hidden="true"]')?.textContent).toBe("All");
+      expect(allLive.textContent).toContain("All 120 selected");
+    } finally {
+      phone = false;
     }
   });
 });

@@ -90,6 +90,46 @@ class FolderTreeTest(AnyDriveApiTest):
 
         self.assertEqual([child["title"] for child in home["children"]], ["Musik"])
 
+    def test_the_system_drive_lists_its_folders_without_those_of_the_system(self):
+        photos = self.computer.on_system_drive("photos")
+        self.computer.system_folder()
+
+        last = self.tree()[-1]
+        [drive] = self.tree(path=self.computer.root)
+
+        self.assertEqual(
+            (last["kind"], last["title"]), ("system_drive", "Windows (C:)")
+        )
+        self.assertEqual(last["children"], [])
+        self.assertEqual(
+            (drive["kind"], drive["title"]), ("system_drive", "Windows (C:)")
+        )
+        self.assertEqual(
+            [child["title"] for child in drive["children"]],
+            ["home", "mounts", "photos"],
+        )
+        [opened] = self.tree(path=photos)
+        self.assertEqual(opened["absolute_path"], photos)
+
+    def test_the_tree_opens_down_to_a_folder_on_the_system_drive(self):
+        photos = self.computer.on_system_drive("photos", "1998")
+
+        drive = self.tree(open=photos)[-1]
+
+        [folder] = [child for child in drive["children"] if child["title"] == "photos"]
+        self.assertEqual(
+            [child["absolute_path"] for child in folder["children"]], [photos]
+        )
+
+    def test_a_folder_on_the_system_drive_becomes_the_scan_directory(self):
+        photos = self.computer.on_system_drive("photos")
+
+        response = self.save(scan_directory=photos)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.admin.refresh_from_db()
+        self.assertEqual(self.admin.scan_directory, photos)
+
     def test_each_problem_has_its_own_code(self):
         self.computer.denied.add(self.desktop)
         photo = os.path.join(self.computer.home, "foto.jpg")

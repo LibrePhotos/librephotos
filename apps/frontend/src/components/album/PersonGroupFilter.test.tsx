@@ -169,7 +169,7 @@ describe("PersonGroupFilter", () => {
     const newGroup = defined(document.body.querySelector<HTMLInputElement>('input[aria-label="New group"]'));
     await typeInto(newGroup, " Club ");
     await act(async () => newGroup.closest("form")?.requestSubmit());
-    expect(stubs.create).toHaveBeenCalledWith("Club");
+    expect(stubs.create).toHaveBeenCalledWith({ name: "Club" });
 
     await act(async () => button("Delete Work").click());
     expect(document.body.textContent).toContain("Delete the group Work?");

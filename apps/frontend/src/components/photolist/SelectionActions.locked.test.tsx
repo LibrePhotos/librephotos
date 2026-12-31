@@ -122,7 +122,7 @@ describe("locked album selection actions", () => {
     hooks.deleted.mockClear();
     const { menuItem, cleanup } = await openActionsMenu({ albumLocked: locked });
     try {
-      const remove = defined(menuItem("selectionactions.removephotos"), "remove");
+      const remove = defined(menuItem("selectionactions.removefromalbum"), "remove");
       expect(menuItem("selectionactions.deleted")?.disabled).toBe(false);
       for (const key of ["selectionactions.download", "selectionactions.favorite", "selectionactions.hide"] as const) {
         expect(menuItem(key)?.disabled).toBe(false);
@@ -143,7 +143,7 @@ describe("locked album selection actions", () => {
   it("says the album is locked when that is why removal is off", async () => {
     const { menuItem, cleanup } = await openActionsMenu({ albumLocked: true });
     try {
-      const remove = defined(menuItem("selectionactions.removephotos"), "remove");
+      const remove = defined(menuItem("selectionactions.removefromalbum"), "remove");
       // Hover, not focus: the menu moves focus itself, and its arrow keys skip a disabled item.
       expect(await hoverAndReadTooltip(remove)).toContain(i18n.t("useralbum.lockedCannotRemove"));
     } finally {
@@ -157,7 +157,7 @@ describe("locked album selection actions", () => {
       selected: { kind: "all", query: { favorite: true }, excluded: [], leftOut: 0, total: 1 },
     });
     try {
-      const remove = defined(menuItem("selectionactions.removephotos"), "remove");
+      const remove = defined(menuItem("selectionactions.removefromalbum"), "remove");
       expectDisabledWithReason(remove, "Not available with Select all");
       await act(async () => remove.click());
       expect(hooks.remove).not.toHaveBeenCalled();

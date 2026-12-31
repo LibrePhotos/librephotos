@@ -18,6 +18,7 @@ from django.db.models.signals import post_delete, pre_delete
 from django.utils import timezone
 
 from api.accounts.user_locks import lock_users
+from api.faces.name_matching import lock_name_matching
 from api.faces.people import lock_faces
 from api.jobs.queue import enqueue_task
 from api.models import (
@@ -31,6 +32,9 @@ from api.models import (
     Face,
     LibraryShare,
     LongRunningJob,
+    NameAcceptance,
+    NameRejection,
+    NameSuggestion,
     Person,
     Photo,
     PhotoShare,
@@ -118,16 +122,28 @@ def _hand_over_unique_rows(user: User, deleted_user: User) -> None:
         album.title = _free_album_title(album.title, user, deleted_user)
         # last_modified too: people it is shared with sync the new title.
         album.save(update_fields=["title", "last_modified"])
-    for pk, held_pk in _colliding(Tag, ("name",), user, deleted_user):
+    tags = _colliding(Tag, ("name",), user, deleted_user)
+    _lock_tags([pk for pair in tags for pk in pair])
+    for pk, held_pk in tags:
         source = Tag.objects.get(pk=pk)
         target = Tag.objects.get(pk=held_pk)
         # Whole rows, reduced to the id: add() takes the photo instances.
         photos = list(source.photos.only("id"))
         for start in range(0, len(photos), MERGE_BATCH_SIZE):
             target.photos.add(*photos[start : start + MERGE_BATCH_SIZE])
+        source.children.update(parent=target)
         source.delete()
     for owned_model in (*(model for model, _ in GENERATED_ALBUMS), AlbumUser, Tag):
         owned_model.objects.filter(owner=user).update(owner=deleted_user)
+
+
+def _lock_tags(pks: list[int]) -> None:
+    list(
+        Tag.objects.select_for_update()
+        .filter(pk__in=pks)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
 
 
 def _lock_library(user: User) -> None:
@@ -136,6 +152,12 @@ def _lock_library(user: User) -> None:
     clustering = UploadFollowupState.objects.owned_by(user).select_for_update()
     list(clustering.values_list("pk", flat=True))
     Person.objects.owned_by(user).lock_for_update()
+
+
+def _forget_shared_names(user: User) -> None:
+    for model in (NameSuggestion, NameRejection, NameAcceptance):
+        model.objects.all().named_by(user).delete()
+        model.objects.owned_by(user).delete()
 
 
 def _hand_over_unknown_cluster(user: User, deleted_user: User) -> None:
@@ -224,6 +246,7 @@ def _lock_going(going: set[int]) -> None:
     shared_with_them = LibraryShare.objects.filter(recipient__in=going)
     owners = shared_with_them.values_list("owner_id", flat=True)
     lock_users({*going, *owners, get_deleted_user().pk})
+    lock_name_matching(going)
 
 
 def prepare_user_deletion(
@@ -241,6 +264,7 @@ def prepare_user_deletion(
     deleted_user = get_deleted_user()
     _hand_over_unique_rows(instance, deleted_user)
     _lock_library(instance)
+    _forget_shared_names(instance)
     _hand_over_unknown_cluster(instance, deleted_user)
     others = (_going(instance, origin) | {deleted_user.pk}) - {instance.pk}
     for other in User.objects.filter(pk__in=others):

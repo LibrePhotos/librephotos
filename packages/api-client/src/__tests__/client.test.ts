@@ -882,7 +882,7 @@ describe("createApiClient errors", () => {
       client(jsonResponse({ errors: [{ message: "boom" }] }, 500), { onServerError }).get("/x/")
     );
     expect(error.serverMessage).toBeNull();
-    expect(onServerError).toHaveBeenCalledWith("/x/", expect.any(Response));
+    expect(onServerError).toHaveBeenCalledWith("/x/", expect.any(Response), "GET");
     await expect(defined(onServerError.mock.results[0]).value).resolves.toEqual({ errors: [{ message: "boom" }] });
   });
 

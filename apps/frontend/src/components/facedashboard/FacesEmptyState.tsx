@@ -2,7 +2,11 @@ import { IconFaceId } from "@tabler/icons-react";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { useFaceListsSettling } from "../../api_client/faces/hooks";
 import { EmptyState } from "../common/EmptyState";
+import { ErrorState } from "../common/ErrorState";
+import { PageLoader } from "../common/PageLoader";
+import type { ListFailure } from "../common/useListFailure";
 import { LibraryEmptyState } from "../preparation/LibraryEmptyState";
 import type { FacesTabLists } from "./facesCounters";
 import { FacesTab } from "./facesTab";
@@ -12,6 +16,7 @@ type Props = Readonly<{
   lists: FacesTabLists;
   /** Whether any people list is still loading. */
   fetching: boolean;
+  failure?: ListFailure | null;
 }>;
 
 const routeApi = getRouteApi("/_protected/faces");
@@ -21,10 +26,13 @@ const routeApi = getRouteApi("/_protected/faces");
  * any face. Otherwise only this tab is empty (e.g. every face is labeled), so it offers the tab that
  * has faces instead.
  */
-export function FacesEmptyState({ activeTab, lists, fetching }: Props) {
+export function FacesEmptyState({ activeTab, lists, fetching, failure = null }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const search = routeApi.useSearch();
+  const settling = useFaceListsSettling();
+  if (failure && activeTab === "inferred") return <ErrorState failure={failure} />;
+  if (settling && activeTab === "labeled") return <PageLoader />;
   const noFacesAtAll = !fetching && FacesTab.options.every(tab => lists[tab].length === 0);
   if (noFacesAtAll) {
     return (

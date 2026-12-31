@@ -19,7 +19,10 @@ import { FaceReview } from "./FaceReview";
 import { rejectLabel } from "./reviewAnswers";
 import { answersFor, FACE_TABS, isNameless, type FaceAnswers, type FaceGroup, type FaceTab } from "./faceTabs";
 import { useFaceEdits } from "./useFaceEdits";
-import { useFaceGroups, useFacePages, useFacesReviewCount, useFaceTabCounts } from "./useFaceList";
+import { useFaceGroups, useFacePages, useFacesReviewCount, useFaceTabCounts, useSharedNameCards, useSharedNameFaces } from "./useFaceList";
+import { SharedNameHeader, SharedOutcomeBar } from "./SharedNameCard";
+import { pickedCard, sharedAnswers, shownName, type SharedCard } from "./sharedNames";
+import { useSharedNameAnswers } from "./useSharedNameAnswers";
 
 const CONFIRM_COLOR = "#16a34a";
 const GRID_PADDING = 8;
@@ -34,6 +37,7 @@ const TAB_LABEL_KEYS: Record<FaceTab, string> = {
 };
 
 const NO_FACES: readonly PersonFace[] = [];
+const NO_CARDS: readonly SharedCard[] = [];
 
 type ReviewScope = { group: FaceGroup | null };
 
@@ -71,17 +75,27 @@ export function FaceTaggingScreen({
   const [assigning, setAssigning] = useState(false);
   const [review, setReview] = useState<ReviewScope | null>(null);
   const [training, setTraining] = useState(false);
+  const [sharedPick, setSharedPick] = useState<number | null>(null);
 
   const reviewCount = useFacesReviewCount(isOnline);
   const tabCounts = useFaceTabCounts(isOnline);
   const { width } = useWindowDimensions();
   const tileWidth = Math.floor((width - GRID_PADDING * 2) / 3);
   const { groups, isLoading: groupsLoading } = useFaceGroups(tab, isOnline);
+  const loadedCards = useSharedNameCards(isOnline && tab === "inferred");
+  const cards = tab === "inferred" ? loadedCards : NO_CARDS;
+  const shared = useSharedNameAnswers(edits.refresh);
+  const personPicked = personByTab[tab] !== undefined && (groupsLoading || groups.some((g) => g.id === personByTab[tab]));
+  const card = pickedCard(cards, sharedPick, personPicked);
+  const cardName = card ? shownName(card, shared.memory) : "";
   const group: FaceGroup | null =
-    tab === "unknown" ? null : (groups.find((g) => g.id === personByTab[tab]) ?? groups[0] ?? null);
-  const pages = useFacePages(tab, group?.id ?? null, isOnline);
+    tab === "unknown" || card ? null : (groups.find((g) => g.id === personByTab[tab]) ?? groups[0] ?? null);
+  const personPages = useFacePages(tab, group?.id ?? null, isOnline && card === null);
+  const sharedPages = useSharedNameFaces(card?.id ?? null, isOnline);
+  const pages = card ? sharedPages : personPages;
   const faces = pages.faces;
-  const answers = answersFor(tab, group);
+  const answers = card ? sharedAnswers(cardName) : answersFor(tab, group);
+  const busy = edits.busy || shared.busy;
   const reviewedGroup = review?.group ?? null;
   const reviewHere = review !== null && reviewedGroup?.id === group?.id;
   const reviewGone =
@@ -120,15 +134,27 @@ export function FaceTaggingScreen({
   };
 
   const pickPerson = (id: number) => {
+    setSharedPick(null);
     setPersonByTab((prev) => ({ ...prev, [tab]: id }));
     clearSelection();
   };
 
-  const labelSelected = (personName: string) => {
+  const pickShared = (id: number) => {
+    setSharedPick(id);
+    clearSelection();
+  };
+
+  const takeSelected = () => {
     const ids = [...selected];
     clearSelection();
-    void edits.label(ids, personName);
+    return ids;
   };
+
+  const labelSelected = (personName: string) => {
+    void edits.label(takeSelected(), personName);
+  };
+
+  const loadedIds = faces.map((f) => f.id);
 
   const confirmDelete = () => {
     const ids = [...selected];
@@ -151,7 +177,7 @@ export function FaceTaggingScreen({
     void edits.restore(ids);
   };
 
-  const showGroups = tab !== "unknown" && groups.length > 0;
+  const showGroups = tab !== "unknown" && (groups.length > 0 || cards.length > 0);
   const loading = groupsLoading || pages.isLoading;
 
   return (
@@ -224,6 +250,25 @@ export function FaceTaggingScreen({
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingBottom: 8 }}
               >
+                {cards.map((c) => (
+                  <Pressable
+                    key={`shared-${c.id}`}
+                    testID={`faces-shared-${c.id}`}
+                    onPress={() => pickShared(c.id)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: c.id === card?.id }}
+                    style={{
+                      borderRadius: 16,
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      backgroundColor: c.id === card?.id ? theme.brand : theme.card,
+                    }}
+                  >
+                    <Text style={{ color: c.id === card?.id ? "#fff" : theme.text, fontWeight: "600", fontSize: 13 }}>
+                      {`${t("faces.shared.question", { name: shownName(c, shared.memory) })} · ${c.face_count}`}
+                    </Text>
+                  </Pressable>
+                ))}
                 {groups.map((g) => (
                   <Pressable
                     key={g.id}
@@ -247,7 +292,22 @@ export function FaceTaggingScreen({
             </View>
           ) : null}
 
-          {faces.length > 0 ? (
+          {card ? (
+            <SharedNameHeader
+              card={card}
+              name={cardName}
+              count={card.face_count}
+              ready={faces.length > 0}
+              busy={busy}
+              allSelected={faces.length > 0 && faces.every((f) => selected.has(f.id))}
+              onRename={() => shared.rename(card, loadedIds)}
+              onYes={() => shared.accept(card, loadedIds)}
+              onNo={() => shared.reject(card, loadedIds)}
+              onSelectAll={() =>
+                setSelected(faces.every((f) => selected.has(f.id)) ? new Set() : new Set(loadedIds))
+              }
+            />
+          ) : faces.length > 0 ? (
             <GroupHeader
               group={group}
               count={group?.face_count ?? tabCounts.unknown ?? faces.length}
@@ -293,11 +353,13 @@ export function FaceTaggingScreen({
                   answers={answers}
                   base={base}
                   headers={headers}
-                  busy={edits.busy}
+                  busy={busy}
                   selected={selected.has(item.id)}
                   onToggle={() => toggleSelect(item.id)}
-                  onAccept={() => answers.confirmAs !== null && void edits.label([item.id], answers.confirmAs)}
-                  onReject={() => void edits.label([item.id], UNKNOWN_PERSON_NAME)}
+                  onAccept={() =>
+                    card ? shared.accept(card, [item.id]) : answers.confirmAs !== null && void edits.label([item.id], answers.confirmAs)
+                  }
+                  onReject={() => (card ? shared.reject(card, [item.id]) : void edits.label([item.id], UNKNOWN_PERSON_NAME))}
                 />
               )}
             />
@@ -305,15 +367,21 @@ export function FaceTaggingScreen({
         </>
       )}
 
+      {shared.outcome && selected.size === 0 && isOnline ? (
+        <SharedOutcomeBar outcome={shared.outcome} busy={busy} onUndo={shared.undo} />
+      ) : null}
+
       {selected.size > 0 ? (
         <SelectionBar
           count={selected.size}
           answers={answers}
-          rejectText={rejectLabel(t, answers, group)}
-          busy={edits.busy}
-          onConfirm={() => answers.confirmAs !== null && labelSelected(answers.confirmAs)}
-          onReject={() => labelSelected(UNKNOWN_PERSON_NAME)}
-          onName={() => setAssigning(true)}
+          rejectText={card ? t("faces.notPerson", { name: cardName }) : rejectLabel(t, answers, group)}
+          busy={busy}
+          onConfirm={() =>
+            card ? shared.accept(card, takeSelected()) : answers.confirmAs !== null && labelSelected(answers.confirmAs)
+          }
+          onReject={() => (card ? shared.reject(card, takeSelected()) : labelSelected(UNKNOWN_PERSON_NAME))}
+          onName={() => (card ? shared.rename(card, takeSelected()) : setAssigning(true))}
           onDelete={confirmDelete}
           onRestore={restoreSelected}
           onClear={clearSelection}
@@ -332,6 +400,16 @@ export function FaceTaggingScreen({
           base={base}
           headers={headers}
           onClose={() => setReview(null)}
+        />
+      ) : null}
+
+      {shared.naming ? (
+        <AssignNameSheet
+          visible
+          title={t("faces.whoIsThis")}
+          initialText={shared.naming.card.name}
+          onAssign={shared.named}
+          onCancel={shared.cancelNaming}
         />
       ) : null}
 

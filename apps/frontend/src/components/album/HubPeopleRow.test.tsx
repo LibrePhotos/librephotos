@@ -10,6 +10,11 @@ import type { Person } from "../../api_client/albums/hooks";
 import "../../i18n";
 import { HubPeopleRow } from "./HubPeopleRow";
 
+const stubs = vi.hoisted(() => ({ facesToReview: 0 }));
+
+vi.mock("../../api_client/faces/hooks", () => ({
+  useFacesReviewCountQuery: () => ({ data: stubs.facesToReview }),
+}));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children?: React.ReactNode }) => <span>{children}</span>,
 }));
@@ -62,14 +67,14 @@ const people: Person[] = Array.from({ length: 20 }, (_, i) => ({
   hidden: false,
 }));
 
-function render() {
+function render(shown = people) {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
   act(() =>
     root?.render(
       <MantineProvider>
-        <HubPeopleRow people={people} isLoading={false} />
+        <HubPeopleRow people={shown} isLoading={false} />
       </MantineProvider>
     )
   );
@@ -87,6 +92,16 @@ describe("HubPeopleRow", () => {
     const cards = render();
     expect(cards).toHaveLength(15);
     expect(cards.every(card => card.dataset.size === "104")).toBe(true);
+  });
+
+  it.each([
+    [0, "No people found"],
+    [12, "12 faces to name or check"],
+  ])("leads someone without people to their %i waiting faces", (facesToReview, text) => {
+    setPhone(false);
+    stubs.facesToReview = facesToReview;
+    render([]);
+    expect(container.querySelector(".emptyState, [class*=emptyState]")?.textContent).toBe(text);
   });
 
   it("keeps to the one row that fits on a wide screen", () => {

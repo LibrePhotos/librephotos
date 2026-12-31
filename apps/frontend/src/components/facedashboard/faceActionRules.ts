@@ -2,6 +2,7 @@ import type { CompletePersonFace } from "../../api_client/faces/types";
 import type { FacesTab } from "./facesTab";
 import type { FaceCell, GridRows } from "./hooks/useVirtualizedGrid";
 import { isPersonCell } from "./hooks/useVirtualizedGrid";
+import { asksWhoItIs, isSharedName } from "./sharedNameGroups";
 
 /** What one face's buttons and ⋮ menu do; the dashboard owns the mutations and the dialogs. */
 export type FaceActionHandlers = Readonly<{
@@ -38,7 +39,7 @@ export function isNamedPerson(group: CompletePersonFace): boolean {
  * The group header's "Confirm all" follows the same rule.
  */
 export function canConfirmFace(tab: FacesTab, group: CompletePersonFace): boolean {
-  return tab === "inferred" && isNamedPerson(group);
+  return tab === "inferred" && (isNamedPerson(group) || isSharedName(group));
 }
 
 /**
@@ -55,7 +56,7 @@ export function hasPersonMenu(tab: FacesTab, group: CompletePersonFace): boolean
 }
 
 export function wrongMatchFor(group: CompletePersonFace): WrongMatch {
-  if (isNamedPerson(group)) return "person";
+  if (isNamedPerson(group) || isSharedName(group)) return "person";
   if (group.kind === "CLUSTER") return "cluster";
   return null;
 }
@@ -76,16 +77,20 @@ export function groupsByRow(rows: GridRows): Array<CompletePersonFace | undefine
 export type FaceAnswers = Readonly<{
   personName: string;
   confirmAs: string | null;
+  asksFirst: boolean;
   reject: WrongMatch;
   naming: boolean;
   restore: boolean;
 }>;
 
 export function answersFor(tab: FacesTab, group: CompletePersonFace): FaceAnswers {
-  if (tab === "deleted") return { personName: group.name, confirmAs: null, reject: null, naming: false, restore: true };
+  const personName = group.name;
+  if (tab === "deleted")
+    return { personName, confirmAs: null, asksFirst: false, reject: null, naming: false, restore: true };
   return {
-    personName: group.name,
+    personName,
     confirmAs: canConfirmFace(tab, group) ? group.name : null,
+    asksFirst: asksWhoItIs(group),
     reject: wrongMatchFor(group),
     naming: true,
     restore: false,

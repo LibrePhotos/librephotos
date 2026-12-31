@@ -4,7 +4,16 @@ import { z } from "zod";
  * One folder of a directory tree: `GET /dirtree/?path=` (admin, below the data root) and
  * `GET /nextcloud/listdir/?fpath=` (the user's Nextcloud). Both answer a list of these.
  */
-export const FolderKind = z.enum(["folder", "home", "drive", "pictures", "desktop", "documents", "downloads"]);
+export const FolderKind = z.enum([
+  "folder",
+  "home",
+  "drive",
+  "system_drive",
+  "pictures",
+  "desktop",
+  "documents",
+  "downloads",
+]);
 export type FolderKind = z.infer<typeof FolderKind>;
 
 export type DirTree = {

@@ -76,7 +76,10 @@ const click = { shiftKey: false };
 function useDashboard(scope: string) {
   const selection = useFaceSelection(noRange, scope);
   const faceActions = useFaceActions();
-  const actions = useSelectedFaceActions(selection.selectedFaces, selection.dropFaces, faceActions);
+  const actions = useSelectedFaceActions(selection.selectedFaces, selection.dropFaces, faceActions, [], {
+    accept: () => {},
+    reject: () => {},
+  });
   return { selection, faceActions, actions };
 }
 

@@ -79,6 +79,19 @@ We could train a classifier to merge faces, based on previous merge decisions, w
 
 Classification matches unknown faces against already known persons. Unlike clustering (which groups all faces from scratch), classification respects your previous labelling input and only tries to match faces to people you've already identified. This makes it much more accurate for large datasets where most persons are already known. You can filter between cluster and classification results on the Faces page (**Everyone** or **People you named** in its **Filter**), and see the label probability for each inferred face. Classification probabilities are saved alongside clustering probabilities, so you can compare both approaches.
 
+## Names from other users {#shared-names}
+
+<Since version="1.10.0" /> When another user [shares their names](./sharing.md#sharing-names) with you, LibrePhotos compares your unnamed faces with the people they named. It happens on your server, and you see a name only where it matched one of your own photos.
+
+- A face that is clearly the same person gets the name suggested, even if it is the only photo you have of them.
+- A less clear face gets it when the [group](#face-clustering) it is in looks like that person and the face itself is not too different.
+- People you named yourself are left out. Somebody you named with a **Yes** is not: the other faces under that name stay until you answer them. Your own suggestions go first.
+- Faces are compared only when the same face recognition model made both embeddings. After a change of the model, older faces get no shared names until you delete them and scan again (see the warning under [Face Recognition](#face-recognition)).
+
+The limits are strict, because a stranger with a wrong name is worse than a missing suggestion. In a test with public photos, about 99 % of the faces got the right name and about 1 in 2,000 strangers got a wrong one. Relatives who look alike and small children can be mixed up more often, so nothing gets a name without your **Yes**.
+
+A new name arrives about a minute after it was given, and new photos are compared as soon as their faces are found. Neither needs **Find more photos of these people**.
+
 ## Earlier versions {#earlier-versions}
 
 How older releases differed, newest first.

@@ -35,6 +35,11 @@ class PersonQuerySet(OwnedQuerySet["Person"]):
             groups__in=PersonGroup.objects.owned_by(user).filter(pk=group_id)
         )
 
+    def with_shown_faces(self, at_least: int) -> Self:
+        shown = counted_face_q("faces__") & Q(faces__photo__owner=F("cluster_owner"))
+        counted = self.annotate(shown_faces=Count("faces", filter=shown))
+        return counted.filter(shown_faces__gte=at_least).order_by("-shown_faces", "pk")
+
     def lock_for_update(self) -> set[int]:
         return set(
             self.order_by("pk")

@@ -101,6 +101,8 @@ export const CONTRACT_MAP: Readonly<Record<string, ContractEntry>> = {
   RejectedPerson: { schema: S.RejectedPerson, components: ["RejectedPerson"] },
   Tag: { schema: S.Tag, components: ["Tag"] },
   TagAlbum: { schema: S.TagAlbum, components: ["GroupedTagPhotos"] },
+  TagAncestor: { schema: S.TagAncestor, components: ["TagAncestor"] },
+  TagRemoval: { schema: S.TagRemoval, components: ["TagRemoveResponse"] },
   SmartTag: { schema: S.SmartTag, components: ["SmartTag"] },
   SmartTagSuggestions: { schema: S.SmartTagSuggestions, components: ["SmartTagSuggestions"] },
   // jobs
@@ -359,6 +361,13 @@ export const CONTRACT_MAP: Readonly<Record<string, ContractEntry>> = {
   SharedPerson: { schema: S.SharedPerson, components: ["SharedPerson"] },
   LibraryShare: { schema: S.LibraryShare, components: ["LibraryShare"] },
   LibraryGrant: { schema: S.LibraryGrant, components: ["LibraryGrant"] },
+  NameShareGroup: { schema: S.NameShareGroup, components: ["SharedNameGroup"] },
+  NameShare: { schema: S.NameShare, components: ["NameShare"] },
+  NamedPerson: { schema: S.NamedPerson, components: ["NamedPerson"] },
+  NameSuggestion: { schema: S.NameSuggestion, components: ["NameSuggestion"] },
+  NameSuggestionsResponse: { schema: S.NameSuggestionsResponse, components: ["NameSuggestionListResponse"] },
+  AcceptedNameSuggestion: { schema: S.AcceptedNameSuggestion, components: ["AcceptNameResponse"] },
+  NameSuggestionFaces: { schema: S.NameSuggestionFaces, components: ["NameAnswerResponse"] },
   // the public gallery (#434)
   Gallery: { schema: S.Gallery, components: ["Gallery"] },
   GalleryDay: { schema: S.GalleryDay, components: ["GalleryDay"] },
@@ -483,6 +492,8 @@ export const UNMAPPED: Readonly<Record<string, string>> = {
     "a {results} envelope around rows compared on their own (SharedGroup); the client reads every page into it",
   LibrarySharesResponse:
     "a {results} envelope around rows compared on their own (LibraryShare); the client reads every page into it",
+  NameSharesResponse:
+    "a {results} envelope around rows compared on their own (NameShare); the client reads every page into it",
   SharedPeopleResponse:
     "a {results} envelope around rows compared on their own (SharedPerson); the client reads every page into it",
   ListUser:

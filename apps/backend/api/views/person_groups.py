@@ -4,16 +4,25 @@ Which people a group holds is set from the person's side,
 ``PUT /api/persons/<id>/groups/`` (``PersonViewSet.groups``).
 """
 
+from typing import Any
+
+from django.db import IntegrityError
 from django.db.models import QuerySet
 from django.db.models.functions import Lower
-from rest_framework import mixins, viewsets
+from drf_spectacular.utils import extend_schema
+from rest_framework import mixins, status, viewsets
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
-from rest_framework.serializers import BaseSerializer
+from rest_framework.request import Request
+from rest_framework.response import Response
 
 from api.drf.pagination import DefaultPagination
 from api.drf.request_user import request_user
+from api.faces.groups import create_person_group, delete_person_group
+from api.faces.labels import PersonGoneError
 from api.models import PersonGroup, User
 from api.serializers.person_group import (
+    CreatePersonGroupRequest,
     PersonGroupSerializer,
     with_person_group_relations,
 )
@@ -44,7 +53,24 @@ class PersonGroupViewSet(
             Lower("name"), "pk"
         )
 
-    def perform_create(self, serializer: BaseSerializer[PersonGroup]) -> None:
-        group = serializer.save(owner=request_user(self.request))
-        # The answer carries the group's person count, which a new row lacks.
-        serializer.instance = self.get_queryset().get(pk=group.pk)
+    @extend_schema(
+        request=CreatePersonGroupRequest, responses={201: PersonGroupSerializer}
+    )
+    def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        serializer = CreatePersonGroupRequest(
+            data=request.data, context=self.get_serializer_context()
+        )
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        people = data.get("person_ids", [])
+        try:
+            group = create_person_group(request_user(request), data["name"], people)
+        except PersonGoneError:
+            raise ValidationError({"person_ids": "No such person"})
+        except IntegrityError:
+            raise ValidationError({"name": "This group exists already"}, code="unique")
+        answer = self.get_serializer(self.get_queryset().get(pk=group.pk))
+        return Response(answer.data, status=status.HTTP_201_CREATED)
+
+    def perform_destroy(self, instance: PersonGroup) -> None:
+        delete_person_group(instance)

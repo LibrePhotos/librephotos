@@ -823,8 +823,8 @@ export async function fetchPhotoTags(client: ApiClient, photoId: string): Promis
 }
 
 /** Create a tag. When the user already has one by that name, the server answers that tag. */
-export async function createTag(client: ApiClient, name: string): Promise<S.Tag> {
-  const res = await client.post<unknown>("/tags/", { name });
+export async function createTag(client: ApiClient, name: string, parent?: number | null): Promise<S.Tag> {
+  const res = await client.post<unknown>("/tags/", parent == null ? { name } : { name, parent });
   return parseResponse(S.Tag, res, "create tag");
 }
 
@@ -832,6 +832,11 @@ export async function createTag(client: ApiClient, name: string): Promise<S.Tag>
 export async function renameTag(client: ApiClient, tagId: number | string, name: string): Promise<S.Tag> {
   const res = await client.patch<unknown>(`/tags/${tagId}/`, { name });
   return parseResponse(S.Tag, res, "rename tag");
+}
+
+export async function moveTag(client: ApiClient, tagId: number | string, parent: number | null): Promise<S.Tag> {
+  const res = await client.patch<unknown>(`/tags/${tagId}/`, { parent });
+  return parseResponse(S.Tag, res, "move tag");
 }
 
 /** Delete a tag; its photos stay. Answers 204. */
@@ -866,9 +871,16 @@ export async function addPhotosToTag(
 }
 
 /** Take a tag off photos (by photo id or image hash). Answers the tag. */
-export async function removePhotosFromTag(client: ApiClient, tagId: number | string, photos: string[]): Promise<S.Tag> {
-  const res = await client.post<unknown>(`/tags/${tagId}/remove/`, { photos });
-  return parseResponse(S.Tag, res, "remove photos from tag");
+export async function removePhotosFromTag(
+  client: ApiClient,
+  tagId: number | string,
+  photos: string[],
+  options: { selectAll?: SelectAllPhotos; includeDescendants?: boolean } = {}
+): Promise<S.TagRemoval> {
+  const body = tagPhotosBody(photos, options.selectAll);
+  const sent = options.includeDescendants ? { ...body, include_descendants: true } : body;
+  const res = await client.post<unknown>(`/tags/${tagId}/remove/`, sent);
+  return parseResponse(S.TagRemoval, res, "remove photos from tag");
 }
 
 export async function fetchSmartTag(client: ApiClient, tagId: number | string): Promise<S.SmartTag> {
@@ -1018,8 +1030,12 @@ export async function fetchPersonGroups(client: ApiClient): Promise<S.PersonGrou
 }
 
 /** Create a group (ApiError 400 `unique` when the user has one of that name in any case). */
-export async function createPersonGroup(client: ApiClient, name: string): Promise<S.PersonGroup> {
-  const res = await client.post<unknown>("/person-groups/", { name });
+export async function createPersonGroup(
+  client: ApiClient,
+  name: string,
+  personIds?: readonly number[]
+): Promise<S.PersonGroup> {
+  const res = await client.post<unknown>("/person-groups/", { name, person_ids: personIds });
   return parseResponse(S.PersonGroup, res, "create person group");
 }
 
@@ -2228,6 +2244,33 @@ export async function deleteLibraryShare(client: ApiClient, shareId: number): Pr
   await client.delete(`/library-shares/${shareId}/`);
 }
 
+export async function fetchNameShares(client: ApiClient): Promise<S.NameShare[]> {
+  const results = await fetchAllPages(client, "/name-shares/");
+  return parseResponse(S.NameSharesResponse, { results }, "name shares").results;
+}
+
+export async function createNameShare(
+  client: ApiClient,
+  recipientId: number,
+  choice: S.NameShareChoice
+): Promise<S.NameShare> {
+  const res = await client.post<unknown>("/name-shares/", { recipient_id: recipientId, ...choice });
+  return parseResponse(S.NameShare, res, "name share");
+}
+
+export async function updateNameShare(
+  client: ApiClient,
+  shareId: number,
+  choice: Partial<S.NameShareChoice>
+): Promise<S.NameShare> {
+  const res = await client.patch<unknown>(`/name-shares/${shareId}/`, choice);
+  return parseResponse(S.NameShare, res, "name share");
+}
+
+export async function deleteNameShare(client: ApiClient, shareId: number): Promise<void> {
+  await client.delete(`/name-shares/${shareId}/`);
+}
+
 export async function leaveSharedAlbum(client: ApiClient, albumId: number | string): Promise<void> {
   await client.post("/useralbum/leave/", { album_id: String(albumId) });
 }
@@ -2284,17 +2327,21 @@ export type FaceListParams = {
   minConfidence?: number;
   /** The person's deleted faces instead (#127); the method and threshold do not apply. */
   deleted?: boolean;
+  suggestedName?: number;
+  sharedNames?: boolean;
 };
 
 export async function fetchFaces(client: ApiClient, params: FaceListParams = {}): Promise<S.PersonFaceListResponse> {
   const query = buildQuery({
-    person: params.person ?? 0,
+    person: params.suggestedName === undefined ? (params.person ?? 0) : undefined,
+    suggested_name: params.suggestedName,
     page: params.page ?? 1,
     inferred: params.inferred ?? false,
     order_by: params.orderBy ?? "confidence",
     analysis_method: params.analysisMethod,
     min_confidence: params.minConfidence,
     deleted: params.deleted || undefined,
+    shared_names: params.sharedNames || undefined,
   });
   const res = await client.get<unknown>(`/faces/${query}`);
   return parseResponse(S.PersonFaceListResponse, res, "faces");
@@ -2316,6 +2363,7 @@ export async function fetchIncompleteFaces(
     deleted?: boolean;
     /** Only the people in this group of the user's (#1126); "Unknown - Other" still comes last. */
     group?: number;
+    sharedNames?: boolean;
   } = {}
 ): Promise<S.IncompleteFacesResponse> {
   const query = buildQuery({
@@ -2325,6 +2373,7 @@ export async function fetchIncompleteFaces(
     min_confidence: params.minConfidence,
     deleted: params.deleted || undefined,
     group: params.group,
+    shared_names: params.sharedNames || undefined,
   });
   const res = await client.get<unknown>(`/faces/incomplete/${query}`);
   return parseResponse(S.IncompleteFacesResponse, res, "incomplete faces");
@@ -2336,15 +2385,66 @@ export async function fetchIncompleteFaces(
  */
 export async function fetchFacesReviewCount(
   client: ApiClient,
-  params: { analysisMethod: S.FaceAnalysisMethod; minConfidence: number; group?: number }
+  params: { analysisMethod: S.FaceAnalysisMethod; minConfidence: number; group?: number; sharedNames?: boolean }
 ): Promise<S.FacesReviewCountResponse> {
   const query = buildQuery({
     analysis_method: params.analysisMethod,
     min_confidence: params.minConfidence,
     group: params.group,
+    shared_names: params.sharedNames || undefined,
   });
   const res = await client.get<unknown>(`/faces/review-count/${query}`);
   return parseResponse(S.FacesReviewCountResponse, res, "faces review count");
+}
+
+export type NameSuggestionView = Readonly<{ analysisMethod?: S.FaceAnalysisMethod; minConfidence?: number }>;
+
+export async function fetchNameSuggestions(
+  client: ApiClient,
+  params: NameSuggestionView = {}
+): Promise<S.NameSuggestion[]> {
+  const query = buildQuery({ analysis_method: params.analysisMethod, min_confidence: params.minConfidence });
+  const res = await client.get<unknown>(`/faces/name-suggestions/${query}`);
+  return parseResponse(S.NameSuggestionsResponse, res, "name suggestions").results;
+}
+
+export type RejectNameSuggestion = NameSuggestionView & Readonly<{ faceIds?: readonly number[] }>;
+export type AcceptNameSuggestion = RejectNameSuggestion & Readonly<{ name: string } | { personId: number }>;
+
+export async function acceptNameSuggestion(
+  client: ApiClient,
+  suggestionId: number,
+  { faceIds, analysisMethod, minConfidence, ...answer }: AcceptNameSuggestion
+): Promise<S.AcceptedNameSuggestion> {
+  const res = await client.post<unknown>(`/faces/name-suggestions/${suggestionId}/accept/`, {
+    face_ids: faceIds,
+    ...("personId" in answer ? { person_id: answer.personId } : { name: answer.name }),
+    analysis_method: analysisMethod,
+    min_confidence: minConfidence,
+  });
+  return parseResponse(S.AcceptedNameSuggestion, res, "accept name suggestion");
+}
+
+export async function rejectNameSuggestion(
+  client: ApiClient,
+  suggestionId: number,
+  { faceIds, analysisMethod, minConfidence }: RejectNameSuggestion = {}
+): Promise<S.NameSuggestionFaces> {
+  const res = await client.post<unknown>(`/faces/name-suggestions/${suggestionId}/reject/`, {
+    face_ids: faceIds,
+    analysis_method: analysisMethod,
+    min_confidence: minConfidence,
+  });
+  return parseResponse(S.NameSuggestionFaces, res, "reject name suggestion");
+}
+
+export async function restoreNameSuggestion(
+  client: ApiClient,
+  suggestionId: number,
+  faceIds: readonly number[]
+): Promise<S.NameSuggestionFaces> {
+  const res = await client.post<unknown>(`/faces/name-suggestions/${suggestionId}/restore/`, { face_ids: faceIds });
+  return parseResponse(S.NameSuggestionFaces, res, "restore name suggestion");
 }
 
 /**

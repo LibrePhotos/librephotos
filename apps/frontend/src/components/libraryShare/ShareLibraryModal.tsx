@@ -76,6 +76,7 @@ export function ShareLibraryModal({ opened, onClose, given }: Props) {
                 label: option.disabled ? `${option.label} (${t("librarySharing.alreadyHasAccess")})` : option.label,
               }))}
               searchable
+              comboboxProps={{ floatingStrategy: "fixed" }}
               nothingFoundMessage={t("librarySharing.noOtherUsers")}
               value={form.values.recipientId || null}
               error={form.errors.recipientId}

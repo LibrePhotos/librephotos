@@ -3,7 +3,7 @@ import React, { useMemo } from "react";
 import type { CompletePersonFace } from "../../api_client/faces/types";
 import { ContentCard } from "../common/surfaces/ContentCard";
 import classes from "./FaceGridRow.module.css";
-import { cardWidths, isFoldable } from "./faceGridRows";
+import { cardFaces, cardWidths, isFoldable } from "./faceGridRows";
 import type { FaceGridLayout, FaceRowKind } from "./faceGridRows";
 import type { GridCell } from "./hooks/useVirtualizedGrid";
 import { isLoadedFace, isPersonCell } from "./hooks/useVirtualizedGrid";
@@ -88,7 +88,7 @@ function TilesRow({
     () =>
       cardWidths(
         layout,
-        tiles.map(tile => tile.faces.length)
+        tiles.map(tile => cardFaces(tile.group, tile.faces.length))
       ),
     [layout, tiles]
   );

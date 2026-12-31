@@ -13,6 +13,15 @@ import classes from "./FacesReviewLink.module.css";
 /** Above this the number reads "999+": a backlog that size needs no exact count. */
 const MAX_SHOWN = 999;
 
+export function useFacesToReview(group?: number): number {
+  const { data: count = 0 } = useFacesReviewCountQuery({
+    method: FACES_SEARCH_DEFAULTS.method,
+    minConfidence: FACES_SEARCH_DEFAULTS.minConfidence,
+    group,
+  });
+  return count;
+}
+
 /**
  * The People page's way to the face dashboard, in the line under its title: "25 faces to review ›"
  * in the accent colour while suggestions wait, a quiet "Review faces ›" when none do (or while the
@@ -22,11 +31,7 @@ const MAX_SHOWN = 999;
 export function FacesReviewLink({ group }: Readonly<{ group?: number }>) {
   const { t } = useTranslation();
   const locale = useFormatLocale();
-  const { data: count = 0 } = useFacesReviewCountQuery({
-    method: FACES_SEARCH_DEFAULTS.method,
-    minConfidence: FACES_SEARCH_DEFAULTS.minConfidence,
-    group,
-  });
+  const count = useFacesToReview(group);
   const waiting = count > 0;
   const shown = count > MAX_SHOWN ? `${formatCount(MAX_SHOWN, locale)}+` : count;
   return (

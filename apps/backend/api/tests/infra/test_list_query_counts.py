@@ -46,9 +46,12 @@ from api.tests.utils import (
     create_test_file,
     create_test_job,
     create_test_library_share,
+    create_test_name_share,
+    create_test_name_suggestion,
     create_test_person,
     create_test_person_group,
     create_test_photo,
+    create_test_shared_person,
     create_test_stack,
     create_test_tag,
     create_test_user,
@@ -233,6 +236,22 @@ def _library_share(requester: User, index: int) -> None:
     create_test_library_share(owner=requester, recipient=create_test_user())
 
 
+def _name_share(requester: User, index: int) -> None:
+    create_test_name_share(
+        requester, create_test_user(), [create_test_person_group(requester)]
+    )
+    create_test_name_share(create_test_user(), requester)
+
+
+def _name_suggestion(requester: User, index: int) -> None:
+    owner = create_test_user()
+    create_test_name_share(owner, requester)
+    create_test_name_suggestion(
+        create_test_face(photo=_visible_photo(requester)),
+        create_test_shared_person(owner),
+    )
+
+
 def _shared_person_photo(requester: User, index: int) -> None:
     """One more shared photo of the one person ``SHARED_PERSON_ID``."""
     person = Person.objects.filter(pk=SHARED_PERSON_ID).first()
@@ -330,6 +349,9 @@ LIST_ROUTE_FIXTURES: dict[str, tuple[ListFixture, ...]] = {
     "api/library-shares/": (
         ListFixture(_library_share, rows=lambda payload: result_rows(payload) // 2),
     ),
+    "api/name-shares/": (
+        ListFixture(_name_share, rows=lambda payload: result_rows(payload) // 2),
+    ),
     "api/photos/shared/tome/places/photos/": (
         ListFixture(_shared_lisbon_photo, params={"title": "Lisbon"}),
     ),
@@ -408,6 +430,7 @@ LIST_ROUTE_FIXTURES: dict[str, tuple[ListFixture, ...]] = {
     "api/stacks/": (ListFixture(_stack),),
     "api/duplicates/": (ListFixture(_duplicate),),
     "api/photo/share/list/": (ListFixture(_photo_share),),
+    "api/faces/name-suggestions/": (ListFixture(_name_suggestion),),
     # One distinct camera per row: the suggestions are one aggregate query.
     "api/search/metadata-values/": (
         ListFixture(
@@ -425,6 +448,7 @@ HAND_WRITTEN_LIST_ROUTES = frozenset(
         "api/duplicates/",
         "api/photo/share/list/",
         "api/search/metadata-values/",
+        "api/faces/name-suggestions/",
     }
 )
 

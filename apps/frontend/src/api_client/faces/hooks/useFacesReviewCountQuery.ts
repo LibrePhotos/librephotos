@@ -16,7 +16,13 @@ type Params = Readonly<{
 export const useFacesReviewCountQuery = ({ method, minConfidence, group, enabled = true }: Params) =>
   useQuery({
     queryKey: faceKeys.reviewCount({ method, minConfidence, group }),
-    queryFn: () => endpoints.fetchFacesReviewCount(apiClient, { analysisMethod: method, minConfidence, group }),
+    queryFn: () =>
+      endpoints.fetchFacesReviewCount(apiClient, {
+        analysisMethod: method,
+        minConfidence,
+        group,
+        sharedNames: group === undefined,
+      }),
     select: data => data.suggested,
     // A backlog, not live news: once in a while is enough, and labelling refreshes it at once.
     staleTime: 5 * 60 * 1000,

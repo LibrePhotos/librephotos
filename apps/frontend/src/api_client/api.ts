@@ -123,7 +123,7 @@ const sharedClient = createApiClient({
   tokens: cookieTokens,
   useCredentials: true,
   onUnauthorized: handleUnauthorized,
-  onServerError: endpoint => notification.serverError(endpoint),
+  onServerError: (endpoint, _response, method) => notification.serverError(endpoint, method),
 });
 
 /**

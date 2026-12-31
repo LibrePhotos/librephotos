@@ -14,6 +14,7 @@ import { CONFIRM_ALL_ASK_ABOVE, GroupActions } from "./GroupActions";
 import type { GroupLoad } from "./hooks/useGroupLoads";
 import type { FaceCell } from "./hooks/useVirtualizedGrid";
 import { SelectionToolbar } from "./SelectionToolbar";
+import { sharedGroup } from "./sharedNames.test-utils";
 
 const face = (id: number, person: number): FaceCell => ({ id, face_url: `/f/${id}.jpg`, person, photo: `p${id}` });
 
@@ -180,6 +181,7 @@ describe("a group's header buttons (#3265)", () => {
         checkShown={false}
         onToggleSelect={noop}
         onConfirmAll={onConfirmAll}
+        onRejectAll={noop}
         onRestoreAll={noop}
       />
     );
@@ -231,6 +233,16 @@ describe("a group's header buttons (#3265)", () => {
     expect(container.querySelector('[role="status"]')?.getAttribute("aria-label")).toBe("Loading the faces of Anna");
     expect(container.querySelector('input[type="checkbox"]')?.getAttribute("aria-busy")).toBe("true");
   });
+
+  it("waits with Yes and No until the card of a shared name shows a face (#632)", async () => {
+    const answerButtons = () => ["Yes", "No"].map(text => defined(buttonNamed(text), text).disabled);
+    const shown = sharedGroup(50, "Gerda", 2);
+    await renderGroup({ ...shown, faces: shown.faces.map(cell => ({ ...cell, isTemp: true })) }, noop);
+    expect(answerButtons()).toEqual([true, true]);
+
+    await renderGroup(shown, noop);
+    expect(answerButtons()).toEqual([false, false]);
+  });
 });
 
 describe("the answer bar in the lightbox (#3265)", () => {
@@ -278,6 +290,13 @@ describe("the answer bar in the lightbox (#3265)", () => {
     await renderBar(true, vi.fn<(answered: typeof item, answer: FaceAnswer) => void>());
 
     expect(container.textContent).toContain("Is this Anna?·2 of 5");
+  });
+
+  it("says whose suggestion a shared name is", async () => {
+    const shared = defined(faceLightboxItems([sharedGroup(50, "Gerda", 2)])[0]);
+    await render(<FaceAnswerBar item={shared} tab="inferred" answerable onAnswer={noop} />);
+
+    expect(container.querySelector('[title="Named by Anna"]')?.textContent).toContain("Anna");
   });
 
   it("offers no answer for a face that left the list or is on its way", async () => {

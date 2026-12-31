@@ -3,6 +3,7 @@ import { Group, Loader, Text, type RenderTreeNodePayload } from "@mantine/core";
 import {
   IconChevronRight,
   IconDeviceDesktop,
+  IconDevicesPc,
   IconDeviceUsb,
   IconDownload,
   IconFileText,
@@ -17,6 +18,7 @@ import classes from "./FolderRow.module.css";
 const ICONS = {
   home: IconHome,
   drive: IconDeviceUsb,
+  system_drive: IconDevicesPc,
   pictures: IconPhoto,
   desktop: IconDeviceDesktop,
   documents: IconFileText,
@@ -29,7 +31,7 @@ type Props = RenderTreeNodePayload &
 export function FolderRow(props: Props) {
   const { node, tree, expanded, selected, hasChildren, elementProps, loading, problem, onChoose } = props;
   const kind = FolderKind.optional().parse(node.nodeProps?.kind);
-  const onlyOpens = kind === "home";
+  const onlyOpens = kind === "home" || kind === "system_drive";
   const FolderIcon = expanded ? IconFolderOpen : IconFolder;
   const Icon = kind && kind !== "folder" ? ICONS[kind] : FolderIcon;
   const toggle = () => tree.toggleExpanded(node.value);

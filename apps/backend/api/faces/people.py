@@ -41,6 +41,13 @@ def delete_people(people: PersonQuerySet) -> None:
         Person.objects.filter(pk__in=locked).delete()
 
 
+def is_cluster_label(user: User, name: str) -> bool:
+    labels = Person.objects.owned_by(user).filter(
+        name=name, kind__in=(Person.KIND_CLUSTER, Person.KIND_UNKNOWN)
+    )
+    return labels.exists()
+
+
 class PeopleChangedError(Exception):
     pass
 

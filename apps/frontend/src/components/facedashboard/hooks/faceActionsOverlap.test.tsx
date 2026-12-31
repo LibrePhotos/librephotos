@@ -44,7 +44,10 @@ const click = { shiftKey: false };
 function useDashboard() {
   const faceActions = useFaceActions();
   const selection = useFaceSelection(noRange, "unknown");
-  const actions = useSelectedFaceActions(selection.selectedFaces, selection.dropFaces, faceActions);
+  const actions = useSelectedFaceActions(selection.selectedFaces, selection.dropFaces, faceActions, [], {
+    accept: () => {},
+    reject: () => {},
+  });
   return { faceActions, selection, actions };
 }
 

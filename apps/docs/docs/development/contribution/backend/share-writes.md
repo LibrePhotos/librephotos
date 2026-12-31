@@ -45,13 +45,17 @@ A transaction that needs the row of an account and other rows locks the accounts
 | Changing or ending a library share | the owner |
 | Starting a library share | the owner and the recipient |
 | `set_recipients` | the owner, the people on the list before and on the new one |
+| <Since version="1.10.0" /> Starting, changing or ending a name share (`NameShareViewSet`) | the owner and the recipient |
+| <Since version="1.10.0" /> Accepting a shared name (`accept_name`) | the recipient |
 | A report of removed files (`ScanFilesView`) | the account whose files they are |
 | A place (`places/membership.py`) | the owner |
 | A job for everyone (`lock_all_starts`) | every account |
 
 `lock_users` takes `FOR NO KEY UPDATE`, so other requests can still write rows that point at the account, whose foreign key takes a key lock, while a large deletion runs. A job start waits for it, and so do the writers of the table above.
 
-After the accounts, a deletion locks the user's library (`_lock_library`): the photos in pk order, the clustering lock and the people in pk order, as every change of people and faces does. Django's own updates take the rows as they lie in the table. A person delete or a merge that had locked one person and waited for the next could then wait for the deletion, and the deletion for it.
+<Since version="1.10.0" /> After the accounts, a name share and a deletion take the `NameMatching` rows of the users who receive the names (`request_name_matching`, `lock_name_matching`), before any photo, person or group. See [Shared names](./people.md#shared-names).
+
+After that, a deletion locks the user's library (`_lock_library`): the photos in pk order, the clustering lock and the people in pk order, as every change of people and faces does. Django's own updates take the rows as they lie in the table. A person delete or a merge that had locked one person and waited for the next could then wait for the deletion, and the deletion for it.
 
 Without this order PostgreSQL ended one of the two with a deadlock: a deletion met a switch of a library share, a report of removed files met a change of a library share, or a person shared with an account of a lower id met the start of a job for everyone.
 
@@ -86,4 +90,4 @@ A new model, or a new constraint with an owner whose rows go to `deleted`, needs
 
 - `apps/backend/api/tests/sharing_and_public/test_share_write_races.py` and `test_share_write_races_postgres.py` (two connections).
 - `apps/backend/api/tests/users_and_auth/test_delete_accounts_in_a_row.py`: three accounts with everything an account can own, deleted one after another, together, and after one that an older version deleted.
-- `verification/sharing/AlbumSave.tla`, `AlbumMember.tla`, `LibraryShareSend.tla`, `PersonRecipients.tla`, `DeletedOwnerLinks.tla`, `DeletedLibraries.tla` and `AccountLocks.tla`.
+- `verification/sharing/AlbumSave.tla`, `AlbumMember.tla`, `LibraryShareSend.tla`, `PersonRecipients.tla`, `DeletedOwnerLinks.tla`, `DeletedLibraries.tla`, `AccountLocks.tla`, `NameShare.tla` and `NameLocks.tla`.

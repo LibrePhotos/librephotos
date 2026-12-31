@@ -11,7 +11,7 @@ import { useCompactToolbar } from "../common/useCompactToolbar";
 import { PageHeader } from "../PageHeader";
 import { sameSort } from "./albumSort";
 import { AlbumSortMenu, AlbumSortMenuItems } from "./AlbumSortMenu";
-import { FacesReviewLink } from "./FacesReviewLink";
+import { FacesReviewLink, useFacesToReview } from "./FacesReviewLink";
 import { ManagePersonGroupsModal } from "./ManagePersonGroupsModal";
 import { PeopleFilter } from "./PeopleFilter";
 import { isPeopleFiltered, type PeopleFilterValue } from "./peopleFilterState";
@@ -127,6 +127,7 @@ export function PeopleHeader({ loading, shown, filter, onFilterChange, ...contro
   // Read at once rather than after mounting, so a phone never shows the wide toolbar first
   const isPhone = useMediaQuery(`(max-width: ${theme.breakpoints.sm})`, undefined, { getInitialValueInEffect: false });
   const { total, group } = controls;
+  const facesWait = useFacesToReview(group?.id) > 0;
   return (
     <PageHeader
       title={t("people")}
@@ -134,7 +135,7 @@ export function PeopleHeader({ loading, shown, filter, onFilterChange, ...contro
       subtitle={
         <span className={classes.subtitle}>
           {peopleCount(t, { shown, total, group, filter })}
-          {total > 0 && !filter.hidden && (
+          {(total > 0 || facesWait) && !filter.hidden && (
             <>
               <span aria-hidden>·</span>
               <FacesReviewLink group={group?.id} />
