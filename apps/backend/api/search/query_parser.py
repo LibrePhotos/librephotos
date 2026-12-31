@@ -323,9 +323,9 @@ def _matches(
     vocabulary: Vocabulary,
     today: datetime.date,
 ) -> list[_Match]:
-    people = {
-        " ".join(_folded_words(name)): pid for name, pid in vocabulary.people.items()
-    }
+    people: dict[str, int] = {}
+    for name, pid in vocabulary.people.items():
+        people.setdefault(" ".join(_folded_words(name)), pid)
     places = [(place, _folded_words(place)) for place in vocabulary.places]
     found: list[_Match] = []
     i = 0

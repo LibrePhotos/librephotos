@@ -74,6 +74,22 @@ class RankedSearchTest(TestCase):
         self.assertIn("St. Nicholas", people)
         self.assertNotIn("St.", people)
 
+    def test_a_full_name_beats_the_first_name_of_somebody_else(self):
+        luc, picard = (
+            create_test_person(
+                name=name, kind=Person.KIND_USER, cluster_owner=self.user
+            )
+            for name in ("Jean Luc", "Jean-Luc Picard")
+        )
+        create_test_face(photo=self.beach_2022, person=luc)
+        create_test_face(photo=self.city, person=picard)
+        self.assertEqual(
+            self._search({"search": "Jean Luc"}), [self.beach_2022.image_hash]
+        )
+        self.assertEqual(
+            self._search({"search": "Jean-Luc Picard"}), [self.city.image_hash]
+        )
+
     def test_best_matches_first(self):
         found = self._search(
             {"search": "beach"},
