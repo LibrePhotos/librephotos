@@ -2,6 +2,7 @@ use std::path::Path;
 
 use flashraw::{
     DecodeOptions, Demosaic, FlashRaw, OutputFormat, PreviewEncoding, PreviewInfo, RawPixelData,
+    Tone,
 };
 
 use super::{Rendered, decode_jpeg_bytes};
@@ -86,10 +87,10 @@ fn decode_preview(raw: &FlashRaw, p: &Preview, bw: u32, bh: u32) -> Result<Pixel
 
 fn develop(raw: &FlashRaw, demosaic: Demosaic) -> Result<Pixels, String> {
     let opts = DecodeOptions {
-        output: OutputFormat::Rgba8,
         demosaic,
+        tone: Tone::Linear,
         preview_fallback: true,
-        ..Default::default()
+        ..DecodeOptions::new(OutputFormat::Rgba8)
     };
     let frame = raw
         .decode(opts)
