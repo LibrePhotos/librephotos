@@ -20,7 +20,7 @@ from api.faces.merge_suggestions import (
 )
 from api.faces.name_matching import recipients_of, request_name_matching
 from api.models import Face, Person, PersonGroup, Photo, User
-from api.models.person import clean_person_name, matching_person_ids
+from api.models.person import clean_person_name, people_named
 from api.serializers.fields import loaded_list
 
 _T = TypeVar("_T")
@@ -63,7 +63,7 @@ def name_taken(user: User, person: Person, name: str) -> bool:
     others = (
         Person.objects.owned_by(user).filter(kind=person.kind).exclude(pk=person.pk)
     )
-    return bool(matching_person_ids(others, name))
+    return bool(people_named(others, name))
 
 
 def _name_taken_error(name: str) -> serializers.ValidationError:

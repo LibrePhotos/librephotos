@@ -3063,6 +3063,20 @@
     },
     {
       "spec": "faces/PersonGetOrCreate.tla",
+      "config": "faces/PersonGetOrCreateRolling.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/PersonGetOrCreate.tla",
+      "config": "faces/PersonGetOrCreateTrustsKey.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyGotAnotherPerson"
+      },
+      "mutation": "A lookup that trusts the stored name key: the release before renamed Anna to Bob without changing the key while the new container started, and a face named Anna is labelled as Bob"
+    },
+    {
+      "spec": "faces/PersonGetOrCreate.tla",
       "config": "faces/PersonGetOrCreateUnconstrained.cfg",
       "expect": {
         "status": "invariant",
@@ -3086,7 +3100,7 @@
         "status": "invariant",
         "name": "AtMostOnePerson"
       },
-      "mutation": "Comparing person names without trim/NFC/casefold (the code before #3228): 'Anna', 'anna' and ' Anna ' pass both lookup and constraint and create separate people"
+      "mutation": "Comparing person names without trim/NFC/casefold (the code before #3228): 'Anna' and 'anna' pass both lookup and constraint and create separate people"
     },
     {
       "spec": "faces/PersonMerge.tla",

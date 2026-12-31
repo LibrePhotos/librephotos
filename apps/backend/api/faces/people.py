@@ -11,7 +11,7 @@ from api.models.person import (
     Person,
     PersonQuerySet,
     get_or_create_person,
-    matching_person_ids,
+    people_named,
 )
 from api.photos.row_locks import lock_photos
 
@@ -50,7 +50,7 @@ def is_cluster_label(user: User, name: str) -> bool:
     labels = Person.objects.owned_by(user).filter(
         kind__in=(Person.KIND_CLUSTER, Person.KIND_UNKNOWN)
     )
-    return bool(matching_person_ids(labels, name))
+    return bool(people_named(labels, name))
 
 
 class PeopleChangedError(Exception):

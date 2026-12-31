@@ -128,9 +128,6 @@ class ClusterManager:
             owner=user,
             kind=Person.KIND_CLUSTER,
         )
-        new_person.cluster_owner = user
-        new_person.save()
-
         new_cluster = Cluster.get_or_create_cluster_by_id(user, cluster_id)
         new_cluster.name = "Cluster " + str(cluster_id)
         new_cluster.person = new_person

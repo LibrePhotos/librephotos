@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 from django.db import IntegrityError, transaction
+from django.db.models import QuerySet
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -8,7 +9,12 @@ from api.faces.people import is_cluster_label
 from api.faces.photo_faces import _get_or_create_named_person
 from api.models import User
 from api.models import person as person_model
-from api.models.person import Person, get_or_create_person, normalize_person_name
+from api.models.person import (
+    Person,
+    get_or_create_person,
+    normalize_person_name,
+    people_named,
+)
 from api.tests.utils import (
     create_test_face,
     create_test_person,
@@ -144,6 +150,138 @@ class NormalizedPersonNameTest(TestCase):
                 Person.objects.create(  # raw-create: constraint test
                     name=duplicate, cluster_owner=self.user, kind=Person.KIND_USER
                 )
+
+
+class NameKeyTest(TestCase):
+    def setUp(self) -> None:
+        self.user = create_test_user()
+
+    def person(self, name: str) -> Person:
+        return create_test_person(name=name, cluster_owner=self.user)
+
+    def key_of(self, person: Person) -> str:
+        return Person.objects.values_list("name_key", flat=True).get(pk=person.pk)
+
+    def rename_as_the_release_before(self, person: Person, name: str) -> None:
+        QuerySet(Person).filter(pk=person.pk).update(name=name)
+
+    def insert_as_the_release_before(self, name: str) -> Person:
+        person = self.person(name)
+        QuerySet(Person).filter(pk=person.pk).update(name_key="")
+        return person
+
+    def named(self, name: str) -> Person:
+        return get_or_create_person(name, self.user, Person.KIND_USER)
+
+    def test_every_way_to_write_a_name_writes_its_key(self) -> None:
+        anna = self.person(" Anna ")
+        self.assertEqual("anna", self.key_of(anna))
+
+        anna.name = "BEA"
+        anna.save()
+        self.assertEqual("bea", self.key_of(anna))
+
+        anna.name = "Cleo"
+        anna.save(update_fields=["name"])
+        self.assertEqual("cleo", self.key_of(anna))
+
+        Person.objects.filter(pk=anna.pk).update(name="DORA")
+        self.assertEqual("dora", self.key_of(anna))
+
+        anna.name = "Stra\u00dfe"
+        Person.objects.bulk_update([anna], ["name"])
+        self.assertEqual("strasse", self.key_of(anna))
+
+        [eva] = Person.objects.bulk_create(  # raw-create: bulk_create writes the key
+            [Person(name="E\u0301va", kind=Person.KIND_USER, cluster_owner=self.user)]
+        )
+        self.assertEqual("\u00e9va", self.key_of(eva))
+
+    def test_a_write_of_other_columns_leaves_the_key_alone(self) -> None:
+        anna = self.insert_as_the_release_before("Anna")
+
+        anna.save(update_fields=["face_count"])
+        Person.objects.filter(pk=anna.pk).update(face_count=1)
+        Person.objects.bulk_update([anna], ["face_count"])
+
+        self.assertEqual("", self.key_of(anna))
+
+    def test_a_dotted_capital_i_makes_a_person_of_its_own(self) -> None:
+        for first, second in (("Ibrahim", "\u0130brahim"), ("\u0130pek", "Ipek")):
+            with self.subTest(first=first):
+                self.assertNotEqual(self.named(first).pk, self.named(second).pk)
+                self.assertEqual(self.named(first).pk, self.named(first).pk)
+
+    def test_a_lookup_is_one_query_whether_it_finds_a_person_or_not(self) -> None:
+        for number in range(3):
+            self.person(f"Person {number}")
+        people = Person.objects.owned_by(self.user)
+
+        for name, found in (("PERSON 1", 1), ("Nobody", 0)):
+            with self.subTest(name), self.assertNumQueries(1):
+                self.assertEqual(found, len(people_named(people, name)))
+
+    def test_a_person_the_release_before_made_is_found(self) -> None:
+        anna = self.insert_as_the_release_before("Anna")
+
+        self.assertEqual(anna.pk, self.named("anna").pk)
+
+    def test_of_two_people_of_a_name_the_one_with_a_key_is_found(self) -> None:
+        self.insert_as_the_release_before("ANNA")
+        anna = self.person("Anna")
+
+        self.assertEqual(anna.pk, self.named("anna").pk)
+        self.assertEqual(anna.pk, self.named("ANNA").pk)
+
+    def test_a_name_the_release_before_changed_is_free_again(self) -> None:
+        bob = self.person("Anna")
+        self.rename_as_the_release_before(bob, "Bob")
+
+        anna = self.named("anna")
+
+        self.assertNotEqual(bob.pk, anna.pk)
+        self.assertEqual("anna", self.key_of(anna))
+        self.assertEqual(bob.pk, self.named("BOB").pk)
+
+    def test_an_outdated_key_does_not_hold_up_a_rename(self) -> None:
+        bob, eva = self.person("Anna"), self.person("Eva")
+        self.rename_as_the_release_before(bob, "Bob")
+        client = APIClient()
+        client.force_authenticate(user=self.user)
+
+        response = client.patch(
+            person_url(eva), {"newPersonName": "Anna"}, format="json"
+        )
+
+        self.assertEqual(200, response.status_code, response.content)
+        self.assertEqual("anna", self.key_of(eva))
+
+    def test_a_key_that_got_outdated_after_the_lookup_is_looked_at_again(self) -> None:
+        bob = self.person("Anna")
+        self.rename_as_the_release_before(bob, "Bob")
+        real_find = person_model._find_person
+        missed: list[str] = []
+
+        def miss_once(name: str, owner: User | None, kind: str) -> Person | None:
+            if not missed:
+                missed.append(name)
+                return None
+            return real_find(name, owner, kind)
+
+        with patch.object(person_model, "_find_person", miss_once):
+            anna = self.named("Anna")
+
+        self.assertNotEqual(bob.pk, anna.pk)
+        self.assertEqual(2, Person.objects.owned_by(self.user).count())
+
+    def test_a_create_that_keeps_failing_ends(self) -> None:
+        self.person("Anna")
+
+        with (
+            patch.object(person_model, "_find_person", return_value=None),
+            self.assertRaises(IntegrityError),
+        ):
+            self.named("Anna")
 
 
 class RenameTest(TestCase):
