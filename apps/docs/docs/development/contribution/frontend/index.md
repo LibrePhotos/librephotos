@@ -97,6 +97,12 @@ really is not a role, such as the histogram's red, green and blue channels or th
 Their props leave out `radius`, `shadow` and `withBorder`, so a page cannot restyle one. A new kind of surface is a
 new component in that folder.
 
+**A dialog opened from the photo viewer takes its colours from CSS, not from the hook.** `ViewerDarkScope` makes
+`useComputedColorScheme()` say dark to everything inside the viewer, but a Mantine `Modal` is portalled out of it and
+renders in the app's own scheme. A colour picked from the hook there is the dark one even in the light scheme: the
+person list of "Who is this?" had dark rows under dark names. Give such a dialog its colours with `light-dark()` in a
+CSS module (as `ModalPersonEdit.module.css` does), which follows the scheme the element really renders in.
+
 ## The interface font {#interface-font}
 
 <Since version="1.9.0" /> `packages/photo-editor/src/font/interfaceFont.css` defines `--lp-font-family`, the one list of
