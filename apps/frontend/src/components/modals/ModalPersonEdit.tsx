@@ -11,8 +11,6 @@ import {
   TextInput,
   Title,
   UnstyledButton,
-  useComputedColorScheme,
-  useMantineTheme,
 } from "@mantine/core";
 import { schemaResolver, useForm } from "@mantine/form";
 import React, { useId } from "react";
@@ -27,6 +25,7 @@ import { fuzzyMatch } from "../../util/util";
 import { makePersonNameSchema } from "../album/personName.schema";
 import { orderPeople } from "../facedashboard/personOrder";
 import { DIALOG_SIZE } from "./dialogSize";
+import classes from "./ModalPersonEdit.module.css";
 import { modalTitleStyles } from "./modalTitleStyles";
 import { RecentlyTaggedGrid } from "./RecentlyTaggedGrid";
 
@@ -54,19 +53,10 @@ type PersonRowProps = Readonly<{
 }>;
 
 function PersonRow({ person, onSelect }: PersonRowProps) {
-  const theme = useMantineTheme();
-  const colorScheme = useComputedColorScheme();
   const { t } = useTranslation();
 
   return (
-    <UnstyledButton
-      style={{
-        display: "block",
-        borderRadius: theme.radius.xl,
-        backgroundColor: colorScheme === "dark" ? theme.colors.dark[6] : theme.colors.gray[0],
-      }}
-      onClick={() => onSelect(person)}
-    >
+    <UnstyledButton className={classes.personRow} onClick={() => onSelect(person)}>
       <Group>
         <Avatar radius="xl" size={60} src={serverAddress + person.face_url} />
         <div>
