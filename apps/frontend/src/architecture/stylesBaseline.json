@@ -16,7 +16,7 @@
   "apps/frontend/src/components/menubars/WorkerJobMenuSection.tsx": { "inlineStyles": 1 },
   "apps/frontend/src/components/modals/AlbumCoverPickerModal.tsx": { "inlineStyles": 2 },
   "apps/frontend/src/components/modals/ModalNextcloudScanDirectoryEdit.tsx": { "inlineStyles": 1 },
-  "apps/frontend/src/components/modals/ModalPersonEdit.tsx": { "inlineStyles": 4 },
+  "apps/frontend/src/components/modals/ModalPersonEdit.tsx": { "inlineStyles": 3 },
   "apps/frontend/src/components/photolist/PhotoListView.tsx": { "inlineStyles": 1 },
   "apps/frontend/src/components/react-pig/components/GroupHeader/GroupHeader.tsx": { "inlineStyles": 2 },
   "apps/frontend/src/components/react-pig/components/Tile/Tile.tsx": { "inlineStyles": 1 },
