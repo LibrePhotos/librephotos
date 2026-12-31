@@ -1075,6 +1075,15 @@
       "mutation": "every failed start is only a warning (the first version of the fix): a worker that never starts is retried every minute and nobody hears of it"
     },
     {
+      "spec": "jobs/WorkerStart.tla",
+      "config": "jobs/WorkerStartDbUnhandled.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PoolKeepsRunning"
+      },
+      "mutation": "a database error while the pool counts the waiting tasks raises out of Pool.run (the code up to 1.9.0): the whole job pool stops"
+    },
+    {
       "spec": "scanning/DriveSwitch.tla",
       "config": "scanning/DriveSwitch.cfg",
       "expect": "ok"
