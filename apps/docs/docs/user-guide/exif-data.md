@@ -48,7 +48,8 @@ shutter speeds again.
 <Since version="1.7.0" /> The Docker images read metadata of JPEG XL files that store it in a
 Brotli-compressed `brob` box (the way most `.jxl` encoders write it). Up to 1.6.0, the images were
 missing the Brotli decompressor ExifTool needs for such boxes, so `.jxl` files imported with no
-metadata.
+metadata. <Since version="1.10.0" /> The Mac and Linux apps read them too; up to 1.9.0 they imported
+such `.jxl` files with no metadata.
 
 ## What LibrePhotos reads {#what-librephotos-reads}
 
