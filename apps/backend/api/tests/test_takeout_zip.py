@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import zipfile
 from pathlib import Path
 
@@ -296,9 +297,9 @@ def test_delete_processed_zips_respects_error_and_extension_guards(
     assert not good_zip.exists()
     assert bad_zip.exists()
     assert non_zip.exists()
-    assert state.completed_zips[good_zip.name].deleted is True
-    assert state.completed_zips[bad_zip.name].deleted is False
-    assert state.completed_zips[bad_zip.name].errors == 1
+    assert state.completed_zips[str(good_zip.resolve())].deleted is True
+    assert state.completed_zips[str(bad_zip.resolve())].deleted is False
+    assert state.completed_zips[str(bad_zip.resolve())].errors == 1
 
 
 def test_path_helpers_and_zip_slip_rejection(tmp_path: Path) -> None:
@@ -388,3 +389,152 @@ def test_import_takeout_zips_progress_and_cancellation(tmp_path: Path) -> None:
     assert summary.zips_processed == 1
     assert progress_calls == [(1, 2, zip_001.name)]
     assert len(state.completed_zips) == 1
+
+
+def test_delete_processed_zip_saves_checkpoint_before_unlink(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import api.metadata.takeout_zip as tz
+
+    src_dir = tmp_path / "takeout"
+    src_dir.mkdir()
+    zip_path = write_zip64(
+        src_dir / "takeout-20261231T000000Z-001.zip",
+        {"Takeout/Google Photos/Photos from 2026/a.jpg": b"jpeg-payload-a"},
+    )
+    config = ImportConfig(
+        dest_root=tmp_path / "library",
+        state_file=tmp_path / "state.json",
+        delete_processed_zips=True,
+    )
+
+    def fail_save(_path: Path, _state: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(tz, "save_state", fail_save)
+    with pytest.raises(OSError, match="disk full"):
+        import_takeout_zips([zip_path], config)
+    assert zip_path.exists()
+
+
+def test_changed_archive_updates_source_path_record_and_sidecar(
+    tmp_path: Path,
+) -> None:
+    src_dir = tmp_path / "takeout"
+    src_dir.mkdir()
+    zip_path = src_dir / "takeout-20261231T000000Z-001.zip"
+    sidecar_v1 = json.dumps(
+        {
+            "title": "a.jpg",
+            "description": "v1",
+            "photoTakenTime": {"timestamp": "1735689600"},
+        }
+    ).encode("utf-8")
+    sidecar_v2 = json.dumps(
+        {
+            "title": "a.jpg",
+            "description": "v2",
+            "photoTakenTime": {"timestamp": "1735689601"},
+        }
+    ).encode("utf-8")
+    write_zip64(
+        zip_path,
+        {
+            "Takeout/Google Photos/Photos from 2026/a.jpg": b"payload-version-1",
+            "Takeout/Google Photos/Photos from 2026/a.jpg.supplemental-metadata.json": sidecar_v1,
+        },
+    )
+    config = ImportConfig(
+        dest_root=tmp_path / "library",
+        state_file=tmp_path / "state.json",
+        layout="shard",
+    )
+    _, state1 = import_takeout_zips([zip_path], config)
+    rec1 = next(iter(state1.source_paths.values()))
+
+    write_zip64(
+        zip_path,
+        {
+            "Takeout/Google Photos/Photos from 2026/a.jpg": b"payload-version-2-updated",
+            "Takeout/Google Photos/Photos from 2026/a.jpg.supplemental-metadata.json": sidecar_v2,
+        },
+    )
+    _, state2 = import_takeout_zips([zip_path], config)
+    rec2 = next(iter(state2.source_paths.values()))
+    sidecar_rec = next(iter(state2.sidecars.values()))
+    assert rec2.sha256 != rec1.sha256
+    assert rec2.dest_path != rec1.dest_path
+    assert sidecar_rec.sha256 == rec2.sha256
+    assert Path(sidecar_rec.dest_path).read_bytes() == sidecar_v2
+
+
+def test_reconcile_pending_sidecar_decrements_pending_byte_budget(
+    tmp_path: Path,
+) -> None:
+    src_dir = tmp_path / "takeout"
+    src_dir.mkdir()
+    sidecar_a = json.dumps(
+        {
+            "title": "a.jpg",
+            "description": "x" * 60,
+            "photoTakenTime": {"timestamp": "1735689600"},
+        }
+    ).encode("utf-8")
+    sidecar_b = json.dumps(
+        {
+            "title": "b.jpg",
+            "description": "y" * 60,
+            "photoTakenTime": {"timestamp": "1735689601"},
+        }
+    ).encode("utf-8")
+    zip_1 = write_zip64(
+        src_dir / "takeout-20261231T000000Z-001.zip",
+        {
+            "Takeout/Google Photos/Photos from 2026/a.jpg.supplemental-metadata.json": sidecar_a,
+        },
+    )
+    zip_2 = write_zip64(
+        src_dir / "takeout-20261231T000000Z-002.zip",
+        {
+            "Takeout/Google Photos/Photos from 2026/a.jpg": b"media-a-bytes",
+            "Takeout/Google Photos/Photos from 2026/b.jpg.supplemental-metadata.json": sidecar_b,
+        },
+    )
+    budget = max(len(sidecar_a), len(sidecar_b)) + 16
+    config = ImportConfig(
+        dest_root=tmp_path / "library",
+        state_file=tmp_path / "state.json",
+        max_pending_sidecar_bytes=budget,
+    )
+    summary, state = import_takeout_zips([zip_1, zip_2], config)
+    assert summary.errors == 0
+    assert summary.sidecars_associated == 1
+    assert len(state.pending_sidecars) == 1
+
+
+def test_same_basename_zips_in_different_dirs_do_not_collide(
+    tmp_path: Path,
+) -> None:
+    dir_a = tmp_path / "batch_a"
+    dir_b = tmp_path / "batch_b"
+    dir_a.mkdir()
+    dir_b.mkdir()
+    zip_a = write_zip64(
+        dir_a / "takeout-20261231T000000Z-001.zip",
+        {"Takeout/Google Photos/Photos from 2026/a.jpg": b"aaaa-payload-1"},
+    )
+    zip_b = write_zip64(
+        dir_b / "takeout-20261231T000000Z-001.zip",
+        {"Takeout/Google Photos/Photos from 2026/b.jpg": b"bbbb-payload-2"},
+    )
+    stat_a = zip_a.stat()
+    os.utime(zip_b, ns=(stat_a.st_atime_ns, stat_a.st_mtime_ns))
+    config = ImportConfig(
+        dest_root=tmp_path / "library",
+        state_file=tmp_path / "state.json",
+    )
+    summary, state = import_takeout_zips([zip_a, zip_b], config)
+    assert summary.zips_processed == 2
+    assert summary.zips_skipped == 0
+    assert summary.media_added == 2
+    assert len(state.completed_zips) == 2

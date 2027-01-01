@@ -479,6 +479,8 @@ def reconcile_pending_sidecar(
     pending = ctx.state.pending_sidecars.pop(scoped_target, None)
     if pending is None:
         return
+    pending_bytes = pending.content_json.encode("utf-8")
+    ctx.pending_sidecar_bytes = max(0, ctx.pending_sidecar_bytes - len(pending_bytes))
     scoped_sidecar = make_scoped_key(pending.series_id, pending.sidecar_path)
     if scoped_sidecar in ctx.state.sidecars:
         return
@@ -486,7 +488,7 @@ def reconcile_pending_sidecar(
         ctx,
         Path(source_rec.dest_path),
         scoped_sidecar,
-        pending.content_json.encode("utf-8"),
+        pending_bytes,
     )
     if conflict:
         ctx.summary.sidecar_conflicts += 1
@@ -550,7 +552,19 @@ def process_media_entry(
 
         scoped_path = make_scoped_key(series_id, logical_path)
         source_rec = ctx.state.source_paths.get(scoped_path)
-        if source_rec is None:
+        if (
+            source_rec is None
+            or source_rec.sha256 != sha256
+            or source_rec.dest_path != str(dest_path)
+        ):
+            if source_rec is not None:
+                stale_sidecars = [
+                    key
+                    for key, rec in ctx.state.sidecars.items()
+                    if rec.series_id == series_id and rec.target_path == logical_path
+                ]
+                for key in stale_sidecars:
+                    del ctx.state.sidecars[key]
             source_rec = SourcePathRecord(
                 series_id=series_id,
                 logical_path=logical_path,
@@ -626,6 +640,10 @@ def process_sidecar_entry(
     ctx.summary.sidecars_associated += 1
 
 
+def zip_checkpoint_key(zip_path: Path) -> str:
+    return str(zip_path.resolve())
+
+
 def should_skip_zip(
     zip_path: Path,
     state: ImportState,
@@ -633,7 +651,7 @@ def should_skip_zip(
 ) -> bool:
     if config.force_replay:
         return False
-    checkpoint = state.completed_zips.get(zip_path.name)
+    checkpoint = state.completed_zips.get(zip_checkpoint_key(zip_path))
     if checkpoint is None or checkpoint.errors != 0:
         return False
     stat = zip_path.stat()
@@ -719,7 +737,18 @@ def process_single_zip(
         summary.errors += 1
         logger.warning("takeout import rejected archive: %s", type(exc).__name__)
 
-    deleted = False
+    checkpoint_key = zip_checkpoint_key(zip_path)
+    state.completed_zips[checkpoint_key] = ZipCheckpoint(
+        name=zip_path.name,
+        size=zip_stat.st_size,
+        mtime_ns=zip_stat.st_mtime_ns,
+        errors=zip_errors,
+        deleted=False,
+    )
+    summary.zips_processed += 1
+    if not config.dry_run:
+        save_state(config.state_file, state)
+
     if (
         zip_errors == 0
         and config.delete_processed_zips
@@ -729,18 +758,8 @@ def process_single_zip(
         and zip_path.is_file()
     ):
         zip_path.unlink()
-        deleted = True
+        state.completed_zips[checkpoint_key].deleted = True
         summary.zips_deleted += 1
-
-    state.completed_zips[zip_path.name] = ZipCheckpoint(
-        name=zip_path.name,
-        size=zip_stat.st_size,
-        mtime_ns=zip_stat.st_mtime_ns,
-        errors=zip_errors,
-        deleted=deleted,
-    )
-    summary.zips_processed += 1
-    if not config.dry_run:
         save_state(config.state_file, state)
 
 
