@@ -13999,6 +13999,29 @@
         "name": "FilesGo"
       },
       "mutation": "A task whose job had ended returns without removing its folder, and a cancel that takes the task off the queue keeps it: a rendered movie stays in protected_media until the movie is exported again or deleted"
+    },
+    {
+      "spec": "metadata/TakeoutZipImport.tla",
+      "config": "metadata/TakeoutZipImport.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/TakeoutZipImport.tla",
+      "config": "metadata/TakeoutZipImportBasenameCollision.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SidecarsMatchTargetDigest"
+      },
+      "mutation": "Keying source paths by basename instead of (series_id, logical_path) lets two folders with IMG_001.png collide and binds a sidecar to the wrong content digest"
+    },
+    {
+      "spec": "metadata/TakeoutZipImport.tla",
+      "config": "metadata/TakeoutZipImportNoDedupe.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoDuplicateDigestPaths"
+      },
+      "mutation": "Writing media entries without SHA-256 deduplication stores identical bytes under two distinct library paths across archives or restarts"
     }
   ]
 }

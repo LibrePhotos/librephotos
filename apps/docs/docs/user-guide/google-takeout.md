@@ -27,6 +27,38 @@ more, lowest-priority source next to the file's own metadata.
 
 You do not need to run a tool that copies the JSON values into the files first.
 
+## Streaming directly from Takeout zip files {#streaming-from-zip-files}
+
+<Since version="1.10.0" /> For large multi-part Takeout exports (100+ GB across many ZIP64 archives)
+or recurring annual end-of-year backups, you can stream directly from the `.zip` files without
+unzipping them first:
+
+```bash
+python manage.py import_takeout \
+  --source-glob "/path/to/Takeout/takeout-*.zip" \
+  --dest "/path/to/library/Takeout" \
+  --layout shard \
+  --user your-username \
+  --scan
+```
+
+- **Deduplication**: Each media file is hashed with SHA-256 as it streams so overlapping exports
+  reuse the existing stored file instead of duplicating it.
+- **Cross-archive sidecars and resume**: A crash-safe state file tracks stored payloads separately
+  from `(export series, logical path)` associations. When a photo is in `-001.zip` and its JSON
+  sidecar arrives in `-002.zip` (even after a restart), the importer still associates the sidecar
+  with the stored photo, keeps same-basename files in different folders separate, and stays
+  idempotent on replay. When deduplicated copies of the same media carry differing JSON metadata,
+  the canonical `<photo>.json` stays adjacent for the scanner while differing originals are
+  preserved under `.takeout_sidecars/` and counted in `conflicts`.
+- **Layouts**: `--layout shard` stores files under 3-character SHA-256 prefix folders (`000`–`FFF`);
+  `--layout relative` preserves the archive folder structure.
+- **Optional cleanup**: Passing `--delete-processed-zips` deletes a source `.zip` only after it
+  finishes with zero errors.
+- **Archive safety**: Symlinks, path-traversal entries, oversized or high-compression-ratio zip
+  entries, and deeply nested JSON sidecars are skipped safely, and `--delete-processed-zips` never
+  deletes symlinks.
+
 ## What is read {#what-is-read}
 
 | In LibrePhotos | From the JSON | When |
