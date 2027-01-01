@@ -439,3 +439,21 @@ Every config has `StampAtWrite = TRUE` except SyncFeedEarlyStamp; `BatchWriters`
 | SyncFeedAnchorPerPage | "pg" | {2} | {} | overlap | 1 | 1 | 2 | AnchorPerPage | mutation: the anchor taken on every page | NoMissedChange |
 
 - Finding #2 (fixed in 1.8.0): `last_modified` is stamped in Python before the commit and the keyset was a strict `>`, so a row that committed after a later-stamped row was pulled sat below the client's cursor and was never delivered; the same held for tombstones. The 1.8.0 cursor starts every pass `CURSOR_OVERLAP` before the previous pass's anchor and serves the tombstones logged since then, so a late commit is served again as long as it commits within `CURSOR_OVERLAP` of its stamp. The client applies a row it already has as an upsert by id and a tombstone as a delete, so the overlap is idempotent. A writer must take its stamp when it writes: Classify Media and the reset of a category to auto stamped their in-memory rows and wrote them up to a whole library later, which no overlap covers (SyncFeedEarlyStamp); they now leave the stamp to `bulk_update`. What the model leaves out: a writer whose transaction stays open longer than `CURSOR_OVERLAP` (10 minutes; the SQLite busy timeout is 300 s), and the payload of a row.
+
+
+## TakeoutZipImport
+
+Promise: streaming a multi-part Google Takeout `.zip` export across restarts and replays never binds a sidecar to the wrong content digest (even when two files share a basename in different folders) and never stores duplicate payloads for identical bytes.
+
+| Action | Code |
+|---|---|
+| `IngestMedia(p)` | `apps/backend/api/metadata/takeout_zip.py` `process_media_entry`: stores unique SHA-256 payload once, records `(series_id, logical_path)` in `source_paths`, and reconciles any pending sidecar |
+| `IngestSidecar(s)` | `process_sidecar_entry`: resolves `(series_id, target_path)` via `source_paths` or stages in `pending_sidecars` until its media arrives; idempotent on replay |
+| `FinishZip1`, `Restart`, `FinishZip2` | `process_single_zip` + `save_state` / `load_state`: atomic state checkpointing across archive boundaries and process restarts |
+
+| Config | KeyByBasename | Kind | Expected |
+|---|---|---|---|
+| TakeoutZipImport | FALSE | current code | ok |
+| TakeoutZipImportBasenameCollision | TRUE | mutation | invariant (`SidecarsMatchTargetDigest`) |
+
+Last confirmed against the POC commit adding `apps/backend/api/metadata/takeout_zip.py`.
