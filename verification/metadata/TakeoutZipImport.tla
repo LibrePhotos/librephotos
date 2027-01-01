@@ -1,15 +1,41 @@
 ---- MODULE TakeoutZipImport ----
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS KeyByBasename
+CONSTANTS KeyByBasename, DedupeByDigest
 
-VARIABLES payloads, source_paths, sidecars, pending, restarted, done_zips
+VARIABLES
+    disk_files,
+    payloads,
+    source_paths,
+    sidecars,
+    pending,
+    done_zips,
+    ckpt_payloads,
+    ckpt_source_paths,
+    ckpt_sidecars,
+    ckpt_pending,
+    ckpt_done_zips,
+    restarted
 
-vars == <<payloads, source_paths, sidecars, pending, restarted, done_zips>>
+vars == <<
+    disk_files,
+    payloads,
+    source_paths,
+    sidecars,
+    pending,
+    done_zips,
+    ckpt_payloads,
+    ckpt_source_paths,
+    ckpt_sidecars,
+    ckpt_pending,
+    ckpt_done_zips,
+    restarted
+>>
 
 Paths == {"A_year", "A_album", "B_year", "C_other"}
 Digests == {"dA", "dB", "dC"}
 SidecarIds == {"sA_year", "sA_album", "sB_year"}
+LookupKeys == {"A_year", "A_album", "B_year", "C_other", "IMG_001.png"}
 
 TargetPath(s) ==
     IF s = "sA_year" THEN "A_year"
@@ -25,24 +51,35 @@ LookupKey(p) ==
     IF KeyByBasename /\ p \in {"A_year", "C_other"} THEN "IMG_001.png"
     ELSE p
 
+EmptySourcePaths == [k \in LookupKeys |-> "none"]
+EmptySidecars == [s \in SidecarIds |-> "none"]
+
 Init ==
+    /\ disk_files = [p \in Paths |-> "none"]
     /\ payloads = {}
-    /\ source_paths = [k \in {"A_year", "A_album", "B_year", "C_other", "IMG_001.png"} |-> "none"]
-    /\ sidecars = [s \in SidecarIds |-> "none"]
+    /\ source_paths = EmptySourcePaths
+    /\ sidecars = EmptySidecars
     /\ pending = {}
-    /\ restarted = FALSE
     /\ done_zips = {}
+    /\ ckpt_payloads = {}
+    /\ ckpt_source_paths = EmptySourcePaths
+    /\ ckpt_sidecars = EmptySidecars
+    /\ ckpt_pending = {}
+    /\ ckpt_done_zips = {}
+    /\ restarted = FALSE
 
 IngestMedia(p) ==
     LET d == ExpectedDigest(p)
         k == LookupKey(p)
-    IN /\ payloads' = payloads \cup {d}
+        already_stored == DedupeByDigest /\ (d \in payloads \/ \E q \in Paths : disk_files[q] = d)
+    IN /\ disk_files' = IF already_stored THEN disk_files ELSE [disk_files EXCEPT ![p] = d]
+       /\ payloads' = payloads \cup {d}
        /\ source_paths' = [source_paths EXCEPT ![k] = d]
        /\ sidecars' = [s \in SidecarIds |->
              IF s \in pending /\ LookupKey(TargetPath(s)) = k /\ sidecars[s] = "none"
              THEN d ELSE sidecars[s]]
        /\ pending' = {s \in pending : LookupKey(TargetPath(s)) # k}
-       /\ UNCHANGED <<restarted, done_zips>>
+       /\ UNCHANGED <<done_zips, ckpt_payloads, ckpt_source_paths, ckpt_sidecars, ckpt_pending, ckpt_done_zips, restarted>>
 
 IngestSidecar(s) ==
     LET k == LookupKey(TargetPath(s))
@@ -53,7 +90,7 @@ IngestSidecar(s) ==
                     /\ UNCHANGED pending
                ELSE /\ pending' = pending \cup {s}
                     /\ UNCHANGED sidecars
-       /\ UNCHANGED <<payloads, source_paths, restarted, done_zips>>
+       /\ UNCHANGED <<disk_files, payloads, source_paths, done_zips, ckpt_payloads, ckpt_source_paths, ckpt_sidecars, ckpt_pending, ckpt_done_zips, restarted>>
 
 ProcessZip1Media ==
     /\ "zip1" \notin done_zips
@@ -66,26 +103,47 @@ ProcessZip1Sidecar ==
 FinishZip1 ==
     /\ "zip1" \notin done_zips
     /\ done_zips' = done_zips \cup {"zip1"}
-    /\ UNCHANGED <<payloads, source_paths, sidecars, pending, restarted>>
+    /\ ckpt_payloads' = payloads
+    /\ ckpt_source_paths' = source_paths
+    /\ ckpt_sidecars' = sidecars
+    /\ ckpt_pending' = pending
+    /\ ckpt_done_zips' = done_zips \cup {"zip1"}
+    /\ UNCHANGED <<disk_files, payloads, source_paths, sidecars, pending, restarted>>
 
 Restart ==
-    /\ "zip1" \in done_zips
     /\ ~restarted
     /\ restarted' = TRUE
-    /\ UNCHANGED <<payloads, source_paths, sidecars, pending, done_zips>>
+    /\ payloads' = ckpt_payloads
+    /\ source_paths' = ckpt_source_paths
+    /\ sidecars' = ckpt_sidecars
+    /\ pending' = ckpt_pending
+    /\ done_zips' = ckpt_done_zips
+    /\ UNCHANGED <<disk_files, ckpt_payloads, ckpt_source_paths, ckpt_sidecars, ckpt_pending, ckpt_done_zips>>
 
 ProcessZip2Media ==
     /\ "zip1" \in done_zips
+    /\ "zip2" \notin done_zips
     /\ IngestMedia("A_album")
 
 ProcessZip2Sidecar ==
     /\ "zip1" \in done_zips
+    /\ "zip2" \notin done_zips
     /\ \E s \in {"sA_album", "sB_year"} : IngestSidecar(s)
 
 FinishZip2 ==
     /\ "zip1" \in done_zips
+    /\ "zip2" \notin done_zips
     /\ done_zips' = done_zips \cup {"zip2"}
-    /\ UNCHANGED <<payloads, source_paths, sidecars, pending, restarted>>
+    /\ ckpt_payloads' = payloads
+    /\ ckpt_source_paths' = source_paths
+    /\ ckpt_sidecars' = sidecars
+    /\ ckpt_pending' = pending
+    /\ ckpt_done_zips' = done_zips \cup {"zip2"}
+    /\ UNCHANGED <<disk_files, payloads, source_paths, sidecars, pending, restarted>>
+
+Done ==
+    /\ "zip2" \in done_zips
+    /\ UNCHANGED vars
 
 Next ==
     \/ ProcessZip1Media
@@ -95,20 +153,26 @@ Next ==
     \/ ProcessZip2Media
     \/ ProcessZip2Sidecar
     \/ FinishZip2
+    \/ Done
 
 Spec == Init /\ [][Next]_vars
 
 TypeOK ==
+    /\ disk_files \in [Paths -> Digests \cup {"none"}]
     /\ payloads \subseteq Digests
     /\ pending \subseteq SidecarIds
-    /\ restarted \in BOOLEAN
     /\ done_zips \subseteq {"zip1", "zip2"}
+    /\ ckpt_payloads \subseteq Digests
+    /\ ckpt_pending \subseteq SidecarIds
+    /\ ckpt_done_zips \subseteq {"zip1", "zip2"}
+    /\ restarted \in BOOLEAN
 
 SidecarsMatchTargetDigest ==
     \A s \in SidecarIds :
         sidecars[s] # "none" => sidecars[s] = ExpectedDigest(TargetPath(s))
 
-PayloadCountBounded ==
-    Cardinality(payloads) <= 3
+NoDuplicateDigestPaths ==
+    \A p1, p2 \in Paths :
+        (disk_files[p1] # "none" /\ disk_files[p1] = disk_files[p2]) => p1 = p2
 
 ====

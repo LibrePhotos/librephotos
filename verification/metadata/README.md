@@ -447,13 +447,14 @@ Promise: streaming a multi-part Google Takeout `.zip` export across restarts and
 
 | Action | Code |
 |---|---|
-| `IngestMedia(p)` | `apps/backend/api/metadata/takeout_zip.py` `process_media_entry`: stores unique SHA-256 payload once, records `(series_id, logical_path)` in `source_paths`, and reconciles any pending sidecar |
+| `IngestMedia(p)` | `apps/backend/api/metadata/takeout_zip.py` `process_media_entry`: stores unique SHA-256 payload once in `disk_files` when `DedupeByDigest = TRUE`, records `(series_id, logical_path)` in `source_paths`, and reconciles any pending sidecar |
 | `IngestSidecar(s)` | `process_sidecar_entry`: resolves `(series_id, target_path)` via `source_paths` or stages in `pending_sidecars` until its media arrives; idempotent on replay |
-| `FinishZip1`, `Restart`, `FinishZip2` | `process_single_zip` + `save_state` / `load_state`: atomic state checkpointing across archive boundaries and process restarts |
+| `FinishZip1`, `FinishZip2`, `Restart` | `process_single_zip` + `save_state` / `load_state`: atomic state checkpointing across archive boundaries; `Restart` rolls back uncheckpointed in-progress state to `ckpt_*` while preserving already-written `disk_files` |
 
-| Config | KeyByBasename | Kind | Expected |
-|---|---|---|---|
-| TakeoutZipImport | FALSE | current code | ok |
-| TakeoutZipImportBasenameCollision | TRUE | mutation | invariant (`SidecarsMatchTargetDigest`) |
+| Config | KeyByBasename | DedupeByDigest | Kind | Expected |
+|---|---|---|---|---|
+| TakeoutZipImport | FALSE | TRUE | current code | ok |
+| TakeoutZipImportBasenameCollision | TRUE | TRUE | mutation | invariant (`SidecarsMatchTargetDigest`) |
+| TakeoutZipImportNoDedupe | FALSE | FALSE | mutation | invariant (`NoDuplicateDigestPaths`) |
 
 Last confirmed against the POC commit adding `apps/backend/api/metadata/takeout_zip.py`.

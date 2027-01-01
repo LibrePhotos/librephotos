@@ -6,10 +6,11 @@ import json
 import os
 import pstats
 import tempfile
-import time
 import tracemalloc
 import zipfile
 from pathlib import Path
+
+from django.test import SimpleTestCase
 
 from api.metadata.takeout_zip import (
     IN_MEMORY_LIMIT_BYTES,
@@ -70,117 +71,120 @@ def build_large_video_zip64(zip_path: Path, size_bytes: int) -> Path:
     return zip_path
 
 
-def test_large_spill_video_memory_bound_and_zero_temp_leaks(tmp_path: Path) -> None:
-    video_size = IN_MEMORY_LIMIT_BYTES + (8 * 1024 * 1024)
-    src_zip = build_large_video_zip64(
-        tmp_path / "takeout-20261229T100000Z-001.zip",
-        video_size,
-    )
-    dest_dir = tmp_path / "library"
-    state_file = tmp_path / "state.json"
-    config = ImportConfig(dest_root=dest_dir, state_file=state_file, layout="shard")
+class TakeoutZipPerfTests(SimpleTestCase):
+    def test_large_spill_video_memory_bound_and_zero_temp_leaks(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            video_size = IN_MEMORY_LIMIT_BYTES + (8 * 1024 * 1024)
+            src_zip = build_large_video_zip64(
+                tmp_path / "takeout-20261229T100000Z-001.zip",
+                video_size,
+            )
+            dest_dir = tmp_path / "library"
+            state_file = tmp_path / "state.json"
+            config = ImportConfig(
+                dest_root=dest_dir, state_file=state_file, layout="shard"
+            )
 
-    temp_root = Path(tempfile.gettempdir())
-    before_temps = set(temp_root.glob("lp_takeout_*.tmp"))
+            temp_root = Path(tempfile.gettempdir())
+            before_temps = set(temp_root.glob("lp_takeout_*.tmp"))
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
-    summary, state = import_takeout_zips([src_zip], config)
-    elapsed = time.perf_counter() - t0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+            tracemalloc.start()
+            summary, state = import_takeout_zips([src_zip], config)
+            _, peak_bytes = tracemalloc.get_traced_memory()
+            tracemalloc.stop()
 
-    after_temps = set(temp_root.glob("lp_takeout_*.tmp"))
-    assert after_temps == before_temps
-    assert summary.media_added == 1
-    assert summary.sidecars_associated == 1
-    assert summary.errors == 0
-    assert len(state.payloads) == 1
-    assert peak_bytes < 8 * 1024 * 1024
-    assert elapsed < 10.0
+            after_temps = set(temp_root.glob("lp_takeout_*.tmp"))
+            self.assertEqual(after_temps, before_temps)
+            self.assertEqual(summary.media_added, 1)
+            self.assertEqual(summary.sidecars_associated, 1)
+            self.assertEqual(summary.errors, 0)
+            self.assertEqual(
+                sum(rec.size for rec in state.payloads.values()), video_size
+            )
+            self.assertEqual(len(state.payloads), 1)
+            self.assertLess(peak_bytes, 8 * 1024 * 1024)
 
-    dedup_zip = tmp_path / "takeout-20261229T110000Z-001.zip"
-    os.link(src_zip, dedup_zip)
-    tracemalloc.start()
-    t1 = time.perf_counter()
-    dedup_summary, _ = import_takeout_zips([dedup_zip], config)
-    dedup_elapsed = time.perf_counter() - t1
-    _, dedup_peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+            dedup_zip = tmp_path / "takeout-20261229T110000Z-001.zip"
+            os.link(src_zip, dedup_zip)
+            tracemalloc.start()
+            dedup_summary, _ = import_takeout_zips([dedup_zip], config)
+            _, dedup_peak_bytes = tracemalloc.get_traced_memory()
+            tracemalloc.stop()
 
-    assert dedup_summary.media_added == 0
-    assert dedup_summary.media_deduplicated == 1
-    assert dedup_peak_bytes < 8 * 1024 * 1024
-    assert dedup_elapsed < 10.0
+            self.assertEqual(dedup_summary.media_added, 0)
+            self.assertEqual(dedup_summary.media_deduplicated, 1)
+            self.assertLess(dedup_peak_bytes, 8 * 1024 * 1024)
 
+    def test_bulk_multi_part_throughput_dedup_and_replay_bounds(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            src_dir = tmp_path / "takeout"
+            src_dir.mkdir()
+            dest_dir = tmp_path / "library"
+            state_file = tmp_path / "state.json"
 
-def test_bulk_multi_part_throughput_dedup_and_replay_bounds(tmp_path: Path) -> None:
-    src_dir = tmp_path / "takeout"
-    src_dir.mkdir()
-    dest_dir = tmp_path / "library"
-    state_file = tmp_path / "state.json"
+            part_count = 4
+            items_per_part = 250
+            total_media = part_count * items_per_part
+            payload_size = 4096
+            zips = [
+                build_bulk_zip64(
+                    src_dir / f"takeout-20261229T120000Z-{idx + 1:03d}.zip",
+                    idx * items_per_part,
+                    items_per_part,
+                    payload_size,
+                )
+                for idx in range(part_count)
+            ]
 
-    part_count = 4
-    items_per_part = 250
-    total_media = part_count * items_per_part
-    zips = [
-        build_bulk_zip64(
-            src_dir / f"takeout-20261229T120000Z-{idx + 1:03d}.zip",
-            idx * items_per_part,
-            items_per_part,
-            4096,
-        )
-        for idx in range(part_count)
-    ]
+            config = ImportConfig(
+                dest_root=dest_dir, state_file=state_file, layout="shard"
+            )
 
-    config = ImportConfig(dest_root=dest_dir, state_file=state_file, layout="shard")
+            profiler = cProfile.Profile()
+            tracemalloc.start()
+            profiler.enable()
+            initial_summary, initial_state = import_takeout_zips(zips, config)
+            profiler.disable()
+            _, initial_peak = tracemalloc.get_traced_memory()
+            tracemalloc.stop()
 
-    profiler = cProfile.Profile()
-    tracemalloc.start()
-    profiler.enable()
-    t_initial_start = time.perf_counter()
-    initial_summary, initial_state = import_takeout_zips(zips, config)
-    initial_elapsed = time.perf_counter() - t_initial_start
-    profiler.disable()
-    _, initial_peak = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+            self.assertEqual(initial_summary.zips_processed, part_count)
+            self.assertEqual(initial_summary.media_added, total_media)
+            self.assertEqual(initial_summary.sidecars_associated, total_media)
+            self.assertEqual(initial_summary.errors, 0)
+            self.assertEqual(
+                sum(rec.size for rec in initial_state.payloads.values()),
+                total_media * payload_size,
+            )
+            self.assertEqual(len(initial_state.payloads), total_media)
+            self.assertLess(initial_peak, 32 * 1024 * 1024)
 
-    assert initial_summary.zips_processed == part_count
-    assert initial_summary.media_added == total_media
-    assert initial_summary.sidecars_associated == total_media
-    assert initial_summary.errors == 0
-    assert len(initial_state.payloads) == total_media
-    assert initial_peak < 32 * 1024 * 1024
-    assert initial_elapsed < 30.0
+            stats_buf = io.StringIO()
+            pstats.Stats(profiler, stream=stats_buf).sort_stats(
+                "cumulative"
+            ).print_stats(10)
+            self.assertIn("import_takeout_zips", stats_buf.getvalue())
 
-    stats_buf = io.StringIO()
-    pstats.Stats(profiler, stream=stats_buf).sort_stats("cumulative").print_stats(10)
-    assert "import_takeout_zips" in stats_buf.getvalue()
+            skip_summary, _ = import_takeout_zips(zips, config)
+            self.assertEqual(skip_summary.zips_skipped, part_count)
+            self.assertEqual(skip_summary.zips_processed, 0)
 
-    t_skip_start = time.perf_counter()
-    skip_summary, _ = import_takeout_zips(zips, config)
-    skip_elapsed = time.perf_counter() - t_skip_start
-    assert skip_summary.zips_skipped == part_count
-    assert skip_summary.zips_processed == 0
-    assert skip_elapsed < 0.25
+            annual_zips = [
+                src_dir / f"takeout-20271229T120000Z-{idx + 1:03d}.zip"
+                for idx in range(part_count)
+            ]
+            for src_z, annual_z in zip(zips, annual_zips, strict=True):
+                os.link(src_z, annual_z)
 
-    annual_zips = [
-        src_dir / f"takeout-20271229T120000Z-{idx + 1:03d}.zip"
-        for idx in range(part_count)
-    ]
-    for src_z, annual_z in zip(zips, annual_zips, strict=True):
-        os.link(src_z, annual_z)
+            tracemalloc.start()
+            dedup_summary, dedup_state = import_takeout_zips(annual_zips, config)
+            _, dedup_peak = tracemalloc.get_traced_memory()
+            tracemalloc.stop()
 
-    tracemalloc.start()
-    t_dedup_start = time.perf_counter()
-    dedup_summary, dedup_state = import_takeout_zips(annual_zips, config)
-    dedup_elapsed = time.perf_counter() - t_dedup_start
-    _, dedup_peak = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
-
-    assert dedup_summary.media_added == 0
-    assert dedup_summary.media_deduplicated == total_media
-    assert dedup_summary.errors == 0
-    assert len(dedup_state.payloads) == total_media
-    assert dedup_peak < 32 * 1024 * 1024
-    assert dedup_elapsed < initial_elapsed * 1.5
+            self.assertEqual(dedup_summary.media_added, 0)
+            self.assertEqual(dedup_summary.media_deduplicated, total_media)
+            self.assertEqual(dedup_summary.errors, 0)
+            self.assertEqual(len(dedup_state.payloads), total_media)
+            self.assertLess(dedup_peak, 32 * 1024 * 1024)

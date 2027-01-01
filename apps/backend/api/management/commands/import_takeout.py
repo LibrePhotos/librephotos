@@ -8,7 +8,14 @@ from typing import Any
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 
 from api.directory_watcher import scan_photos
-from api.metadata.takeout_zip import ImportConfig, LayoutMode, import_takeout_zips
+from api.metadata.takeout_zip import (
+    ImportConfig,
+    LayoutMode,
+    acquire_state_lock,
+    import_takeout_zips,
+    load_state,
+    save_state,
+)
 from api.models import User
 
 
@@ -40,6 +47,16 @@ class Command(BaseCommand):
             if options["state_file"]
             else dest_root / ".takeout_import_state.json"
         )
+        dry_run = bool(options["dry_run"])
+        scan_user: User | None = None
+        if options["scan"] and not dry_run:
+            username: str = options["user"]
+            if not username:
+                raise CommandError("--scan requires --user <username>")
+            scan_user = User.objects.filter(username=username).first()
+            if scan_user is None:
+                raise CommandError(f"User not found: {username}")
+
         matched = sorted(
             Path(p)
             for p in glob.glob(source_glob)
@@ -48,16 +65,18 @@ class Command(BaseCommand):
         if not matched:
             raise CommandError(f"No .zip files matched --source-glob: {source_glob}")
 
+        delete_zips = bool(options["delete_processed_zips"])
         config = ImportConfig(
             dest_root=dest_root,
             state_file=state_file,
             layout=layout,
             keep_json=not bool(options["no_keep_json"]),
-            delete_processed_zips=bool(options["delete_processed_zips"]),
+            delete_processed_zips=delete_zips,
             force_replay=bool(options["force_replay"]),
-            dry_run=bool(options["dry_run"]),
+            dry_run=dry_run,
+            fsync_files=delete_zips,
         )
-        summary, _ = import_takeout_zips(matched, config)
+        summary, state = import_takeout_zips(matched, config)
         self.stdout.write(
             f"Processed {summary.zips_processed} zip(s) "
             f"(skipped={summary.zips_skipped}, deleted={summary.zips_deleted}, "
@@ -65,11 +84,20 @@ class Command(BaseCommand):
             f"sidecars={summary.sidecars_associated}, pending={summary.sidecars_pending}, "
             f"conflicts={summary.sidecar_conflicts}, errors={summary.errors})."
         )
-        if options["scan"] and summary.imported_files and not config.dry_run:
-            username: str = options["user"]
-            if not username:
-                raise CommandError("--scan requires --user <username>")
-            user = User.objects.filter(username=username).first()
-            if user is None:
-                raise CommandError(f"User not found: {username}")
-            scan_photos(user, False, uuid.uuid4(), scan_files=summary.imported_files)
+        scan_targets = list(state.pending_scan_files)
+        if scan_user is not None and scan_targets:
+            scan_result = scan_photos(
+                scan_user, False, uuid.uuid4(), scan_files=scan_targets
+            )
+            if scan_result is not False:
+                with acquire_state_lock(state_file):
+                    latest = load_state(state_file)
+                    scanned_set = set(scan_targets)
+                    latest.pending_scan_files = [
+                        p for p in latest.pending_scan_files if p not in scanned_set
+                    ]
+                    save_state(state_file, latest)
+        if summary.errors > 0:
+            raise CommandError(
+                f"Takeout import completed with {summary.errors} error(s)."
+            )
