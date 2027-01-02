@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use flashraw::{Demosaic, OutputFormat, RawPixelData};
+use flashraw::{DecodeOptions, Demosaic, Highlights, OutputFormat, RawPixelData};
 use moxcms::Layout;
 use rayon::prelude::*;
 use serde_json::json;
@@ -104,14 +104,14 @@ fn load_raw(path: &Path, long_edge: Option<u32>) -> Result<Loaded, String> {
     let crop = raw.frame_info().crop;
     let half = long_edge.is_some_and(|edge| 2 * edge <= crop.width.max(crop.height));
     let frame = raw
-        .decode(flashraw::DecodeOptions {
-            output: OutputFormat::LinearRgb16,
+        .decode(DecodeOptions {
             demosaic: if half {
                 Demosaic::HalfSize
             } else {
                 Demosaic::Auto
             },
-            ..Default::default()
+            highlights: Highlights::Clip,
+            ..DecodeOptions::new(OutputFormat::LinearRgb16)
         })
         .map_err(|e| format!("FlashRaw develop: {e}"))?;
     let orientation = frame.orientation as u16;
