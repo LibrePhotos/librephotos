@@ -340,48 +340,6 @@ fn open_disk_cache() -> Option<diskcache::DiskCache> {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn predicts_the_stage_box() {
-        assert_eq!(
-            super::predicted_stage_box(1280, 820, 1.0),
-            Some((1280, 696))
-        );
-        assert_eq!(
-            super::predicted_stage_box(1600, 1025, 1.25),
-            Some((1600, 870))
-        );
-        assert_eq!(super::predicted_stage_box(500, 100, 1.0), None);
-    }
-
-    #[test]
-    fn a_relative_path_is_found_from_the_folder_the_app_was_started_in() {
-        let cwd = std::env::temp_dir();
-        let opened = |args: &[&str]| {
-            let args = ["viewer"].iter().chain(args).map(|a| a.to_string());
-            super::path_in(args, &cwd).map(std::path::PathBuf::from)
-        };
-        let full = cwd.join("trip").join("a b.jpg");
-        assert_eq!(opened(&["trip/a b.jpg"]), Some(full.clone()));
-        assert_eq!(
-            opened(&["--flag", "./trip/a b.jpg", "c.jpg"]),
-            Some(full.clone())
-        );
-        assert_eq!(opened(&[full.to_str().unwrap()]), Some(full.clone()));
-        let url = tauri::Url::from_file_path(&full).unwrap();
-        assert_eq!(opened(&[url.as_str()]), Some(full));
-        assert_eq!(opened(&["--flag", ""]), None);
-        let below = cwd.join(format!("lpview-args-{}", std::process::id()));
-        std::fs::create_dir_all(&below).unwrap();
-        let up = format!("{}/../a.jpg", below.display());
-        let found = opened(&[&up]).unwrap();
-        std::fs::remove_dir_all(&below).unwrap();
-        assert!(!found.to_string_lossy().contains(".."), "{found:?}");
-        assert_eq!(found.file_name().unwrap(), "a.jpg");
-    }
-}
-
 fn context() -> tauri::Context {
     let mut context = tauri::generate_context!();
     if let Some(root) = appdirs::override_dir().filter(|d| d.is_absolute()) {
@@ -645,4 +603,46 @@ pub fn run() {
         .build(context())
         .expect("error while building the viewer")
         .run(on_run_event);
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn predicts_the_stage_box() {
+        assert_eq!(
+            super::predicted_stage_box(1280, 820, 1.0),
+            Some((1280, 696))
+        );
+        assert_eq!(
+            super::predicted_stage_box(1600, 1025, 1.25),
+            Some((1600, 870))
+        );
+        assert_eq!(super::predicted_stage_box(500, 100, 1.0), None);
+    }
+
+    #[test]
+    fn a_relative_path_is_found_from_the_folder_the_app_was_started_in() {
+        let cwd = std::env::temp_dir();
+        let opened = |args: &[&str]| {
+            let args = ["viewer"].iter().chain(args).map(|a| a.to_string());
+            super::path_in(args, &cwd).map(std::path::PathBuf::from)
+        };
+        let full = cwd.join("trip").join("a b.jpg");
+        assert_eq!(opened(&["trip/a b.jpg"]), Some(full.clone()));
+        assert_eq!(
+            opened(&["--flag", "./trip/a b.jpg", "c.jpg"]),
+            Some(full.clone())
+        );
+        assert_eq!(opened(&[full.to_str().unwrap()]), Some(full.clone()));
+        let url = tauri::Url::from_file_path(&full).unwrap();
+        assert_eq!(opened(&[url.as_str()]), Some(full));
+        assert_eq!(opened(&["--flag", ""]), None);
+        let below = cwd.join(format!("lpview-args-{}", std::process::id()));
+        std::fs::create_dir_all(&below).unwrap();
+        let up = format!("{}/../a.jpg", below.display());
+        let found = opened(&[&up]).unwrap();
+        std::fs::remove_dir_all(&below).unwrap();
+        assert!(!found.to_string_lossy().contains(".."), "{found:?}");
+        assert_eq!(found.file_name().unwrap(), "a.jpg");
+    }
 }
