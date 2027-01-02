@@ -4,7 +4,7 @@ nltk==3.10.4
 matplotlib==3.11.2
 # Indirect dependencies, pinned to releases without known vulnerabilities:
 # Pillow through matplotlib, tqdm through nltk.
-Pillow==13.0.0
+Pillow==13.1.0
 tqdm==4.70.2
 onnx==1.24.0
 onnxscript
