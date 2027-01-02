@@ -18,10 +18,10 @@ RUN curl -fsSL -o io-compress-brotli.tar.gz "https://cpan.metacpan.org/authors/i
 
 FROM cgr.dev/chainguard/wolfi-base:latest@sha256:0832f44406b8c9adac5783a829e2cae1daa7a7f32f56e61135f13151995385fc AS mesa-vulkan
 
-ARG SPIRV_LLVM_TRANSLATOR_VERSION=23.1.3
-ARG SPIRV_LLVM_TRANSLATOR_SHA256=9ed57de3f31c575c836bef8f05ce5dfa98a8d80e64d948a02aac83c2e124f842
-ARG MESA_VERSION=26.3.1
-ARG MESA_SHA256=4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961
+ARG SPIRV_LLVM_TRANSLATOR_VERSION=23.1.4
+ARG SPIRV_LLVM_TRANSLATOR_SHA256=8fdf6e9f1991b883af31e7592bb535f7191a1f24438ad8b833099a0989725e86
+ARG MESA_VERSION=26.3.3
+ARG MESA_SHA256=36d5dd6f96244ceb3ab27e93cd20da63c8c57800151d032955d4d7adc81df025
 
 RUN apk add --no-cache build-base cmake samurai meson pkgconf curl xz bison flex git \
       llvm-23 llvm-23-dev clang-23 libclang-cpp-23 spirv-tools-dev glslang \
